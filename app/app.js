@@ -177,10 +177,21 @@ function topAct(html) {
   if (t._h === html && t.childNodes.length && state.view === 'char' && state.tab === 'sheet') return;
   t._h = html;
   t.innerHTML = html;
-  // на узком экране у кнопок остается только значок: подпись уходит в подсказку
+  // на узком экране у кнопок остается только значок (подпись видна лишь у открытой вкладки): подпись — в aria-label
+  // и подсказке ui-tip через 2 с (замечание автора 15.12.2026 «при наведении спустя секунды 2 можно и название кнопки
+  // показать»; системный title — раньше и другим видом); у открытой вкладки подсказка подпись не повторяет
   if (innerWidth <= 1180)
-    for (const b of t.querySelectorAll('button'))
-      if (!b.title && b.querySelector('svg') && b.textContent.trim()) b.title = b.textContent.trim();
+    for (const b of t.querySelectorAll('button')) {
+      const lab = [...b.childNodes]
+        .filter(n => n.nodeType === 3)
+        .map(n => n.textContent)
+        .join(' ')
+        .trim()
+        .replace(/\s+/g, ' ');
+      if (!b.querySelector('svg') || !lab || b.matches('.tab.on')) continue;
+      if (!b.hasAttribute('aria-label')) b.setAttribute('aria-label', lab);
+      if (!b.dataset.tip) b.dataset.tip = lab;
+    }
 }
 
 // История переходов, как в браузере: назад, вперед, вверх (к разделу выше), обновить.
@@ -996,14 +1007,14 @@ async function charView0(v) {
     // игра (GURPS, АвПП): замечания тихие — без тревожной подсветки кнопки, окно открывается только щелчком
     quiet = S.engine === 'gurps4' && E.phaseOf(c.data, c) === 'play',
     // этап персонажа (GURPS, АвПП): всегда виден в шапке листа; щелчок объясняет и переключает.
-    // значок (15.12.2026: кнопки шапки — значками): игра — «пуск», создание — как вкладка «Создание»; этап — в aria-label и подсказке
+    // значок (15.12.2026: кнопки шапки — значками): игра — «пуск», создание — человечек с карандашом (у вкладки «Создание» — палочка, у «Изменить» — карандаш: разным действиям разные значки, замечание автора 15.12.2026); этап — в aria-label и подсказке
     phaseChip =
       S.engine === 'gurps4'
         ? HTM`<button type="button" class="g-phase ${quiet ? 'play' : 'create'}" data-act="phase" data-tip="${
             quiet
               ? 'Этап: игра. Стартовые лимиты не действуют, повышения тратят заработанные очки. Щелчок — подробнее'
               : 'Этап: создание. Действуют стартовые лимиты. Щелчок — подробнее и «Начать игру»'
-          }" aria-label="Этап: ${quiet ? 'игра' : 'создание'}">${icon(quiet ? 'u-play' : 'wizard')}</button>`
+          }" aria-label="Этап: ${quiet ? 'игра' : 'создание'}">${icon(quiet ? 'u-play' : 'u-builder-character')}</button>`
         : '';
   Quick.follow(c);
   UI.cid = c.id;
@@ -1022,7 +1033,7 @@ async function charView0(v) {
         ? Sheet.editing()
           ? HTM`<button type="button" class="btn" data-act="editsave">${icon('check')}Сохранить</button>\
             <button type="button" class="btn ghost" data-act="editcancel">Отмена</button>`
-          : `<button type="button" class="btn ghost" data-act="edit">${icon('wizard')}Изменить</button>`
+          : `<button type="button" class="btn ghost" data-act="edit">${icon('u-edit')}Изменить</button>`
         : '') +
       // счетчик опыта у систем, где его нет на листе (FoM2, PF2e); в GURPS опыт — очки персонажа, в D&D — поле листа
       ((['fate-fom2', 'pf2e'].includes(S.engine)
@@ -1030,7 +1041,7 @@ async function charView0(v) {
           ">${xpTail(S, c)}\
           </label>`
         : '') +
-        HTM`${phaseChip}<button type="button" class="btn ghost${(P.bad.length || bad) && !quiet ? ' warn' : ''}" data-act="choices" data-tip="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('check')}\
+        HTM`${phaseChip}<button type="button" class="btn ghost${(P.bad.length || bad) && !quiet ? ' warn' : ''}" data-act="choices" data-tip="Что осталось доделать по правилам, элементы из пакетов и домашние правила">${icon('u-find-in-page')}\
           Проверка правил${todo ? ` <span class="badge bad">${todo}</span>` : ''}</button>${
             S.engine === 'fate-fom2'
               ? `<button type="button" class="x" data-act="grow" data-tip="Развитие персонажа: вехи и прорывы" aria-label="Развитие персонажа: вехи и прорывы">${icon('levelup')}</button>`
@@ -1045,7 +1056,7 @@ async function charView0(v) {
           ${todo ? `<button type="button" class="x" data-act="next" data-tip="К следующему невыполненному выбору" aria-label="К следующему невыполненному выбору">${icon('chevron')}</button>` : ''}`) +
       HTM`<button type="button" class="x" data-act="undo" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить">${icon('redo')}</button>` +
-      `<button type="button" class="x" data-qol="versions" data-tip="История версий персонажа: сохранить, посмотреть, вернуть" aria-label="История версий персонажа: сохранить, посмотреть, вернуть">${icon('journal')}</button>` +
+      `<button type="button" class="x" data-qol="versions" data-tip="История версий персонажа: сохранить, посмотреть, вернуть" aria-label="История версий персонажа: сохранить, посмотреть, вернуть">${icon('u-history')}</button>` +
       (charOwn(c)
         ? `<button type="button" class="x" data-act="charimp" data-tip="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
         : '') +
