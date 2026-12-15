@@ -66,7 +66,7 @@ function makeCompendium(X) {
         : ''
     }<input class="cp-q" type="search" placeholder="Поиск по названию и тексту" value="${esc(q)}">
       \
-      <div class="row gap cp-f">\
+      <div class="row gap cp-f frow">\
       <select class="cp-t"><option value="">Все типы</option>${Object.entries(X.TYPES)
         .map(([k, n]) => `<option value="${k}">${n}</option>`)
         .join('')}</select>\
@@ -84,7 +84,7 @@ function makeCompendium(X) {
       }\
       </select></label>\
       </div>
-      <details class="cp-more"><summary>Еще фильтры</summary><div class="row gap cp-f cp-f2"></div></details>
+      <details class="cp-more"><summary>Еще фильтры</summary><div class="row gap cp-f cp-f2 frow"></div></details>
       <div class="cp-head"></div><ul class="cp-list"></ul><p class="muted cp-n"></p></div>\
       <div class="cp-r"></div><div class="cart-slot"></div></div>`;
     const old = $('#cpSide');
@@ -384,7 +384,7 @@ function makeCompendium(X) {
           sel('cp-mat', 'Доспех', 'Доспех: любой', MATS, gm) +
           sel('cp-part', 'Часть тела', 'Часть тела: любая', PARTS, gp);
         if (html)
-          $('.cp-f:not(.cp-f2)', box).append(h(`<div class="cp-gear row gap" role="group" aria-label="Оружие и доспехи">${html}</div>`));
+          $('.cp-f:not(.cp-f2)', box).append(h(`<div class="cp-gear row gap frow" role="group" aria-label="Оружие и доспехи">${html}</div>`));
       }
       if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
       // у заклинаний школа, вид и требования — главные фильтры: список сразу раскрыт

@@ -97,7 +97,7 @@ function bar(c) {
     ],
     P = D.pools || [];
   return (
-    `<div class="sb-bar"><input type="search" class="sb-q" data-sbq value="${esc(st.q || '')}" placeholder="Найти заклинание" aria-label="Поиск по заклинаниям персонажа">` +
+    `<div class="sb-bar frow"><input type="search" class="sb-q" data-sbq value="${esc(st.q || '')}" placeholder="Найти заклинание" aria-label="Поиск по заклинаниям персонажа">` +
     (kinds.length > 1
       ? `<select data-sbcls aria-label="Вид заклинания"><option value="">Все виды</option>${kinds
           .map(k => `<option value="${esc(k)}"${st.cls === k ? ' selected' : ''}>${esc(SCL_RU[k])}</option>`)

@@ -580,7 +580,7 @@ const Lore = (() => {
         root.innerHTML = HTM`<section class="blk lr-empty"><h2>Лор</h2><p class="lr-intro">Здесь хранится все о мире и кампаниях: места, персонажи ведущего, фракции, сессии и раздаточные материалы. \
           Чтобы сослаться на другую страницу, напиши ее название в двойных квадратных скобках: [[Название]]. Любую страницу можно найти через компендиум (Ctrl+Q), а картинку или текст — показать игрокам на втором экране.</p>
         <div \
-          class="row gap">\
+          class="row gap frow">\
           <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
           Мир</button>\
           <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
@@ -636,7 +636,7 @@ const Lore = (() => {
       if (st.home) {
         const SS = db.books.filter(x => x.kind === 'setting'),
           fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
-        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap">\
+        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap frow">\
           <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
           <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
           <button type="button" class="btn ghost sm" data-lzip="all">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
@@ -694,7 +694,7 @@ const Lore = (() => {
             .map(x => row(x, 0))
             .join('');
       root.innerHTML = HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
-        <div class="lr-top blk"><button type="button" class="btn ghost sm" data-lhome="1">← Библиотека</button>\
+        <div class="lr-top blk frow"><button type="button" class="btn ghost sm" data-lhome="1">← Библиотека</button>\
         <button type="button" class="lr-icb" data-lico="1" data-tip="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
         <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}">${icon('u-lore-graph')}Связи</button>\
         <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}">${icon('u-table')}Таблица</button>\

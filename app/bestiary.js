@@ -228,7 +228,7 @@ function draw() {
       : '';
   Morph.html(
     body,
-    `<div class="row gap wrap bst-tool"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НПС" aria-label="Найти в бестиарии">${tools}</div>
+    `<div class="row gap wrap bst-tool frow"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НПС" aria-label="Найти в бестиарии">${tools}</div>
     <div class="bst-main"><nav class="bst-l" aria-label="Группы бестиария">${st.grpEdit && gm ? grpEditor(B, E) : ''}${
       G.map(g => {
         const L = vis.filter(e => e.grp === g).sort((a, b) => a.title.localeCompare(b.title, 'ru')),

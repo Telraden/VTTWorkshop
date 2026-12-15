@@ -901,7 +901,7 @@ async function home(v) {
           ? `<button type="button" class="btn ghost" id="hTrash">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
           : ''
       }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
-      <div class="hfilter">\
+      <div class="hfilter frow">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
       </select></div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
@@ -960,7 +960,7 @@ async function home(v) {
       этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
       много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
       <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
-      <div class="hfilter">\
+      <div class="hfilter frow">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
       </select></div><div id="chub"></div><div id="cbatch"></div>

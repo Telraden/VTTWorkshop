@@ -396,7 +396,7 @@ function matSel(S, D, p) {
 function profHtml(S, D, p) {
   return `<div class="pw-cols"><div class="pw-left">
       <input type="search" class="pw-q" data-pwsearch="1" placeholder="Рецепт или ингредиент" aria-label="Найти рецепт или ингредиент" value="${esc(W.q)}">
-      <div class="pw-flt" role="group" aria-label="Фильтры">
+      <div class="pw-flt frow" role="group" aria-label="Фильтры">
         <button type="button" class="cs-chip" data-pwf="can" aria-pressed="${W.can}" data-tip="Изучен, ступень позволяет, материалов хватает">Можно сделать</button>
         <button type="button" class="cs-chip" data-pwf="mats" aria-pressed="${W.mats}">Есть материалы</button>
         <button type="button" class="cs-chip" data-pwf="learn" aria-pressed="${W.learn}">Неизученные</button>

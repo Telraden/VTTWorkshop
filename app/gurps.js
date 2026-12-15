@@ -685,7 +685,7 @@ const Gurps = (() => {
       ).join('')}\
       </nav>
         \
-      <div class="row gap">\
+      <div class="row gap frow">\
       <input id="gq" placeholder="Поиск" aria-label="Поиск" value="${esc(q)}"><button type="button" class="btn sm" data-gnew="1">${icon('plus')}${ONE[kind]}\
       </button>${PACK.has(kind) ? '' : `<button type="button" class="btn ghost sm" data-gtpl="1">${icon('copy')}Из библиотеки…</button>`}\
       </div>

@@ -118,7 +118,7 @@ function layout(v) {
   const g0 = groupNow();
   const wrap = document.createElement('div');
   wrap.className = 'set-wrap';
-  wrap.innerHTML = `<nav class="set-nav" aria-label="Группы настроек"><label class="set-q"><span class="sr">Поиск по настройкам</span><input type="search" data-setq="1" placeholder="Поиск по настройкам" autocomplete="off" spellcheck="false"></label><div class="set-tabs" role="tablist" aria-orientation="vertical">${GROUPS.map(
+  wrap.innerHTML = `<nav class="set-nav" aria-label="Группы настроек"><label class="set-q frow"><span class="sr">Поиск по настройкам</span><input type="search" data-setq="1" placeholder="Поиск по настройкам" autocomplete="off" spellcheck="false"></label><div class="set-tabs" role="tablist" aria-orientation="vertical">${GROUPS.map(
     ([k, n]) =>
       `<button type="button" role="tab" class="set-tab${k === g0 ? ' on' : ''}" id="setT-${k}" data-setg="${k}" aria-controls="setP-${k}" aria-selected="${k === g0}" tabindex="${k === g0 ? 0 : -1}">${esc(n)}</button>`
   ).join('')}</div></nav><div class="set-panels">${GROUPS.map(

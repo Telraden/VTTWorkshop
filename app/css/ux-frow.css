@@ -1,0 +1,39 @@
+/* Ряд фильтров (решение автора 14.12.2026): один общий класс .frow у строки поиска, списков и кнопок-фильтров
+   на главной, в библиотеке лора, лавке, книге заклинаний, профессиях, бестиарии, настройках и мастерской.
+   Ряд переносится, а не налезает и не уходит за край; поле поиска забирает свободное место; ничто не сжимается в ноль.
+   Своя раскладка экрана (сетка главной, панель лавки) сильнее: базовые правила — через :where (вес 0).
+   Проверка frw1 (1920, 1440, 1280, 390). VTT Workshop © Sardor Isakhodjaev */
+:where(.frow) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+:where(.frow) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.frow > :is(input:not([type='checkbox'], [type='radio'], [type='number']), .frow-q) {
+  flex: 1 1 10rem;
+}
+:where(.frow) > :where(select, button, .btn, .cs-chip) {
+  flex: 0 1 auto;
+}
+/* перенос — всегда (у общего .row перенос выключен); кнопка не сжимается уже своей подписи */
+.frow {
+  flex-wrap: wrap;
+}
+.frow > :is(button, .btn) {
+  flex-shrink: 0;
+}
+/* подпись со списком внутри («Источник», «Система»): список не шире ряда */
+:where(.frow) :where(label > select) {
+  max-width: 100%;
+  min-width: 0;
+}
+/* мастерская: прежнее правило .gu-l .row.gap запрещало перенос — поле поиска сжималось до 22 px */
+.gu-l .row.gap.frow {
+  flex-wrap: wrap;
+}
