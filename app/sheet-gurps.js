@@ -1731,6 +1731,19 @@ const GSheet = (() => {
         const F = skFold(),
           g = b.dataset.gskfold;
         F.has(g) ? F.delete(g) : F.add(g);
+        // группы «Техник» (tq:…, в наборе — раскрытые): строки уже на месте, меняется только класс — без перерисовки листа
+        if (g.startsWith('tq:')) {
+          const on = F.has(g),
+            tb = b.closest('tbody');
+          if (tb) tb.classList.toggle('fold', !on);
+          b.setAttribute('aria-expanded', String(on));
+          try {
+            localStorage.setItem('vtt:skfold', JSON.stringify([...F]));
+          } catch (e) {
+            /* без запоминания */
+          }
+          return;
+        }
         try {
           localStorage.setItem('vtt:skfold', JSON.stringify([...F]));
         } catch (e) {

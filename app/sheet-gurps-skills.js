@@ -134,39 +134,35 @@ function makeGSkills(X) {
     // доступные — группами по навыку (атрибуту, заклинанию); группа свернута, пока ее не раскрыли (помнит приложение)
     const P = [...new Set(A.map(a => a.parRu))],
       open = g => X.skFold().has('tq:' + g),
+      // заголовок группы — как у групп навыков (style.css, .g-grp-t): строка целиком — кнопка, счетчик значком;
+      // строки группы есть всегда, свернутые прячет CSS — раскрытие точечное, без перерисовки листа (sheet-gurps.js, data-gskfold)
+      grpHead = (key, on, txt, n) =>
+        `<tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc(key)}" aria-expanded="${on}">${icon('u-chevron-down')}<span>${txt}</span><small class="g-grp-n">${n}</small></button></th></tr>`,
       autoRows = P.map(g => {
         const R = A.filter(a => a.parRu === g);
-        return `<tbody class="g-tq${open(g) ? '' : ' fold'}"><tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${esc('tq:' + g)}" aria-expanded="${open(g)}">${icon('u-chevron-down')}Доступно от «${esc(g)}» <small>${R.length}</small></button></th></tr>${
-          open(g)
-            ? R.map(
-                a =>
-                  HTM`<tr class="g-tq-r" data-tqkey="${esc(a.key)}"><td data-tip="${esc(X.tipOf(a.rec))}">${X.G.nameHtml(X.S, 's', a.rec)}</td><td class="muted g-tq-w">${esc(a.parRu)} ${sg(a.mod)}${
-                    a.limit != null ? `<small> · не выше ${esc(a.parRu)} ${sg(a.limit)}</small>` : ''
-                  }${
-                    // требования техники не выполнены: пользоваться можно по умолчанию, вложить очки — нет (решение автора 14.12.2026)
-                    a.miss.length ? `<small class="g-tq-miss"> · для очков нужно: ${esc(a.miss.join(', '))}</small>` : ''
-                  }</td><td class="muted">0${X.blank ? '' : buyBtn(a.lib.prereqs, `data-gtqbuy="${esc(a.key)}"`, a.ru)}</td><td class="g-skl">${rollBtn(a.rec, { lvl: a.lvl, attr: a.attr ? a.rec.default.type : a.par.name })}</td></tr>`
-              ).join('')
-            : ''
-        }</tbody>`;
+        return `<tbody class="g-tq${open(g) ? '' : ' fold'}">${grpHead('tq:' + g, open(g), `Доступно от «${esc(g)}»`, R.length)}${R.map(
+          a =>
+            HTM`<tr class="g-tq-r" data-tqkey="${esc(a.key)}"><td data-tip="${esc(X.tipOf(a.rec))}">${X.G.nameHtml(X.S, 's', a.rec)}</td><td class="muted g-tq-w">${esc(a.parRu)} ${sg(a.mod)}${
+              a.limit != null ? `<small> · не выше ${esc(a.parRu)} ${sg(a.limit)}</small>` : ''
+            }${
+              // требования техники не выполнены: пользоваться можно по умолчанию, вложить очки — нет (решение автора 14.12.2026)
+              a.miss.length ? `<small class="g-tq-miss"> · для очков нужно: ${esc(a.miss.join(', '))}</small>` : ''
+            }</td><td class="muted">0${X.blank ? '' : buyBtn(a.lib.prereqs, `data-gtqbuy="${esc(a.key)}"`, a.ru)}</td><td class="g-skl">${rollBtn(a.rec, { lvl: a.lvl, attr: a.attr ? a.rec.default.type : a.par.name })}</td></tr>`
+        ).join('')}</tbody>`;
       }).join('');
     const go = 'tq:*общие',
       genRows = GN.length
-        ? `<tbody class="g-tq g-tq-gen${X.skFold().has(go) ? '' : ' fold'}"><tr class="g-grp-h"><th colspan="4"><button type="button" class="g-grp-t" data-gskfold="${go}" aria-expanded="${X.skFold().has(go)}">${icon('u-chevron-down')}Общие приемы <small>${GN.length}</small></button></th></tr>${
-            X.skFold().has(go)
-              ? GN.map(
-                  g =>
-                    HTM`<tr class="g-tq-r g-tq-g" data-tqgen="${esc(g.id)}"><td data-tip="${esc(X.tipOf(g.rec))}">${X.G.nameHtml(X.S, 's', g.rec)}</td><td class="muted g-tq-w">${esc(g.phRu)} ${sg(g.mod)}${
-                      g.limit != null ? `<small> · не выше навыка ${sg(g.limit)}</small>` : ''
-                    }</td><td class="muted">0<button type="button" class="ib g-tqbuy" data-gtqgen="${esc(g.id)}" aria-label="Вложить очки: ${esc(g.ru)} — выбрать навык" data-tip="Вложить очки: выбрать навык">${icon('plus')}</button></td><td class="g-skl g-tq-lv">${g.items
-                      .map(
-                        a =>
-                          `<span class="g-tq-one"><small>${esc(a.parRu)}</small>${rollBtn({ ...a.rec, name: a.rec.name + ' (' + a.parRu + ')' }, { lvl: a.lvl, attr: a.par.name })}</span>`
-                      )
-                      .join('')}</td></tr>`
-                ).join('')
-              : ''
-          }</tbody>`
+        ? `<tbody class="g-tq g-tq-gen${X.skFold().has(go) ? '' : ' fold'}">${grpHead(go, X.skFold().has(go), 'Общие приемы', GN.length)}${GN.map(
+            g =>
+              HTM`<tr class="g-tq-r g-tq-g" data-tqgen="${esc(g.id)}"><td data-tip="${esc(X.tipOf(g.rec))}">${X.G.nameHtml(X.S, 's', g.rec)}</td><td class="muted g-tq-w">${esc(g.phRu)} ${sg(g.mod)}${
+                g.limit != null ? `<small> · не выше навыка ${sg(g.limit)}</small>` : ''
+              }</td><td class="muted">0<button type="button" class="ib g-tqbuy" data-gtqgen="${esc(g.id)}" aria-label="Вложить очки: ${esc(g.ru)} — выбрать навык" data-tip="Вложить очки: выбрать навык">${icon('plus')}</button></td><td class="g-skl g-tq-lv">${g.items
+                .map(
+                  a =>
+                    `<span class="g-tq-one"><small>${esc(a.parRu)}</small>${rollBtn({ ...a.rec, name: a.rec.name + ' (' + a.parRu + ')' }, { lvl: a.lvl, attr: a.par.name })}</span>`
+                )
+                .join('')}</td></tr>`
+          ).join('')}</tbody>`
         : '';
     const head = `<thead><tr><th>Техника</th><th>От чего</th><th data-tip="Вложено очков" aria-label="Вложено очков">Оч.</th><th data-tip="Уровень техники" aria-label="Уровень техники">Ур.</th></tr></thead>`;
     return HTM`<section class="blk g-tech${!X.blank && !L.length && !A.length && !GN.length ? ' g-tech-empty' : ''}"><h3>Техники</h3>${''}${

@@ -277,3 +277,40 @@
     justify-content: flex-start;
   }
 }
+/* «Техники»: заголовки групп — вид групп навыков (style.css, .g-grp-t); строка заголовка целиком — кнопка, счетчик — значком
+   в цветах вида; свернутая группа прячет строки (они отрисованы, раскрытие без перерисовки) */
+.g-tq-t tr.g-grp-h th {
+  padding: 0;
+}
+.g-tq-t .g-grp-t {
+  display: flex;
+  width: 100%;
+  padding: 0.55rem 0.45rem 0.4rem;
+  text-align: left;
+}
+.g-tq-t .g-grp-t:focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+.g-tq-t tr.g-grp-h small.g-grp-n {
+  margin-left: 0.15rem;
+  min-width: 1.5em;
+  padding: 0 0.4em;
+  border: 1px solid color-mix(in srgb, var(--ac) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ac) 10%, transparent);
+  color: var(--ac);
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+.g-tech .g-tq-t tbody.fold > tr:not(.g-grp-h) {
+  display: none;
+}
+@media (max-width: 760px) {
+  .g-tech table.g-tq-t tr.g-grp-h > th {
+    display: block;
+    width: 100%;
+  }
+}

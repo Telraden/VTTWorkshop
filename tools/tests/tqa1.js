@@ -258,8 +258,77 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     gen.n > 3 && /навык ближнего боя ±0/.test(gen.feint || '') && gen.chips.length === 1 && /Рапира/.test(gen.chips[0]) && gen.roll,
     JSON.stringify(gen)
   );
+  // заголовок группы: вид групп навыков (кнопка на всю строку, счетчик значком), раскрытие без перерисовки, с клавиатуры
+  const hd = await p.evaluate(async () => {
+    const W = ms => new Promise(r => setTimeout(r, ms));
+    const b = document.querySelector('.g-tech [data-gskfold="tq:*общие"]'),
+      tb = b.closest('tbody'),
+      th = b.closest('th');
+    tb._mark = 1;
+    const n = b.querySelector('.g-grp-n'),
+      cs = getComputedStyle(b);
+    const r = {
+      full: b.getBoundingClientRect().width >= th.getBoundingClientRect().width - 2,
+      badge: !!n && getComputedStyle(n).borderTopStyle === 'solid',
+      bg: cs.backgroundColor,
+      open: b.getAttribute('aria-expanded'),
+    };
+    b.click();
+    await W(200);
+    const b2 = document.querySelector('.g-tech [data-gskfold="tq:*общие"]');
+    r.same = b2.closest('tbody')._mark === 1;
+    r.closed = b2.getAttribute('aria-expanded') === 'false' && b2.closest('tbody').classList.contains('fold');
+    r.hidden = [...b2.closest('tbody').querySelectorAll('tr.g-tq-g')].every(x => !x.offsetParent);
+    return r;
+  });
+  await p.focus('.g-tech [data-gskfold="tq:*общие"]');
+  await p.keyboard.press('Enter');
+  await W(300);
+  const kb = await p.evaluate(() => {
+    const b = document.querySelector('.g-tech [data-gskfold="tq:*общие"]');
+    return b.getAttribute('aria-expanded') === 'true' && [...b.closest('tbody').querySelectorAll('tr.g-tq-g')].some(x => x.offsetParent);
+  });
+  ok(
+    'заголовок группы: вся строка — кнопка, счетчик значком, фон не серый',
+    hd.full && hd.badge && /rgba\(0, 0, 0, 0\)|transparent/.test(hd.bg),
+    JSON.stringify(hd)
+  );
+  ok(
+    'свернуть и раскрыть группу — без перерисовки листа, Enter с клавиатуры',
+    hd.same && hd.closed && hd.hidden && kb,
+    JSON.stringify({ ...hd, kb })
+  );
+  // снимки блока во всех видах оформления и обеих темах
+  const lookShots = async w => {
+    // все группы свернуты — на снимке заголовки групп
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press('Escape');
+    await W(200);
+    await p.evaluate(() => document.querySelectorAll('.g-tech .g-tq-t [data-gskfold][aria-expanded="true"]').forEach(b => b.click()));
+    await W(300);
+    for (const look of ['forged', 'quiet', 'soft'])
+      for (const th of ['dark', 'light']) {
+        await p.evaluate(
+          ([look, th]) => {
+            window.uiLook && window.uiLook.set(look);
+            VTT.appTheme && VTT.appTheme(th);
+          },
+          [look, th]
+        );
+        await W(400);
+        const el = p.locator('.g-tech').first();
+        await el.scrollIntoViewIfNeeded();
+        await el.screenshot({ path: path.join(OUT, `tqa-head-${w}-${look}-${th}.png`) });
+      }
+    await p.evaluate(() => {
+      window.uiLook && window.uiLook.set('forged');
+      VTT.appTheme && VTT.appTheme('dark');
+    });
+    await W(300);
+  };
   if (SHOTS) {
     await genShot('tqa-general-1440.png');
+    await lookShots(1440);
   }
   // «+» у Стрельбы верхом: выбор навыка, Лук — требования не выполнены
   await p.evaluate(() => {
@@ -425,6 +494,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
       }
       await el.screenshot({ path: path.join(OUT, 'tqa-sheet-390.png') });
       await genShot('tqa-general-390.png');
+      await lookShots(390);
     }
     for (const t of tabs) {
       if (await p.$('.g-skt tr[data-grec^="s|"]')) break;
