@@ -51,7 +51,8 @@ const { elLaunch } = require('./el-launch');
     if (d.file) fs.rmSync(d.file, { force: true });
     // раздел в настройках
     await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
-    await p.click('[data-go="about"]').catch(() => {});
+    // в новом интерфейсе кнопки «Настройки» на главной нет — переход тем же путем, что в bk1 и el-qol2
+    await p.evaluate(() => VTT.go('about'));
     await p.waitForTimeout(800);
     const box = await p.evaluate(() => !!document.querySelector('#updBox [data-upd="check"]'));
     ok('в настройках есть раздел «Обновления»', box);

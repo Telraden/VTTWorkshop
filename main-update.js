@@ -4,6 +4,17 @@ const fs = require('fs');
 const crypto = require('crypto');
 // Обновление из приложения: последний выпуск на GitHub, скачивание со сверкой размера и SHA-256, запуск установщика
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
+// понятная причина сетевой ошибки вместо «fetch failed» (у fetch Node причина — в err.cause)
+function netWhy(err) {
+  const c = (err && err.cause) || {},
+    m = String(c.code || c.message || (err && err.message) || '');
+  if (/ENOTFOUND|EAI_AGAIN|NAME_NOT_RESOLVED/.test(m)) return 'нет связи: адрес GitHub не найден';
+  if (/ECONNRESET|CONNECTION_RESET|terminated|socket|UND_ERR/i.test(m)) return 'связь оборвалась';
+  if (/ETIMEDOUT|TIMED_OUT|Timeout/i.test(m)) return 'GitHub не отвечает';
+  if (/CERT|SSL|TLS/i.test(m)) return 'ошибка защищенного соединения';
+  if (/ECONNREFUSED|PROXY|INTERNET_DISCONNECTED|NETWORK_CHANGED/i.test(m)) return 'нет связи';
+  return m || 'сбой сети';
+}
 function makeUpdate(X) {
   // обновление (app/updates.js): последний выпуск репозитория на GitHub (только чтение), скачивание установщика
   // во временную папку с проверкой адреса, размера и SHA-256 (если GitHub его дал), тихая установка поверх и перезапуск
@@ -45,36 +56,72 @@ function makeUpdate(X) {
       name = 'VTT-Workshop-Setup-' + String(o.tag || 'new').replace(/[^\w.-]/g, '') + '.exe',
       file = path.join(dir, name);
     fs.mkdirSync(dir, { recursive: true });
-    try {
-      const r = await fetch(u.href, { headers: { 'User-Agent': 'VTT-Workshop' }, redirect: 'follow' });
-      if (!r.ok || !r.body) return { error: 'GitHub ответил ' + r.status };
-      // после переадресаций адрес тоже должен остаться у GitHub
-      if (!UPD_HOSTS.test(new URL(r.url).hostname)) return { error: 'установщик не с GitHub — скачивание отменено' };
-      const total = Number(r.headers.get('content-length')) || Number(o.size) || 0,
-        hash = crypto.createHash('sha256'),
-        out = fs.createWriteStream(file);
-      let got = 0,
-        last = 0;
-      for await (const chunk of r.body) {
-        got += chunk.length;
-        hash.update(chunk);
-        if (!out.write(chunk)) await new Promise(res => out.once('drain', res));
-        if (Date.now() - last > 200) {
-          last = Date.now();
-          e.sender.send('upd:progress', { got, total });
+    // Обрыв связи: до 5 попыток, докачка с места обрыва (Range), если GitHub ее дает, иначе — заново.
+    const get = (url, opt) => fetch(url, { ...opt, signal: AbortSignal.timeout(30 * 60000) });
+    const want = Number(o.size) || 0;
+    let hash = crypto.createHash('sha256'),
+      got = 0,
+      total = want,
+      last = 0,
+      why = '';
+    fs.writeFileSync(file, '');
+    for (let n = 0; n < 5; n++) {
+      if (n) await new Promise(res => setTimeout(res, 1500 * n));
+      try {
+        const hd = { 'User-Agent': 'VTT-Workshop' };
+        if (got) hd.Range = 'bytes=' + got + '-';
+        // переадресации — вручную: каждый адрес должен остаться у GitHub
+        let r,
+          at = u.href;
+        for (let k = 0; k < 6; k++) {
+          r = await get(at, { headers: hd, redirect: 'manual' });
+          if (![301, 302, 303, 307, 308].includes(r.status)) break;
+          at = new URL(r.headers.get('location') || '', at).href;
+          if (r.body) r.body.cancel().catch(() => {});
+          if (!UPD_HOSTS.test(new URL(at).hostname)) return { error: 'установщик не с GitHub — скачивание отменено' };
         }
+        if (r.status === 404) return { error: 'установщика нет на GitHub (404) — выпуск еще не загружен или удален' };
+        if (!r.ok || !r.body) {
+          why = 'GitHub ответил ' + r.status;
+          continue;
+        }
+        if (got && r.status !== 206) {
+          // докачка не поддержана — начать файл заново
+          got = 0;
+          hash = crypto.createHash('sha256');
+          fs.writeFileSync(file, '');
+        }
+        if (!total) total = (Number(r.headers.get('content-length')) || 0) + got;
+        const out = fs.createWriteStream(file, { flags: 'a' });
+        try {
+          for await (const chunk of r.body) {
+            got += chunk.length;
+            hash.update(chunk);
+            if (!out.write(chunk)) await new Promise(res => out.once('drain', res));
+            if (Date.now() - last > 200) {
+              last = Date.now();
+              e.sender.send('upd:progress', { got, total, try: n + 1 });
+            }
+          }
+        } finally {
+          await new Promise(res => out.end(res));
+        }
+        if (!want || got >= want) break;
+        why = 'связь оборвалась';
+      } catch (err) {
+        why = netWhy(err);
       }
-      await new Promise(res => out.end(res));
-      e.sender.send('upd:progress', { got, total: total || got });
-      if (o.size && got !== Number(o.size)) return { error: 'файл скачан не целиком — попробуй еще раз' };
-      if (o.sha && hash.digest('hex') !== o.sha) {
-        fs.rmSync(file, { force: true });
-        return { error: 'контрольная сумма не совпала — файл удален' };
-      }
-      return { file };
-    } catch (err) {
-      return { error: 'скачивание прервалось: ' + err.message };
     }
+    e.sender.send('upd:progress', { got, total: total || got });
+    if (!got || (want && got !== want)) {
+      fs.rmSync(file, { force: true });
+      return { error: 'скачивание не удалось (' + (why || 'нет данных') + ') — проверь связь и нажми «Скачать» еще раз' };
+    }
+    if (o.sha && hash.digest('hex') !== o.sha) {
+      fs.rmSync(file, { force: true });
+      return { error: 'контрольная сумма не совпала — файл удален' };
+    }
+    return { file };
   });
   ipcMain.handle('app:installUpdate', async (e, file) => {
     const dir = path.join(app.getPath('temp'), 'vtt-workshop-update');
