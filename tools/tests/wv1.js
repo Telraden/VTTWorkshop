@@ -347,6 +347,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
         view: 'witcher',
       };
     for (const n of ['Broadsword', 'Mail Shirt', 'Backpack, Frame']) GURPS4.take(S, c, { raw: L.find(x => x.name === n), type: 'item' });
+    // заклинание — справа появляется «Книга заклинаний»
+    const sp = JSON.parse(JSON.stringify((await GURPS4.lib(S)).spells.find(x => x.name === 'Light' || x.en === 'Light')));
+    delete sp.src;
+    sp.points = 1;
+    c.data.spells.push(sp);
     await api.charSave(c);
   });
   await p.click('#goHome');
@@ -355,6 +360,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(900);
   ok('GURPS: вид из C.view, манекен human-m', /human-m\.webp$/.test((await p.$eval('.wv-pic', x => x.getAttribute('src'))) || ''));
   ok('GURPS: кольчуга (Mail Shirt) — в слоте «Тело»', (await p.$('[data-wvslot="body"].on')) !== null);
+  // кнопки окон персонажа — справа в боковой колонке, у фигуры их нет (замечание автора 15.12.2026)
+  const railG = await p.$$eval('.srail button', x => x.map(y => y.textContent.trim()));
+  ok('GURPS 1440: у фигуры кнопок окон не видно', await p.$$eval('.wv-acts', x => x.every(y => !y.getBoundingClientRect().width)));
+  ok(
+    'GURPS: справа Токен, Лавка и Книга заклинаний',
+    ['Токен', 'Лавка', 'Книга заклинаний'].every(n => railG.includes(n)),
+    railG.join(', ')
+  );
   await p.screenshot({ path: path.join(SHOTS, 'wv-1440-gurps.png') });
 
   await b.close();

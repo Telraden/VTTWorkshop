@@ -120,8 +120,16 @@ fs.mkdirSync(SHOTS, { recursive: true });
   let g = await geo();
   ok('колонки одной высоты и с одного верха', Math.abs(g.lh - g.rh) < 2 && Math.abs(g.lt - g.rt) < 2, JSON.stringify(g));
   ok('фигура стоит внизу: имя на уровне нижних слотов', Math.abs(g.capB - g.colB) < 24, JSON.stringify(g));
-  const acts = await p.$$eval('.wv-acts .wv-act', x => x.map(y => y.textContent.trim()));
-  ok('в виде есть кнопки окон: Токен и Профессии (АвПП)', acts.includes('Токен') && acts.includes('Профессии'), acts.join(', '));
+  // кнопки окон персонажа: на широком окне — справа в боковой колонке листа, у фигуры их не видно (замечание автора 15.12.2026);
+  // уже 1340 px колонки нет — кнопки у фигуры (проверка на 390 ниже)
+  const vis = s => p.$$eval(s, x => x.filter(y => y.getBoundingClientRect().width > 0).length);
+  ok('1440: у фигуры кнопок окон не видно', (await vis('.wv-acts')) === 0);
+  const acts = await p.$$eval('.srail button', x => x.map(y => y.textContent.trim()));
+  ok(
+    'справа есть Токен, Лавка и Профессии (АвПП)',
+    ['Токен', 'Лавка', 'Профессии'].every(n => acts.includes(n)),
+    acts.join(', ')
+  );
   // ---------- вес у вкладок ----------
   const fw = await p.$$eval('.wv-f', x =>
     x.map(y => [y.dataset.wvf, y.querySelector('.wv-fw b').textContent, y.getAttribute('aria-label')])
@@ -232,6 +240,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W(700);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok('390: ничего не выходит за край', over <= 1, String(over));
+  const acts390 = await p.$$eval('.wv-acts .wv-act', x =>
+    x.filter(y => y.getBoundingClientRect().width > 0).map(y => y.getAttribute('aria-label') || y.textContent.trim())
+  );
+  ok(
+    '390: колонки справа нет — Токен, Лавка, Профессии у фигуры',
+    (await vis('.srail')) === 0 && ['Токен', 'Лавка', 'Профессии'].every(n => acts390.includes(n)),
+    acts390.join(', ')
+  );
   ok('390: у вкладок вес виден', await p.$eval('.wv-f .wv-fw b', x => x.getBoundingClientRect().width > 0));
   await p.screenshot({ path: path.join(SHOTS, 'icons-390-dark.png'), fullPage: true });
   await p.screenshot({ path: path.join(SHOTS, 'align-390.png'), fullPage: true });
