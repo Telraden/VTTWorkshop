@@ -31,3 +31,71 @@
   width: 1.55rem;
   height: 1.55rem;
 }
+/* набор кубов: число на значке и строка команды с видимостью */
+.tr-die {
+  position: relative;
+}
+.tr-die.on {
+  border-color: var(--ac, var(--c-turquoise));
+  color: var(--ac, var(--c-turquoise));
+}
+.tr-dn {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--ac, var(--c-turquoise));
+  color: var(--bg, var(--c-bg));
+  font: 700 0.72rem/1.15rem var(--font-ui, sans-serif);
+  font-style: normal;
+  text-align: center;
+}
+.tr-dn[hidden] {
+  display: none;
+}
+.tr-pool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.45rem;
+  margin: 0 0 0.6rem;
+}
+.tr-pool[hidden] {
+  display: none;
+}
+.tr-cmd {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--ln, var(--c-line));
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.tr-vis {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-right: auto;
+}
+.tr-v {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ln, var(--c-line));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mu, var(--c-text-2));
+  cursor: pointer;
+}
+.tr-v.on {
+  border-color: var(--ac, var(--c-turquoise));
+  color: var(--ac, var(--c-turquoise));
+}
+.tr-v .i {
+  width: 18px;
+  height: 18px;
+}

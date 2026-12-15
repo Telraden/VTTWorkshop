@@ -88,7 +88,8 @@ const { chromium } = require('playwright');
       ok(`${w}: пункт меню нажимает настоящую кнопку`, await p.evaluate(() => window._hfit === 1));
       await p.keyboard.press('Escape');
       await p.waitForTimeout(200);
-    } else ok(`${w}: на листе D&D/PF2e/Создании есть что спрятать в «⋯»`, w === 1920, JSON.stringify(g));
+      // кнопки экрана — значками всегда (15.12.2026): на 1440 и шире все влезает, «⋯» нужен с 1280
+    } else ok(`${w}: на листе D&D/PF2e/Создании есть что спрятать в «⋯»`, w >= 1440, JSON.stringify(g));
     await p.close();
   }
   // 390: прежний вид — кнопки экрана отдельной строкой с прокруткой, без «⋯»

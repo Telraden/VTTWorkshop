@@ -578,6 +578,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       state.char.theme = wt.dataset.wtheme;
       state.char.themeSet = 1;
       $$('[data-wtheme]').forEach(x => x.classList.toggle('on', x === wt));
+      if (G$.setTheme) G$.setTheme(state.char.theme, state.char.colors);
       Chars.save(state.char);
       return toast('Схема листа: ' + wt.textContent.trim());
     }

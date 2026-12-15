@@ -1138,3 +1138,9 @@ body .mnu-q.ic:not([hidden]) {
 .home.mnuh #hRoster > #chub:not(:empty) {
   margin: 0.5rem 0 0.7rem;
 }
+/* «Меню» — значок, как остальные кнопки шапки (15.12.2026): подпись в aria-label, «Меню (Tab)» в подсказке ui-tip */
+.mnu-btn {
+  justify-content: center;
+  min-width: 32px;
+  padding: 4px 7px;
+}

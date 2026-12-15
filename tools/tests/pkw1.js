@@ -137,6 +137,8 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
       await p.waitForTimeout(500);
       const t = await p.evaluate(() => VTT.state.char && VTT.state.char.theme);
       ok(`${w} создание: выбор в окне ставит схему персонажу`, t === id, JSON.stringify([id, t]));
+      const bs = await p.evaluate(() => document.body.dataset.sheet);
+      ok(`${w} создание: мастер сразу в выбранной схеме, не в желтой по умолчанию`, bs === id, JSON.stringify([id, bs]));
       await p.screenshot({ path: path.join(SHOTS, `wizard-${w}.png`) });
     }
     // ---------- настройки: вид оформления — окно со снимками (ui-look.js через window.uiLook) ----------

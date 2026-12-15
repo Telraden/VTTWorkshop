@@ -547,13 +547,70 @@ const TRAY_DICE = [4, 6, 8, 10, 12, 20, 100];
 // значок кнопки модификаторов к броску в шапке (#bskBtn): «±» в рамке куба; тот же — в index.html
 const BSK_SVG =
   '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M12 7v6M9 10h6M9 16.5h6"/></svg>';
+// набор кубов (решение автора 14.12.2026): щелчок по кубу добавляет его в набор (число — на значке), Shift+щелчок или
+// правая кнопка убирает; строка показывает команду чата по режиму видимости (/roll, /gmroll, /broll, /sroll), «Бросить» —
+// один бросок всего набора с модификатором окна
+const TRAY_VIS = [
+  ['open', 'Открыто: видят все', 'u-show', '/roll'],
+  ['gm', 'Только ведущему', 'u-gm-screen', '/gmroll'],
+  ['blind', 'Вслепую: игроки не видят результат', 'u-invisible', '/broll'],
+  ['self', 'Только себе', 'u-lock', '/sroll'],
+];
+const trPool = {};
+let trVis = '';
+const trExprOf = () =>
+  TRAY_DICE.filter(n => trPool[n])
+    .map(n => trPool[n] + 'd' + n)
+    .join('+');
+function trPaint() {
+  const t = $('#tray');
+  if (!t) return;
+  for (const b of t.querySelectorAll('[data-trd]')) {
+    const k = trPool[b.dataset.trd] || 0,
+      i = b.querySelector('.tr-dn');
+    i.hidden = !k;
+    i.textContent = k || '';
+    b.classList.toggle('on', !!k);
+    b.setAttribute('aria-label', 'd' + b.dataset.trd + (k ? ', в наборе: ' + k : ''));
+  }
+  const ex = trExprOf(),
+    v = trVis || Dice.vis || 'open',
+    mod = Number(($('#trMod') || {}).value) || 0;
+  t.querySelector('.tr-pool').hidden = !ex;
+  $('#trCmd').textContent = ex ? `${TRAY_VIS.find(x => x[0] === v)[3]} ${ex}${mod ? (mod > 0 ? '+' : '') + mod : ''}` : '';
+  for (const b of t.querySelectorAll('[data-trv]')) {
+    const on = b.dataset.trv === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  }
+}
+function trAdd(n, d) {
+  trPool[n] = Math.max(0, Math.min(99, (trPool[n] || 0) + d));
+  if (!trPool[n]) delete trPool[n];
+  trPaint();
+}
+document.addEventListener('contextmenu', e => {
+  const b = e.target.closest && e.target.closest('#tray [data-trd]');
+  if (!b) return;
+  e.preventDefault();
+  trAdd(b.dataset.trd, -1);
+});
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'trMod') trPaint();
+});
 function trayOpen() {
   let t = $('#tray');
   if (!t) {
     t = h(
       HTM`<aside class="tray" id="tray" hidden><div class="row between"><h3>${icon('dice')} Свободный бросок</h3><button type="button" class="x" data-tray="close" aria-label="Закрыть" data-tip="Закрыть">×</button>\
         </div>
-    <div class="tr-dice" role="group" aria-label="Один куб">${TRAY_DICE.map(n => `<button type="button" class="tr-die" data-trd="${n}">${dieSvg(n)}<span>d${n}</span></button>`).join('')}</div>
+    <div class="tr-dice" role="group" aria-label="Набор кубов">${TRAY_DICE.map(n => `<button type="button" class="tr-die" data-trd="${n}" aria-label="d${n}">${dieSvg(n)}<span>d${n}</span><i class="tr-dn" hidden></i></button>`).join('')}</div>
+    <div class="tr-pool" hidden><code class="tr-cmd" id="trCmd" aria-live="polite"></code><span class="tr-vis" role="radiogroup" aria-label="Кто видит бросок">${TRAY_VIS.map(
+      ([v, n, ic]) =>
+        `<button type="button" class="tr-v" role="radio" data-trv="${v}" aria-label="${n}" data-tip="${n}">${icon(ic)}</button>`
+    ).join(
+      ''
+    )}</span><button type="button" class="btn sm" data-tray="pool">Бросить</button><button type="button" class="btn ghost sm" data-tray="clear">Убрать</button></div>
     <div class="pal">${TRAY_QUICK.map(([id, l]) => `<button type="button" class="pal-i" data-tq="${id}">${l}</button>`).join('')}</div>
     <div \
         class="grid2 small">\
@@ -572,10 +629,11 @@ function trayOpen() {
     document.body.appendChild(t);
   }
   t.hidden = !t.hidden;
+  trPaint();
   trayLog();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-tq],[data-trd],[data-tray],#trayBtn');
+  const b = e.target.closest('[data-tq],[data-trd],[data-trv],[data-tray],#trayBtn');
   if (!b) return;
   if (b.id === 'trayBtn') return trayOpen();
   if (b.dataset.tray === 'close') {
@@ -585,9 +643,22 @@ document.addEventListener('click', e => {
   const mod = Number($('#trMod').value) || 0,
     dc = $('#trDc').value,
     pf2 = $('#trPf2').checked;
-  if (b.dataset.trd) {
-    const n = b.dataset.trd;
-    return rollAny({ kind: 'expr', expr: '1d' + n + (mod ? (mod > 0 ? '+' : '') + mod : ''), title: 'd' + n });
+  if (b.dataset.trd) return trAdd(b.dataset.trd, e.shiftKey ? -1 : 1);
+  if (b.dataset.trv) {
+    trVis = b.dataset.trv;
+    return trPaint();
+  }
+  if (b.dataset.tray === 'clear') {
+    for (const k in trPool) delete trPool[k];
+    return trPaint();
+  }
+  if (b.dataset.tray === 'pool') {
+    const ex = trExprOf();
+    if (!ex) return;
+    const v = trVis || Dice.vis || 'open';
+    for (const k in trPool) delete trPool[k];
+    trPaint();
+    return rollAny({ kind: 'expr', expr: ex + (mod ? (mod > 0 ? '+' : '') + mod : ''), title: ex, vis: v });
   }
   if (b.dataset.tq) {
     const q = TRAY_QUICK.find(x => x[0] === b.dataset.tq);
@@ -699,9 +770,11 @@ const Basket = {
     if (b) {
       const n = this.sum();
       // значок «±» и число рядом, только когда модификаторы есть (15.12.2026: кнопки шапки — значками); textContent — число
-      // или пусто: его читает быстрая панель стола
+      // или «±0» (скрыт, только для текста кнопки): его повторяет быстрая панель стола
       b.innerHTML =
-        BSK_SVG + (this.items.length ? `<b class="bsk-n">${sign(n)}</b>` : '') + (this.effects.length ? '<b class="bsk-fx"> ●</b>' : '');
+        BSK_SVG +
+        (this.items.length ? `<b class="bsk-n">${sign(n)}</b>` : '<span class="sr-only">±0</span>') +
+        (this.effects.length ? '<b class="bsk-fx"> ●</b>' : '');
       const lab =
         'Модификаторы к следующему броску' +
         (this.items.length ? ': ' + sign(n) : '') +

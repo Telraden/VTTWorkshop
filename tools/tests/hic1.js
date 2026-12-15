@@ -56,6 +56,10 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
             !e.closest('#goHome, .tabs-bar, .tab-bar, .ctabs') &&
             !/tab-/.test(e.className)
         ).map(e => (e.id || e.className) + ':' + e.textContent.trim()),
+        menu: (e =>
+          e ? { txt: e.textContent.trim(), al: e.getAttribute('aria-label'), tip: e.dataset.tip, svg: !!e.querySelector('svg') } : null)(
+          document.querySelector('#menuBtn')
+        ),
         bsk: ['#bskBtn', '#helpBtn'].map(s => {
           const e = document.querySelector(s);
           return e
@@ -82,6 +86,11 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
       };
     });
     ok(`${w} в шапке нет кнопок только с текстом`, !hd.textOnly.length, hd.textOnly.join(', '));
+    ok(
+      `${w} «Меню» — значок, aria-label «Меню», подсказка «Меню (Tab)»`,
+      hd.menu && hd.menu.svg && !hd.menu.txt && hd.menu.al === 'Меню' && hd.menu.tip === 'Меню (Tab)',
+      JSON.stringify(hd.menu)
+    );
     ok(
       `${w} «±» и «?» — значки с aria-label и подсказкой`,
       hd.bsk.every(x => x.svg !== false && (!x.svg || (x.al && x.tip && !x.txt))),
@@ -148,11 +157,34 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
     });
     ok(`${w} кубы d4–d100 со значками`, dice.names.join() === 'd4,d6,d8,d10,d12,d20,d100' && dice.svg, JSON.stringify(dice));
     ok(`${w} кубы в одну строку внутри окна, не меньше 24 px`, dice.inside && dice.oneRow, JSON.stringify(dice));
+    // набор: d6 дважды, d20 один раз, Shift+щелчок убирает d6 → «1d6+1d20»; видимость «Только ведущему» → /gmroll
+    await p.click('#tray [data-trd="6"]');
+    await p.click('#tray [data-trd="6"]');
+    await p.click('#tray [data-trd="20"]');
+    await p.waitForTimeout(150);
+    const pool1 = await p.evaluate(() => ({
+      n6: document.querySelector('#tray [data-trd="6"] .tr-dn').textContent,
+      cmd: document.querySelector('#trCmd').textContent,
+    }));
+    ok(`${w} набор: числа на кубах и команда /roll`, pool1.n6 === '2' && pool1.cmd === '/roll 2d6+1d20', JSON.stringify(pool1));
+    await p.click('#tray [data-trd="6"]', { modifiers: ['Shift'] });
+    await p.click('#tray [data-trv="gm"]');
+    await p.waitForTimeout(150);
+    const cmd2 = await p.$eval('#trCmd', e => e.textContent);
+    ok(`${w} Shift+щелчок убирает куб, «Только ведущему» → /gmroll`, cmd2 === '/gmroll 1d6+1d20', cmd2);
     const before = await p.$$eval('#trayLog li', L => L.length);
-    await p.click('#tray [data-trd="12"]');
+    await p.click('#tray [data-tray="pool"]');
     await p.waitForTimeout(600);
     const log = await p.$$eval('#trayLog li', L => L.map(x => x.textContent));
-    ok(`${w} щелчок по d12 — бросок в журнале`, log.length > before || /d12/.test(log[0] || ''), JSON.stringify(log.slice(0, 2)));
+    const after = await p.evaluate(() => ({
+      hidden: document.querySelector('#tray .tr-pool').hidden,
+      on: document.querySelectorAll('#tray .tr-die.on').length,
+    }));
+    ok(
+      `${w} «Бросить» — бросок набора в журнале, набор очищен`,
+      (log.length > before || /1d6\+1d20/.test(log[0] || '')) && after.hidden && !after.on,
+      JSON.stringify([log.slice(0, 1), after])
+    );
     require('fs').mkdirSync(__dirname + '/hic1', { recursive: true });
     await p.screenshot({ path: __dirname + `/hic1/sheet-${w}.png` });
     await p.close();
