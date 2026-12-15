@@ -1101,7 +1101,10 @@ const GURPS4 = (() => {
   };
   const nameHtml = (S, kind, x, en) => {
     const e = en || nice(String((typeof x === 'string' ? x : x && x.name) || '')),
-      r = ruName(S, kind, x);
+      // навык с уточнением: русское название тоже с ним — «Щит (баклер)», как в окне персонажа (уточнение — по names.json → x)
+      sp =
+        kind === 's' && x && typeof x === 'object' && !x.ru && x.specialization && !/@/.test(x.specialization) && !/\(/.test(x.name || ''),
+      r = ruName(S, kind, sp ? sName(x) : x);
     return r ? `<span class="nm2"><span>${esc(r)}</span><small lang="en">${esc(e)}</small></span>` : esc(e);
   };
   // Значки и рисунки записей GURPS и АвПП: значок по категории, цветные рисунки предметов по названию, виду, ступени и материалу — в gurps-art.js
