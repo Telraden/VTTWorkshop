@@ -211,7 +211,10 @@ function bookMake(S) {
       id: t.id,
       ref: 'gurps/' + t.id,
       type: t.tech ? 'technique' : 'skill',
-      name: (GURPS4.ruName(S, 's', t) || t.name) + (t.specialization ? ` (${t.specialization.replace(/@[^@]*@/g, '…')})` : ''),
+      // уточнение без подстановки (@…@) — вместе с названием по names.json: «Артиллерия (пушки)», «Щит (баклер)»
+      name:
+        (t.specialization && !/@/.test(t.specialization) && GURPS4.ruName(S, 's', GURPS4.sName(t))) ||
+        (GURPS4.ruName(S, 's', t) || t.name) + (t.specialization ? ` (${t.specialization.replace(/@[^@]*@/g, '…')})` : ''),
       alt: GURPS4.ruName(S, 's', t) ? t.name : '',
       cats: t.tags || [],
       sub: t.tech ? 'техника' : GURPS4.diffText(t.difficulty),

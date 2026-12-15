@@ -1084,6 +1084,8 @@ const GURPS4 = (() => {
         .replace(/[:\s-]+$/, '')
         .trim(),
       tr = t => (N.x || {})[t] || t;
+    // навык с уточнением целиком в словаре («Guns (Pistol)» — по книге у каждого навыка свое слово): как есть
+    if (m[3] && (K[full] || K[base + ' (' + m[3] + ')'])) return K[full] || K[base + ' (' + m[3] + ')'];
     let ru = K[full] || K[base],
       spec = m[3] ? tr(m[3]) : tr((full.match(/\[([^\]]*)\]/) || [])[1] || '');
     if (!ru) {
