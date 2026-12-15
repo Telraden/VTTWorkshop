@@ -766,7 +766,10 @@ b`,
         LA = (await GURPS4.lib(AS)).equipment,
         GE = AS.lib.setting.rules.gurpsEquip,
         { gearOf } = await import('./gurps-gear-kind.js'),
-        wk = e => (e.weapons || []).map(w => [w.usage || '', w.damage, w.reach || '', w.parry || '', w.strength || '', w.range || '', w.acc || ''].join('/')).join(' ; '),
+        wk = e =>
+          (e.weapons || [])
+            .map(w => [w.usage || '', w.damage, w.reach || '', w.parry || '', w.strength || '', w.range || '', w.acc || ''].join('/'))
+            .join(' ; '),
         ru = (S, e) => GURPS4.ruName(S, 'e', e) || e.name,
         B = LA.filter(e => e.src !== 'S'),
         gOf = e => LG.find(x => x.id === e.id);
@@ -784,14 +787,14 @@ b`,
       const TH = B.filter(e => /^Thrusting /.test(e.name)),
         baseOf = e => {
           const en = e.name.replace(/^Thrusting /, '');
-          return (
-            LA.find(x => x.name === (GE.alias || {})[en]) ||
-            LA.find(x => x.src === 'S' && x.en === en) ||
-            LA.find(x => x.name === en)
-          );
+          return LA.find(x => x.name === (GE.alias || {})[en]) || LA.find(x => x.src === 'S' && x.en === en) || LA.find(x => x.name === en);
         },
         low = n => n[0].toLowerCase() + n.slice(1),
-        sw = e => (e.weapons || []).filter(w => /cut/.test(w.damage)).map(w => w.damage + '/' + w.strength).join(','),
+        sw = e =>
+          (e.weapons || [])
+            .filter(w => /cut/.test(w.damage))
+            .map(w => w.damage + '/' + w.strength)
+            .join(','),
         gk = e => {
           const g = gearOf(e, AS) || {};
           return (g.w || []).join(',') + '/' + g.hands;
@@ -818,7 +821,8 @@ b`,
       const CR = AS.lib.setting.crafts || [],
         rk = id => {
           const m = new Map();
-          for (const c of CR.filter(c => c.item === id)) if (!m.has(c.mat || '') || c.logic) m.set(c.mat || '', JSON.stringify([c.tier, c.ings]));
+          for (const c of CR.filter(c => c.item === id))
+            if (!m.has(c.mat || '') || c.logic) m.set(c.mat || '', JSON.stringify([c.tier, c.ings]));
           return [...m].sort();
         };
       eq(
@@ -828,7 +832,7 @@ b`,
       );
       eq(
         'АвПП: рецепты колющих мечей — те же металлы, материалы и ступени, что у основы',
-        TH.filter(e => rk(baseOf(e).id).length).map(e => JSON.stringify(rk(e.id)) === JSON.stringify(rk(baseOf(e).id)) ? 'ok' : e.name),
+        TH.filter(e => rk(baseOf(e).id).length).map(e => (JSON.stringify(rk(e.id)) === JSON.stringify(rk(baseOf(e).id)) ? 'ok' : e.name)),
         ['ok', 'ok']
       );
     }

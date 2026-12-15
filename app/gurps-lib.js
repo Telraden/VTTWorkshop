@@ -138,7 +138,9 @@ function makeLib(X) {
               ...(GE.ru && GE.ru[e.id] ? { ru: GE.ru[e.id] } : {}),
               // металлическое оружие (материал из лавки и рецептов меняет цену и свойства, gurps-grade.js): колющий палаш и клеймор —
               // как их основа в АвПП (tools/avpp-thrust-recipes.js)
-              ...(GE.metal && GE.metal.includes(e.id) && !/Металл/.test(e.notes || '') ? { notes: [e.notes, 'Металл'].filter(Boolean).join('; ') } : {}),
+              ...(GE.metal && GE.metal.includes(e.id) && !/Металл/.test(e.notes || '')
+                ? { notes: [e.notes, 'Металл'].filter(Boolean).join('; ') }
+                : {}),
             }));
         if (X.items) L.equipment = [...X.items, ...L.equipment];
         // перки, классовые умения, навыки оружия и техники сеттинга идут в общую библиотеку с пометкой источника

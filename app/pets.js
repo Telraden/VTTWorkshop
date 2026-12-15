@@ -150,7 +150,7 @@ function cardHtml(owner, c, S) {
       c.name || 'Без имени'
     )}</b><small>${esc(kindName(c.pet && c.pet.kind))}</small></span></button>\
     <details class="pet-m"><summary aria-label="Еще: имя, вид, картинка, удалить" data-tip="Еще: имя, вид, картинка, удалить">${icon('u-more')}</summary><div class="pet-ml" role="menu">\
-      <button type="button" role="menuitem" data-petx="name">Переименовать</button><button type="button" role="menuitem" data-petx="kind">Вид</button><button type="button" role="menuitem" data-petx="pic">Картинка</button><button type="button" role="menuitem" class="bad" data-petx="del">Удалить</button></div></details></div>\
+    <button type="button" role="menuitem" data-petx="name">Переименовать</button><button type="button" role="menuitem" data-petx="kind">Вид</button><button type="button" role="menuitem" data-petx="pic">Картинка</button><button type="button" role="menuitem" class="bad" data-petx="del">Удалить</button></div></details></div>\
     ${B.length ? `<div class="pet-bars">${B.map(barHtml).join('')}</div>` : ''}${allyLine(owner, c)}\
     ${
       on

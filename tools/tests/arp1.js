@@ -37,7 +37,17 @@ const { chromium } = require('playwright');
       drMap = d => LOCS.map(l => l + ':' + G.drGcs(d, l, '') + '/' + G.drGcs(d, l, 'cr')).join(' '),
       wSum = d => Math.round((d.equip || []).reduce((s, e) => s + G.lbs(e.weight) * (Number(e.qty) || 1), 0) * 1000) / 1000,
       vSum = d => Math.round((d.equip || []).reduce((s, e) => s + num(e.value) * (Number(e.qty) || 1), 0) * 100) / 100,
-      blank = eq => ({ total: 150, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: eq, conds: [], origin: { race: 'человек', cls: 'воин' } }),
+      blank = eq => ({
+        total: 150,
+        tl: 3,
+        attrs: {},
+        traits: [],
+        skills: [],
+        spells: [],
+        equip: eq,
+        conds: [],
+        origin: { race: 'человек', cls: 'воин' },
+      }),
       take = it => {
         const o = cl(it);
         delete o.src;
@@ -132,7 +142,13 @@ const { chromium } = require('playwright');
     const glovesPair = take(by('Кожаные перчатки жителя холмов')),
       gauntL = P.sideOf(take(L.equipment.find(e => e.id === 'avg-60-hand')), 'l');
     out.pair = P.isPair(glovesPair);
-    out.sideL = { name: gauntL.name, v: gauntL.value, w: gauntL.weight, dr: JSON.stringify(gauntL.dr), pairV: L.equipment.find(e => e.id === 'avg-60-hand').value };
+    out.sideL = {
+      name: gauntL.name,
+      v: gauntL.value,
+      w: gauntL.weight,
+      dr: JSON.stringify(gauntL.dr),
+      pairV: L.equipment.find(e => e.id === 'avg-60-hand').value,
+    };
     const ds = blank([
       { ...glovesPair, worn: true },
       { ...gauntL, worn: true },
@@ -177,32 +193,68 @@ const { chromium } = require('playwright');
     out.gmx = /<location>hands<\/location>/.test(String(X)) && !/lhand/.test(String(X));
     return out;
   });
-  ok(`данные: ${R.sets} комплектов, ${R.parts} частей; вес, цена, СП, материал`, R.sets >= 12 && R.parts >= 53 && !R.bad.length, R.bad.join('\n'));
+  ok(
+    `данные: ${R.sets} комплектов, ${R.parts} частей; вес, цена, СП, материал`,
+    R.sets >= 12 && R.parts >= 53 && !R.bad.length,
+    R.bad.join('\n')
+  );
   const M = R.mig;
   ok('миграция: Латный комплект → 5 частей, все надеты', M.plateParts === 5 && M.worn, JSON.stringify(M.names));
   ok('миграция: качество, материал, количество и заметка у частей те же', M.grade && M.qty && M.notes);
-  ok('миграция: комплект в сумке → части в той же сумке, не надеты; вещь внутри комплекта — у торса', M.bag && M.kid === M.kitTorso, `${M.kid} ${M.kitTorso}`);
+  ok(
+    'миграция: комплект в сумке → части в той же сумке, не надеты; вещь внутри комплекта — у торса',
+    M.bag && M.kid === M.kitTorso,
+    `${M.kid} ${M.kitTorso}`
+  );
   ok('миграция: id частей разные', M.ids);
   ok('повторная миграция ничего не меняет', M.same);
   ok('СП по каждой части тела до и после одинаковое', M.before.dr === M.after.dr, `${M.before.dr}\n${M.after.dr}`);
   ok('общий вес до и после одинаковый', Math.abs(M.before.w - M.after.w) < 0.005, `${M.before.w} → ${M.after.w}`);
   ok('цена частей не ниже цены комплекта', M.after.v + 1e-9 >= M.before.v, `${M.before.v} → ${M.after.v}`);
-  ok('прежний комплект по одному названию тоже разворачивается', R.byName.length === 4 && R.byName.every(n => /^Грубый кожаный комплект: /.test(n)), R.byName.join());
+  ok(
+    'прежний комплект по одному названию тоже разворачивается',
+    R.byName.length === 4 && R.byName.every(n => /^Грубый кожаный комплект: /.test(n)),
+    R.byName.join()
+  );
   ok('пара перчаток — парная вещь (обе стороны сразу)', R.pair);
   ok(
     'одна сторона: «— левая сторона», половина цены (вверх) и веса, СП только на левую кисть',
-    /левая сторона$/.test(R.sideL.name) && R.sideL.v === Math.ceil(R.sideL.pairV * 50 - 1e-6) / 100 && /^0\.625 kg$/.test(R.sideL.w) && /lhand/.test(R.sideL.dr) && !/"hand"/.test(R.sideL.dr),
+    /левая сторона$/.test(R.sideL.name) &&
+      R.sideL.v === Math.ceil(R.sideL.pairV * 50 - 1e-6) / 100 &&
+      /^0\.625 kg$/.test(R.sideL.w) &&
+      /lhand/.test(R.sideL.dr) &&
+      !/"hand"/.test(R.sideL.dr),
     JSON.stringify(R.sideL)
   );
-  ok('СП сторон раздельно: правая 2 (перчатки), левая 2 + 6; общая часть — меньшее; подпись сторон', R.sides.join() === '2,8,2,правая 2, левая 8', R.sides.join());
-  ok('СП для атаки: правая кисть 2, левая 8, «кисть или стопа» — меньшее из кистей и ступней (ступни 0)', R.drAt.join() === '2,8,0', R.drAt.join());
-  ok('урон по стороне берет ее СП; правила кисти (предел ЕЖ/3 + 1)', R.inj.drL === 8 && R.inj.drR === 2 && R.inj.injR === Math.floor(R.inj.hp / 3) + 1 && R.inj.crip, JSON.stringify(R.inj));
+  ok(
+    'СП сторон раздельно: правая 2 (перчатки), левая 2 + 6; общая часть — меньшее; подпись сторон',
+    R.sides.join() === '2,8,2,правая 2, левая 8',
+    R.sides.join()
+  );
+  ok(
+    'СП для атаки: правая кисть 2, левая 8, «кисть или стопа» — меньшее из кистей и ступней (ступни 0)',
+    R.drAt.join() === '2,8,0',
+    R.drAt.join()
+  );
+  ok(
+    'урон по стороне берет ее СП; правила кисти (предел ЕЖ/3 + 1)',
+    R.inj.drL === 8 && R.inj.drR === 2 && R.inj.injR === Math.floor(R.inj.hp / 3) + 1 && R.inj.crip,
+    JSON.stringify(R.inj)
+  );
   ok('части тела со стороной: −2 и −4, вид раны «конечность» и «кисть или стопа»', R.loc.join() === '-2,-4,limb,ext', R.loc.join());
-  ok('случайная часть тела со стороной (B552; кисть и ступня — по 1d)', R.rnd.join() === 'rleg,rarm,larm,lleg,rhand,rfoot,lhand,lfoot', R.rnd.join());
+  ok(
+    'случайная часть тела со стороной (B552; кисть и ступня — по 1d)',
+    R.rnd.join() === 'rleg,rarm,larm,lleg,rhand,rfoot,lhand,lfoot',
+    R.rnd.join()
+  );
   ok('надеть пару поверх левой стороны: левая снимается', R.wear1.join() === 'false,true', R.wear1.join());
   ok('надеть левую поверх пары: пара остается (слои)', R.wear2.join() === 'true,true', R.wear2.join());
   ok('слот «Руки» принимает одну сторону; сторона — только свою; пара — обе', R.cov.join() === 'true,false,true,true', R.cov.join());
-  ok('GCS: в свойствах общая часть, сторона — в third_party и возвращается при загрузке', R.gcs.loc === '[["hand"]]' && R.gcs.tp && /lhand/.test(R.gcs.back), JSON.stringify(R.gcs));
+  ok(
+    'GCS: в свойствах общая часть, сторона — в third_party и возвращается при загрузке',
+    R.gcs.loc === '[["hand"]]' && R.gcs.tp && /lhand/.test(R.gcs.back),
+    JSON.stringify(R.gcs)
+  );
   ok('GMentor: общая часть (стороны в формате нет)', R.gmx);
   // ---------- лавка ----------
   const S2 = await p.evaluate(async () => {
@@ -262,13 +314,21 @@ const { chromium } = require('playwright');
   shop.afterPair = await p.evaluate(() => VTT.state.char.data.equip.map(e => e.name + '|' + JSON.stringify((e.dr || []).map(z => z.loc))));
   await p.screenshot({ path: require('path').join(__dirname, 'arp1-shop.png') });
   ok('лавка открыта на персонаже', shop.opened, JSON.stringify(shop));
-  ok('у комплекта кнопка «Купить весь комплект» и список частей', /Купить весь комплект/.test(shop.setBtn || '') && shop.setNote, shop.setBtn);
+  ok(
+    'у комплекта кнопка «Купить весь комплект» и список частей',
+    /Купить весь комплект/.test(shop.setBtn || '') && shop.setNote,
+    shop.setBtn
+  );
   ok(
     '«Купить весь комплект» добавляет 5 частей',
     (shop.afterSet || []).filter(n => /^Латный комплект: /.test(n)).length === 5 && !(shop.afterSet || []).includes('Латный комплект'),
     JSON.stringify(shop.afterSet)
   );
-  ok('у пары кнопка «Купить пару» и «Только правую/левую сторону»', /Купить пару/.test(shop.pairBtn || '') && (shop.sideBtns || []).length === 2, JSON.stringify(shop));
+  ok(
+    'у пары кнопка «Купить пару» и «Только правую/левую сторону»',
+    /Купить пару/.test(shop.pairBtn || '') && (shop.sideBtns || []).length === 2,
+    JSON.stringify(shop)
+  );
   ok(
     'куплены пара (обе кисти) и левая сторона (только левая кисть)',
     (shop.afterPair || []).some(x => /^Кожаные перчатки жителя холмов\|\[\["hand"\]\]$/.test(x)) &&

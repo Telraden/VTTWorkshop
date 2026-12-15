@@ -62,7 +62,7 @@ for (const P of PAIRS) {
   const base = J.items.find(x => x.id === P.base);
   if (!/Металл/.test(base.notes || '')) continue;
   GE.metal = GE.metal || [];
-  if (!GE.metal.includes(P.item)) GE.metal.push(P.item), metal++;
+  if (!GE.metal.includes(P.item)) (GE.metal.push(P.item), metal++);
 }
 console.log(`рецептов колющих мечей добавлено: ${added}; металлическое оружие: +${metal}`);
 if (!DRY && (added || metal)) fs.writeFileSync(FILE, JSON.stringify(J));

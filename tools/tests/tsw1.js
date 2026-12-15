@@ -52,7 +52,8 @@ const { chromium } = require('playwright');
       st = cat.find(x => x.name === 'Колющий палаш (сталь)');
     D.recipes = [JSON.parse(JSON.stringify(st))];
     const E = S.lib.equipment,
-      give = (n, q) => D.equip.push({ ...JSON.parse(JSON.stringify(E.find(x => x.name === n))), id: 'g' + Math.random(), qty: q, src: undefined });
+      give = (n, q) =>
+        D.equip.push({ ...JSON.parse(JSON.stringify(E.find(x => x.name === n))), id: 'g' + Math.random(), qty: q, src: undefined });
     for (const [n, q] of st.ings) give(n, q * 3);
     let made = null;
     for (let i = 0; i < 3 && !made; i++) {
@@ -65,12 +66,26 @@ const { chromium } = require('playwright');
       n: cat.length,
       names: cat.map(x => x.name),
       lib: it && it.id,
-      made: made && { name: GURPS4.ruName(S, 'e', made) || made.name, id: made.id, gcs: !!(made.gcs || made.libId), mat: (made.grade || {}).m || '', dmg: (made.weapons || []).map(w => w.damage).join(',') },
+      made: made && {
+        name: GURPS4.ruName(S, 'e', made) || made.name,
+        id: made.id,
+        gcs: !!(made.gcs || made.libId),
+        mat: (made.grade || {}).m || '',
+        dmg: (made.weapons || []).map(w => w.damage).join(','),
+      },
     };
   });
-  ok('каталог: 18 рецептов колющих мечей (9 палаш, 9 клеймор), полуторного — нет', r.n === 18 && !r.names.some(n => /полуторн/i.test(n)), r.names.join(', '));
+  ok(
+    'каталог: 18 рецептов колющих мечей (9 палаш, 9 клеймор), полуторного — нет',
+    r.n === 18 && !r.names.some(n => /полуторн/i.test(n)),
+    r.names.join(', ')
+  );
   ok('рецепт «Колющий палаш (сталь)» — на вещь лавки Thrusting Broadsword', r.lib === 'eK1y_K-KcOfjA2InY', r.lib);
-  ok('изготовлен колющий палаш из стали: укол thr+2 imp', r.made && /Колющий палаш/.test(r.made.name) && r.made.mat === 'steel' && /thr\+2 imp/.test(r.made.dmg), JSON.stringify(r.made));
+  ok(
+    'изготовлен колющий палаш из стали: укол thr+2 imp',
+    r.made && /Колющий палаш/.test(r.made.name) && r.made.mat === 'steel' && /thr\+2 imp/.test(r.made.dmg),
+    JSON.stringify(r.made)
+  );
   // GCS: туда и обратно
   const g = await p.evaluate(async () => {
     const S = state.sys,
@@ -79,10 +94,19 @@ const { chromium } = require('playwright');
       row = (j.equipment || []).find(x => /Thrusting Broadsword/.test(x.description || '')),
       back = GURPS4.fromGCS(S, JSON.parse(JSON.stringify(j))),
       e = back.data.equip.find(x => /Thrusting Broadsword|Колющий палаш/.test((x.name || '') + (GURPS4.ruName(S, 'e', x) || '')));
-    return { row: row && row.description, w: row && (row.weapons || []).map(w => w.damage && (w.damage.st || '') + (w.damage.base || '') + ' ' + w.damage.type).join(','), back: e && (GURPS4.ruName(S, 'e', e) || e.name), dmg: e && (e.weapons || []).map(w => w.damage).join(',') };
+    return {
+      row: row && row.description,
+      w: row && (row.weapons || []).map(w => w.damage && (w.damage.st || '') + (w.damage.base || '') + ' ' + w.damage.type).join(','),
+      back: e && (GURPS4.ruName(S, 'e', e) || e.name),
+      dmg: e && (e.weapons || []).map(w => w.damage).join(','),
+    };
   });
   ok('GCS: в файле — Thrusting Broadsword с уколом imp', g.row && /imp/.test(g.w || ''), JSON.stringify(g));
-  ok('GCS: обратно — «Колющий палаш», укол thr+2 imp', /Колющий палаш/.test(g.back || '') && /thr ?\+2 imp/.test(g.dmg || ''), JSON.stringify(g));
+  ok(
+    'GCS: обратно — «Колющий палаш», укол thr+2 imp',
+    /Колющий палаш/.test(g.back || '') && /thr ?\+2 imp/.test(g.dmg || ''),
+    JSON.stringify(g)
+  );
   await p.evaluate(id => api.charDelete(id), cid);
   ok('без ошибок на странице', !errs.length, errs.join(' | '));
   await b.close();
