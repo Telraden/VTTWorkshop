@@ -140,6 +140,8 @@ const W = Number(process.argv[2] || 1440);
       await p.evaluate(() => {
         const m = document.querySelector('#mdl');
         m && m.remove();
+        // свои окна ввода (askForm, util-base.js: «Свой предмет» и др.) — «Отмена», иначе фон под ними неактивен (inert)
+        document.querySelectorAll('.mdl.ask [data-ask="0"]').forEach(b => b.click());
         // окна выбора «Загрузить несколько», «Персонаж уже есть» и др. (home.js choose) остаются, пока не отвечено
         document.querySelectorAll('.hchoose').forEach(o => o.remove());
         const d = document.querySelector('#dice');
@@ -155,19 +157,21 @@ const W = Number(process.argv[2] || 1440);
       });
       await p.click('#goHome');
       await p.waitForTimeout(250);
-      // главная — общее меню (app-menu.js): плитка видна в своем разделе
-      {
+      // главная — общее меню (app-menu.js): плитка видна в своем разделе («Стол» и «Сеть» — в «Играть», лор — «Мир»
+      // открывается сразу); «Настройки» — значок шестерни в шапке; «Системы и пакеты» плитки на главной не имеют
+      if (sel === '[data-go="about"]') await p.click('#setBtn');
+      else if (sel === '[data-go2="systems"]') await p.evaluate(() => VTT.go('systems'));
+      else {
         const g = /data-go2="(\w+)"/.exec(sel),
           s = g
-            ? { table: 'table', lore: 'world', net: 'net' }[g[1]] || 'tools'
+            ? { table: 'play', lore: 'world', net: 'play' }[g[1]] || 'tools'
             : sel === '#hComp'
               ? 'comp'
               : /builder|data-foe/.test(sel)
                 ? 'tools'
                 : '';
         if (s) await p.click(`[data-mnuhsec="${s}"]`);
-        // «Стол», «Мир», «Сеть» на главной открываются сразу, без плиток
-        if (!(g && ['table', 'world', 'net'].includes(s))) await p.click(sel);
+        if (s !== 'world') await p.click(sel);
       }
       await p.waitForTimeout(900);
     } catch (e) {
