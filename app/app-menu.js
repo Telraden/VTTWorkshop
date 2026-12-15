@@ -1273,6 +1273,8 @@ const MainMenu = {
   // кого открыть, если лист не открыт (горячие клавиши I K J Y P — hotkeys.js)
   heroPick,
   hdrQ,
+  // после новой разметки кнопок экрана (topAct в app.js): сверка снимает подписи, которые расставил barIcons, — расставить снова
+  fit: barFit,
   homeHtml,
   homeShow,
   get homeSec() {

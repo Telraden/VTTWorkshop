@@ -936,9 +936,11 @@ function makeGInv(X) {
       <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${handsHtml(K)}${limbLine(K)}${
         K.G.dollFormHtml ? K.G.dollFormHtml(C) : ''
       }</figcaption>\
-      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" data-tip="Картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
+      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" aria-label="${own ? 'Заменить арт' : 'Загрузить арт'}" data-tip="${
         own ? 'Заменить арт' : 'Загрузить арт'
-      }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
+      }: картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
+        own ? 'Заменить арт' : 'Загрузить арт'
+      }</span></button>${own ? `<button type="button" class="wv-ab" data-wvart="off" aria-label="Убрать арт" data-tip="Убрать арт">${icon('u-close')}<span>Убрать арт</span></button>` : ''}</div></figure>\
       <div class="wv-col r">${side('r')}</div>\
       <div class="wv-bot">${side('b')}</div></section>`;
   }

@@ -2378,8 +2378,10 @@ button.wv-tb:hover {
   width: calc(var(--wv-fc) * 0.52);
   height: calc(var(--wv-fc) * 0.52);
 }
+/* симметрия (замечание автора 15.12.2026 «симметрию и ровность»): левый столбец той же ширины, что правый с парами П/Л,
+   ячейки в нем по середине — манекен ровно посередине между столбцами */
 .wv-hero.sides {
-  grid-template-columns: 72px minmax(0, 1fr) calc(var(--wv-fc) * 2 + 8px);
+  grid-template-columns: calc(var(--wv-fc) * 2 + 8px) minmax(0, 1fr) calc(var(--wv-fc) * 2 + 8px);
 }
 .wv-hero:not(.sides) {
   grid-template-columns: 72px minmax(0, 1fr) 72px;
@@ -2453,5 +2455,36 @@ button.wv-tb:hover {
     padding: 0.2rem 0.6rem;
     font-size: 0.78rem;
     letter-spacing: 0.04em;
+  }
+}
+
+/* лист «Новый» темный в обеих темах приложения: пластины и сталь кнопок вида «Кованый» — темные и здесь, иначе
+   при светлой теме кнопки «Своя запись», «Добавить…», «Порядок» светлые с белым текстом (проверка invg1, контраст) */
+.sheet.wv {
+  --lk-plate-1: var(--wv-cell);
+  --lk-plate-2: var(--wv-panel);
+  --lk-plate: linear-gradient(180deg, var(--lk-plate-1), var(--lk-plate-2));
+  --lk-paper: var(--wv-panel);
+  --steel: var(--wv-line-2);
+  --steel-hi: var(--wv-text-2);
+}
+
+/* вес сумки на плитке полки («7 фнт. / 100 фнт.») не уходит за край плитки — переносится второй строкой (invg1) */
+.wv-rtb small {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* «Загрузить арт» на широком экране — значок в углу (подпись — в aria-label и подсказке): с подписью кнопка ложилась
+   на голову высокого манекена (invg1) */
+@media (min-width: 901px) {
+  .wv-art .wv-ab span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
