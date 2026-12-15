@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { PickWin } from './pick-win.js';
 // Оформление: темы и цвета листа и интерфейса, шрифты
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Темы листа (дизайн-система, атрибут data-sheet)
@@ -628,28 +629,45 @@ const themeOf = id => USER_THEMES.find(t => t.id === id) || PRESET_THEMES.find(t
 const allThemes = () => [...THEMES, ...PRESET_THEMES, ...USER_THEMES];
 // группа раскраски листа для меню: основные, классы, народы, сочетания, свои
 const themeGroup = t => (t.group ? t.group : t.colors && !t.preset ? 'Мои темы' : 'Основные');
-// меню раскрасок листа: attr — data-атрибут выбора (theme-pick во «Экспорте», wtheme в мастере), del — крестик у своих тем
+// выбор раскраски листа: кнопка с текущей, по щелчку — окно выбора с превью (pick-win.js) по группам.
+// attr — data-атрибут выбора (theme-pick во «Экспорте», wtheme в мастере), del — крестик у своих тем.
+// Карточки — themeCard в цветах самой схемы (как в «Оформлении листа»); обработчики выбора у экранов прежние
 const sheetThemeMenu = (curId, attr, del = false) => {
-  const btn = (t, on, pick = true) =>
-    `<${pick ? 'button type="button"' : 'span'} class="theme${on ? ' on' : ''}"${pick ? ` data-${attr}="${t.id}"` : ''} data-sheet="${sheetTheme(t.id)}"${
-      t.colors
-        ? ` style="${Object.entries(t.colors)
-            .filter(([k]) => SH_KEYS.some(x => x[0] === k))
-            .map(([k, v]) => `--sh-${k}:${v}`)
-            .join(';')}"`
-        : ''
-    }><span class="sw"></span>${String(t.name).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])}${
-      pick && del && t.colors && !t.preset
-        ? `<span class="x" data-utdel="${t.id}" data-tip="Удалить тему" aria-label="Удалить тему">×</span>`
-        : ''
-    }</${pick ? 'button' : 'span'}>`;
+  const e = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+  const vars = t =>
+    Object.fromEntries(
+      Object.entries(t.colors || {})
+        .filter(([k]) => SH_KEYS.some(x => x[0] === k))
+        .map(([k, v]) => ['sh-' + k, v])
+    );
   const L = allThemes(),
     cur = L.find(t => t.id === (curId || 'sea-night')) || L[0];
-  return themeMenu(
-    btn(cur, false, false),
-    L.map(t => ({ group: themeGroup(t), html: btn(t, t.id === cur.id) })),
-    'Тема листа'
-  );
+  const card = t =>
+    themeCard({
+      name: t.name,
+      on: t.id === cur.id,
+      attrs: `data-${attr}="${e(t.id)}" data-sheet="${e(sheetTheme(t.id))}"`,
+      vars: vars(t),
+      extra:
+        del && t.colors && !t.preset
+          ? `<span class="x" data-utdel="${e(t.id)}" data-tip="Удалить тему" aria-label="Удалить тему ${e(t.name)}">×</span>`
+          : '',
+    });
+  const G = [];
+  for (const t of L) {
+    const g = themeGroup(t);
+    let x = G.find(y => y.name === g);
+    if (!x) G.push((x = { name: g, items: [] }));
+    x.items.push(card(t));
+  }
+  const st = Object.entries(vars(cur))
+    .map(([k, v]) => `--${k}:${String(v).replace(/[<>"&;]/g, '')}`)
+    .join(';');
+  return PickWin.html({
+    title: 'Тема листа',
+    cur: `<span class="pkw-cur" data-sheet="${e(sheetTheme(cur.id))}"${st ? ` style="${st}"` : ''}><span class="pkw-sw" aria-hidden="true"></span>${e(cur.name)}</span>`,
+    groups: G,
+  });
 };
 // меню раскрасок: кнопка с текущей (cur — готовая разметка кнопки), по щелчку — раскраски по группам.
 // items — [{ group, html }] в нужном порядке; кнопки внутри несут свои data-атрибуты, обработчики прежние

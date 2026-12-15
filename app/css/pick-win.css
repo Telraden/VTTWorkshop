@@ -1,0 +1,65 @@
+/* Окно выбора с превью (app/pick-win.js, 15.12.2026): кнопка с текущим выбором и окно карточек по группам. */
+.pkw {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 0.8rem;
+}
+.pkw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--ln, var(--c-line));
+  border-radius: 8px;
+  background: var(--pan2, var(--c-panel-2));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pkw-btn:hover,
+.pkw-btn:focus-visible {
+  border-color: var(--ac, var(--c-turquoise));
+}
+.pkw-cur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* кружок — фон и акцент самой схемы */
+.pkw-sw {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  border: 1px solid var(--sh-line, var(--ln, var(--c-line)));
+  background: linear-gradient(135deg, var(--sh-bg, var(--bg)) 0 55%, var(--sh-accent, var(--ac)) 55% 100%);
+}
+.mdl-b.pkw-win {
+  width: min(56rem, calc(100vw - 16px));
+}
+.pkw-win .pkw-q {
+  width: 100%;
+  margin: 0.2rem 0 0.7rem;
+}
+.pkw-win .pkw-body {
+  max-height: min(65vh, 40rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.2rem;
+}
+.pkw-win .pkw-g + .pkw-g {
+  margin-top: 0.8rem;
+}
+.pkw-win .pkw-g > b {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--mu, var(--c-text-2));
+  font-size: 0.85rem;
+}
+.pkw-win .chs-cards {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}

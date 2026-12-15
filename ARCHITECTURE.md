@@ -108,7 +108,8 @@
 | `api.js` | — | `util.js` |
 | `data-io.js` | — | — |
 | `util-base.js` | `data-io.js`, `data-io.js` | `util-dice.js`, `sound.js`, `qol.js`, `table.js`, `app.js` |
-| `util-themes.js` | — | `app.js` |
+| `pick-win.js` | — | `rules.js` |
+| `util-themes.js` | `pick-win.js` | `app.js` |
 | `util-inv.js` | `util-base.js` | — |
 | `gurps-throw.js` | — | — |
 | `util-ammo.js` | `util-base.js`, `gurps-throw.js` | — |

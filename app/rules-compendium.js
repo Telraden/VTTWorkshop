@@ -384,7 +384,9 @@ function makeCompendium(X) {
           sel('cp-mat', 'Доспех', 'Доспех: любой', MATS, gm) +
           sel('cp-part', 'Часть тела', 'Часть тела: любая', PARTS, gp);
         if (html)
-          $('.cp-f:not(.cp-f2)', box).append(h(`<div class="cp-gear row gap frow" role="group" aria-label="Оружие и доспехи">${html}</div>`));
+          $('.cp-f:not(.cp-f2)', box).append(
+            h(`<div class="cp-gear row gap frow" role="group" aria-label="Оружие и доспехи">${html}</div>`)
+          );
       }
       if (mo) mo.hidden = !$('.cp-f2', box).innerHTML.trim();
       // у заклинаний школа, вид и требования — главные фильтры: список сразу раскрыт
