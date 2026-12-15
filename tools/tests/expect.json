@@ -588,7 +588,7 @@
    "btn: −5"
   ],
   "exact": [
-   "[[\"Absent-Mindedness\",[{\"type\":\"conditional_modifier\",\"situation\":\"to all IQ and IQ-based skill rolls, save those for the task you are currently concentrating on\",\"amount\":-5}]]] 1 tabs:Карточка,Черты,Навыки,Магия,Бой,Снаряжение,Журнал",
+   "[[\"Absent-Mindedness\",[{\"type\":\"conditional_modifier\",\"situation\":\"to all IQ and IQ-based skill rolls, save those for the task you are currently concentrating on\",\"amount\":-5}]]] 1 tabs:Карточка,Черты,Навыки,Магия,Бой,Снаряжение,Спутники,Журнал",
    "cmods: −5to all IQ and IQ-based skill rolls, save those for the task you are currently concentrating on (Absent-Mindedness)",
    "btn: −5"
   ]
@@ -600,7 +600,7 @@
   ],
   "exact": [
    "per 0 -> 1 buffs 1",
-   "Карточка,Навыки,Бой,Магия,Черты,Снаряжение,Журнал",
+   "Карточка,Навыки,Бой,Магия,Черты,Снаряжение,Спутники,Журнал",
    "inv: 1",
    "f2: 6",
    "Найдено: 4 | Divine Immolation; Eternal Eruption; Frozen Lava; Hellfire Plume",
@@ -676,7 +676,7 @@
    "field: \\{\"a\":165,\"b\":60,\"supA\":\\{\"Арт\":3,\"Кав\":3\\}\\}"
   ],
   "exact": [
-   "gurps4 quick len: 571 btns: 34",
+   "gurps4 quick len: 693 btns: 34",
    "  confirm: СЛ×Цель 10 → итог 10Модификатор−+БроситьПодробнееEnter — бросить. Чтобы бросать без этого",
    "  rolled: 8 против 8✔Успех на 0",
    "dnd2024 quick len: 386 btns: 30",
