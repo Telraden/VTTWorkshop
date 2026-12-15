@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { HTM, esc, toast, uid, clone, askOk, roll3d6, escLayer } from './util.js';
+import { HTM, esc, toast, uid, clone, askOk, askText, roll3d6, escLayer } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
@@ -137,6 +137,22 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   places(w.name).forEach(p => (ph[p] = ''));
   if (w.specialization && /@/.test(w.specialization)) places(w.specialization).forEach(p => (ph[p] = ''));
   let q = '';
+  // «Где лежит» (вид листа «Инвентарь», sheet-gurps-inv.js): Надето, В инвентаре, В сумке, Не с собой — меняется при сохранении
+  const wp = k === 'e' && G$.WvPlace && G$.WvPlace.has(c, rec) ? G$.WvPlace : null;
+  let where = null;
+  const whereRow = () => {
+    if (!wp) return '';
+    const o = wp.opts(rec),
+      v = where || o.cur,
+      opt = (val, n, dis) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}${dis ? ' disabled' : ''}>${esc(n)}</option>`;
+    return HTM`<div class="gx-row gx-where"><label class="f">Где лежит<select data-gxwhere="1">${opt('eq', 'Надето', !o.eq)}${opt(
+      'self',
+      'В инвентаре',
+      !o.inv && o.cur !== 'self'
+    )}${o.bags.map(b => opt(b.id, `В сумке: ${b.n}${b.drop ? ' (сброшена)' : ''}`)).join('')}${opt('away', 'Не с собой')}</select></label>${
+      o.why ? `<small class="muted">${esc(o.why)}</small>` : ''
+    }</div>`;
+  };
   // малое окно у строки записи: без затемнения, рядом с местом щелчка; редкие поля — под «Подробнее»
   const R = G$.Rules && G$.Rules.popRect ? G$.Rules.popRect() : null;
   let more = !!(w.ru || w.desc);
@@ -295,7 +311,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
               cr: crHtml(),
               race: raceHtml(),
               mods: k === 't' ? modsBlock() : '',
-              dur: k === 'e' ? durHtml() : '',
+              dur: k === 'e' ? whereRow() + durHtml() : '',
               dr: k === 'e' ? X.drRows(w) : '',
               lib: G.descOf(S, { ...w, desc: '' }),
               ru: G.ruName(S, LK[k], { ...w, ru: '' }),
@@ -334,7 +350,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
           : ''
       }${
         k === 'e'
-          ? `<div class="gx-row"><label class="f">Кол-во<input type="number" min="1" data-gxf="qty" value="${esc(w.qty || 1)}"></label><label class="f">Цена<input data-gxf="value" value="${esc(w.value ?? '0')}"></label><label class="f">Вес<input data-gxf="weight" value="${esc(w.weight || '0 lb')}"></label></div>${durHtml()}`
+          ? `<div class="gx-row"><label class="f">Кол-во<input type="number" min="1" data-gxf="qty" value="${esc(w.qty || 1)}"></label><label class="f">Цена<input data-gxf="value" value="${esc(w.value ?? '0')}"></label><label class="f">Вес<input data-gxf="weight" value="${esc(w.weight || '0 lb')}"></label></div>${whereRow()}${durHtml()}`
           : ''
       }${k === 't' ? modsBlock() : ''}\
       ${X.html(k, w)}      <div class="gx-row"><label class="f grow">Заметка<input data-gxf="notes" value="${esc(w.notes || '')}"></label></div>\
@@ -354,6 +370,9 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     const h = OV.querySelector('.gx-h');
     if (h) h.outerHTML = head();
   };
+  OV.addEventListener('change', e => {
+    if (e.target.matches && e.target.matches('[data-gxwhere]')) where = e.target.value;
+  });
   OV.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -397,6 +416,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       if (!rec.ru) delete rec.ru;
       if (!rec.desc) delete rec.desc;
       if (!rec.notes) delete rec.notes;
+      if (wp && where && where !== wp.opts(rec).cur) wp.set(rec, where);
       closeDlg();
       return onSave();
     }
@@ -593,6 +613,7 @@ function recMenu(ev, el, S, c, save) {
     use ? ['use', G$.ItemUse.verbOf(S, rec)] : null,
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
     ['edit', 'Редактировать'],
+    ['ren', 'Переименовать'],
     ['dup', 'Дублировать'],
     rec.tpl && !rec.tplOwn && !fix ? ['unlink', 'Отвязать от шаблона (сделать своей)'] : null,
     k === 't' && !fix
@@ -624,6 +645,17 @@ function recMenu(ev, el, S, c, save) {
     if (a === 'desc') return G$.InfoPop && G$.InfoPop.showFor(tip, x0, y0);
     if (a === 'edit')
       return recEdit(S, c, k, rec, { onSave: save, big: true, sec: el.dataset.gatk != null && (rec.weapons || []).length ? 'atk' : '' });
+    // свое русское имя (как двойной щелчок по названию в списке): пусто или имя из словаря — снова имя из словаря
+    if (a === 'ren') {
+      const cur = G.ruName(S, LK[k], rec) || rec.name,
+        dict = G.ruName(S, LK[k], { ...rec, ru: '' }) || '';
+      const v = await askText('Название', cur);
+      if (v == null || v === cur) return;
+      if (v === dict) delete rec.ru;
+      else rec.ru = v;
+      toast('Название: ' + v);
+      return save();
+    }
     // расовый шаблон (Basic Set, с. 11): недостатки и причуды расы не входят в предел; отметка своя (tplOwn) —
     // ее не снимает смена расы сеттинга
     // запись из шаблона расы или класса правится, помечается и убирается как любая: «Отвязать от шаблона» делает ее своей

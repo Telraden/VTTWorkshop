@@ -23,4 +23,11 @@
   --wv-teal: #4fb7c4;
   --wv-green: #69b878;
   --wv-shadow: #000000;
+  /* качество вещей АвПП (rules.grades.quality в avpp.json, та же шкала и цвета): рамка ячейки, название в карточке.
+     Лист этого вида темный в обеих темах приложения, цвета проверены на контраст с --wv-cell (wv1) */
+  --wv-q-gray: #8a94a0;
+  --wv-q-green: #3ddc97;
+  --wv-q-blue: #4da3ff;
+  --wv-q-purple: #a98bff;
+  --wv-q-orange: #ff9f43;
 }

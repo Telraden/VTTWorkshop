@@ -147,6 +147,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.screenshot({ path: path.join(SHOTS, 'icons-1440-dark.png') });
   await p.screenshot({ path: path.join(SHOTS, 'align-1440.png') });
   // ---------- кнопка «Применить» в карточке: зелье ----------
+  // зелье при себе — на поясе, то есть в «Надето» (во «Все» эта группа свернута)
+  await p.click('[data-wvp="eq"]');
+  await W(400);
   await p.click(`.wv-inv [data-wvi="${iPot}"]`);
   await W(300);
   ok(
@@ -190,6 +193,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   c = await load();
   ok('вода из меню: 1 → 0, остается в списке с 0', c.data.equip[iWater] && c.data.equip[iWater].qty === 0);
   ok('в чате «выпито»', /вода»: выпито/.test(await chat()));
+  await p.click('[data-wvp="all"]');
+  await W(400);
   await p.click(`.wv-inv [data-wvi="${iOre}"]`, { button: 'right' });
   await W(300);
   ok('у руды «Применить» нет', !(await p.$('.gx-menu [data-gxa="use"]')));
@@ -197,6 +202,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.mouse.click(5, 500);
   await W(200);
   // ---------- яд на клинок ----------
+  await p.click('[data-wvp="eq"]');
+  await W(400);
   await p.click(`.wv-inv [data-wvi="${iTox}"]`);
   await W(300);
   ok('у яда кнопка «Нанести»', (await p.textContent(`.wv-tip button.use-b`)).trim() === 'Нанести');
@@ -251,6 +258,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok('390: у вкладок вес виден', await p.$eval('.wv-f .wv-fw b', x => x.getBoundingClientRect().width > 0));
   await p.screenshot({ path: path.join(SHOTS, 'icons-390-dark.png'), fullPage: true });
   await p.screenshot({ path: path.join(SHOTS, 'align-390.png'), fullPage: true });
+  // карточка палаша (листом снизу) открыта с прошлого шага — закрыть
+  await p.keyboard.press('Escape');
+  await W(200);
+  await p.$eval(`.wv-inv [data-wvi="${iBread}"]`, e => e.scrollIntoView({ block: 'center' }));
   await p.click(`.wv-inv [data-wvi="${iBread}"]`);
   await W(400);
   await p.screenshot({ path: path.join(SHOTS, 'use-390.png'), fullPage: true });

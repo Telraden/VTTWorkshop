@@ -263,6 +263,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W(600);
   await p.click(`[data-open="${id}"]`);
   await W(1200);
+  // граната при себе — на поясе, то есть в «Надето» (во «Все» эта группа свернута): открыть место «Надето»
+  await p.click('[data-wvp="eq"]').catch(() => {});
+  await W(400);
   const cell = await p.$(`.wv-grid [data-wvi="${iGr}"]`);
   if (cell) await cell.click();
   await W(400);

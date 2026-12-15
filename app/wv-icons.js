@@ -52,6 +52,10 @@ const ICONS = {
   craft: `<path d="M13 3.5l7.5 7.5-3 3L10 6.5z" ${A}/><path d="M13 3.5l7.5 7.5-3 3L10 6.5z"/><path d="M11.8 10.2L3.5 18.5l2 2 8.3-8.3"/>`,
   // книга заклинаний — книга со звездой
   book: `<path d="M5 5a2 2 0 012-2h12v14H7a2 2 0 00-2 2z" ${A}/><path d="M5 19V5a2 2 0 012-2h12v18H7a2 2 0 01-2-2 2 2 0 012-2h12"/><path d="M12 6.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>`,
+  // сломанная вещь — трещина
+  crack: `<path d="M13 2.5l-3 6 4 3-4.5 5 1.5 5"/><path d="M10 8.5L6 10M14 11.5l4-1.5M9.5 16.5L6 18"/>`,
+  // обвес — прицел
+  scope: `<circle cx="12" cy="12" r="6.5" ${A}/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>`,
 };
 const SVG_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 function mount() {

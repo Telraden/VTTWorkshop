@@ -499,7 +499,7 @@ function askText(title, def = '') {
   });
 }
 // Подтверждение своим окном вместо системного confirm(): малое окно у кнопки, Enter — да, Esc и щелчок мимо — нет.
-// okText — подпись главной кнопки («Удалить», «Убрать»…); без нее берется первое слово вопроса. Возвращает Promise<boolean>.
+// okText — подпись главной кнопки («Удалить», «Убрать»…); без нее берется первое слово вопроса; opt.no — подпись отказа (по умолчанию «Отмена»). Возвращает Promise<boolean>.
 // Автопроверки (браузер под управлением Playwright) получают прежний системный запрос — их обработчики
 // p.on('dialog') работают как раньше; свое окно в проверке включает window.__ownDialogs = true.
 function askOk(text, okText = '', opt = {}) {
@@ -524,7 +524,7 @@ function askOk(text, okText = '', opt = {}) {
   return new Promise(res => {
     const o = h(
       HTM`<div class="mdl ask ask-ok"><div class="mdl-b" role="alertdialog" aria-modal="true" aria-label="Подтверждение" aria-describedby="askq${++dlgN}"><p class="ask-q" id="askq${dlgN}">${esc(text)}</p><div class="row gap ask-act">\
-        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" data-tip="Enter">${esc(yes)}</button>\
+        <span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">${esc(opt.no || 'Отмена')}</button><button type="button" class="btn sm${danger ? ' danger' : ''}" data-ask="1" data-tip="Enter">${esc(yes)}</button>\
         </div></div></div>`
     );
     const prev = document.activeElement;

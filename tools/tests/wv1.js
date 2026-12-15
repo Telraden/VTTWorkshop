@@ -63,12 +63,25 @@ fs.mkdirSync(SHOTS, { recursive: true });
     const id = bag.uid || bag.id;
     add('Лечебное зелье', { inside: id, qty: 2 });
     add('Железная руда', { inside: id, qty: 4 });
+    // вторая сумка со своим названием и одной вещью — перенос «сумка на сумку»
+    const bag2 = add('Рюкзак', { box: true, ru: 'Котомка' });
+    add('Железная руда', { inside: bag2.uid || bag2.id, qty: 1 });
     d.equip.forEach(e => (e.uid = e.uid || e.id + '-' + Math.random().toString(36).slice(2, 7)));
     // ссылки inside — на uid контейнеров
     d.equip.forEach(e => {
       if (e.inside === q.id) e.inside = q.uid;
       if (e.inside === bag.id) e.inside = bag.uid;
+      if (e.inside === bag2.id) e.inside = bag2.uid;
     });
+    // до переноса worn: вес, нагрузка, «с собой» и выгрузка GCS (equipped) — после открытия вида не должны измениться
+    const c0 = GURPS4.calc(d);
+    window._wv0 = {
+      wt: c0.wt,
+      enc: c0.enc,
+      eq: d.equip.map(e => e.equipped),
+      gcs: JSON.stringify((await GURPS4.toGCS(S, c)).equipment.map(x => [x.description, x.equipped])),
+      undef: d.equip.filter(e => e.worn === undefined).length,
+    };
     await api.charSave(c);
     return c.id;
   });
@@ -79,6 +92,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.waitForTimeout(900);
   };
   const load = () => p.evaluate(i => api.charLoad(i), id);
+  // открыть карточку вещи: повторное нажатие на уже выбранную снимает выбор (ui-select.js) — тогда нажать еще раз
+  const cardOf = async i => {
+    await p.click(`.wv-inv [data-wvi="${i}"]`);
+    await p.waitForTimeout(500);
+    if (!(await p.$('.wv-card'))) {
+      await p.click(`.wv-inv [data-wvi="${i}"]`);
+      await p.waitForTimeout(300);
+    }
+  };
   // вид листа «Старый / Новый» — только во вкладке «Макет» над «Готовыми макетами» (решения автора 14.12.2026)
   const lookView = async v => {
     await p.click('#topAct [data-tab="layout"], [data-tab="layout"]');
@@ -116,7 +138,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.click('[data-wvf="mat"]');
   await p.waitForTimeout(400);
   const mats = await p.$$eval('.wv-inv .wv-cell', x => x.map(c => c.getAttribute('aria-label')));
-  ok('фильтр «Материалы»: только руда', mats.length === 2 && mats.every(x => /руда/i.test(x)), JSON.stringify(mats));
+  ok('фильтр «Материалы»: только руда', mats.length === 3 && mats.every(x => /руда/i.test(x)), JSON.stringify(mats));
   await p.click('[data-wvf="cons"]');
   await p.waitForTimeout(400);
   const cons = await p.$$eval('.wv-inv .wv-cell', x => x.map(c => c.getAttribute('aria-label')));
@@ -126,14 +148,387 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok('фильтр «Все» возвращает все вещи', (await count()) === all, `${await count()} из ${all}`);
   ok('контейнеры — отдельные блоки сетки', (await p.$$('.wv-blk.box')).length === 2);
 
+  // ---------- где лежат вещи (вариант 4, 15.12.2026) ----------
+  // перенос worn: записан явно, вес, нагрузка, equipped и выгрузка GCS прежние
+  const c0 = await load();
+  const mig = await p.evaluate(async cc => {
+    const S = await Sys.get('avpp'),
+      k = GURPS4.calc(cc.data);
+    return {
+      undef: cc.data.equip.filter(e => e.worn === undefined && !e.att).length,
+      was: window._wv0.undef,
+      wt: k.wt === window._wv0.wt && k.enc === window._wv0.enc,
+      eq: JSON.stringify(cc.data.equip.map(e => e.equipped)) === JSON.stringify(window._wv0.eq),
+      gcs: JSON.stringify((await GURPS4.toGCS(S, cc)).equipment.map(x => [x.description, x.equipped])) === window._wv0.gcs,
+    };
+  }, c0);
+  ok('перенос: worn записан явно у всех вещей (было не задано у ' + mig.was + ')', mig.was > 0 && mig.undef === 0, JSON.stringify(mig));
+  ok('перенос: вес и нагрузка не изменились', mig.wt);
+  ok('перенос: equipped и выгрузка GCS не изменились', mig.eq && mig.gcs);
+  // полка: «Все», «Надето», «Инвентарь» сверху, сумки в прокрутке, «Не с собой» снизу
+  const rail = await p.$$eval('.wv-rail .wv-rtb', x => x.map(b => b.dataset.wvp));
+  const bagId = c0.data.equip.find(e => e.name === 'Рюкзак' && !e.ru).uid,
+    bag2Id = c0.data.equip.find(e => e.ru === 'Котомка').uid,
+    qvId = c0.data.equip.find(e => /^Колчан/.test(e.name)).uid;
+  ok(
+    'полка: Все, Надето, Инвентарь, две сумки, Не с собой; колчан — вещь, не место',
+    JSON.stringify(rail) === JSON.stringify(['all', 'eq', 'self', bagId, bag2Id, 'away']),
+    JSON.stringify(rail)
+  );
+  ok('полка: сумки — в прокручиваемой части', (await p.$$('.wv-rscroll .wv-rt')).length === 2);
+  ok('плитка 62 px', Math.round(await p.$eval('.wv-rt', x => x.getBoundingClientRect().width)) === 62);
+  ok(
+    'плитка рюкзака: вес и вместимость «… / 20», кнопка сброса',
+    /\/ 20/.test(await p.$eval(`.wv-rt [data-wvp="${bagId}"]`, x => x.textContent)) && (await p.$(`.wv-rt [data-wvdrop]`))
+  );
+  // «Все»: группы Надето (свернута по умолчанию), Инвентарь, сумки; превью у свернутых нет; легенда
+  const grps = await p.$$eval('.wv-grp', x => x.map(g => [g.dataset.wvzone, g.classList.contains('closed')]));
+  ok(
+    '«Все»: группы по местам, «Надето» свернуто',
+    grps[0][0] === 'eq' && grps[0][1] && grps[1][0] === 'self' && !grps[1][1] && grps.some(g => g[0] === bagId),
+    JSON.stringify(grps)
+  );
+  ok('у свернутой группы нет превью значков', !(await p.$('.wv-grp.closed .wv-grid, .wv-grp.closed .wv-cell')));
+  ok('легенда: надето, в сумке, не с собой', /надето.*в сумке.*не с собой/.test(await p.$eval('.wv-leg', x => x.textContent)));
+  ok('отметка «в сумке» на значках рюкзака', (await p.$$(`.wv-grp[data-wvzone="${bagId}"] .wv-inbag`)).length === 2);
+  // свернуть «Инвентарь» — помнится после повторного открытия
+  await p.click('[data-wvfold="self"]');
+  await p.waitForTimeout(500);
+  await open();
+  ok('свернутая группа помнится', await p.$('.wv-grp.closed[data-wvzone="self"]'));
+  await p.click('[data-wvfold="self"]');
+  await p.waitForTimeout(500);
+  // «Где лежит» в карточке: руда — «В инвентаре», «Надето» недоступно
+  const iOre = c0.data.equip.findIndex(e => e.name === 'Медная руда');
+  await p.click(`.wv-inv [data-wvi="${iOre}"]`);
+  await p.waitForTimeout(300);
+  const wh = await p.$$eval('.wv-tip .wv-seg button', x => x.map(b => [b.textContent.trim(), b.getAttribute('aria-pressed'), b.disabled]));
+  ok(
+    '«Где лежит»: Надето (недоступно), В инвентаре (выбрано), В сумке, Не с собой',
+    JSON.stringify(wh) ===
+      JSON.stringify([
+        ['Надето', 'false', true],
+        ['В инвентаре', 'true', false],
+        ['В сумке', 'false', false],
+        ['Не с собой', 'false', false],
+      ]),
+    JSON.stringify(wh)
+  );
+  ok(
+    'пояснение: «Надето» — только для вещей с местом на фигуре',
+    /место на фигуре/.test(await p.$eval('.wv-tip .wv-why', x => x.textContent))
+  );
+  await p.click(`.wv-tip [data-wvwhere="bag|${iOre}"]`);
+  await p.waitForTimeout(500);
+  let cc = await load();
+  ok('«В сумке»: руда в первой сумке с собой (колчан)', cc.data.equip[iOre].inside === qvId, cc.data.equip[iOre].inside);
+  await p.selectOption(`.wv-tip [data-wvwbag="${iOre}"]`, bagId);
+  await p.waitForTimeout(500);
+  cc = await load();
+  ok('выбор сумки в списке: руда в рюкзаке', cc.data.equip[iOre].inside === bagId);
+  await p.click(`.wv-tip [data-wvwhere="away|${iOre}"]`);
+  await p.waitForTimeout(500);
+  cc = await load();
+  ok(
+    '«Не с собой»: equipped = false, руда в группе «Не с собой»',
+    cc.data.equip[iOre].equipped === false && !cc.data.equip[iOre].inside && (await p.$(`.wv-grp[data-wvzone="away"] [data-wvi="${iOre}"]`))
+  );
+  // перетащить на плитку «Инвентарь» — снова при себе
+  await p.dragAndDrop(`.wv-inv [data-wvi="${iOre}"]`, '.wv-rt[data-wvzone="self"]');
+  await p.waitForTimeout(500);
+  cc = await load();
+  ok('перетаскивание на плитку «Инвентарь»: при себе', cc.data.equip[iOre].equipped === true && !cc.data.equip[iOre].inside);
+  // плитка рюкзака: только его сетка
+  await p.click(`[data-wvp="${bagId}"]`);
+  await p.waitForTimeout(500);
+  const one = await p.$$eval('.wv-one [data-wvi]', x => x.map(y => y.getAttribute('aria-label')));
+  ok(
+    'плитка «Рюкзак»: только его вещи, вес и кнопка «Сбросить»',
+    (await p.$(`.wv-one[data-wvzone="${bagId}"]`)) &&
+      one.length === 2 &&
+      one.every(x => /зелье|руда/i.test(x)) &&
+      (await p.$('.wv-one [data-wvdrop]')),
+    JSON.stringify(one)
+  );
+  // сброс: подтверждение с названием, числом вещей, весом и нагрузкой до → после; «Вернуть»
+  const wt0 = await p.evaluate(cx => GURPS4.calc(cx.data).wt, cc),
+    msg = new Promise(r => p.once('dialog', d => (r(d.message()), d.accept())));
+  await p.click('.wv-one [data-wvdrop]');
+  const m1 = await msg;
+  await p.waitForTimeout(600);
+  ok(
+    'подтверждение сброса: сумка, 2 вещи, вес и нагрузка до → после, ход',
+    /«Рюкзак»/.test(m1) && /2 вещи/.test(m1) && /Вес с собой: .+ → .+/.test(m1) && /Нагрузка: .+ → .+, ход \d+ → \d+/.test(m1),
+    m1
+  );
+  cc = await load();
+  const bagE = cc.data.equip.find(e => e.uid === bagId);
+  ok(
+    'после сброса: рюкзак equipped = false, вещи внутри, вес меньше',
+    bagE.equipped === false &&
+      cc.data.equip.filter(e => e.inside === bagId).length === 2 &&
+      (await p.evaluate(cx => GURPS4.calc(cx.data).wt, cc)) < wt0
+  );
+  ok(
+    'плитка сброшенной сумки — бледная, с «Поднять»',
+    (await p.$(`.wv-rt.off [data-wvp="${bagId}"]`)) && (await p.$('.wv-one [data-wvpick]'))
+  );
+  ok(
+    'сообщение «Сброшено» с «Вернуть»',
+    /Сброшено: Рюкзак/.test(await p.$eval('#toast', x => x.textContent)) && (await p.$('#toast .toast-undo'))
+  );
+  await p.click('#toast .toast-undo');
+  await p.waitForTimeout(600);
+  cc = await load();
+  ok(
+    '«Вернуть»: рюкзак снова с собой',
+    cc.data.equip.find(e => e.uid === bagId).equipped !== false && (await p.evaluate(cx => GURPS4.calc(cx.data).wt, cc)) === wt0
+  );
+  await p.click('[data-wvp="all"]');
+  await p.waitForTimeout(500);
+  // окно «Редактировать»: поле «Где лежит»
+  await cardOf(iOre);
+  await p.click('.wv-card .wv-edit');
+  await p.waitForTimeout(500);
+  const opts = await p.$$eval('[data-gxwhere] option', x => x.map(o => [o.textContent, o.disabled]));
+  ok(
+    '«Редактировать»: «Где лежит» — Надето (недоступно), В инвентаре, сумки, Не с собой',
+    opts[0][0] === 'Надето' && opts[0][1] && opts.some(o => o[0] === 'В сумке: Рюкзак') && opts[opts.length - 1][0] === 'Не с собой',
+    JSON.stringify(opts)
+  );
+  await p.selectOption('[data-gxwhere]', bagId);
+  await p.click('[data-gxok]');
+  await p.waitForTimeout(600);
+  ok('«Редактировать» → «В сумке: Рюкзак» записано', (await load()).data.equip[iOre].inside === bagId);
+  await p.dragAndDrop(`.wv-inv [data-wvi="${iOre}"]`, '.wv-rt[data-wvzone="self"]');
+  await p.waitForTimeout(500);
+  // свое название сумки — на плитке и в заголовке группы; пусто — снова из словаря
+  await p.click(`.wv-grp[data-wvzone="${bagId}"] [data-wvren]`);
+  await p.waitForTimeout(200);
+  await p.fill('.ask-in', 'Походный мешок');
+  await p.click('.mdl.ask [data-ask="1"]');
+  await p.waitForTimeout(500);
+  ok(
+    'свое название сумки: на плитке и в заголовке группы',
+    (await load()).data.equip.find(e => e.uid === bagId).ru === 'Походный мешок' &&
+      /Походный мешок/.test(await p.$eval(`.wv-rt [data-wvp="${bagId}"]`, x => x.getAttribute('aria-label'))) &&
+      /Походный мешок/.test(await p.$eval(`.wv-grp[data-wvzone="${bagId}"] .wv-gn`, x => x.textContent))
+  );
+  await p.click(`.wv-grp[data-wvzone="${bagId}"] [data-wvren]`);
+  await p.waitForTimeout(200);
+  await p.fill('.ask-in', 'Рюкзак');
+  await p.click('.mdl.ask [data-ask="1"]');
+  await p.waitForTimeout(500);
+  ok('название из словаря — свое снято', !(await load()).data.equip.find(e => e.uid === bagId).ru);
+  // Delete: выбранная вещь удаляется сразу, «Удален: …» с «Вернуть», Ctrl+Z возвращает
+  const n0 = (await load()).data.equip.length,
+    oreName = 'Медная руда';
+  const iOf = async re => (await load()).data.equip.findIndex(e => re.test(e.name));
+  await p.click(`.wv-inv [data-wvi="${await iOf(/^Медная руда/)}"]`);
+  await p.waitForTimeout(200);
+  await p.keyboard.press('Delete');
+  await p.waitForTimeout(600);
+  ok(
+    'Delete: вещь удалена сразу, сообщение «Удален: …» с «Вернуть»',
+    (await load()).data.equip.length === n0 - 1 &&
+      new RegExp('Удален: ' + oreName).test(await p.$eval('#toast', x => x.textContent)) &&
+      (await p.$('#toast .toast-undo'))
+  );
+  await p.keyboard.press('Control+KeyZ');
+  await p.waitForTimeout(700);
+  ok('Ctrl+Z возвращает удаленную вещь', (await load()).data.equip.length === n0 && (await iOf(/^Медная руда/)) >= 0);
+  // Delete в поле ввода ничего не удаляет
+  await p.click(`.wv-inv [data-wvi="${await iOf(/^Медная руда/)}"]`);
+  await p.focus('.wv-find');
+  await p.keyboard.press('Delete');
+  await p.waitForTimeout(400);
+  ok('Delete в поле поиска вещь не удаляет', (await load()).data.equip.length === n0);
+  // Ctrl+щелчок — несколько; перетаскивание пачкой на плитку сумки
+  await p.keyboard.press('Escape');
+  await p.click(`.wv-inv [data-wvi="${await iOf(/^Медная руда/)}"]`);
+  await p.click(`.wv-inv [data-wvi="${await iOf(/шлем/i)}"]`, { modifiers: ['Control'] });
+  await p.waitForTimeout(200);
+  ok('Ctrl+щелчок: выбраны две вещи', (await p.$$('.wv-inv .wv-cell.sel')).length === 2);
+  await p.dragAndDrop(`.wv-inv [data-wvi="${await iOf(/шлем/i)}"]`, `.wv-rt[data-wvzone="${bagId}"]`);
+  await p.waitForTimeout(600);
+  cc = await load();
+  ok(
+    'перетаскивание пачкой: обе вещи в рюкзаке',
+    cc.data.equip.filter(e => /^Медная руда|шлем/i.test(e.name) && e.inside === bagId).length === 2
+  );
+  // Delete для нескольких: «Удалено: 2 вещи», Ctrl+Z
+  await p.click(`.wv-inv [data-wvi="${await iOf(/^Медная руда/)}"]`);
+  await p.click(`.wv-inv [data-wvi="${await iOf(/шлем/i)}"]`, { modifiers: ['Control'] });
+  await p.keyboard.press('Delete');
+  await p.waitForTimeout(600);
+  ok(
+    'Delete для нескольких: «Удалено: 2 вещи»',
+    (await load()).data.equip.length === n0 - 2 && /Удалено: 2 вещи/.test(await p.$eval('#toast', x => x.textContent))
+  );
+  await p.keyboard.press('Control+KeyZ');
+  await p.waitForTimeout(700);
+  ok('Ctrl+Z возвращает обе', (await load()).data.equip.length === n0);
+  await p.click(`.wv-inv [data-wvi="${await iOf(/^Медная руда/)}"]`);
+  await p.click(`.wv-inv [data-wvi="${await iOf(/шлем/i)}"]`, { modifiers: ['Control'] });
+  await p.dragAndDrop(`.wv-inv [data-wvi="${await iOf(/шлем/i)}"]`, '.wv-rt[data-wvzone="self"]');
+  await p.waitForTimeout(600);
+  ok('пачкой обратно в «Инвентарь»', (await load()).data.equip.filter(e => /^Медная руда|шлем/i.test(e.name) && !e.inside).length === 2);
+  // сумка на сумку — перенести все содержимое (вопрос «Вы уверены…», Да / Нет)
+  const ore1 = async () => (await load()).data.equip.find(e => /^Железная руда/.test(e.name) && Number(e.qty) === 1);
+  await p.evaluate(() => (window.__ownDialogs = true));
+  await p.dragAndDrop(`.wv-rt [data-wvp="${bag2Id}"]`, `.wv-rt[data-wvzone="${bagId}"]`);
+  await p.waitForTimeout(300);
+  const ask = await p.evaluate(() => {
+    const m = document.querySelector('.mdl.ask-ok');
+    return m && { q: m.querySelector('.ask-q').textContent, b: [...m.querySelectorAll('[data-ask]')].map(x => x.textContent) };
+  });
+  ok(
+    'сумка на сумку: «Вы уверены, что хотите перенести все содержимое «Котомка» в «Рюкзак»?», Да / Нет',
+    ask && ask.q === 'Вы уверены, что хотите перенести все содержимое «Котомка» в «Рюкзак»?' && ask.b.join('/') === 'Нет/Да',
+    JSON.stringify(ask)
+  );
+  await p.click('.mdl.ask-ok [data-ask="0"]');
+  await p.waitForTimeout(300);
+  ok('«Нет» — ничего не переложено', (await ore1()).inside === bag2Id);
+  await p.evaluate(() => (window.__ownDialogs = false));
+  p.once('dialog', d => d.accept());
+  await p.dragAndDrop(`.wv-rt [data-wvp="${bag2Id}"]`, `.wv-rt[data-wvzone="${bagId}"]`);
+  await p.waitForTimeout(600);
+  ok('«Да» — руда из котомки в рюкзаке', (await ore1()).inside === bagId);
+  const iO1 = await p.evaluate(async i => {
+    const c = await api.charLoad(i);
+    return c.data.equip.findIndex(e => /^Железная руда/.test(e.name) && Number(e.qty) === 1);
+  }, id);
+  await p.dragAndDrop(`.wv-grp[data-wvzone="${bagId}"] [data-wvi="${iO1}"]`, `.wv-rt[data-wvzone="${bag2Id}"]`);
+  await p.waitForTimeout(600);
+  ok('руда обратно в котомку (одна вещь — без вопроса)', (await ore1()).inside === bag2Id);
+  // колчан — вещь со своим содержимым: на значке число стрел, стрелы — в карточке колчана
+  const iQv = await iOf(/^Колчан/);
+  await p.click('[data-wvp="eq"]');
+  await p.waitForTimeout(400);
+  ok(
+    'колчан: на значке число стрел (20)',
+    (await p.$eval(`.wv-inv [data-wvi="${iQv}"]`, x => (x.querySelector('.wv-q') || {}).textContent)) === '20'
+  );
+  await cardOf(iQv);
+  ok(
+    'карточка колчана: «Внутри: 20» и стрелы кнопкой',
+    /Внутри: 20/.test(await p.$eval('.wv-card .wv-ins', x => x.textContent)) && (await p.$('.wv-card [data-wvcard]'))
+  );
+  await p.click('.wv-card [data-wvcard]');
+  await p.waitForTimeout(400);
+  ok('стрелы из колчана — своей карточкой', /Стрелы/.test(await p.$eval('.wv-card h3', x => x.textContent)));
+  await p.keyboard.press('Escape');
+  await p.click('[data-wvp="all"]');
+  await p.waitForTimeout(400);
+  // много сумок: полка не растет, сумки прокручиваются внутри, под ними «▾ еще N»
+  await p.evaluate(async i => {
+    const c = await api.charLoad(i),
+      S = await Sys.get('avpp'),
+      L = (await GURPS4.lib(S)).equipment;
+    for (let k = 0; k < 8; k++) {
+      GURPS4.take(S, c, { raw: L.find(x => x.name === 'Рюкзак'), type: 'item' });
+      const e = c.data.equip[c.data.equip.length - 1];
+      e.uid = 'many-' + k;
+      e.box = true;
+      e.worn = false;
+      e.ru = 'Сумка ' + (k + 1);
+    }
+    await api.charSave(c);
+  }, id);
+  await open();
+  const many = await p.evaluate(() => {
+    const r = document.querySelector('.wv-rscroll'),
+      rail = document.querySelector('.wv-rail').getBoundingClientRect();
+    return {
+      n: r.querySelectorAll('.wv-rt').length,
+      over: r.scrollHeight > r.clientHeight + 10,
+      h: Math.round(rail.height),
+      more: document.querySelector('.wv-rmore').textContent,
+    };
+  });
+  ok(
+    '10 сумок: прокрутка внутри полки, полка не выше 640 px, «▾ еще N»',
+    many.n === 10 && many.over && many.h <= 640 && /еще \d+/.test(many.more),
+    JSON.stringify(many)
+  );
+  await p.$eval('.wv-rscroll', x => x.scrollTo(0, x.scrollHeight));
+  await p.waitForTimeout(300);
+  ok('прокрутка до конца — «еще» пропадает', !(await p.$eval('.wv-rmore', x => x.textContent)));
+  await p.screenshot({ path: path.join(SHOTS, 'wv-1440-many.png') });
+  await p.evaluate(async i => {
+    const c = await api.charLoad(i);
+    c.data.equip = c.data.equip.filter(e => !/^many-/.test(e.uid || ''));
+    await api.charSave(c);
+  }, id);
+  await open();
+  // слоты фигуры: левый и правый столбцы ряд в ряд, одна высота
+  const rows = await p.evaluate(() => {
+    const t = s => [...document.querySelectorAll(`.wv-col.${s} > .wv-slot`)].map(x => Math.round(x.getBoundingClientRect().top));
+    return { l: t('l'), r: t('r') };
+  });
+  ok('слоты: по 7 в столбце, ряд в ряд', rows.l.length === 7 && JSON.stringify(rows.l) === JSON.stringify(rows.r), JSON.stringify(rows));
+
   // подсказка при наведении
   const iHelm = await p.evaluate(
     () => [...document.querySelectorAll('.wv-inv .wv-cell')].find(x => /шлем/i.test(x.getAttribute('aria-label'))).dataset.wvi
   );
+  // карточки вещи (решение автора 15.12.2026, card2 + card4): наведение — карточка для чтения у курсора, с задержкой;
+  // щелчок — полная карточка у вещи; справа на листе — только защиты
+  await p.keyboard.press('Escape');
+  await p.mouse.move(5, 5);
   await p.hover(`.wv-inv [data-wvi="${iHelm}"]`);
+  await p.waitForTimeout(100);
+  ok('наведение: карточка появляется не сразу', await p.$eval('.wv-hov', x => x.hidden));
+  await p.waitForTimeout(450);
+  const tip = await p.$eval('.wv-hov', x => (x.hidden ? '' : x.textContent));
+  ok(
+    'наведение: название, СП, вес, цена, где лежит',
+    /шлем/i.test(tip) && /СП/.test(tip) && /Вес/.test(tip) && /Цена/.test(tip) && /Где лежит/.test(tip),
+    tip.slice(0, 160)
+  );
+  const hb = await p.$eval('.wv-hov', x => {
+    const r = x.getBoundingClientRect();
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && !x.querySelector('button');
+  });
+  ok('карточка наведения — на экране, без кнопок (только чтение)', hb);
+  ok('справа на листе только защиты (нет карточки вещи)', !(await p.$('.wv-side .wv-tip')) && (await p.$('.wv-side .wv-stats')));
+  await p.click(`.wv-inv [data-wvi="${iHelm}"]`);
+  await p.waitForTimeout(300);
+  const cr = await p.evaluate(i => {
+    const c = document.querySelector('.wv-card'),
+      a = document.querySelector(`.wv-inv [data-wvi="${i}"]`);
+    if (!c) return null;
+    const r = c.getBoundingClientRect(),
+      b = a.getBoundingClientRect();
+    return {
+      near: Math.abs(r.left - b.right) < 30 || Math.abs(r.right - b.left) < 30,
+      in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+    };
+  }, iHelm);
+  ok('щелчок: полная карточка у вещи, на экране', cr && cr.near && cr.in, JSON.stringify(cr));
+  ok('при открытой карточке наведение не показывается', await p.$eval('.wv-hov', x => x.hidden));
+  ok(
+    'полная карточка: «Где лежит», количество, «Редактировать», продать, убрать',
+    (await p.$('.wv-card .wv-where')) &&
+      (await p.$('.wv-card .stepper')) &&
+      (await p.$('.wv-card .wv-edit')) &&
+      (await p.$('.wv-card [data-gesell]')) &&
+      (await p.$('.wv-card [data-gedel]'))
+  );
+  await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
-  const tip = await p.$eval('.wv-tip', x => x.textContent);
-  ok('подсказка: название, СП, вес, цена', /шлем/i.test(tip) && /СП/.test(tip) && /Вес/.test(tip) && /Цена/.test(tip), tip.slice(0, 140));
+  ok('Esc закрывает карточку', !(await p.$('.wv-card')));
+  await p.click(`.wv-inv [data-wvi="${iHelm}"]`);
+  await p.waitForTimeout(200);
+  await p.click('.wv-card .wv-cx');
+  await p.waitForTimeout(200);
+  ok('× закрывает карточку', !(await p.$('.wv-card')));
+  await p.click(`.wv-inv [data-wvi="${iHelm}"]`);
+  await p.waitForTimeout(200);
+  await p.mouse.click(700, 360);
+  await p.waitForTimeout(200);
+  ok('щелчок мимо закрывает карточку', !(await p.$('.wv-card')));
 
   // надеть через слот: «Голова» → шлем
   await p.click('[data-wvslot="head"] [data-wvopen]');
@@ -173,7 +568,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
     (await p.$(`[data-wvslot="rh"] [data-wvi="${iSw}"]`)) &&
       (await p.$(`[data-wvslot="lh"] [data-wvi="${iSh}"]`)) &&
       (await p.$(`[data-wvslot="body"] [data-wvi="${iArm}"]`)) &&
-      (await p.$(`[data-wvslot="legs"] [data-wvi="${iArm}"]`))
+      // доспех закрывает ноги — и в слоте «Ноги» (комплекты АвПП делятся на части другим тредом: смотреть по СП самой вещи)
+      (!(c.data.equip[iArm].dr || []).some(z => (z.loc || []).some(l => /leg/.test(l))) ||
+        (await p.$(`[data-wvslot="legs"] [data-wvi="${iArm}"]`))),
+    await p.$$eval('[data-wvslot] [data-wvi]', x => x.map(c => c.closest('[data-wvslot]').dataset.wvslot + ':' + c.dataset.wvi).join(' '))
   );
   ok('палаш — в атаках («Оружие в руках»)', /Палаш/.test(await p.$eval('.wv-stats', x => x.textContent)));
   const iBow = idx(/Короткий лук/);
@@ -311,7 +709,42 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.$eval('.wv-inv .wv-cell', e => e.scrollIntoView({ block: 'center' }));
   await p.click('.wv-inv .wv-cell');
   await p.waitForTimeout(500);
-  ok('390: подсказка по нажатию', !(await p.$('.wv-tip.empty')));
+  ok('390: касание — полная карточка снизу листом', await p.$('.wv-card.wv-sheetb'));
+  ok(
+    '390: лист карточки на всю ширину у нижнего края',
+    await p.$eval('.wv-card', x => {
+      const r = x.getBoundingClientRect();
+      // ширина без полосы прокрутки (у приложения она на body)
+      return Math.abs(r.bottom - innerHeight) < 2 && r.width >= document.body.getBoundingClientRect().width - 2;
+    })
+  );
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
+  // долгое нажатие — карточка для чтения
+  const lpi = await p.$eval('.wv-inv .wv-cell', x => {
+    const r = x.getBoundingClientRect();
+    x.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true, clientX: r.left + 10, clientY: r.top + 10 }));
+    return x.dataset.wvi;
+  });
+  await p.waitForTimeout(700);
+  ok('390: долгое нажатие — карточка для чтения', await p.$eval('.wv-hov', x => !x.hidden && /Вес/.test(x.textContent)));
+  await p.$eval(`.wv-inv [data-wvi="${lpi}"]`, x =>
+    x.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }))
+  );
+  ok(
+    '390: полка — ряд плиток над сеткой',
+    await p.evaluate(() => {
+      const r = document.querySelector('.wv-rail').getBoundingClientRect(),
+        g = document.querySelector('.wv-shelf .wv-blks').getBoundingClientRect();
+      return r.bottom <= g.top + 1 && r.height < 110;
+    })
+  );
+  ok(
+    '390: слоты одной высоты',
+    await p.evaluate(
+      () => new Set([...document.querySelectorAll('.wv-col > .wv-slot')].map(x => Math.round(x.getBoundingClientRect().height))).size === 1
+    )
+  );
   await p.evaluate(async () => (await import('./util-themes.js')).appTheme('light'));
   await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(SHOTS, 'wv-390-light.png'), fullPage: true });

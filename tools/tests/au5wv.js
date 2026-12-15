@@ -193,6 +193,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.click('.wv-inv .wv-cell');
     await p.waitForTimeout(400);
     ok(`${vw}: подсказка предмета — «½» и «×»`, (await p.$('.wv-tip [data-gesell]')) && (await p.$('.wv-tip [data-gedel]')));
+    // карточка по щелчку открыта у вещи и может закрывать кнопки над сеткой — закрыть
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(200);
     // «Своя запись» открывает окно правки
     await p.click('.wv-tools [data-gnew="e"]');
     await p.waitForTimeout(800);
