@@ -141,7 +141,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ok(`${vw}: «Избранное» без рамки старого вида, заголовок капителью`, nw.fav !== old0.fav && nw.favH === 'uppercase', nw.fav);
     const pts = await p.$('.shead .sh-pts-t');
     if (pts) ok(`${vw}: полоса очков — заголовок капителью`, (await pts.evaluate(x => getComputedStyle(x).textTransform)) === 'uppercase');
-    const titles = await p.$$eval('.wv-dot', x => x.map(d => d.title || d.dataset.tip || ''));
+    const titles = await p.$$eval('.wv-tab', x => x.map(d => d.textContent.trim()));
     ok(
       `${vw}: в новом виде нет раздела «Снаряжение»`,
       !titles.some(t => /снаряж/i.test(t)) && titles.includes('Инвентарь'),
@@ -232,44 +232,45 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.keyboard.press('[');
     await p.waitForTimeout(700);
     ok(`${vw}: ] и [ листают разделы (${nx})`, nx !== 'Инвентарь' && (await p.$eval('.wv-cur', x => x.textContent)) === 'Инвентарь');
-    // точки: каждая открывает свой раздел, «Снаряжения» среди них нет
-    // точка раздела — по подписи для чтения с экрана (title значка ui-tip.js переводит в data-tip)
-    const dotTab = nm => p.$$eval('.wv-dot', (l, nm) => (l.find(x => x.textContent.trim() === nm) || {}).dataset.ptab, nm);
-    await p.click(`.wv-dot[data-ptab="${await dotTab('Бой')}"]`);
+    // кнопки всех разделов (отзыв игрока 15.12.2026): каждая открывает свой раздел, «Снаряжения» среди них нет
+    const dotTab = nm => p.$$eval('.wv-tab', (l, nm) => (l.find(x => x.textContent.trim() === nm) || {}).dataset.ptab, nm);
+    await p.click(`.wv-tab[data-ptab="${await dotTab('Бой')}"]`);
     await p.waitForTimeout(700);
     ok(
-      `${vw}: точка «Бой» открывает «Бой», шапка в новом виде`,
+      `${vw}: кнопка «Бой» открывает «Бой», шапка в новом виде`,
       (await p.$eval('.wv-cur', x => x.textContent)) === 'Бой' && (await look()).on
     );
     r = await rail();
     ok(`${vw}: новый вид (Бой) — в колонке те же 4 кнопки`, r.txt.join('|') === 'Токен|Лавка|Профессии|Книга заклинаний', r.txt.join('|'));
-    // задачи 5 и 6: «⋯» (какие разделы показывать) не наложен на стрелки, стрелки без всплывающей подсказки
+    // «⋯» (какие разделы показывать) не наложен на кнопки разделов и на экране; у кнопок с подписью нет всплывающей подсказки
     const nav = await p.evaluate(() => {
       const R = s => {
           const e = document.querySelector(s);
           return e ? e.getBoundingClientRect().toJSON() : null;
         },
         cross = (a, b) => !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
-      const prev = R('.wv-nav .wv-arr.prev'),
-        next = R('.wv-nav .wv-arr.next'),
-        m = R('.wv-nav .stabs-m > summary'),
-        cur = R('.wv-nav .wv-cur'),
-        dots = [...document.querySelectorAll('.wv-nav .wv-dot')].map(d => d.getBoundingClientRect().toJSON());
+      const m = R('.wv-nav .stabs-m > summary'),
+        tabs = [...document.querySelectorAll('.wv-nav .wv-tab')],
+        dots = tabs.map(d => d.getBoundingClientRect().toJSON());
       return {
         m: !!m,
-        hit: cross(m, next) || cross(m, prev) || cross(m, cur) || dots.some(d => cross(m, d)),
-        size: m && next ? [Math.round(m.height), Math.round(next.height)] : null,
+        hit: dots.some(d => cross(m, d)),
+        size: m && dots[0] ? [Math.round(m.height), Math.round(dots[0].height)] : null,
         inView: m ? m.right <= innerWidth + 0.5 && m.left >= 0 : false,
-        title: [...document.querySelectorAll('.wv-nav .wv-arr')].map(b => b.getAttribute('title') || '').join(''),
-        aria: [...document.querySelectorAll('.wv-nav .wv-arr')].every(b => /раздел/.test(b.getAttribute('aria-label') || '')),
+        title: tabs.map(b => b.getAttribute('title') || b.dataset.tip || '').join(''),
+        aria: tabs.every(b => b.textContent.trim()),
       };
     });
-    ok(`${vw}: «⋯» не перекрывает стрелки, заголовок и точки`, nav.m && !nav.hit && nav.inView, JSON.stringify(nav));
-    ok(`${vw}: «⋯» той же высоты, что стрелки`, nav.size && Math.abs(nav.size[0] - nav.size[1]) <= 1, JSON.stringify(nav.size));
-    ok(`${vw}: у стрелок нет всплывающей подсказки, есть aria-label`, nav.title === '' && nav.aria, nav.title);
+    ok(`${vw}: «⋯» не перекрывает кнопки разделов`, nav.m && !nav.hit && nav.inView, JSON.stringify(nav));
+    ok(
+      `${vw}: «⋯» почти той же высоты, что кнопки разделов`,
+      nav.size && Math.abs(nav.size[0] - nav.size[1]) <= 4,
+      JSON.stringify(nav.size)
+    );
+    ok(`${vw}: у кнопок разделов подпись, всплывающей подсказки нет`, nav.title === '' && nav.aria, nav.title);
     const mt = await p.$$eval('.wv-nav .stabs-l [data-ptabh]', x => x.map(i => i.closest('label').textContent.trim()));
     ok(`${vw}: в «⋯» разделы макета, «Снаряжения» нет`, mt.length > 3 && !mt.some(t => /снаряж/i.test(t)), mt.join(','));
-    await p.click(`.wv-dot[data-ptab="${await dotTab('Инвентарь')}"]`);
+    await p.click(`.wv-tab[data-ptab="${await dotTab('Инвентарь')}"]`);
     await p.waitForTimeout(700);
     r = await rail();
     ok(

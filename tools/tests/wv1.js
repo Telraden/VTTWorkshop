@@ -124,8 +124,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
   const pic = await p.$eval('.wv-pic', x => x.getAttribute('src'));
   ok('манекен по расе и полу: орк, женщина', /assets\/doll\/orc-f\.webp$/.test(pic), pic);
   ok(
-    'листание разделов: «◀ … ▶», текущий — «Инвентарь»',
-    (await p.$eval('.wv-nav .wv-cur', x => x.textContent)) === 'Инвентарь' && (await p.$$('.wv-nav .wv-dot')).length > 2
+    'разделы: кнопки всех разделов, текущий — «Инвентарь»',
+    (await p.$eval('.wv-nav .wv-tab.on', x => x.textContent)) === 'Инвентарь' && (await p.$$('.wv-nav .wv-tab')).length > 2
   );
   const top = await p.$eval('.wv-top', x => x.textContent);
   ok('верхняя строка: деньги, вес и нагрузка, очки', /нагрузка/.test(top) && /очки/.test(top), top);
@@ -677,7 +677,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok('«Убрать арт» — снова манекен', /orc-f\.webp$/.test(await p.$eval('.wv-pic', x => x.getAttribute('src'))) && !(await load()).fullArt);
 
   // листание: предыдущий раздел («Бой»; «Снаряжения» в этом виде нет, аудит 5) — обычная вкладка листа в темном виде, клавиша ] — назад
-  await p.click('.wv-nav .wv-arr.prev');
+  await p.evaluate(() => {
+    const T = [...document.querySelectorAll('.wv-nav .wv-tab')],
+      k = T.findIndex(x => x.classList.contains('on'));
+    T[(k - 1 + T.length) % T.length].click();
+  });
   await p.waitForTimeout(600);
   ok(
     'другая вкладка в этом виде: .sheet.wv, листание вместо вкладок',

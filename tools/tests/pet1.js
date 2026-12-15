@@ -27,12 +27,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'pets-shots');
   const W = (ms = 400) => p.waitForTimeout(ms);
   const blur = () => p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
   const load = id => p.evaluate(i => api.charLoad(i), id);
-  const tabOn = () =>
-    p.evaluate(
-      () =>
-        ((document.querySelector('.stab.on[data-ptab], .wv-dot.on') || {}).textContent || '').trim() ||
-        (document.querySelector('.wv-dot.on') || {}).dataset?.tip
-    );
+  const tabOn = () => p.evaluate(() => ((document.querySelector('.stab.on[data-ptab], .wv-tab.on') || {}).textContent || '').trim());
   const yes = async () => {
     await p.waitForSelector('.mdl.ask [data-ask="1"]', { timeout: 4000 });
     await p.click('.mdl.ask [data-ask="1"]');

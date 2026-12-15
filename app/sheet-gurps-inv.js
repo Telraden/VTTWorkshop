@@ -1357,26 +1357,18 @@ function makeGInv(X) {
     }</div>`;
   }
   // ремесло АвПП — в книге профессий (клавиша K, «Профессии» справа), раздела «Ремесло» в инвентаре нет (замечание автора 15.12.2026)
-  // листание разделов: «◀ прежний · текущий · следующий ▶», точки — все разделы
+  // разделы листа: кнопки всех разделов сразу, текущий выделен (отзыв игрока, присланный автором 15.12.2026: «лучше, когда видны
+  // кнопки для всех вкладок, а так будешь туда-сюда переключаться»); стрелок и точек нет, [ и ] листают по-прежнему.
+  // Заголовок текущего раздела — для чтения с экрана (h2.wv-cur скрыт); «⋯» (какие разделы показывать) — в конце строки
   function navHtml(pages, cur, extra) {
-    const n = pages.length,
-      k = Math.max(
-        0,
-        pages.findIndex(p => p.id === cur)
-      ),
-      prev = pages[(k - 1 + n) % n],
-      next = pages[(k + 1) % n];
-    // у стрелок нет всплывающей подсказки (решение автора 14.12.2026, аудит 5): только aria-label; «⋯» — в ряду точек (класс has-m)
-    return HTM`<nav class="wv-nav${extra ? ' has-m' : ''}" aria-label="Разделы листа"><button type="button" class="wv-arr prev" id="wvPrev" data-ptab="${prev.id}" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" id="wvPrevT" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
-      prev.title
-    )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" id="wvNextT" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
-      next.title
-    )}</button><button type="button" class="wv-arr next" id="wvNext" data-ptab="${next.id}" aria-label="Следующий раздел: ${esc(
-      next.title
-    )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
+    const k = Math.max(
+      0,
+      pages.findIndex(p => p.id === cur)
+    );
+    return HTM`<nav class="wv-nav wv-nav-all${extra ? ' has-m' : ''}" aria-label="Разделы листа"><h2 class="wv-cur sr-only">${esc(pages[k].title)}</h2><div class="wv-tabs" role="tablist" aria-label="Все разделы">${pages
       .map(
-        p =>
-          `<button type="button" role="tab" class="wv-dot${p.id === pages[k].id ? ' on' : ''}" aria-selected="${p.id === pages[k].id}" data-ptab="${p.id}" data-tip="${esc(p.title)}"><span class="sr-only">${esc(p.title)}</span></button>`
+        (p, i) =>
+          `<button type="button" role="tab" class="wv-tab${i === k ? ' on' : ''}" aria-selected="${i === k}" data-ptab="${p.id}">${esc(p.title)}</button>`
       )
       .join('')}</div>${extra || ''}</nav>`;
   }
@@ -2128,8 +2120,10 @@ function makeGInv(X) {
       if (document.querySelector('.mdl:not([hidden]) , dialog[open]')) return;
       if (
         arrow &&
+        // в строке разделов листа стрелки листают разделы — как положено списку вкладок (role=tablist)
         ((a &&
           a.closest &&
+          !a.closest('.sheet.wv .wv-tabs') &&
           a.closest(
             '[role="tablist"], [role="listbox"], [role="menu"], [role="menubar"], [role="grid"], [role="slider"], [role="radiogroup"], .wv-cell, .mnu-bsecs, .mnu-bsubs, .mnu-bmore, .h-menu'
           )) ||
@@ -2140,12 +2134,16 @@ function makeGInv(X) {
       const left = e.code === 'BracketLeft' || e.key === 'ArrowLeft';
       // в плавающем окне (книга профессий и др.) — у окна свои [ и ]
       if (a && a.closest && a.closest('.qwin')) return;
-      const b = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${left ? 'prev' : 'next'}`);
+      // соседний раздел по кругу (стрелок больше нет: кнопки всех разделов в одной строке)
+      const T = [...document.querySelectorAll('.sheet.wv .wv-nav .wv-tab')],
+        k = T.findIndex(x => x.classList.contains('on')),
+        b = T.length > 1 && T[(k + (left ? -1 : 1) + T.length) % T.length];
       if (!b) return;
       e.preventDefault();
+      const id = b.dataset.ptab;
       b.click();
       setTimeout(() => {
-        const n = document.querySelector(`.sheet.wv .wv-nav .wv-arr.${left ? 'prev' : 'next'}`);
+        const n = document.querySelector(`.sheet.wv .wv-nav .wv-tab[data-ptab="${CSS.escape(id)}"]`);
         if (n) n.focus({ preventScroll: true });
       }, 30);
     });

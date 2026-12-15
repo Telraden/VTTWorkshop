@@ -76,7 +76,7 @@ async function goBack() {
 async function sheetPage(id, re) {
   if (st().view !== 'char' || !st().char || st().char.id !== id || st().tab !== 'sheet') await G$.go('char', { charId: id, tab: 'sheet' });
   await waitEl('[data-ptab]', 2500);
-  const tabs = [...document.querySelectorAll('.stab[data-ptab], .wv-dot[data-ptab]')],
+  const tabs = [...document.querySelectorAll('.stab[data-ptab], .wv-tab[data-ptab]')],
     b = tabs.find(x => re.test(x.textContent.trim()));
   if (b) {
     if (!b.classList.contains('on')) b.click();

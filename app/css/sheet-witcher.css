@@ -2395,3 +2395,63 @@ button.wv-tb:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* разделы листа — кнопки всех разделов в одной строке (отзыв игрока 15.12.2026), вместо «◀ прежний · текущий · следующий ▶» и точек;
+   на узком экране строка переносится, все разделы видны сразу */
+.wv-nav.wv-nav-all {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  grid-template-columns: none;
+}
+.wv-nav-all .wv-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wv-nav-all .wv-tab {
+  min-height: 34px;
+  padding: 0.25rem 0.85rem;
+  border-radius: 17px;
+  border: 1px solid var(--wv-gold-dim);
+  background: var(--wv-cell);
+  color: var(--wv-text-2);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wv-nav-all .wv-tab:hover {
+  background: var(--wv-cell-hi);
+  color: var(--wv-gold-2);
+}
+.wv-nav-all .wv-tab.on {
+  border-color: var(--wv-gold);
+  background: var(--wv-cell-hi);
+  color: var(--wv-gold-2);
+  box-shadow: inset 0 -2px 0 var(--wv-gold);
+}
+.wv-nav-all .wv-tab[hidden] {
+  display: none;
+}
+.wv-nav.wv-nav-all .stabs-m {
+  grid-column: auto;
+  grid-row: auto;
+  flex: none;
+  align-self: center;
+}
+@media (max-width: 760px) {
+  .wv-nav-all .wv-tabs {
+    gap: 0.3rem;
+  }
+  .wv-nav-all .wv-tab {
+    min-height: 32px;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+  }
+}

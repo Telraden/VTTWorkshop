@@ -437,7 +437,7 @@ const waitEl = (sel, ms = 2500) =>
   });
 async function openPage() {
   await waitEl('[data-ptab]');
-  const b = [...document.querySelectorAll('.stab[data-ptab], .wv-dot[data-ptab]')].find(
+  const b = [...document.querySelectorAll('.stab[data-ptab], .wv-tab[data-ptab]')].find(
     x => x.textContent.trim() === PAGE || (x.dataset.tip || '') === PAGE
   );
   if (b) {

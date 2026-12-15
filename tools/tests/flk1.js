@@ -52,7 +52,7 @@ const MEASURE = process.argv.includes('--measure');
     await p.waitForTimeout(500);
     await p.click(`[data-open="${id}"]`);
     await p.waitForTimeout(1500);
-    const tabs = await p.$$eval('.stabs [data-ptab], .wv-dots [data-ptab]', L => [...new Set(L.map(x => x.dataset.ptab))]);
+    const tabs = await p.$$eval('.stabs [data-ptab], .wv-tabs [data-ptab]', L => [...new Set(L.map(x => x.dataset.ptab))]);
     if (!tabs.length) {
       ok(`${id}: разделы листа найдены`, false, 'нет [data-ptab]');
       continue;

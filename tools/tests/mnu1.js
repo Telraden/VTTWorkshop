@@ -786,8 +786,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await p.waitForTimeout(300);
       ok('лист: в поле ввода стрелки разделы не листают', (await p.textContent('.wv-cur')) === t0);
     }
-    // всплывающей подсказки у стрелок нет (решение автора 14.12.2026, аудит 5) — только aria-label
-    ok('лист: у стрелок есть aria-label', /Предыдущий раздел/.test(await p.getAttribute('.wv-arr.prev', 'aria-label')));
+    // кнопки всех разделов сразу (отзыв игрока 15.12.2026), стрелок нет; текущий — выделен и aria-selected
+    ok(
+      'лист: кнопки всех разделов, текущий выделен',
+      (await p.$$('.wv-nav .wv-tab')).length > 2 && (await p.getAttribute('.wv-tab.on', 'aria-selected')) === 'true'
+    );
   } else ok('лист «Инвентарь» открылся', false);
   await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
 

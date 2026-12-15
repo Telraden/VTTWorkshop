@@ -63,7 +63,7 @@ const { chromium } = require('playwright');
   ok('I еще раз — обратно на главную, вид листа прежний', bk.v === 'home' && bk.w !== 'witcher', JSON.stringify(bk));
   // Y — «Навыки»
   await key('KeyY', 1800);
-  const sk = await p.evaluate(() => [VTT.state.view, (document.querySelector('.stab.on[data-ptab], .wv-dot.on') || {}).textContent]);
+  const sk = await p.evaluate(() => [VTT.state.view, (document.querySelector('.stab.on[data-ptab], .wv-tab.on') || {}).textContent]);
   ok('Y — вкладка «Навыки» листа', sk[0] === 'char' && /Навык/.test(sk[1] || ''), JSON.stringify(sk));
   // K и P у GURPS без ремесла и заклинаний — подсказка
   await key('KeyK', 700);
