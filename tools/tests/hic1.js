@@ -153,7 +153,8 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
     await p.waitForTimeout(600);
     const log = await p.$$eval('#trayLog li', L => L.map(x => x.textContent));
     ok(`${w} щелчок по d12 — бросок в журнале`, log.length > before || /d12/.test(log[0] || ''), JSON.stringify(log.slice(0, 2)));
-    await p.screenshot({ path: __dirname + `/hic1-${w}.png` });
+    require('fs').mkdirSync(__dirname + '/hic1', { recursive: true });
+    await p.screenshot({ path: __dirname + `/hic1/sheet-${w}.png` });
     await p.close();
   }
   ok('без ошибок страницы', !errs.length, errs.slice(0, 3).join(' | '));
