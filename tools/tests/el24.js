@@ -27,8 +27,9 @@ const { elLaunch } = require('./el-launch');
   for (const g of ['table', 'mass', 'lore']) {
     await step(g, () =>
       p
-        .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'table' : 'tools'}"]`)
-        .then(() => (g === 'lore' || g === 'table' ? null : p.click(`[data-go2="${g}"]`)))
+        // «Стол» — плитка раздела «Играть», «Мир» открывается сразу, остальное — плитки «Инструментов»
+        .click(`[data-mnuhsec="${g === 'lore' ? 'world' : g === 'table' ? 'play' : 'tools'}"]`)
+        .then(() => (g === 'lore' ? null : p.click(`[data-go2="${g}"]`)))
     );
     await p.waitForTimeout(900);
     console.log(g, await p.evaluate(() => document.querySelector('#view').innerText.length));
