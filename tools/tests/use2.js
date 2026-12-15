@@ -1,7 +1,7 @@
 // Вид листа «Новый» (sheet-gurps-inv.js), АвПП, 14.12.2026: применение предметов из сетки «С собой» (item-use.js) — кнопка
 // «Применить» в карточке, двойной щелчок, первый пункт меню правой кнопки; еда (тратится, строка в чат), зелье (лечение из
 // данных), яд на клинок (одно надетое оружие, отметка «Нанесено», «Стереть»), количество 0 остается; журнал кампании; меню —
-// «Редактировать»; вес и число у вкладок фильтра; кнопки окон персонажа в виде; свои значки слотов; ровная раскладка
+// «Редактировать»; вес и число у вкладок фильтра (в подписи и подсказке); кнопки окон персонажа в виде; свои значки слотов; ровная раскладка
 // (7 и 7 слотов, фигура стоит внизу ряда). Снимки — notes/witcher-shots/use-*.png, icons-*.png, align-*.png.
 // Запуск (нужен сервер на 8765): node tools/tests/use2.js
 const { chromium } = require('playwright');
@@ -114,12 +114,28 @@ fs.mkdirSync(SHOTS, { recursive: true });
         R = r('.wv-col.r'),
         pic = r('.wv-pic'),
         cap = r('.wv-doll figcaption'),
+        bot = r('.wv-bot'),
         last = [...document.querySelectorAll('.wv-col.l > .wv-slot')].pop().getBoundingClientRect();
-      return { lh: L.height, rh: R.height, picB: pic.bottom, capB: cap.bottom, colB: last.bottom, lt: L.top, rt: R.top };
+      return {
+        lh: L.height,
+        rh: R.height,
+        picB: pic.bottom,
+        capB: cap.bottom,
+        botT: bot.top,
+        botB: bot.bottom,
+        colB: last.bottom,
+        lt: L.top,
+        rt: R.top,
+      };
     });
   let g = await geo();
   ok('колонки одной высоты и с одного верха', Math.abs(g.lh - g.rh) < 2 && Math.abs(g.lt - g.rt) < 2, JSON.stringify(g));
-  ok('фигура стоит внизу: имя на уровне нижних слотов', Math.abs(g.capB - g.colB) < 24, JSON.stringify(g));
+  // макет варианта 4 (15.12.2026): под фигурой и именем — пояс и сумки, низ сумок на уровне нижних слотов
+  ok(
+    'фигура стоит внизу: под ней пояс и сумки, их низ на уровне нижних слотов',
+    g.botT >= g.capB - 2 && Math.abs(g.botB - g.colB) < 24,
+    JSON.stringify(g)
+  );
   // кнопки окон персонажа: на широком окне — справа в боковой колонке листа, у фигуры их не видно (замечание автора 15.12.2026);
   // уже 1340 px колонки нет — кнопки у фигуры (проверка на 390 ниже)
   const vis = s => p.$$eval(s, x => x.filter(y => y.getBoundingClientRect().width > 0).length);
@@ -240,7 +256,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.setViewportSize({ width: 1280, height: 900 });
   await W(500);
   g = await geo();
-  ok('1280: колонки одной высоты, фигура внизу', Math.abs(g.lh - g.rh) < 2 && Math.abs(g.capB - g.colB) < 24, JSON.stringify(g));
+  ok(
+    '1280: колонки одной высоты, фигура внизу',
+    Math.abs(g.lh - g.rh) < 2 && g.botT >= g.capB - 2 && Math.abs(g.botB - g.colB) < 24,
+    JSON.stringify(g)
+  );
   await p.screenshot({ path: path.join(SHOTS, 'align-1280.png') });
   await p.evaluate(async () => (await import('./util-themes.js')).appTheme('dark'));
   await p.setViewportSize({ width: 390, height: 844 });
@@ -255,7 +275,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
     (await vis('.srail')) === 0 && ['Токен', 'Лавка', 'Профессии'].every(n => acts390.includes(n)),
     acts390.join(', ')
   );
-  ok('390: у вкладок вес виден', await p.$eval('.wv-f .wv-fw b', x => x.getBoundingClientRect().width > 0));
+  // фильтры по виду — мелкие чипы (макет варианта 4): вес и число — в подписи для чтения и подсказке, вес мест — на плитках полки
+  ok(
+    '390: у вкладок вес — в подписи и подсказке',
+    await p.$eval('.wv-f', x => /кг|г\b/.test(x.getAttribute('aria-label')) && /предметов/.test(x.dataset.tip || ''))
+  );
   await p.screenshot({ path: path.join(SHOTS, 'icons-390-dark.png'), fullPage: true });
   await p.screenshot({ path: path.join(SHOTS, 'align-390.png'), fullPage: true });
   // карточка палаша (листом снизу) открыта с прошлого шага — закрыть

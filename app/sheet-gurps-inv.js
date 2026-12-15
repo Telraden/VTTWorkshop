@@ -791,7 +791,7 @@ function makeGInv(X) {
         w = K.G.wf(K.S, K.D, wSum(A));
       return `<button type="button" class="wv-f${f === k ? ' on' : ''}" data-wvf="${k}" data-wvfw="${k}" aria-pressed="${f === k}" aria-label="${esc(
         `${n}: ${w}, предметов ${A.length}`
-      )}">${icon(ic)}<span>${n}</span><small class="wv-fw"><b>${esc(w)}</b><i> · ${A.length}</i></small></button>`;
+      )}" data-tip="${esc(`${w} · предметов ${A.length}`)}">${icon(ic)}<span>${n}</span><small class="wv-fw"><b>${esc(w)}</b><i> · ${A.length}</i></small></button>`;
     }).join('')}</div>`;
     return HTM`<section class="wv-inv" aria-label="Вещи персонажа">${filt}<div class="wv-shelf">${rail}<div class="wv-blks">${body}${
       !L.length
@@ -2022,8 +2022,11 @@ function makeGInv(X) {
     const a = document.querySelector(`.wv-page .wv-inv [data-wvi="${sel}"]`) || document.querySelector(`.wv-page [data-wvi="${sel}"]`),
       r = a ? a.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: 120 },
       w = c.offsetWidth,
-      h = c.offsetHeight;
-    let x = r.right + 8;
+      h = c.offsetHeight,
+      // вещь из сетки: карточка сразу за колонкой вещей (на фигуре), сетка остается видна (поручение 15.12.2026)
+      inv = a && a.closest('.wv-inv'),
+      ir = inv && inv.getBoundingClientRect();
+    let x = ir && ir.right + 8 + w <= innerWidth - 8 ? ir.right + 8 : r.right + 8;
     if (x + w > innerWidth - 8) x = r.left - 8 - w;
     x = Math.max(8, Math.min(x, innerWidth - w - 8));
     const y = Math.max(8, Math.min(r.top - 8, innerHeight - h - 8));

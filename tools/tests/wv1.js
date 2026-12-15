@@ -500,9 +500,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
       a = document.querySelector(`.wv-inv [data-wvi="${i}"]`);
     if (!c) return null;
     const r = c.getBoundingClientRect(),
-      b = a.getBoundingClientRect();
+      b = a.getBoundingClientRect(),
+      g = a.closest('.wv-inv').getBoundingClientRect();
+    // рядом с вещью: сразу за колонкой вещей (сетку не закрывает, поручение 15.12.2026) или вплотную к ячейке, на ее высоте
     return {
-      near: Math.abs(r.left - b.right) < 30 || Math.abs(r.right - b.left) < 30,
+      near:
+        (Math.abs(r.left - g.right) < 30 || Math.abs(r.left - b.right) < 30 || Math.abs(r.right - b.left) < 30) &&
+        r.top <= b.bottom &&
+        r.bottom >= b.top,
       in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
     };
   }, iHelm);

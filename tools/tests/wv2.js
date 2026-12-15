@@ -3,7 +3,8 @@
 // броня по видам урона в окне части тела, значок сломанной вещи, одинаковые вещи значком «×N», колчан — вещь со стрелами внутри,
 // «Это контейнер» под «Подробнее», облик юного дракона, «Руки заняты», «Переименовать» в меню и двойным щелчком по названию
 // в карточке, «В инвентаре» в файле GCS, снятие выбора (ui-select.js), рамка качества и выбор кольцом — контраст в трех видах
-// оформления и двух темах. Снимки 1440 и 390 — notes/inventory-status-mockups/impl/.
+// оформления и двух темах; раскладка по макету варианта 4 (колонка вещей, чипы, 7 в ряд, слоты ряд в ряд, телефон — 6 в ряд).
+// Снимки — notes/inventory-status-mockups/impl/: 1440 и 390 (полная высота) без открытой карточки, «Рюкзак», карточки отдельно.
 // Запуск (нужен сервер на 8765): node tools/tests/wv2.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -383,6 +384,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
     c.data.equip.filter(e => (e.weapons || []).length || (e.dr || []).length).forEach((e, k) => (e.grade = { q: q[k % q.length], m: '' }));
     await api.charSave(c);
   });
+  // снимок раздела без открытой карточки: от полосы разделов вниз
+  const shoot = async n => {
+    if (await p.$('.wv-card')) await p.keyboard.press('Escape');
+    await p.mouse.move(2, 2);
+    await p.$eval('.wv-nav', e => e.scrollIntoView({ block: 'start' }));
+    await p.evaluate(() => scrollBy(0, -12));
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(SHOTS, n + '.png') });
+  };
   const looks = await p.evaluate(() => window.uiLook.LOOKS.map(l => l.id || l));
   for (const lk of looks)
     for (const th of ['dark', 'light']) {
@@ -415,18 +425,97 @@ fs.mkdirSync(SHOTS, { recursive: true });
         !low.length,
         JSON.stringify(low.map(([k, v]) => [k, cr(v, C.cell).toFixed(2)]))
       );
-      const iS = await iOf(/Палаш/);
-      await p.click('[data-wvp="eq"]');
-      await p.waitForTimeout(300);
-      await cardOf(iS);
-      await p.screenshot({ path: path.join(SHOTS, `inv-1440-${lk}-${th}.png`) });
-      await p.keyboard.press('Escape');
-      await p.click('[data-wvp="all"]');
-      await p.waitForTimeout(300);
+      await shoot(`inv-1440-${lk}-${th}`);
     }
-  // 390: карточка снизу листом с обвесами
+  ok('ничего не выходит за край на 1440', (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+  // раскладка по макету варианта 4: колонка вещей ~540 px, чипы видов одной строкой, 7 ячеек в ряд, пояс и сумки под фигурой
+  const lay = await p.evaluate(() => {
+    const r = s => document.querySelector(s).getBoundingClientRect(),
+      F = [...document.querySelectorAll('.wv-filt .wv-f')].map(x => x.getBoundingClientRect()),
+      g = document.querySelector('.wv-blk .wv-grid'),
+      L = [...document.querySelectorAll('.wv-col.l > *')].map(x => Math.round(x.getBoundingClientRect().top)),
+      R = [...document.querySelectorAll('.wv-col.r > *')].map(x => Math.round(x.getBoundingClientRect().top)),
+      d = r('.wv-doll'),
+      bot = r('.wv-bot');
+    return {
+      inv: Math.round(r('.wv-inv').width),
+      rail: Math.round(r('.wv-rail').width),
+      oneRow: F.every(x => Math.abs(x.top - F[0].top) < 2) && F.every(x => x.height <= 30),
+      perRow: getComputedStyle(g).gridTemplateColumns.split(' ').length,
+      rows: L.length === R.length && L.every((y, k) => Math.abs(y - R[k]) <= 2),
+      bot: bot.left >= d.left - 30 && bot.right <= d.right + 30 && bot.top >= d.bottom - 2,
+    };
+  });
+  ok('1440: колонка вещей 500–560 px, полка 62 px', lay.inv >= 500 && lay.inv <= 560 && lay.rail === 62, JSON.stringify(lay));
+  ok('1440: фильтры по виду — одной строкой мелких чипов', lay.oneRow, JSON.stringify(lay));
+  ok('1440: сетка 7–8 ячеек в ряд', lay.perRow >= 7 && lay.perRow <= 8, JSON.stringify(lay));
+  ok('1440: слоты фигуры слева и справа ряд в ряд', lay.rows, JSON.stringify(lay));
+  ok('1440: пояс и сумки под фигурой', lay.bot, JSON.stringify(lay));
+  await p.evaluate(async () => {
+    window.uiLook.set('forged');
+    (await import('./util-themes.js')).appTheme('dark');
+  });
+  // рюкзак с вещами — для снимка места «Рюкзак»
+  await edit(async i => {
+    const c = await api.charLoad(i),
+      S = await Sys.get('avpp'),
+      L = (await GURPS4.lib(S)).equipment,
+      d = c.data,
+      add = (n, o = {}) => {
+        const r = L.find(x => x.name === n);
+        if (!r) return null;
+        GURPS4.take(S, c, { raw: r, type: 'item' });
+        const e = d.equip[d.equip.length - 1];
+        Object.assign(e, o, { uid: e.uid || e.id + '-' + Math.random().toString(36).slice(2, 7) });
+        return e;
+      };
+    const bag = add('Рюкзак', { box: true });
+    if (bag) ['Веревка', 'Факел', 'Одеяло', 'Кремень', 'Медная руда'].forEach(n => add(n, { inside: bag.uid }));
+    await api.charSave(c);
+  });
+  const bagB = await p.$('.wv-rt:not(.on) .wv-rtb:has-text("Рюкзак")');
+  ok('место «Рюкзак» на полке', bagB);
+  if (bagB) {
+    await bagB.click();
+    await p.waitForTimeout(400);
+    await shoot('inv-1440-bag');
+    await p.click('[data-wvp="all"]');
+    await p.waitForTimeout(300);
+  }
+  // карточки отдельными снимками: при наведении (для чтения) и по щелчку — рядом с вещью, сетка видна
+  const iS = await iOf(/Палаш/);
+  await p.click('[data-wvp="eq"]');
+  await p.waitForTimeout(300);
+  await p.$eval('.wv-main', e => e.scrollIntoView({ block: 'start' }));
+  await p.hover(`.wv-inv [data-wvi="${iS}"]`);
+  await p.waitForTimeout(800);
+  ok('карточка при наведении видна', await p.$('.wv-hov:not([hidden])'));
+  await p.screenshot({ path: path.join(SHOTS, 'inv-1440-card-hover.png') });
+  await cardOf(iS);
+  const cb = await p.evaluate(() => {
+    const c = document.querySelector('.wv-card').getBoundingClientRect(),
+      g = document.querySelector('.wv-inv').getBoundingClientRect();
+    return c.left >= g.right;
+  });
+  ok('карточка по щелчку — справа от колонки вещей, сетку не закрывает', cb);
+  await p.screenshot({ path: path.join(SHOTS, 'inv-1440-card-click.png') });
+  await p.keyboard.press('Escape');
+  await p.click('[data-wvp="all"]');
+  await p.waitForTimeout(300);
+  // 390: снимок всей страницы и снимок у инвентаря; полка — ряд плиток с прокруткой вбок, сетка 6 в ряд
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForTimeout(500);
+  const ph = await p.evaluate(() => {
+    const r = document.querySelector('.wv-rail'),
+      g = document.querySelector('.wv-blk .wv-grid');
+    return {
+      row: getComputedStyle(r).flexDirection === 'row',
+      ox: getComputedStyle(r).overflowX,
+      n: getComputedStyle(g).gridTemplateColumns.split(' ').length,
+    };
+  });
+  ok('390: полка — ряд плиток с прокруткой вбок', ph.row && /auto|scroll/.test(ph.ox), JSON.stringify(ph));
+  ok('390: сетка 6 в ряд', ph.n === 6, JSON.stringify(ph));
   for (const lk of looks)
     for (const th of ['dark', 'light']) {
       await p.evaluate(
@@ -437,8 +526,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
         [lk, th]
       );
       await p.waitForTimeout(400);
-      await p.screenshot({ path: path.join(SHOTS, `inv-390-${lk}-${th}.png`) });
+      await p.evaluate(() => scrollTo(0, 0));
+      await p.waitForTimeout(200);
+      await p.screenshot({ path: path.join(SHOTS, `inv-390-${lk}-${th}.png`), fullPage: true });
     }
+  // инвентарь крупно: часть снимка всей страницы (закрепленная шапка листа стоит на своем месте и вещи не закрывает)
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForTimeout(300);
+  const ib = await p.$eval('.wv-inv', e => {
+    const r = e.getBoundingClientRect();
+    return { x: 0, y: Math.max(0, r.top + scrollY - 8), width: innerWidth, height: r.height + 16 };
+  });
+  await p.screenshot({ path: path.join(SHOTS, 'inv-390-shelf.png'), fullPage: true, clip: ib });
   await p.click('[data-wvp="eq"]');
   await p.waitForTimeout(400);
   const iS3 = await iOf(/Палаш/);

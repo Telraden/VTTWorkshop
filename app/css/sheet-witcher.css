@@ -1798,6 +1798,134 @@ button.wv-tb:hover {
     display: none;
   }
 }
+
+/* ---------- раскладка по макету варианта 4 (поручение 15.12.2026: «колонка инвентаря ~540 px на 1440») ----------
+   Лист раздела «Инвентарь» шире от 1340 px (флаг body.f-wvinv, ui-flags.js), колонка вещей забирает остаток, фигура до 410 px,
+   защиты 260 px; фильтры по виду — одной строкой мелких чипов (вес и число — в подсказке), ячейки сетки 58 px (7 в ряд),
+   пояс и сумки — под фигурой, а не на всю ширину. */
+@media (min-width: 1340px) {
+  body[data-view='char'].f-wvinv {
+    --cw: max(min(1300px, calc(100vw - 9rem)), min(1720px, calc(100vw - 26rem)));
+  }
+  body[data-view='char'].f-wvinv main {
+    max-width: var(--cw);
+  }
+  body[data-view='char'].f-wvinv .srail {
+    left: min(calc(100vw - 3.9rem), calc(50vw + var(--cw) / 2 + 0.8rem));
+  }
+}
+.wv-main {
+  grid-template-columns: minmax(440px, 1fr) minmax(340px, 410px) minmax(240px, 260px);
+}
+.wv-filt {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 0.5rem;
+}
+.wv-f {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 26px;
+  padding: 0 0.5rem;
+  border-radius: 13px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.wv-f svg {
+  width: 13px;
+  height: 13px;
+}
+.wv-f .wv-fw {
+  display: none;
+}
+.wv-f.on {
+  box-shadow: inset 0 0 0 1px var(--wv-gold-dim);
+}
+.wv-shelf .wv-grid {
+  grid-template-columns: repeat(auto-fill, 58px);
+}
+.wv-shelf .wv-grid > :is(.wv-cell, .wv-free) {
+  width: 58px;
+  height: 58px;
+}
+.wv-shelf .wv-grid .wv-cell :is(img, .g-ic) {
+  width: 44px;
+  height: 44px;
+}
+.wv-tools {
+  flex-wrap: nowrap;
+}
+.wv-tools .wv-find {
+  max-width: none;
+}
+.wv-tools > .btn {
+  flex: none;
+}
+/* фигура с именем — внизу своего ряда, пояс и сумки сразу под ней; низ сумок — на уровне нижних слотов */
+.wv-hero {
+  grid-template-areas: 'l doll r' 'l b r';
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.wv-bot {
+  align-self: end;
+  gap: 0.5rem 0.8rem;
+}
+.wv-bot .wv-slot .wv-cell {
+  width: 46px;
+  height: 46px;
+}
+.wv-bot .wv-slot .wv-cell :is(img, .g-ic) {
+  width: 36px;
+  height: 36px;
+}
+.wv-bot .wv-slot .wv-cell > svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 1250px) {
+  .wv-main {
+    grid-template-columns: minmax(300px, 1fr) minmax(360px, 440px);
+  }
+  .wv-tools {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 900px) {
+  .wv-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wv-hero {
+    grid-template-areas: 'doll' 'l' 'r' 'b';
+    grid-template-rows: none;
+  }
+  .wv-shelf .wv-grid {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  }
+  .wv-shelf .wv-grid > :is(.wv-cell, .wv-free) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+/* телефон: сетка вещей — 6 в ряд */
+@media (max-width: 600px) {
+  .wv-shelf .wv-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .wv-shelf .wv-grid > :is(.wv-cell, .wv-free) {
+    min-width: 0;
+  }
+  .wv-shelf .wv-grid .wv-cell :is(img, .g-ic) {
+    width: 78%;
+    height: 78%;
+  }
+}
 /* заголовок одного места: название целиком, вес и вместимость — второй строкой */
 .wv-blk h4.wv-ph {
   flex-wrap: wrap;

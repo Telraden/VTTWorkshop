@@ -24,6 +24,8 @@ const PAGE = [
   ['b', 'f-dmark', () => q('.d-mark')],
   ['b', 'f-pmark', () => q('.p-mark')],
   ['b', 'f-shbg', () => q('.has-sheet-bg')],
+  // раздел «Инвентарь» нового вида листа: лист шире от 1340 px (макет notes/inventory-status-mockups, вариант 4)
+  ['b', 'f-wvinv', () => q('.wv-page .wv-main')],
   ['b', 'f-nohot', () => q('.tb2.no-hot')],
   ['b', 'f-tbr', () => q('.tb2:not(.no-r)')],
   ['b', 'f-nor', () => q('.tb2.no-r')],
