@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { $, $$, HTM, askOk, askText, cleanChar, clone, esc, icon, setTheme, smartHit, toast, toastUndo, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
@@ -834,7 +835,8 @@ async function home(v) {
         ? [[drafts.length ? 'Персонажи' : null, done]]
         : [...camps.map(k => [k, done.filter(c => c.campaign === k)]), ['Без кампании', done.filter(c => !c.campaign)]]),
     ].filter(([, x]) => x.length);
-    $('#ctabs').innerHTML =
+    Morph.html(
+      $('#ctabs'),
       [
         ['', 'Все'],
         ...camps.map(k => [k, k]),
@@ -849,33 +851,39 @@ async function home(v) {
             }</button>`
         )
         .join('') +
-      `<button type="button" class="ctab add" data-cnew="1" data-tip="Новая кампания" aria-label="Новая кампания">${icon('plus')}</button>` +
-      (trash.length && !oldUi
-        ? `<button type="button" class="ctab ctrash" id="hTrash">${icon('delete')}Корзина <small>${trash.length}</small></button>`
-        : '');
-    $('#chub').innerHTML = hub();
-    $('#cbatch').innerHTML = sel.size
-      ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" data-tip="Привязать выбранных к кампании" aria-label="Привязать выбранных к кампании">\
-        <option value="">В кампанию…</option>${camps
-          .map(k => `<option value="${esc(k)}">${esc(k)}</option>`)
-          .join('')}<option value="-">Убрать из кампании</option><option value="__new">+ Новая кампания…</option></select>\
-        <button type="button" class="btn ghost sm" data-bexp="1">${icon('export')}Сохранить в файлы</button>\
-        <button type="button" class="btn ghost sm" data-bdel="1">${icon('delete')}Удалить</button>\
-        <button type="button" class="btn ghost sm" data-ball="1">Выбрать всех в списке</button>\
-        <button type="button" class="btn ghost sm" data-bclr="1">Снять выбор</button></div>`
-      : '';
+        `<button type="button" class="ctab add" data-cnew="1" data-tip="Новая кампания" aria-label="Новая кампания">${icon('plus')}</button>` +
+        (trash.length && !oldUi
+          ? `<button type="button" class="ctab ctrash" id="hTrash">${icon('delete')}Корзина <small>${trash.length}</small></button>`
+          : '')
+    );
+    Morph.html($('#chub'), hub());
+    Morph.html(
+      $('#cbatch'),
+      sel.size
+        ? HTM`<div class="hbatch row gap"><b>Выбрано: ${sel.size}</b><select data-bcamp="1" data-tip="Привязать выбранных к кампании" aria-label="Привязать выбранных к кампании">\
+          <option value="">В кампанию…</option>${camps
+            .map(k => `<option value="${esc(k)}">${esc(k)}</option>`)
+            .join('')}<option value="-">Убрать из кампании</option><option value="__new">+ Новая кампания…</option></select>\
+          <button type="button" class="btn ghost sm" data-bexp="1">${icon('export')}Сохранить в файлы</button>\
+          <button type="button" class="btn ghost sm" data-bdel="1">${icon('delete')}Удалить</button>\
+          <button type="button" class="btn ghost sm" data-ball="1">Выбрать всех в списке</button>\
+          <button type="button" class="btn ghost sm" data-bclr="1">Снять выбор</button></div>`
+        : ''
+    );
     shown = l.map(c => c.id);
-    $('#clist').innerHTML =
+    Morph.html(
+      $('#clist'),
       groups
         .map(([k, x]) => (k ? `<h3 class="lvl">${esc(k)} <span class="badge">${x.length}</span></h3>` : '') + x.map(card).join(''))
         .join('') ||
-      `<p class="muted">${
-        list.length
-          ? homeState.camp && homeState.camp !== '-' && !homeState.q.trim()
-            ? 'В этой кампании пока никого. Создай персонажа или перетащи готового на вкладку кампании.'
-            : 'Никого не нашлось.'
-          : 'Пока никого. Создай персонажа или перетащи сюда файл .json, .gcs или .xml.'
-      }</p>`;
+        `<p class="muted">${
+          list.length
+            ? homeState.camp && homeState.camp !== '-' && !homeState.q.trim()
+              ? 'В этой кампании пока никого. Создай персонажа или перетащи готового на вкладку кампании.'
+              : 'Никого не нашлось.'
+            : 'Пока никого. Создай персонажа или перетащи сюда файл .json, .gcs или .xml.'
+        }</p>`
+    );
   };
   let shown = [];
   // список кампаний у карточки: только существующие; кампания другой системы недоступна; в конце — новая
@@ -915,56 +923,59 @@ async function home(v) {
     } catch (e) {
       /* без запоминания */
     }
-    v.innerHTML = HTM`<div class="home">
+    Morph.html(
+      v,
+      HTM`<div class="home">
       <h1 class="sr-only">VTT Workshop: главная</h1>
       <section class="blk"><div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
-      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
-      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
-      много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
-      <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button>${
-        trash.length
-          ? `<button type="button" class="btn ghost" id="hTrash">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
-          : ''
-      }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
+        </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+        этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
+        много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
+        <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button>${
+          trash.length
+            ? `<button type="button" class="btn ghost" id="hTrash">${icon('delete')}Корзина <span class="badge">${trash.length}</span></button>`
+            : ''
+        }<span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
       <div class="hfilter frow">\
-      <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
-      <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-      </select></div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
+        <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
+        <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
+        </select></div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
       <div class="clist" id="clist">\
-      </div></section>
+        </div></section>
       <section class="blk"><h2>Главное</h2><div class="sgrid tiles h-main"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
-      <b>Новый \
-      персонаж</b>\
-      <small>Выбери систему. Пошаговое создание с проверкой правил.</small></button>
+        <b>Новый \
+        персонаж</b>\
+        <small>Выбери систему. Пошаговое создание с проверкой правил.</small></button>
         <button type="button" class="sys" data-go2="table">${icon('map')}<b>Стол</b>\
-      <small>Карта, токены, стены, свет, туман войны и бой. Для игроков — отдельное окно на второй экран.</small></button>
+        <small>Карта, токены, стены, свет, туман войны и бой. Для игроков — отдельное окно на второй экран.</small></button>
         <button type="button" class="sys" \
-      data-go2="lore">${icon('journal')}<b>Лор и кампании</b>\
-      <small>Миры и кампании: места, НИП, фракции, сессии, раздаточные материалы. Можно показывать игрокам на втором экране.</small>\
-      </button>
+        data-go2="lore">${icon('journal')}<b>Лор и кампании</b>\
+        <small>Миры и кампании: места, НИП, фракции, сессии, раздаточные материалы. Можно показывать игрокам на втором экране.</small>\
+        </button>
         <button type="button" class="sys" data-go2="net">${icon('u-party')}<b>Сетевая игра</b><small>Провести игру для игроков по сети или подключиться к ведущему</small></button></div></section>
       <section class="blk"><details class="h-tools" id="hTools"${toolsOpen ? ' open' : ''}><summary><h2>Инструменты</h2></summary><div class="sgrid tiles">
         <button type="button" class="sys" data-pick="builder">${icon('template')}<b>Пустой бланк</b>\
-      <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями.</small>\
-      </button>
+        <small>Выбери систему. Собери лист под себя, распечатай или сохрани PDF с полями.</small>\
+        </button>
         <button type="button" class="sys" data-sndopen="1">${icon('u-music')}<b>Музыка</b><small>Плейлисты, обстановка и эффекты: загрузи свои файлы и собери плейлисты.</small></button>
         <button type="button" class="sys" data-go2="maps">${icon('u-builder-map')}<b>Картограф</b>\
-      <small>Карты мира и регионов, боевые карты и подземелья. Сохраняются картинкой или переносятся на стол.</small></button>
+        <small>Карты мира и регионов, боевые карты и подземелья. Сохраняются картинкой или переносятся на стол.</small></button>
         <button type="button" class="sys" data-go2="tokens">${icon('character')}<b>Мастерская токенов</b>\
-      <small>Токен из любой картинки: форма, рамка, фон, оттенок и подпись. Сохраняется картинкой, персонажу или в библиотеку.</small>\
-      </button>
+        <small>Токен из любой картинки: форма, рамка, фон, оттенок и подпись. Сохраняется картинкой, персонажу или в библиотеку.</small>\
+        </button>
         <button type="button" class="sys" id="hComp">${icon('search')}<b>Компендиум</b><small>Поиск по правилам, пакетам и своим правилам. Открывается \
-      из любого места: Ctrl+Q.</small>\
-      </button>
+        из любого места: Ctrl+Q.</small>\
+        </button>
         <button type="button" class="sys" data-qol="tables">${icon('dice')}<b>Таблицы</b><small>Случайные таблицы ведущего: встречи, добыча, погода, слухи. Итог броска уходит в чат.</small></button>
         <button type="button" class="sys" data-go2="mass">${icon('shield')}<b>Массовый бой</b><small>Армии, сила отрядов, стратегии и раунды \
-      боя по GURPS Mass Combat.</small>\
-      </button>
+        боя по GURPS Mass Combat.</small>\
+        </button>
         <button type="button" class="sys" data-foe="1">${icon('shield')}<b>Конструктор врагов</b><small>Враг GURPS или АвПП из расы и шаблона: звери, нежить, бойцы.</small></button>
         <button type="button" class="sys" data-go2="gurps">${icon('spellbook')}<b>Мастерская GURPS</b>\
-      <small>Свои черты, навыки, заклинания и снаряжение для GMentor и GCS.</small></button>
+        <small>Свои черты, навыки, заклинания и снаряжение для GMentor и GCS.</small></button>
         <button type="button" class="sys" data-go2="systems">${icon('package')}<b>Системы и пакеты</b>\
-      <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></details></section></div>`;
+        <small>Установленные системы, пакеты контента, папка своих правил.</small></button></div></details></section></div>`
+    );
     $('#hTools').addEventListener('toggle', e => {
       try {
         localStorage.setItem('vtt:homeTools', e.target.open ? '1' : '0');
@@ -979,20 +990,23 @@ async function home(v) {
       rosterOn = !MM || MM.homeSec === 'roster';
     // порядок блоков списка (15.12.2026): вкладки кампаний → сведения о выбранной кампании → «Персонажи» и действия →
     // поиск и порядок → действия над выбранными → список (поиск — сразу над списком, сведения — под своей вкладкой)
-    v.innerHTML = HTM`<div class="home mnuh">
+    Morph.html(
+      v,
+      HTM`<div class="home mnuh">
       <h1 class="sr-only">VTT Workshop: главная</h1>${mmHtml}
       <section class="blk h-roster" id="hRoster"${rosterOn ? '' : ' hidden'}><div class="ctabs mnu-subs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div>\
-      <div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
-      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
-      этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
-      много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
-      <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
+        <div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
+        </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+        этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
+        много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
+        <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
       <div class="hfilter frow">\
-      <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
-      <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-      </select></div><div id="cbatch"></div>
+        <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
+        <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
+        </select></div><div id="cbatch"></div>
       <div class="clist" id="clist">\
-      </div></section></div>`;
+        </div></section></div>`
+    );
   }
   $('#hsort').value = homeState.sort;
   if (homeState.camp && homeState.camp !== '-' && !camps.includes(homeState.camp)) homeState.camp = '';

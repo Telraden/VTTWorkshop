@@ -148,14 +148,19 @@ const REAL = process.env.VTT_RR_CHARS || '';
       const box = document.querySelector('#cv [data-gresbar="0"]');
       const sh = document.querySelector('.shead');
       const keep = [...document.querySelectorAll('#cv *')].slice(0, 400);
+      // щелчок мимо открытого меню закрывает его (ui-common.js, так задумано) — проверяется перерисовка, а не щелчок мимо:
+      // до общего обработчика документа событие не доходит
+      const stop = e => e.stopPropagation();
+      document.body.addEventListener('click', stop, { once: true });
       box.click();
       await new Promise(r => setTimeout(r, 300));
-      const m2 = document.querySelector('#cv details.stabs-m, #cv .wv-nav details');
+      const m2 = document.querySelector('#cv details.stabs-m, #cv .wv-nav details'),
+        open2 = !!(m2 && m2.open);
       document.querySelector('.shead [data-qhp="hpLost|1"]').focus();
       document.querySelector('.shead [data-qhp="hpLost|1"]').click();
       await new Promise(r => setTimeout(r, 300));
       return {
-        menu: !m || (m === m2 && m2.open),
+        menu: !m || (m === m2 && open2),
         hasMenu: !!m,
         same: keep.filter(x => x.isConnected).length / keep.length,
         focus: document.activeElement && document.activeElement.matches('.shead [data-qhp="hpLost|1"]'),

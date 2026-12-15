@@ -1,3 +1,4 @@
+import { Morph } from './ui-morph.js';
 import { $, $$, HTM, THEMES, clone, esc, fontChoices, h, icon, toast, uid, askOk } from './util.js';
 import { Sel } from './ui-select.js';
 // Визуальный редактор шаблона листа: палитра, холст и сетка, перетаскивание и размер блоков, свойства, вкладки, меню правого щелчка, библиотека шаблонов
@@ -287,28 +288,30 @@ function makeEditor(X) {
               </div></details>`
             : '';
         }).join('');
-      root.innerHTML = HTM`<div class="ted">
+      Morph.html(
+        root,
+        HTM`<div class="ted">
         <aside class="ted-l"><div class="ted-seg"><button type="button" class="${opts.kind === 'screen' ? 'on' : ''}" data-kind="screen">Экран</button>\
-        <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button>${
-          opts.look ? '<button type="button" data-kind="look">Оформление</button>' : ''
-        }</div>${viewPanel()}
+          <button type="button" class="${opts.kind === 'print' ? 'on' : ''}" data-kind="print">Печать</button>${
+            opts.look ? '<button type="button" data-kind="look">Оформление</button>' : ''
+          }</div>${viewPanel()}
           <details${TED_OPEN.lib ? ' open' : ''} data-tedk="lib">\
-        <summary>Готовые макеты</summary>${libPanel()}</details>
+          <summary>Готовые макеты</summary>${libPanel()}</details>
           <details${TED_OPEN.add ? ' open' : ''} data-tedk="add"><summary>Добавить на лист</summary>${groups}</details>\
-        ${opts.leftExtra ? `<div data-tedx="1">${opts.leftExtra()}</div>` : ''}</aside>
+          ${opts.leftExtra ? `<div data-tedx="1">${opts.leftExtra()}</div>` : ''}</aside>
         <section class="ted-c"><div class="ted-bar"><nav class="stabs ed">${t.pages
           .map(p => `<button type="button" class="stab${p === pg ? ' on' : ''}" data-pgsel="${p.id}">${esc(p.title)}</button>`)
           .join('')}\
-        <button \
-        type="button" class="stab add" data-pgadd="1" data-tip="Новая вкладка" aria-label="Новая вкладка">+</button>\
-        </nav>
+          <button \
+          type="button" class="stab add" data-pgadd="1" data-tip="Новая вкладка" aria-label="Новая вкладка">+</button>\
+          </nav>
           <span class="row gap"><button type="button" class="x" data-undo="1" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить"${hpos ? '' : ' disabled'}>${icon('undo')}\
-        </button>\
-        <button type="button" class="x" data-redo="1" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить"${hpos < hist.length - 1 ? '' : ' disabled'}>${icon('redo')}</button>
+          </button>\
+          <button type="button" class="x" data-redo="1" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить"${hpos < hist.length - 1 ? '' : ' disabled'}>${icon('redo')}</button>
           \
-        <span class="muted small">Вкладка:</span>\
-        <button type="button" class="x" data-pgl="-1" data-tip="Вкладку левее" aria-label="Вкладку левее">←</button><button type="button" class="x" data-pgl="1" data-tip="Вкладку правее" aria-label="Вкладку правее">→</button>\
-        <button type="button" class="x" data-pgdel="1" data-tip="Удалить вкладку" aria-label="Удалить вкладку">${icon('delete')}</button></span></div>
+          <span class="muted small">Вкладка:</span>\
+          <button type="button" class="x" data-pgl="-1" data-tip="Вкладку левее" aria-label="Вкладку левее">←</button><button type="button" class="x" data-pgl="1" data-tip="Вкладку правее" aria-label="Вкладку правее">→</button>\
+          <button type="button" class="x" data-pgdel="1" data-tip="Удалить вкладку" aria-label="Удалить вкладку">${icon('delete')}</button></span></div>
           ${
             t.mode === 'canvas'
               ? HTM`<div class="ted-zoom"><span class="muted small">Вид:</span>${[
@@ -322,11 +325,12 @@ function makeEditor(X) {
                 </div>`
               : ''
           }\
-        
+          
           \
-        <div class="ted-stage ${t.mode}">${X.pageHTML(t, pg, ctx, true)}</div>\
-        </section>
-        <aside class="ted-r">${propsPanel()}</aside></div>`;
+          <div class="ted-stage ${t.mode}">${X.pageHTML(t, pg, ctx, true)}</div>\
+          </section>
+        <aside class="ted-r">${propsPanel()}</aside></div>`
+      );
       multi = new Set([...multi].filter(id => item(id)));
       if (sel && !item(sel)) sel = null;
       if (sel) multi.add(sel);

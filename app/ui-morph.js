@@ -9,14 +9,26 @@
 // VTT Workshop © Sardor Isakhodjaev
 const LIS = Symbol.for('vtt.listeners');
 // отметка «у узла есть свой обработчик»: ставится при addEventListener на элементе
+// Обработчики элемента записываются (el[LIS] — список [тип, функция, параметры]): при сверке прежний узел получает
+// обработчики нового, а свои прежние снимает — так прежний узел можно оставить на месте, даже если код вешает на него обработчики
+let rem0 = null;
 if (typeof EventTarget !== 'undefined' && !EventTarget.prototype.__vttMark) {
   const add0 = EventTarget.prototype.addEventListener;
+  rem0 = EventTarget.prototype.removeEventListener;
   EventTarget.prototype.addEventListener = function (t, f, o) {
-    if (this && this.nodeType === 1) this[LIS] = 1;
+    if (this && this.nodeType === 1 && f) (this[LIS] || (this[LIS] = [])).push([t, f, o]);
     return add0.call(this, t, f, o);
   };
+  EventTarget.prototype.removeEventListener = function (t, f, o) {
+    if (this && this.nodeType === 1 && Array.isArray(this[LIS])) {
+      const cap = x => !!(x && (x === true || x.capture));
+      this[LIS] = this[LIS].filter(([t2, f2, o2]) => !(t2 === t && f2 === f && cap(o2) === cap(o)));
+    }
+    return rem0.call(this, t, f, o);
+  };
   EventTarget.prototype.__vttMark = 1;
-}
+  EventTarget.prototype.__vttRem0 = rem0;
+} else if (typeof EventTarget !== 'undefined') rem0 = EventTarget.prototype.__vttRem0;
 const ONP = [
   'onclick',
   'ondblclick',
@@ -60,7 +72,23 @@ if (typeof document !== 'undefined' && !document.__vttUserToggle) {
   document.addEventListener('click', mark, true);
   document.addEventListener('keydown', e => (e.key === 'Enter' || e.key === ' ') && mark(e), true);
 }
-const hasL = el => !!el[LIS] || ONP.some(k => el[k]);
+const hasL = el => !!(el[LIS] && el[LIS].length) || ONP.some(k => el[k]);
+// прежний узел o остается на месте нового n: свои прежние обработчики снимает, обработчики n получает
+// (новый узел из разметки их не имеет; если код уже повесил их на новый — они переходят на прежний)
+function moveL(o, n) {
+  if (!hasL(o) && !hasL(n)) return;
+  for (const [t, f, op] of o[LIS] || []) rem0.call(o, t, f, op);
+  o[LIS] = [];
+  for (const [t, f, op] of n[LIS] || []) o.addEventListener(t, f, op);
+  for (const k of ONP) if (o[k] !== n[k]) o[k] = n[k] || null;
+}
+// то же для всего поддерева точной копии (строение одинаковое)
+function moveDeep(o, n) {
+  moveL(o, n);
+  const a = o.children,
+    b = n.children;
+  for (let i = 0; i < a.length && i < b.length; i++) moveDeep(a[i], b[i]);
+}
 // узлы, которые прежними не заменяются никогда: рисунок canvas, скрипты, стили, встроенные страницы
 const NEVER = /^(CANVAS|SCRIPT|STYLE|IFRAME|VIDEO|AUDIO)$/;
 const KEYS = [
@@ -89,8 +117,7 @@ let st = null;
 
 // можно ли прежний узел o взять вместо нового n
 const fit = (o, n) =>
-  o.nodeType === n.nodeType &&
-  (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && !hasL(o) && !hasL(n) && keyOf(o) === keyOf(n)));
+  o.nodeType === n.nodeType && (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && keyOf(o) === keyOf(n)));
 
 // выбор прежнего узла для нового: точная копия рядом, иначе тот же тег и ключ (у элементов с ключом — где угодно)
 function pick(olds, used, n, i) {
@@ -145,14 +172,27 @@ function kids(o, n) {
       return;
     }
     used.add(x);
-    if (exact) st.kept++;
-    else if (x.nodeType === 1) {
+    if (exact) {
+      st.kept++;
+      if (x.nodeType === 1) moveDeep(x, c);
+    } else if (x.nodeType === 1) {
       st.patched++;
       attrs(x, c);
+      moveL(x, c);
       kids(x, c);
     } else if (x.nodeValue !== c.nodeValue) x.nodeValue = c.nodeValue;
     want.push(x);
   });
+  // узлы, которые вставил не этот код, а другой модуль после сборки (атрибут data-mkeep: «Избранное» над листом и т. п.),
+  // остаются на своем месте: модуль обновит их сам, а не создаст заново
+  for (let j = 0; j < olds.length; j++) {
+    const x = olds[j];
+    if (used.has(x) || !(x.nodeType === 1 && x.hasAttribute('data-mkeep'))) continue;
+    used.add(x);
+    const nx = olds.slice(j + 1).find(y => want.includes(y)),
+      at = nx ? want.indexOf(nx) : want.length;
+    want.splice(at, 0, x);
+  }
   for (const x of olds) if (!used.has(x)) x.remove();
   want.forEach((x, i) => {
     const at = o.childNodes[i];
@@ -169,10 +209,13 @@ function into(oldP, newP) {
     const [o, exact] = pick(olds, used, n, i);
     if (o) {
       used.add(o);
-      if (exact) st.kept++;
-      else {
+      if (exact) {
+        st.kept++;
+        moveDeep(o, n);
+      } else {
         st.patched++;
         attrs(o, n);
+        moveL(o, n);
         kids(o, n);
       }
       n.replaceWith(o);
@@ -187,6 +230,9 @@ function into(oldP, newP) {
   });
 }
 
+// запись innerHTML мимо своего свойства узла (лист ставит на корень свое innerHTML, которое зовет Morph.html — без этого
+// выключенная сверка ушла бы в бесконечный вызов)
+const raw = (el, h) => Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML').set.call(el, h);
 const off = () => {
   try {
     return localStorage.getItem('vtt:noMorph') === '1';
@@ -201,7 +247,7 @@ export const Morph = {
   html(el, html) {
     if (!el) return null;
     if (off() || !el.firstChild) {
-      el.innerHTML = html;
+      raw(el, html);
       return null;
     }
     const n = el.cloneNode(false);
@@ -212,7 +258,39 @@ export const Morph = {
       return (Morph.last = st);
     } catch (e) {
       console.warn('morph: пропущено', e);
-      el.innerHTML = html;
+      raw(el, html);
+      return null;
+    }
+  },
+  // живой корень el остается в документе, его дети сверяются с новой разметкой. Обработчики, которые код повесил на el
+  // при прошлой сборке, снимаются до новой сборки (Morph.clearL), чтобы сборка повесила их заново, как на новый узел
+  clearL(el) {
+    if (!el) return;
+    for (const [t, f, op] of el[LIS] || []) rem0.call(el, t, f, op);
+    el[LIS] = [];
+    for (const k of ONP) if (el[k]) el[k] = null;
+    // метки «обработчики уже повешены» (root._gyPen = true и т. п.): обработчики сняты — метки тоже, иначе модуль
+    // решит, что его обработчики на месте, и не повесит их снова (прежде корень создавался заново и меток на нем не было)
+    for (const k of Object.keys(el)) if (k[0] === '_' && (el[k] === true || el[k] === 1)) delete el[k];
+  },
+  // прежний корень old (в документе) принимает атрибуты, обработчики и детей нового n; n убирается. Узлы old не покидают
+  // документ — анимации появления, картинки, прокрутка и раскрытые блоки не сбрасываются
+  adopt(old, n) {
+    if (!old || !n || old === n) return null;
+    if (off()) {
+      n.isConnected ? old.remove() : old.replaceWith(n);
+      return null;
+    }
+    st = { kept: 0, patched: 0, fresh: 0 };
+    try {
+      attrs(old, n);
+      moveL(old, n);
+      kids(old, n);
+      if (n.isConnected) n.remove();
+      return (Morph.last = st);
+    } catch (e) {
+      console.warn('morph: пропущено', e);
+      if (old.isConnected) old.replaceWith(n);
       return null;
     }
   },
@@ -230,3 +308,80 @@ export const Morph = {
     }
   },
 };
+
+// Сторож полной перерисовки (правило проекта 15.12.2026 после мигания листа): в режиме проверки (страница в браузере без
+// приложения или ?dbg=1) запись el.innerHTML, после которой те же куски вернулись заново (одинаковая разметка у части
+// прежних детей), — это перерисовка без изменений: узлы вынуты и созданы снова, экран мигает. Пишется предупреждение
+// в консоль с местом в коде, а запись — в window.__vttRedraw (проверка flk1 требует, чтобы при смене разделов их не было).
+// Как исправить: Morph.html(el, html) вместо el.innerHTML = html (или Morph.adopt для корня, который строится заново)
+const dev = () => {
+  try {
+    return (
+      (!(window.api && window.api.desktop) && !new URLSearchParams(location.search).has('nodbg')) ||
+      new URLSearchParams(location.search).has('dbg')
+    );
+  } catch (e) {
+    return false;
+  }
+};
+if (typeof Element !== 'undefined' && typeof window !== 'undefined' && !Element.prototype.__vttRedraw && dev()) {
+  Element.prototype.__vttRedraw = 1;
+  const D = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  Object.defineProperty(Element.prototype, 'innerHTML', {
+    configurable: true,
+    enumerable: D.enumerable,
+    get() {
+      return D.get.call(this);
+    },
+    set(v) {
+      // только видимый крупный кусок экрана: окно, панель, лист, список (мелкие подписи и строки не в счет).
+      // Сверяются куски до 3 уровней вглубь: у листа под корнем один .sheet, а повторяются его блоки
+      const big = this.isConnected && this.getElementsByTagName('*').length >= 40,
+        top = el => {
+          const L = [];
+          const walk = (x, d) => {
+            for (const c of x.children) {
+              L.push(c);
+              if (d < 3) walk(c, d + 1);
+            }
+          };
+          walk(el, 1);
+          return L;
+        },
+        before = big
+          ? new Set(
+              top(this)
+                .map(x => x.outerHTML)
+                .filter(h => h.length > 80)
+            )
+          : null;
+      D.set.call(this, v);
+      if (!before || !before.size) return;
+      const now = top(this).filter(x => x.outerHTML.length > 80),
+        S = now.filter(x => before.has(x.outerHTML) && !before.has(x.parentElement === this ? '' : x.parentElement.outerHTML)),
+        same = S.length,
+        bytes = S.reduce((a, x) => a + x.outerHTML.length, 0);
+      // два и больше одинаковых куска или один крупный (полоса вкладок, кнопки окон, блок листа)
+      if (same >= 2 || bytes >= 1500) {
+        const where = (new Error().stack || '')
+            .split('\n')
+            .slice(1)
+            .filter(l => !/ui-morph\.js/.test(l))
+            .slice(0, 2)
+            .join(' ← ')
+            .trim(),
+          rec = {
+            el: (this.id ? '#' + this.id : '') || this.tagName.toLowerCase() + '.' + String(this.className).split(' ')[0],
+            same,
+            of: now.length,
+            where,
+          };
+        (window.__vttRedraw || (window.__vttRedraw = [])).push(rec);
+        console.warn(
+          `morph: «${rec.el}» перерисован целиком, ${same} из ${rec.of} кусков вернулись без изменений — мигание. Нужно Morph.html вместо innerHTML.`,
+          where
+        );
+      }
+    },
+  });
+}

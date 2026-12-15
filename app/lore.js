@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { HTM, $, Parts, cleanHTML, esc, icon, uid } from './util.js';
 
 import { icoSrc } from './icons.js';
@@ -577,16 +578,19 @@ const Lore = (() => {
     const draw0 = () => {
       const b = book();
       if (!b) {
-        root.innerHTML = HTM`<section class="blk lr-empty"><h2>Лор</h2><p class="lr-intro">Здесь хранится все о мире и кампаниях: места, персонажи ведущего, фракции, сессии и раздаточные материалы. \
-          Чтобы сослаться на другую страницу, напиши ее название в двойных квадратных скобках: [[Название]]. Любую страницу можно найти через компендиум (Ctrl+Q), а картинку или текст — показать игрокам на втором экране.</p>
+        Morph.html(
+          root,
+          HTM`<section class="blk lr-empty"><h2>Лор</h2><p class="lr-intro">Здесь хранится все о мире и кампаниях: места, персонажи ведущего, фракции, сессии и раздаточные материалы. \
+            Чтобы сослаться на другую страницу, напиши ее название в двойных квадратных скобках: [[Название]]. Любую страницу можно найти через компендиум (Ctrl+Q), а картинку или текст — показать игрокам на втором экране.</p>
         <div \
-          class="row gap frow">\
-          <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
-          Мир</button>\
-          <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
-          Готовые \
-          справочники миров</button>\
-          </div></section>`;
+            class="row gap frow">\
+            <button type="button" class="btn" data-lnb="campaign">${icon('plus')}Кампания</button><button type="button" class="btn ghost" data-lnb="setting">${icon('plus')}\
+            Мир</button>\
+            <button type="button" class="btn ghost" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost" data-lmd="1">${icon('import')}Из Obsidian или Notion</button><button type="button" class="btn ghost" data-lstd="1">${icon('journal')}\
+            Готовые \
+            справочники миров</button>\
+            </div></section>`
+        );
         return;
       }
       // значки: раздела — по его названию, книги — свой (b.icon из библиотеки значков) или по виду книги
@@ -618,35 +622,41 @@ const Lore = (() => {
           }</small></button>`;
       if (st.home === 'set' && b.kind === 'setting') {
         const K = kids(b);
-        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" data-tip="Ко всем мирам" aria-label="Ко всем мирам">←</button> ${esc(b.name)}</h2>\
-          <button type="button" class="x" data-lbook="1" data-tip="Книга: название, описание, файл" aria-label="Книга: название, описание, файл">${icon('settings')}</button></div>
+        Morph.html(
+          root,
+          HTM`<section class="blk lr-home"><div class="row between"><h2><button type="button" class="btn ghost sm" data-lhome="1" data-tip="Ко всем мирам" aria-label="Ко всем мирам">←</button> ${esc(b.name)}</h2>\
+            <button type="button" class="x" data-lbook="1" data-tip="Книга: название, описание, файл" aria-label="Книга: название, описание, файл">${icon('settings')}</button></div>
           <div class="lr-tiles lr-two"><button type="button" class="lr-tile big" data-lopen="camps">${icon('u-campaigns')}${icon('u-campaigns', 'lr-bg')}<b>Кампании</b><small>${
             K.length ? 'всего: ' + K.length : 'пока нет'
           } · сессии, НИП, раздаточные материалы</small></button>\
-          <button type="button" class="lr-tile big" data-lopen="lore">${icon('u-lore')}${icon('u-lore', 'lr-bg')}<b>Лор</b><small>${b.pages.length} стр.${
-            b.cats && b.cats.length ? ' · ' + esc(b.cats.slice(0, 5).join(', ')) : ''
-          }</small></button></div>
+            <button type="button" class="lr-tile big" data-lopen="lore">${icon('u-lore')}${icon('u-lore', 'lr-bg')}<b>Лор</b><small>${b.pages.length} стр.${
+              b.cats && b.cats.length ? ' · ' + esc(b.cats.slice(0, 5).join(', ')) : ''
+            }</small></button></div>
           ${
             st.camps
               ? `<h3>Кампании мира</h3><div class="lr-tiles">${K.map(x => tile(x)).join('')}<button type="button" class="lr-tile add" data-lnb="campaign">${icon('plus')}<b>Новая кампания</b><small>появится в библиотеке; вложить в мир — перетащить на его плитку</small></button></div>`
               : ''
-          }</section>`;
+          }</section>`
+        );
         return;
       }
       if (st.home) {
         const SS = db.books.filter(x => x.kind === 'setting'),
           fr = db.books.filter(x => x.kind !== 'setting' && !parentOf(x));
-        root.innerHTML = HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap frow">\
-          <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
-          <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
-          <button type="button" class="btn ghost sm" data-lzip="all">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
+        Morph.html(
+          root,
+          HTM`<section class="blk lr-home"><div class="row between"><h2>Библиотека лора</h2><span class="row gap frow">\
+            <button type="button" class="btn sm" data-lnb="setting">${icon('plus')}Мир</button><button type="button" class="btn ghost sm" data-lnb="campaign">${icon('plus')}Кампания</button>\
+            <button type="button" class="btn ghost sm" data-limp="1">${icon('import')}Из файла</button><button type="button" class="btn ghost sm" data-lmd="1">${icon('import')}Из Obsidian или Notion</button>\
+            <button type="button" class="btn ghost sm" data-lzip="all">${icon('export')}Весь лор в .zip</button><button type="button" class="btn ghost sm" data-lstd="1">${icon('journal')}Готовые справки</button></span></div>
           ${SS.length ? `<h3>Миры</h3><div class="lr-tiles">${SS.map(x => tile(x, true)).join('')}</div>` : ''}
           <h3 data-bdrop="">Кампании без мира</h3>${
             fr.length
               ? `<div class="lr-tiles">${fr.map(x => tile(x)).join('')}</div>`
               : '<p class="muted small">Здесь появятся кампании, у которых не выбран мир.</p>'
           }
-          <p class="muted small">Выбери мир, чтобы открыть его кампании и лор. Кампанию можно перетащить на плитку мира.</p></section>`;
+          <p class="muted small">Выбери мир, чтобы открыть его кампании и лор. Кампанию можно перетащить на плитку мира.</p></section>`
+        );
         return;
       }
       const q = normQ(st.q.trim()),
@@ -693,66 +703,69 @@ const Lore = (() => {
         : childrenOf('')
             .map(x => row(x, 0))
             .join('');
-      root.innerHTML = HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
+      Morph.html(
+        root,
+        HTM`<div class="lr lr3${p || st.graph || st.tbl.on ? ' lr-open' : ''}">
         <div class="lr-top blk frow"><button type="button" class="btn ghost sm" data-lhome="1">← Библиотека</button>\
-        <button type="button" class="lr-icb" data-lico="1" data-tip="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
-        <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}">${icon('u-lore-graph')}Связи</button>\
-        <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}">${icon('u-table')}Таблица</button>\
-        <nav class="lr-tabs" aria-label="Разделы">\
-        <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
-          .map(
-            c =>
-              `<button type="button" data-lcat="${esc(c)}" data-cdrop="${esc(c)}"${st.cat === c ? ' class="on"' : ''}>${catIcon(c)}${esc(catRu(c))} <small>${b.pages.filter(x => x.cat === c).length}</small></button>`
-          )
-          .join('')}</nav>${
-          (b.kind === 'setting' ? kids(b) : []).length
-            ? `<span class="lr-camps"><small class="muted">Кампании:</small>${kids(b)
-                .map(k => `<button type="button" data-lgo="${k.id}">${bIcon(k)}${esc(k.name)}</button>`)
-                .join('')}</span>`
-            : ''
-        }</div>
+          <button type="button" class="lr-icb" data-lico="1" data-tip="Значок книги: свой или из библиотеки значков">${bIcon(b)}</button><b class="lr-bt">${esc(b.name)}</b>${netTag(b)}\
+          <button type="button" class="btn ghost sm${st.graph ? ' on' : ''}" data-lgraph="${st.graph ? 0 : 1}">${icon('u-lore-graph')}Связи</button>\
+          <button type="button" class="btn ghost sm${st.tbl.on ? ' on' : ''}" data-ltbl="${st.tbl.on ? 0 : 1}">${icon('u-table')}Таблица</button>\
+          <nav class="lr-tabs" aria-label="Разделы">\
+          <button type="button" data-lcat=""${!st.cat ? ' class="on"' : ''}>Все <small>${b.pages.length}</small></button>${b.cats
+            .map(
+              c =>
+                `<button type="button" data-lcat="${esc(c)}" data-cdrop="${esc(c)}"${st.cat === c ? ' class="on"' : ''}>${catIcon(c)}${esc(catRu(c))} <small>${b.pages.filter(x => x.cat === c).length}</small></button>`
+            )
+            .join('')}</nav>${
+            (b.kind === 'setting' ? kids(b) : []).length
+              ? `<span class="lr-camps"><small class="muted">Кампании:</small>${kids(b)
+                  .map(k => `<button type="button" data-lgo="${k.id}">${bIcon(k)}${esc(k.name)}</button>`)
+                  .join('')}</span>`
+              : ''
+          }</div>
         <aside class="lr-l blk"><div class="row between"><b class="lr-bt">${esc(b.name)}</b><button type="button" class="x" data-lbook="1" data-tip="Книга: \
-        название, мир, описание, файл" aria-label="Книга: \
-        название, мир, описание, файл">${icon('settings')}</button>\
-        </div>
+          название, мир, описание, файл" aria-label="Книга: \
+          название, мир, описание, файл">${icon('settings')}</button>\
+          </div>
           ${
             parentOf(b)
               ? HTM`<p class="small muted">в мире <a href="#" class="lk" data-lgo="${parentOf(b).id}">${esc(parentOf(b).name)}</a>\
                 </p>`
               : ''
           }\
-        
+          
           \
-        <input class="lr-q" type="search" placeholder="Поиск по книге" value="${esc(st.q)}">
+          <input class="lr-q" type="search" placeholder="Поиск по книге" value="${esc(st.q)}">
 
           \
-        <div class="row gap">\
-        <button type="button" class="btn sm" data-lnp="1">${icon('plus')}Страница${st.cat ? ': ' + esc(st.cat) : ''}</button>\
-        <select class="lr-sort" data-tip="Порядок" aria-label="Порядок"><option value="az"${st.sort === 'az' ? ' selected' : ''}>А–Я</option>\
-        <option value="new"${st.sort === 'new' ? ' selected' : ''}>Сначала новые</option>\
-        <option value="manual"${st.sort === 'manual' ? ' selected' : ''}>Вручную</option></select></div>
+          <div class="row gap">\
+          <button type="button" class="btn sm" data-lnp="1">${icon('plus')}Страница${st.cat ? ': ' + esc(st.cat) : ''}</button>\
+          <select class="lr-sort" data-tip="Порядок" aria-label="Порядок"><option value="az"${st.sort === 'az' ? ' selected' : ''}>А–Я</option>\
+          <option value="new"${st.sort === 'new' ? ' selected' : ''}>Сначала новые</option>\
+          <option value="manual"${st.sort === 'manual' ? ' selected' : ''}>Вручную</option></select></div>
           ${
             st.sort === 'manual'
               ? '<p class="muted small lr-hint">Страницы можно перетаскивать, чтобы поменять порядок, или бросить на раздел, чтобы перенести туда.</p>'
               : '<p class="muted small lr-hint">Страницу можно перетащить на раздел.</p>'
           }\
-        
+          
           \
-        ${
-          (b.marks || []).length
-            ? `<div class="lr-bm">${b.marks
-                .map(id => b.pages.find(x => x.id === id))
-                .filter(Boolean)
-                .map(x => `<button type="button" data-lbm="${x.id}">★ ${esc(x.title)}</button>`)
-                .join('')}</div>`
-            : ''
-        }
+          ${
+            (b.marks || []).length
+              ? `<div class="lr-bm">${b.marks
+                  .map(id => b.pages.find(x => x.id === id))
+                  .filter(Boolean)
+                  .map(x => `<button type="button" data-lbm="${x.id}">★ ${esc(x.title)}</button>`)
+                  .join('')}</div>`
+              : ''
+          }
           \
-        <ul class="lr-list">${list || '<li class="muted">Страниц нет. Создай первую или поменяй поиск.</li>'}</ul>\
-        </aside>
+          <ul class="lr-list">${list || '<li class="muted">Страниц нет. Создай первую или поменяй поиск.</li>'}</ul>\
+          </aside>
         <section class="lr-m blk">${
           p || st.graph || st.tbl.on ? '<button type="button" class="btn ghost sm lr-back" data-lback="1">← Список страниц</button>' : ''
-        }${st.graph ? LG.html(b) : st.tbl.on && !(p && st.edit) ? tableHTML(b, M) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`;
+        }${st.graph ? LG.html(b) : st.tbl.on && !(p && st.edit) ? tableHTML(b, M) : p ? pageHTML(b, p, chars) : bookHTML(b, chars)}</section></div>`
+      );
       if (st.graph) LG.mount($('.lg-box', root), b);
       else if (p && st.edit) {
         const ed = $('.lr-ed', root);

@@ -194,6 +194,9 @@ const GURPS4 = (() => {
       t = String(type || '').replace(/^pi.*/, 'pi');
     return !!t && T.includes(t);
   };
+  // броня торса защищает и жизненно важные органы: по Basic Set торс — грудь и живот (с. 282, «Location»), а органы —
+  // сердце, легкие и почки внутри него (с. 399). Запись СП только на torso (вещь из GMentor, старая копия, черта) — и на vitals
+  const drHit = (L, gl) => locHit(L, gl) || (gl === 'vitals' && (L || []).includes('torso'));
   // СП одной части тела по данным GCS (id части: torso, arm, leg…) против типа урона ('' — обычное)
   function drGcs(d, gl, type) {
     if (PAIR[gl]) return Math.min(...PAIR[gl].map(g => drGcs(d, g, type)));
@@ -202,7 +205,7 @@ const GURPS4 = (() => {
       const X = eqx(x);
       if (!X.dr || x.disabled || x.destroyed || !Inv.carried(d.equip, x, 'equipped') || !Inv.worn(d.equip, x)) continue;
       for (const q of X.dr) {
-        if (!locHit(q.loc, gl)) continue;
+        if (!drHit(q.loc, gl)) continue;
         if (!specOk(q.spec, type)) continue;
         n += Number(q.n) || 0;
       }
@@ -213,7 +216,7 @@ const GURPS4 = (() => {
       if (F.length) {
         for (const f of F) {
           const L = f.locations || (f.location ? [f.location] : []);
-          if (!locHit(L, gl) && !L.includes('all')) continue;
+          if (!drHit(L, gl) && !L.includes('all')) continue;
           if (!specOk(f.specialization, type)) continue;
           n += (Number(f.amount) || 0) * (f.per_level ? lv(t) : 1);
         }
@@ -230,7 +233,7 @@ const GURPS4 = (() => {
     return v && v[0] !== v[1] ? `правая ${v[0]}, левая ${v[1]}` : '';
   };
   // запись СП касается части gl хотя бы одной стороной (список «что дает» у общей части «руки»)
-  const locAny = (L, gl) => locHit(L, gl) || (!!PAIR[gl] && PAIR[gl].some(g => (L || []).includes(g)));
+  const locAny = (L, gl) => drHit(L, gl) || (!!PAIR[gl] && PAIR[gl].some(g => (L || []).includes(g)));
   // у парной части: запись закрывает только одну сторону — « (правая)» или « (левая)»
   const locSideTxt = (L, gl) => {
     if (!PAIR[gl] || (L || []).includes(gl)) return '';

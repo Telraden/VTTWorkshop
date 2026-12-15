@@ -156,10 +156,12 @@ function paint() {
       }
     });
     if (dirty) persist();
+    // не на первой вкладке блок прячется, а не убирается: при возврате он на месте, без пересоздания (без мигания)
     if (!firstTab()) {
-      if (old) old.remove();
+      if (old) old.hidden = true;
       return;
     }
+    if (old) old.hidden = false;
     const html = boxHtml(id);
     let box = old;
     if (!box) {
@@ -167,6 +169,8 @@ function paint() {
       box.id = 'favBox';
       box.className = 'fav-box';
       box.setAttribute('aria-label', 'Избранное');
+      // сверка листа (ui-morph.js) этот блок не убирает: он не из разметки листа, его обновляет этот модуль
+      box.setAttribute('data-mkeep', '1');
     }
     if (box._h !== html) {
       box.innerHTML = html;

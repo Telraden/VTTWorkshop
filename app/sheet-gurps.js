@@ -1,3 +1,4 @@
+import { Morph } from './ui-morph.js';
 import { G$, reg } from './reg.js';
 import {
   HTM,
@@ -391,7 +392,7 @@ const GSheet = (() => {
           ),
           ...(D.traits || []).flatMap(t =>
             (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && ((f.locations || []).includes(gl) || (f.locations || []).includes('all')))
+              .filter(f => f.type === 'dr_bonus' && (G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
               .map(f => ({
                 name: G.ruName(S, 't', t) || t.name,
                 n: (Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1),
@@ -499,20 +500,23 @@ const GSheet = (() => {
   let ptsDraw = null;
   function ptsHead(el) {
     if (blank || ED() || !D) return;
-    const w = document.createElement('div'),
-      draw = focus => {
+    const w0 = document.createElement('div'),
+      // полоса на экране: после сверки шапки (ui-morph.js, Morph.adopt) на экране остается прежняя полоса, а не эта новая
+      live = () => (w0.isConnected ? w0 : document.querySelector('.shead .sh-ptsw') || w0),
+      draw = (focus, w = live()) => {
         const m = ptsMode();
         w.className = 'sh-ptsw sh-pts-' + m;
-        w.innerHTML = ptsBar(m);
+        Morph.html(w, ptsBar(m));
         if (focus) {
           const f = w.querySelector('[data-ptsv]');
           // без прокрутки: после Esc лист не прыгает к шапке
           if (f) f.focus({ preventScroll: true });
         }
       };
-    draw();
+    // первая отрисовка — в новую полосу (ее содержимое сверка шапки перенесет в прежнюю)
+    draw(false, w0);
     ptsDraw = draw;
-    w.addEventListener('click', e => {
+    w0.addEventListener('click', e => {
       const b = e.target.closest('[data-ptsv]');
       if (!b) return;
       e.stopPropagation();
@@ -520,7 +524,7 @@ const GSheet = (() => {
       draw(true);
     });
     el.classList.add('sh-haspts');
-    el.append(w);
+    el.append(w0);
   }
   // Esc сворачивает раскладку очков — только если ни одно окно Esc не взяло и фокус не в поле листа (там Esc — отмена ввода)
   escLayer(

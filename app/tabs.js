@@ -1,3 +1,4 @@
+import { Morph } from './ui-morph.js';
 import { G$, reg } from './reg.js';
 import { $, esc, toast } from './util.js';
 import { Chars } from './data-io.js';
@@ -119,7 +120,8 @@ function paint() {
   // те же вкладки — строка не переписывается (не мигает при каждой перерисовке листа)
   if (bar._h === h && bar.childNodes.length) return;
   bar._h = h;
-  bar.innerHTML = h;
+  // сверкой: вкладки, которые остались, не пересоздаются (не мигают при каждом переходе)
+  Morph.html(bar, h);
   reportRect();
   // активная вкладка всегда видна: строка прокручивается к ней
   const on = bar.querySelector('.tab.on');

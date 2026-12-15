@@ -1245,7 +1245,7 @@ function makeGInv(X) {
           ),
           ...(D.traits || []).flatMap(t =>
             (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && ((f.locations || []).includes(gl) || (f.locations || []).includes('all')))
+              .filter(f => f.type === 'dr_bonus' && (G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
               .map(
                 f => `${G.ruName(S, 't', t) || t.name} ${(Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1)}${specTxt(f.specialization)}`
               )
@@ -1367,11 +1367,11 @@ function makeGInv(X) {
       prev = pages[(k - 1 + n) % n],
       next = pages[(k + 1) % n];
     // у стрелок нет всплывающей подсказки (решение автора 14.12.2026, аудит 5): только aria-label; «⋯» — в ряду точек (класс has-m)
-    return HTM`<nav class="wv-nav${extra ? ' has-m' : ''}" aria-label="Разделы листа"><button type="button" class="wv-arr prev" data-ptab="${prev.id}" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
+    return HTM`<nav class="wv-nav${extra ? ' has-m' : ''}" aria-label="Разделы листа"><button type="button" class="wv-arr prev" id="wvPrev" data-ptab="${prev.id}" aria-label="Предыдущий раздел: ${esc(prev.title)}">◀</button><button type="button" class="wv-nt" id="wvPrevT" data-ptab="${prev.id}" tabindex="-1" aria-hidden="true">${esc(
       prev.title
-    )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
+    )}</button><h2 class="wv-cur">${esc(pages[k].title)}</h2><button type="button" class="wv-nt" id="wvNextT" data-ptab="${next.id}" tabindex="-1" aria-hidden="true">${esc(
       next.title
-    )}</button><button type="button" class="wv-arr next" data-ptab="${next.id}" aria-label="Следующий раздел: ${esc(
+    )}</button><button type="button" class="wv-arr next" id="wvNext" data-ptab="${next.id}" aria-label="Следующий раздел: ${esc(
       next.title
     )}">▶</button><div class="wv-dots" role="tablist" aria-label="Все разделы">${pages
       .map(
@@ -1384,6 +1384,7 @@ function makeGInv(X) {
   // ---------- вывод ----------
   // t — экранный макет листа, ctx — контекст виджетов, tab — текущая вкладка; ответ — вкладка, которая показана
   // rail — кнопки окон персонажа для боковой колонки листа (Tpl.rail: «Профессии», «Книга заклинаний»)
+  let lastMenu = '';
   function render(root, t, ctx, tab, Tpl, rail = '') {
     const U = G$.UI || {},
       hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
@@ -1395,8 +1396,11 @@ function makeGInv(X) {
     pages.splice(at >= 0 ? at : Math.min(1, pages.length), 0, { id: INV, title: 'Инвентарь' });
     if (tab == null || !pages.some(p => p.id === tab)) tab = INV;
     if (tab !== INV) {
-      const id = Tpl.render(root, t, ctx, { tab, rail }),
-        sh = root.querySelector('.sheet');
+      // разметка собирается целиком в стороне и пишется в лист один раз: при записи по частям (сначала вкладки макета,
+      // потом замена их на стрелки и точки) полоса разделов на экране пересоздавалась при каждой смене раздела — мигала
+      const tmp = document.createElement('div'),
+        id = Tpl.render(tmp, t, ctx, { tab, rail }),
+        sh = tmp.querySelector('.sheet');
       if (sh) {
         sh.classList.add('wv');
         const st = sh.querySelector('nav.stabs'),
@@ -1407,9 +1411,12 @@ function makeGInv(X) {
             const i = menu.querySelector(`[data-ptabh="${g.id}"]`);
             if (i && i.closest('label')) i.closest('label').remove();
           });
-        if (st) st.outerHTML = navHtml(pages, id, menu ? menu.outerHTML : '');
+        // «⋯» (какие разделы показывать) — тот же и на странице «Инвентарь»: полоса разделов одна на всех страницах
+        lastMenu = menu ? menu.outerHTML : '';
+        if (st) st.outerHTML = navHtml(pages, id, lastMenu);
         else sh.insertAdjacentHTML('afterbegin', navHtml(pages, id));
       }
+      root.innerHTML = tmp.innerHTML;
       return id;
     }
     const K = kit(),
@@ -1434,7 +1441,7 @@ function makeGInv(X) {
     selE = sel >= 0 ? K.L[sel] : null;
     lastLen = K.L.length;
     for (const i of multi) if (i >= K.L.length) multi.delete(i);
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Главные числа">${statsHtml(K)}</aside></div><div class="wv-cardw">${
+    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV, lastMenu)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Главные числа">${statsHtml(K)}</aside></div><div class="wv-cardw">${
       card && K.L[sel] ? tipHtml(K, F, K.L[sel]) : ''
     }</div><div class="wv-hov" role="tooltip" hidden></div></div>`;
     wire(root.querySelector('.wv-page'));

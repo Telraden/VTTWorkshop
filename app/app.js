@@ -164,7 +164,7 @@ function crumbs(items) {
     html = items.map(x => `<span>${esc(x)}</span>`).join('<i>›</i>');
   if (el._h === html && el.childNodes.length) return;
   el._h = html;
-  el.innerHTML = html;
+  Morph.html(el, html);
 }
 // опыт до следующего уровня и готовность кнопки «Уровень» (xp-level.js; у D&D пороги в lib/xp.json)
 const xpTail = (S, c) => {
@@ -179,7 +179,8 @@ function topAct(html) {
   // та же разметка на листе — кнопки остаются на месте (не мигают, не теряют фокус); мастер и другие экраны пишутся заново
   if (t._h === html && t.childNodes.length && state.view === 'char' && state.tab === 'sheet') return;
   t._h = html;
-  t.innerHTML = html;
+  // сверкой, а не innerHTML: кнопки, которые остались (вкладки «Лист», «Создание», «Макет»…), не пересоздаются — не мигают
+  Morph.html(t, html);
   // на узком экране у кнопок остается только значок (подпись видна лишь у открытой вкладки): подпись — в aria-label
   // и подсказке ui-tip через 1 с (замечание автора 15.12.2026 «при наведении спустя секунды 2 можно и название кнопки
   // показать»; системный title — раньше и другим видом); у открытой вкладки подсказка подпись не повторяет
@@ -815,13 +816,18 @@ function sideArt(v, c, S) {
     t = c.tpl && c.tpl.screen,
     inTpl = t && (t.pages || []).some(p => (p.items || []).some(i => i.type === 'emblems'));
   // эмблемы класса и расы — только на «Листе» и в «Хронике» (решение автора 14.12.2026)
-  if (!items.length || !['sheet', 'chron'].includes(state.tab) || inTpl || (t && t.sideArt === false)) return;
-  // те же эмблемы — прежний блок возвращается на место, картинки не перезагружаются
-  const key = JSON.stringify(items);
-  if (v._sideBox && v._sideKey === key) {
-    v.appendChild(v._sideBox);
+  // экран листа больше не очищается целиком (сверка на месте, правило «без мигания»): ненужный блок убирается сам
+  if (!items.length || !['sheet', 'chron'].includes(state.tab) || inTpl || (t && t.sideArt === false)) {
+    if (v._sideBox) v._sideBox.remove();
     return;
   }
+  // те же эмблемы — прежний блок остается (или возвращается) на месте, картинки не перезагружаются
+  const key = JSON.stringify(items);
+  if (v._sideBox && v._sideKey === key) {
+    if (v._sideBox.parentNode !== v || v.lastElementChild !== v._sideBox) v.appendChild(v._sideBox);
+    return;
+  }
+  if (v._sideBox) v._sideBox.remove();
   const box = document.createElement('aside');
   v._sideKey = key;
   v._sideBox = box;
@@ -1104,9 +1110,28 @@ async function charView0(v) {
             }
           })()
         : null;
+  // Тот же лист (смена раздела, правка): корень листа и шапка остаются в документе, новая разметка сверяется с ними на месте
+  // (ui-morph.js). Прежде экран очищался (v.innerHTML) и прежние узлы возвращались в новый корень — каждый узел листа
+  // покидал документ и вставлялся заново: перезапускались анимации появления, заново раскладывалась и рисовалась вся
+  // страница — лист мигал при каждой смене раздела. Проверка flk1.
   charView._busy = true;
   try {
-    v.innerHTML = `<div class="cv${state.tab === 'layout' ? ' wide' : ''}" id="cv"></div>`;
+    if (prev) {
+      Morph.clearL(oldCv);
+      // корень — как только что созданный: только id и класс (стили и метки, которые модули ставили прошлой сборке, снимаются)
+      for (const a of [...oldCv.attributes]) if (a.name !== 'id') oldCv.removeAttribute(a.name);
+      oldCv.className = `cv${state.tab === 'layout' ? ' wide' : ''}`;
+      // сборка листа пишет root.innerHTML — на живом корне это сверка, а не замена
+      Object.defineProperty(oldCv, 'innerHTML', {
+        configurable: true,
+        get() {
+          return Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML').get.call(this);
+        },
+        set(html) {
+          Morph.html(this, html);
+        },
+      });
+    } else v.innerHTML = `<div class="cv${state.tab === 'layout' ? ' wide' : ''}" id="cv"></div>`;
   } finally {
     charView._busy = false;
   }
@@ -1142,13 +1167,18 @@ async function charView0(v) {
       }, 0);
   };
   // шапка листа — на всех его вкладках: портрет, ресурсы и основные броски (в режиме правки не показывается)
-  $$('.shead').forEach(x => x.remove());
+  $$('.shead').forEach(x => x !== (prev && prev.head) && x.remove());
   // вид листа «Новый» (C.view = 'witcher', GURPS и АвПП): шапка и «Избранное» в том же оформлении, что и тело листа
   // (css/sheet-witcher.css, #view.sh-wv); в «Старом» виде и в режиме правки класса нет — шапка прежняя
   v.classList.toggle('sh-wv', state.tab === 'sheet' && S.engine === 'gurps4' && c.view === 'witcher' && !Sheet.editing());
   if (state.tab === 'sheet') {
-    SH(S).render(root, S, c, save, () => charView(v));
+    try {
+      SH(S).render(root, S, c, save, () => charView(v));
+    } finally {
+      if (prev) delete root.innerHTML;
+    }
     const hd = Sheet.editing() ? '' : Quick.head(S, c);
+    if (!hd && prev && prev.head) prev.head.remove();
     if (hd) {
       const el = h(hd);
       // свои ярлыки: кнопку листа можно перетащить в шапку; ярлык помнит вкладку и подпись, а нажимает живую кнопку листа
@@ -1174,6 +1204,8 @@ async function charView0(v) {
       if (SH(S).ptsHead) SH(S).ptsHead(el);
       $$('.sheet button.roll, .sheet button.btn', root).forEach(b => (b.draggable = true));
       el.addEventListener('click', ev => {
+        // шапка — та, на которой нажали (при сверке обработчик переходит на прежнюю шапку, ui-morph.js)
+        const el = ev.currentTarget;
         // кнопка листа, вынесенная в шапку: нажатие отдается обработчику самого листа
         const fold = ev.target.closest('.sh-fold');
         if (fold) {
@@ -1199,8 +1231,15 @@ async function charView0(v) {
         t.click();
         t.remove();
       });
-      root.before(el);
-      headFoldWatch(el);
+      // прежняя шапка остается на месте и принимает новую (портрет, ЕЖ, полоса очков не мигают)
+      if (prev && prev.head && prev.head.isConnected) {
+        Morph.adopt(prev.head, el);
+        if (prev.head.nextElementSibling !== root) root.before(prev.head);
+        headFoldWatch(prev.head);
+      } else {
+        root.before(el);
+        headFoldWatch(el);
+      }
     }
   }
   if (state.tab === 'chron')
@@ -1291,8 +1330,6 @@ async function charView0(v) {
       );
   }
   if (prev) {
-    Morph.reuse(prev.cv, root);
-    Morph.reuse(prev.head, $('.shead', v));
     if (fa && fa.isConnected && document.activeElement !== fa) {
       fa.focus({ preventScroll: true });
       if (sel && sel[0] != null)

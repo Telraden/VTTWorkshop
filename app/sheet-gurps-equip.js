@@ -2,6 +2,7 @@ import { HTM, Inv, esc, icon } from './util.js';
 import { G$ } from './reg.js';
 import { icoSrc } from './icons.js';
 import { Wear } from './gurps-wear.js';
+import { sysCap } from './sys-ui.js';
 // Лист GURPS и АвПП, блок «Снаряжение»: вкладки и автовкладки, контейнеры, деньги, вес, оружие и патроны
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-gurps.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeGEquip(X) {
@@ -252,7 +253,10 @@ function makeGEquip(X) {
         .join('')}</span></div>`;
     // броня по частям тела: итоговое СП, против отдельных видов урона и что его дает (надетые предметы и черты)
     const armorCard = () => {
-      const PARTS = [
+      // АвПП: руки, кисти, ноги и ступни — по сторонам, как в виде «Инвентарь» (решение автора 15.12.2026; GURPS — как прежде)
+      const sided = sysCap(X.S, 'classes'),
+        SD = { arm: 'Руки', hand: 'Кисти', leg: 'Ноги', foot: 'Ступни' },
+        PARTS = [
           ['skull', 'Череп'],
           ['eye', 'Глаза'],
           ['face', 'Лицо'],
@@ -264,7 +268,14 @@ function makeGEquip(X) {
           ['hand', 'Кисти'],
           ['leg', 'Ноги'],
           ['foot', 'Ступни'],
-        ],
+        ].flatMap(([gl, n]) =>
+          sided && SD[gl]
+            ? [
+                ['r' + gl, n + ': правая'],
+                ['l' + gl, n + ': левая'],
+              ]
+            : [[gl, n]]
+        ),
         TY = [
           ['cr', 'дроб.'],
           ['cut', 'реж.'],
@@ -311,7 +322,7 @@ function makeGEquip(X) {
           ),
           ...(X.D.traits || []).flatMap(t =>
             (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && ((f.locations || []).includes(gl) || (f.locations || []).includes('all')))
+              .filter(f => f.type === 'dr_bonus' && (X.G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
               .map(
                 f =>
                   `${esc(X.G.ruName(X.S, 't', t) || t.name)} ${(Number(f.amount) || 0) * (f.per_level ? X.G.lv(t) : 1)}${esc(specTxt(f.specialization))}`
@@ -328,7 +339,17 @@ function makeGEquip(X) {
         return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${sd ? `<small class="ar-vs ar-sd">${esc(sd)}</small>` : ''}${vs ? `<small class="ar-vs" data-tip="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
       }).join('');
       // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
-      const SLOTS = X.DOLL_ZONES,
+      // у АвПП слоты рук, кистей, ног и ступней — по сторонам: правая — слева на рисунке (персонаж смотрит на нас), левая — справа
+      const SLOTS = sided
+          ? X.DOLL_ZONES.flatMap(z =>
+              SD[z[0][0]]
+                ? [
+                    [['r' + z[0][0]], SD[z[0][0]] + ': правая', 'l', z[3], z[0][0], 'r'],
+                    [['l' + z[0][0]], SD[z[0][0]] + ': левая', 'r', [200 - z[3][0], z[3][1]], z[0][0], 'l'],
+                  ]
+                : [z]
+            )
+          : X.DOLL_ZONES,
         drv = gl => X.G.drGcs(X.D, gl, '') + (gl === 'skull' ? 2 : 0),
         altTxt = gl => {
           const v = drv(gl),
@@ -378,10 +399,12 @@ function makeGEquip(X) {
         <path d="M70 170 L98 172 L96 322 L80 324 Z"/><path d="M130 170 L102 172 L104 322 L120 324 Z"/>\
         <rect x="70" y="324" width="28" height="14" rx="5"/><rect x="102" y="324" width="28" height="14" rx="5"/></g>\
         <image class="ar-art" href="${X.G.dollArt(X.C)}" x="-20" y="0" width="240" height="360" preserveAspectRatio="xMidYMid meet"/>\
-        ${SLOTS.map(([P, , , xy]) => {
-          // у картинки расы свои точки (tools/doll-import.js → points.json), иначе — точки нарисованного силуэта
+        ${SLOTS.map(([P, , , xy, tw, sd]) => {
+          // у картинки расы свои точки (tools/doll-import.js → points.json), иначе — точки нарисованного силуэта;
+          // у левой стороны — та же точка зеркально (рисунок и картинка расы — по середине 100)
           const dp = X.DOLL_PTS && X.DOLL_PTS[(X.G.dollArt(X.C).match(/([a-z-]+-[mf])\.webp$/) || [])[1]],
-            [x, y] = (dp && dp[X.DOLL_KEY[P[0]]]) || xy;
+            pt = dp && dp[X.DOLL_KEY[tw || P[0]]],
+            [x, y] = pt ? (sd === 'l' ? [200 - pt[0], pt[1]] : pt) : xy;
           const v = drv(P[0]);
           return `<g class="ar-b${v ? ' on' : ''}"><circle cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y + 4}">${v}</text></g>`;
         }).join('')}</svg>\

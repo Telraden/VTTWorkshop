@@ -45,6 +45,17 @@ const { chromium } = require('playwright');
     eq('GURPS проникающий 10 в органы = 30', W(10, 'imp', 0, 'vitals', 10), 30);
     eq('GURPS дробящий 10 в череп (СП +2, ×4) = 32', W(10, 'cr', 0, 'skull', 10), 32);
     eq('GURPS урон ниже СП не ранит', W(3, 'cut', 5, 'torso', 10), 0);
+    // броня торса защищает и жизненно важные органы (Basic Set, с. 282 и 399): вещь с записью СП только на torso
+    {
+      const d0 = { traits: [], equip: [{ name: 'Мантия', equipped: true, quantity: 1, dr: [{ loc: ['torso'], n: 1 }] }] };
+      eq(
+        'GURPS СП органов = СП торса, если броня записана только на торс',
+        [GURPS4.drAt(d0, 'torso', ''), GURPS4.drAt(d0, 'vitals', '')],
+        [1, 1]
+      );
+      const d1 = { traits: [], equip: [{ name: 'Кираса', equipped: true, quantity: 1, dr: [{ loc: ['torso', 'vitals'], n: 4 }] }] };
+      eq('GURPS торс и органы в одной записи не складываются', GURPS4.drAt(d1, 'vitals', ''), 4);
+    }
     eq('GURPS малый колющий 10 = 5', W(10, 'pi-', 0, 'torso', 10), 5);
     eq(
       'GURPS стартовые средства: ТУ 3 средний, ТУ 3 богатый, ТУ 8 средний',
