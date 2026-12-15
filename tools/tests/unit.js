@@ -758,6 +758,80 @@ b`,
     ]);
     fr.remove();
     api.kvSet = set0;
+    // ---------- АвПП ↔ GURPS: вещи библиотеки GURPS в лавке АвПП без рассинхрона (задача автора 15.12.2026, колющие мечи) ----------
+    {
+      const GS = await Sys.get('gurps4'),
+        AS = await Sys.get('avpp'),
+        LG = (await GURPS4.lib(GS)).equipment,
+        LA = (await GURPS4.lib(AS)).equipment,
+        GE = AS.lib.setting.rules.gurpsEquip,
+        { gearOf } = await import('./gurps-gear-kind.js'),
+        wk = e => (e.weapons || []).map(w => [w.usage || '', w.damage, w.reach || '', w.parry || '', w.strength || '', w.range || '', w.acc || ''].join('/')).join(' ; '),
+        ru = (S, e) => GURPS4.ruName(S, 'e', e) || e.name,
+        B = LA.filter(e => e.src !== 'S'),
+        gOf = e => LG.find(x => x.id === e.id);
+      eq(
+        'АвПП: вещи GURPS в лавке — те же числа оружия и вес, что в библиотеке GURPS',
+        B.filter(e => !gOf(e) || wk(e) !== wk(gOf(e)) || String(e.weight) !== String(gOf(e).weight)).map(e => e.name),
+        []
+      );
+      eq(
+        'АвПП: русские имена вещей GURPS — как в GURPS; свое имя — только из rules.gurpsEquip.ru',
+        B.filter(e => gOf(e) && ru(AS, e) !== ((GE.ru || {})[e.id] || ru(GS, gOf(e)))).map(e => `${e.name}: ${ru(AS, e)}`),
+        []
+      );
+      // колющий меч (B271): «Колющий» + имя основы в АвПП (Палаш, Клеймор, Полуторный меч); замах, вес, класс и хват — как у основы
+      const TH = B.filter(e => /^Thrusting /.test(e.name)),
+        baseOf = e => {
+          const en = e.name.replace(/^Thrusting /, '');
+          return (
+            LA.find(x => x.name === (GE.alias || {})[en]) ||
+            LA.find(x => x.src === 'S' && x.en === en) ||
+            LA.find(x => x.name === en)
+          );
+        },
+        low = n => n[0].toLowerCase() + n.slice(1),
+        sw = e => (e.weapons || []).filter(w => /cut/.test(w.damage)).map(w => w.damage + '/' + w.strength).join(','),
+        gk = e => {
+          const g = gearOf(e, AS) || {};
+          return (g.w || []).join(',') + '/' + g.hands;
+        };
+      eq(
+        'АвПП: колющие мечи в лавке — палаш, полуторный меч, клеймор; имя — «Колющий» + имя основы',
+        TH.map(e => [ru(AS, e), baseOf(e) ? 'Колющий ' + low(ru(AS, baseOf(e))) : 'нет основы']).sort(),
+        [
+          ['Колющий клеймор', 'Колющий клеймор'],
+          ['Колющий палаш', 'Колющий палаш'],
+          ['Колющий полуторный меч', 'Колющий полуторный меч'],
+        ]
+      );
+      eq(
+        'АвПП: у колющего меча замах, вес, класс и хват — как у основы, цена — выше',
+        TH.filter(e => {
+          const b = baseOf(e),
+            kg = x => parseFloat(String(x.weight)) * (/lb/.test(String(x.weight)) ? 0.5 : 1);
+          return !b || sw(e) !== sw(b) || kg(e) !== kg(b) || gk(e) !== gk(b) || !(Number(e.value) > Number(b.value));
+        }).map(e => e.name),
+        []
+      );
+      // рецепты: у колющего — те же металлы, материалы и ступени, что у основы (tools/avpp-thrust-recipes.js)
+      const CR = AS.lib.setting.crafts || [],
+        rk = id => {
+          const m = new Map();
+          for (const c of CR.filter(c => c.item === id)) if (!m.has(c.mat || '') || c.logic) m.set(c.mat || '', JSON.stringify([c.tier, c.ings]));
+          return [...m].sort();
+        };
+      eq(
+        'АвПП: колющий меч металлический, если основа металлическая (материал в лавке и рецептах)',
+        TH.map(e => [e.name, /Металл/.test(e.notes || ''), /Металл/.test(baseOf(e).notes || '')]).filter(x => x[1] !== x[2]),
+        []
+      );
+      eq(
+        'АвПП: рецепты колющих мечей — те же металлы, материалы и ступени, что у основы',
+        TH.filter(e => rk(baseOf(e).id).length).map(e => JSON.stringify(rk(e.id)) === JSON.stringify(rk(baseOf(e).id)) ? 'ok' : e.name),
+        ['ok', 'ok']
+      );
+    }
     return out;
   });
   // сетевые списки записаны и в главном процессе, и в окне: цвета игроков, разрешения, поля правок токена со стола игрока
