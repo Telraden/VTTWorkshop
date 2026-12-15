@@ -93,6 +93,51 @@
     apply: apply,
   };
   apply();
+  // Кованые уголки и царапины — только на крупных окнах и блоках (15.12.2026, замечание автора: «зачем эти помарки
+  // на углах?»): на низких полосах, плашках и маленьких блоках уголки сходятся и выглядят как грязь.
+  // Окно или блок из списка BIG размером от 240×120 получает класс lk-big; стили — ux-look.css («детали оформления»).
+  var BIG = '.mdl-b, .qwin, .tray, .ch-side, .cp-side, .home > section, .blk',
+    BW = 240,
+    BH = 120,
+    seen = typeof WeakSet === 'function' ? new WeakSet() : null,
+    ro = null,
+    queued = false;
+  function sizeOne(el, w, h) {
+    var on = w >= BW && h >= BH;
+    if (el.classList.contains('lk-big') !== on) el.classList.toggle('lk-big', on);
+  }
+  function watch() {
+    queued = false;
+    var b = document.body;
+    if (!ro || !b || !b.classList.contains('deco')) return;
+    var L = document.querySelectorAll(BIG);
+    for (var i = 0; i < L.length; i++) {
+      if (seen.has(L[i])) continue;
+      seen.add(L[i]);
+      ro.observe(L[i], { box: 'border-box' });
+    }
+  }
+  function queue() {
+    if (queued) return;
+    queued = true;
+    (window.requestAnimationFrame || setTimeout)(watch);
+  }
+  if (typeof ResizeObserver === 'function' && seen) {
+    ro = new ResizeObserver(function (E) {
+      for (var i = 0; i < E.length; i++) {
+        var bs = E[i].borderBoxSize && E[i].borderBoxSize[0];
+        if (bs) sizeOne(E[i].target, bs.inlineSize, bs.blockSize);
+        else sizeOne(E[i].target, E[i].contentRect.width, E[i].contentRect.height);
+      }
+    });
+    var start = function () {
+      new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+      document.addEventListener('ui-look', queue);
+      queue();
+    };
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start);
+  }
   try {
     matchMedia('(prefers-reduced-transparency: reduce)').addEventListener('change', apply);
   } catch (e) {

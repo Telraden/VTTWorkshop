@@ -3,7 +3,9 @@
 //  1) в стилях, скриптах и страницах нет ссылок на картинки app/assets/ui/hq, которых нет на диске (и на удаленные);
 //  2) в новом виде (Кованый, Строгий, Мягкий; темная и светлая) у полки быстрых действий на столе и у окна
 //     нет border-image и растровых рамок (.webp/.png в фоне), рамка — одна линия, без холодного свечения;
-//     у «Кованого» с деталями — кованые уголки SVG; «Старый интерфейс» — прежняя рисованная рамка.
+//     у полки и уголков «Кованого» нет (15.12.2026); «Старый интерфейс» — прежняя рисованная рамка;
+//  3) уголки и царапины «Кованого» — только у крупных окон и блоков (класс lk-big, ui-look.js): у полосы очков,
+//     кнопок, чипов, сообщения, мелкого блока и маленького окна их нет.
 // Снимки (--shots): стол с полкой и окно в трех видах, темная и светлая, 1440 и 390 → notes/design-variants/impl/frames-*.png
 // Запуск (нужен сервер на 8765): node tools/tests/frm1.js [--shots]
 /* global VTT, uiLook */
@@ -116,16 +118,97 @@ const coldGlow = sh => [...String(sh).matchAll(COLD)].some(([, r, g, b]) => +b >
         ok(`полка без растровой рамки и фактуры (${tag})`, !raster(L.hot.bg), L.hot.bg.slice(0, 120));
         ok(`полка: одна видимая линия (${tag})`, parseFloat(L.hot.bw) > 0 && parseFloat(L.hot.bw) <= 1.5, L.hot.bw);
         ok(`полка без голубого свечения (${tag})`, !coldGlow(L.hot.sh), L.hot.sh);
-        ok(
-          `полка: кованые уголки SVG только у «Кованого» с деталями (${tag})`,
-          /svg/.test(L.hot.bg) === (id === 'forged'),
-          L.hot.bg.slice(0, 80)
-        );
+        ok(`полка без кованых уголков и царапин (${tag})`, !/svg/.test(L.hot.bg), L.hot.bg.slice(0, 80));
       }
       ok(`окно без border-image (${tag})`, L.mdl && L.mdl.bi === 'none', L.mdl && L.mdl.bi);
       ok(`окно без рисованной рамки (${tag})`, L.mdl && !oldArt(L.mdl.bg), L.mdl && L.mdl.bg.slice(0, 120));
       ok(`окно без голубого свечения (${tag})`, L.mdl && !coldGlow(L.mdl.sh), L.mdl && L.mdl.sh);
       ok(`заголовок окна без плашки (${tag})`, L.h2 && L.h2.bi === 'none' && !oldArt(L.h2.bg), JSON.stringify(L.h2));
+      await q.context().close();
+    }
+  }
+  // 3. уголки и царапины «Кованого» — только у крупных окон и блоков (15.12.2026, «зачем эти помарки на углах?»):
+  //    у полосы очков, кнопок, чипов, сообщения, мелкого блока и маленького окна — нет; у окна и крупного блока — есть
+  const deco = s => /M0\.5 20|width='420'/.test(decodeURIComponent(String(s)));
+  for (const theme of ['dark', 'light']) {
+    for (const W of [1440, 390]) {
+      const q = await open(W, theme, 'forged');
+      const tag = `${theme}, ${W}`;
+      await modal(q);
+      const id = await q.evaluate(async () => {
+        const S = await Sys.get('gurps4'),
+          c = {
+            id: 'frm1-c',
+            system: 'gurps4',
+            name: 'Эрик',
+            data: GURPS4.blank(S),
+            texts: [],
+            facts: [],
+            items: [],
+            attacks: [],
+            journal: [],
+            fields: {},
+          };
+        await api.charSave(c);
+        return c.id;
+      });
+      await q.evaluate(i => VTT.go('char', { charId: i, tab: 'sheet', char: null }), id);
+      await q.waitForTimeout(1300);
+      // мелкие элементы и окна той же разметки, что в приложении
+      await q.evaluate(() => {
+        const add = (html, to = document.getElementById('view') || document.body) => {
+          const d = document.createElement('div');
+          d.innerHTML = html;
+          const el = d.firstElementChild;
+          to.appendChild(el);
+          return el;
+        };
+        add('<button type="button" class="sh-ptsmin frm1-pts">Очки: <b>150</b> свободно</button>');
+        add('<span class="chip frm1-chip">Чип</span>');
+        add('<section class="blk frm1-small"><p>Короткий блок</p></section>');
+        add('<div class="toast show frm1-toast">Сообщение</div>', document.body);
+        const m = document.createElement('div');
+        m.className = 'mdl frm1-mdl2';
+        m.innerHTML = '<div class="mdl-b" role="dialog" style="width:200px"><p>Да?</p></div>';
+        document.body.appendChild(m);
+      });
+      await q.waitForTimeout(400);
+      const B = await q.evaluate(() => {
+        const bg = s =>
+          [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width).map(e => getComputedStyle(e).backgroundImage);
+        const sz = s => {
+          const e = document.querySelector(s);
+          if (!e) return '';
+          const r = e.getBoundingClientRect();
+          return Math.round(r.width) + '×' + Math.round(r.height);
+        };
+        return {
+          cls: document.body.className,
+          pts: bg('.sh-ptsw, .sh-pts, .sh-ptsmin, .sh-pts-sum'),
+          btn: bg('.btn'),
+          chip: bg('.chip'),
+          toast: bg('.toast'),
+          small: bg('.frm1-small'),
+          small2: bg('.frm1-mdl2 .mdl-b'),
+          mdl: bg('.frm1-mdl .mdl-b'),
+          big: bg('main .blk.g-ad, #view .blk.g-ad'),
+          szSmall: sz('.frm1-small'),
+          szMdl: sz('.frm1-mdl .mdl-b'),
+        };
+      });
+      ok(`«Кованый» с деталями включен (${tag})`, /\bdeco\b/.test(B.cls), B.cls);
+      ok(
+        `полоса очков листа без уголков и царапин (${tag})`,
+        B.pts.length && !B.pts.some(deco),
+        B.pts.length + ' ' + B.pts.filter(deco).length
+      );
+      ok(`кнопки без уголков (${tag})`, B.btn.length && !B.btn.some(deco), B.btn.filter(deco).length);
+      ok(`чипы без уголков (${tag})`, B.chip.length && !B.chip.some(deco), B.chip.filter(deco).length);
+      ok(`сообщение (toast) без уголков (${tag})`, B.toast.length && !B.toast.some(deco), B.toast.filter(deco).length);
+      ok(`мелкий блок без уголков (${tag})`, B.small.length && !B.small.some(deco), B.szSmall);
+      ok(`маленькое окно без уголков (${tag})`, B.small2.length && !B.small2.some(deco), B.small2.join(' ').slice(0, 80));
+      ok(`окно с уголками (${tag})`, B.mdl.length && B.mdl.every(deco), B.szMdl);
+      ok(`крупный блок листа с уголками (${tag})`, B.big.length && B.big.every(deco), B.big.length);
       await q.context().close();
     }
   }

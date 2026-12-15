@@ -255,7 +255,7 @@
   transform: none;
 }
 /* полка быстрых действий на столе: вместо рисованной рамки с ромбами (frame-button.webp) и холодного свечения —
-   рамка вида: одна линия; у «Мягкого» — скругление и мягкая тень; у «Кованого» с деталями — кованые уголки ниже */
+   рамка вида: одна линия; у «Мягкого» — скругление и мягкая тень; уголков нет и у «Кованого» с деталями (полка низкая, 15.12.2026) */
 :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .tb-hot,
 :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui).mat .tb-hot {
   border: var(--hot-b, 1px) solid var(--ln2);
@@ -730,8 +730,18 @@
 }
 
 /* ---------- В: детали оформления (body.deco; без «Плоского оформления» и при обычной прозрачности) ---------- */
+/* Окна и блоки: металл (светлая тема — бумага) под ними — всегда; кованые уголки и царапины — только у крупных
+   (класс lk-big от 240×120 ставит ui-look.js; 15.12.2026, замечание автора: «зачем эти помарки на углах?»).
+   Плашки, полосы (очки листа), кнопки, чипы, поля, вкладки, всплывающие окна у кнопок, сообщения и полка
+   быстрых действий — без уголков и царапин: край одной линией. Порядок правил важен (у крупных — на класс больше). */
 :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
   background-color: var(--lk-plate-2);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--lk-plate-1) 95%, transparent), color-mix(in srgb, var(--lk-plate-2) 95%, transparent)), url('../assets/ui/hq/tex-metal.webp');
+  background-position: 0 0, 0 0;
+  background-repeat: no-repeat, repeat;
+  background-size: 100% 100%, 512px 512px;
+}
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
   background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-plate-1) 95%, transparent), color-mix(in srgb, var(--lk-plate-2) 95%, transparent)), url('../assets/ui/hq/tex-metal.webp');
   background-position: left top, right top, left bottom, right bottom, 0 0, 0 0, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat, repeat;
@@ -739,32 +749,27 @@
 }
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
   background-color: var(--lk-paper, var(--pan));
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent), color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent)), url('../assets/diary/a/page.webp');
+  background-size: 100% 100%, 1024px 1024px;
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
   background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent), color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent)), url('../assets/diary/a/page.webp');
   background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px, 100% 100%, 1024px 1024px;
 }
-/* лист с темой: уголки и царапины поверх цвета листа, без бумаги и металла (их яркость под тему листа не подходит) */
+/* лист с темой: уголки и царапины (у крупных) поверх цвета листа, без бумаги и металла (их яркость под тему листа не подходит) */
 :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui)[data-sheet] :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
   background-color: var(--pan);
+  background-image: none;
+}
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui)[data-sheet] :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
   background-image: var(--deco-corners), var(--deco-scratch);
   background-position: left top, right top, left bottom, right bottom, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
   background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px;
 }
-/* полка быстрых действий: уголки поменьше (полка низкая), без металла и царапин */
-:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .tb-hot {
-  background-image: var(--deco-corners);
-  background-position: left top, right top, left bottom, right bottom;
-  background-repeat: no-repeat;
-  background-size: 18px 18px;
-}
-/* вложенный блок — без уголков, только царапины */
-:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray) :is(.blk, .card),
-:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .card,
-:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .citem {
-  background-image: var(--deco-scratch);
-  background-size: 420px 420px;
-  background-repeat: repeat;
-  background-position: 0 0;
+/* вложенный блок внутри крупного — без своего металла, уголков и царапин: фон и детали дает внешний */
+:root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) .blk {
+  background-image: none;
 }
 /* мазок чернил под заголовками окон и блоков, гравированный разделитель */
 :root:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) :is(.mdl-b > h2, .blk > h2, .home > section > h2) {
