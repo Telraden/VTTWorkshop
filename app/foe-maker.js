@@ -605,6 +605,16 @@ async function open() {
     }
   });
 }
-const FoeMaker = { open, build, TPL, POWER };
+// сборка без окна конструктора (окно «Добавить спутника», pets-add.js): o — те же поля, что у окна (sys, tpl, pow, name, race)
+async function buildWith(o) {
+  const keep = { ...st, cr: { ...st.cr } };
+  Object.assign(st, { race: '', name: '' }, o);
+  try {
+    return await build();
+  } finally {
+    Object.assign(st, keep);
+  }
+}
+const FoeMaker = { open, build, buildWith, block, TPL, POWER };
 reg({ FoeMaker: () => FoeMaker });
 export { FoeMaker };

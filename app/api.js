@@ -218,6 +218,7 @@ import { G$ } from './reg.js';
             acls: (d.origin && d.origin.cls) || '',
           }))(c.data || {}),
           wiz: !!c.wiz,
+          ...(c.pet && c.pet.owner ? { petOf: String(c.pet.owner) } : {}),
         }))
         .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     },

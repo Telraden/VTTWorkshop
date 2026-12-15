@@ -58,6 +58,8 @@ import './prep.js';
 import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
+import { Pets } from './pets.js';
+import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
@@ -571,6 +573,8 @@ function ensureTpl(c, S) {
   // После сверки с прежними макетами — подписи прежних видов (S.prevTemplates) остаются со старыми названиями
   for (const k of ['screen', 'print']) for (const p of (c.tpl[k] && c.tpl[k].pages) || []) p.title = PAGE_RENAME[p.title] || p.title;
   ptsMigrate(c);
+  // страница «Спутники» у прежних персонажей (разово), у самого спутника ее нет (pets.js)
+  Pets.tplFix(c, S);
   // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
   const t = c.tpl.screen;
   if (t && !c.mig04) {
@@ -1106,6 +1110,8 @@ async function charView0(v) {
     charView._busy = false;
   }
   const root = $('#cv');
+  // лист спутника: полоса «← к хозяину» (pets.js)
+  if (c.pet) Pets.strip(v, c);
   sideArt(v, c, S);
   applyFont(root, ['sheet', 'layout'].includes(state.tab) ? c.font : null, state.tab === 'sheet');
   if (!state.hist || state.hist.id !== c.id) state.hist = { id: c.id, stack: [], redo: [], last: snapJ(c) };

@@ -1,4 +1,4 @@
-import { TS, tField, combatOrder, enterScene, layerOf, layRow, netMine, can } from './table-state.js';
+import { TS, tField, combatOrder, enterScene, layerOf, layRow, netMine, can, myChar } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { Morph } from './ui-morph.js';
 import { HTM, $, clone, esc, icon, imgX, rollExpr, sign, toast, uid, roll3d6 } from './util.js';
@@ -755,7 +755,7 @@ function makePanels(T) {
           : ''
       }${
         can('look', t) ? `<button type="button" class="btn ghost sm" data-tcfg="1">${icon('u-settings')}Настройки токена</button>` : ''
-      }${ch && (!TS.player || ch.id === TS.netChar) ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Полный лист</button>` : ''}${
+      }${ch && (!TS.player || myChar(ch.id)) ? `<button type="button" class="btn ghost sm" data-topen="${ch.id}">Полный лист</button>` : ''}${
         TS.player
           ? ''
           : `<button type="button" class="btn ghost sm" data-bstfrom="1">${icon('u-builder-npc')}В бестиарий</button><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button>`
@@ -1456,7 +1456,7 @@ function makePanels(T) {
     }
     const ch = t.charId && chars[t.charId];
     // урон — единым путем; у сетевого игрока свой персонаж правится в полном листе (ниже)
-    if (n < 0 && !(TS.netp && ch && t.charId === TS.netChar)) {
+    if (n < 0 && !(TS.netp && ch && myChar(t.charId))) {
       const E0 = ch && engOf(t);
       if (ch ? E0 && E0.hurt : t.hp && t.hp.max) {
         woundLog(t, injure(t, -n, o));
@@ -1481,7 +1481,7 @@ function makePanels(T) {
     const E = ch && engOf(t);
     // игрок: свой персонаж — правка в полный лист (у стола урезанная копия, ее запись отбрасывается); дальше лист
     // уходит ведущему обычной синхронизацией персонажа
-    if (TS.netp && ch && t.charId === TS.netChar && E && E.hurt && (n < 0 || !E.fate)) {
+    if (TS.netp && ch && myChar(t.charId) && E && E.hurt && (n < 0 || !E.fate)) {
       api.charLoad(t.charId).then(full => {
         if (!full || !full.data) return;
         woundLog(t, E.hurt(G$.Sys.now(full.system), full.data, -n));

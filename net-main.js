@@ -96,6 +96,7 @@ module.exports = function initNet(ctx) {
         by: c.netBy || '',
         look: lookOf(c),
         pic: String(c.portrait || '').length < 400 * 1024 ? c.portrait || '' : '',
+        ...(c.pet && c.pet.owner ? { petOf: String(c.pet.owner) } : {}),
       }));
   // что видно другим игрокам у чужого закрепленного персонажа (как «ограниченный» доступ в Foundry): портрет и внешность
   const LOOK = /^(внешность|пол|возраст|рост|вес|волосы|глаза|кожа|раса|особые приметы)$/i;
@@ -106,10 +107,15 @@ module.exports = function initNet(ctx) {
       .slice(0, 12);
   }
   // персонаж для игрока: без ключа приложения хозяина (ключ — только для узнавания у ведущего)
+  // спутники хозяина (pets.js) — внутри сообщения о нем (_pets): у игрока они ложатся своими файлами
   const pub = c => {
-    if (!c || !c.netByKey) return c;
-    const { netByKey: _k, ...x } = c;
-    return x;
+    if (!c) return c;
+    let x = c;
+    if (c.netByKey) {
+      const { netByKey: _k, ...y } = c;
+      x = y;
+    }
+    return withPets(x);
   };
   // персонажи, которых этот игрок видит и может взять: «всем» (по умолчанию), «выбранным» (по нику), «скрыт»
   // свой принесенный персонаж узнается и по постоянному ключу приложения игрока (ник мог смениться или получить «(2)»)
@@ -134,7 +140,8 @@ module.exports = function initNet(ctx) {
   // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые — не видны
   const charsFor = c =>
     listChars(H.campId, H.campName)
-      .filter(x => !x.acc || x.acc.mode !== 'hidden')
+      // спутник берется вместе с хозяином, отдельно его не выбрать
+      .filter(x => !x.petOf && (!x.acc || x.acc.mode !== 'hidden'))
       .map(({ acc, byKey, by, look, pic, ...x }) =>
         accOk({ acc, byKey, by }, c.name, c.key)
           ? { ...x, taken: takenBy(x.id, c.id, c.key), own: !!(acc && acc.mode === 'owners') }
@@ -144,6 +151,8 @@ module.exports = function initNet(ctx) {
   // сравнение персонажей без служебных полей (версия, время записи, пометка адреса ведущего)
   const bare = x => {
     const y = { ...(x || {}) };
+    // спутники сверяются каждый со своим файлом (petsIn)
+    delete y._pets;
     delete y.rev;
     delete y.updated;
     delete y.netHost;
@@ -151,6 +160,48 @@ module.exports = function initNet(ctx) {
     delete y.netRun;
     return JSON.stringify(y);
   };
+  // ---------- спутники (pets.js): отдельные листы, по сети идут вместе с хозяином ----------
+  // листы спутников с диска: по petIds хозяина, только его (pet.owner), не больше 20; служебные поля сети — долой
+  const NETK = ['netHost', 'netDirty', 'netMine', 'netRun', 'netByKey', '_pets'];
+  function petsOut(c) {
+    if (!c || !Array.isArray(c.petIds) || !c.petIds.length) return null;
+    const out = [];
+    for (const id of c.petIds.slice(0, 20)) {
+      const p = readJSON(charPath(id));
+      if (!p || !p.pet || p.pet.owner !== c.id) continue;
+      const x = { ...p };
+      for (const k of NETK) delete x[k];
+      out.push(x);
+    }
+    return out.length ? out : null;
+  }
+  function withPets(c) {
+    const P = petsOut(c);
+    return P ? { ...c, _pets: P } : c;
+  }
+  // спутники от игрока (у ведущего): только спутники его персонажа из списка own.petIds; чужой лист с тем же номером
+  // не трогается; кампания — хозяина. Ответ — сколько листов записано
+  function petsIn(own, list) {
+    const ids = Array.isArray(own.petIds) ? own.petIds : [];
+    let n = 0;
+    for (const p of (Array.isArray(list) ? list : []).slice(0, 20)) {
+      if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.pet || p.pet.owner !== own.id || !p.data) continue;
+      if (safeId(p.id) !== p.id || !ids.includes(p.id)) continue;
+      const ex = readJSON(charPath(p.id));
+      if (ex && (!ex.pet || ex.pet.owner !== own.id)) continue;
+      const x = { ...p, system: own.system };
+      for (const k of NETK) delete x[k];
+      for (const k of ['campId', 'campaign']) {
+        if (own[k] !== undefined) x[k] = own[k];
+        else delete x[k];
+      }
+      if (ex && bare(x) === bare(ex)) continue;
+      x.updated = new Date().toISOString();
+      writeJSON(charPath(p.id), x);
+      n++;
+    }
+    return n;
+  }
   // снимок в истории версий персонажа (как app/versions.js: { id, t, kind, note, name, j }) — версия, которая иначе пропала бы
   const histAdd = (ch, note) => {
     try {
@@ -671,8 +722,10 @@ module.exports = function initNet(ctx) {
           },
           rev: ((prev && Number(prev.rev)) || 0) + 1,
         };
-        for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun']) delete ch[k];
+        for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun', '_pets']) delete ch[k];
         writeJSON(charPath(id), ch);
+        // спутники принесенного персонажа — своими листами (только если номер хозяина не сменился)
+        if (id === src.id) petsIn(ch, src._pets);
         c.charId = id;
         c.charName = ch.name;
         H.hold.delete(id);
@@ -691,6 +744,8 @@ module.exports = function initNet(ctx) {
         // на текущей версии (base = rev у ведущего): иначе ведущий успел поменять персонажа — игроку уходит его версия
         const ch = m.c;
         if (!ch || ch.id !== c.charId) return;
+        const petsGot = ch._pets;
+        delete ch._pets;
         const cur = readJSON(charPath(ch.id));
         if (!cur) {
           c.charId = c.charName = '';
@@ -724,8 +779,10 @@ module.exports = function initNet(ctx) {
           }
           ((ch.extImg = ext), (ch.extAt = at));
         } else (delete ch.extImg, delete ch.extAt);
-        // правка без изменений (повторная запись того же) — версия не растет, у ведущего ничего не меняется
-        if (bare(ch) === bare(cur)) return send(ws, { t: 'ack', id: ch.id, rev });
+        // спутники игрока — своими листами; правка без изменений (повторная запись того же) — версия не растет
+        const petsN = petsIn({ ...ch, campId: cur.campId, campaign: cur.campaign }, petsGot);
+        if (petsN) ev('char', { id: ch.id, from: c.name, pets: petsN });
+        if (bare(ch) === bare(cur) && !petsN) return send(ws, { t: 'ack', id: ch.id, rev });
         ch.rev = rev + 1;
         ch.updated = new Date().toISOString();
         writeJSON(charPath(ch.id), ch);
@@ -869,7 +926,7 @@ module.exports = function initNet(ctx) {
         c.zoneT = now;
         // вещи на карте — только с разрешением «Брать вещи» и своим персонажем; поставить токен — только своим (аудит 5, п. 10)
         if (/^(take|stash):/.test(m.id) && (!permsOf(c).loot || !c.charId)) return;
-        if (/^place:/.test(m.id) && !c.charId) return;
+        if (/^p?place:/.test(m.id) && !c.charId) return;
         return evOne('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: c.charId || '', name: c.name });
       }
       // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
@@ -1122,6 +1179,9 @@ module.exports = function initNet(ctx) {
     get writeJSON() {
       return writeJSON;
     },
+    get withPets() {
+      return withPets;
+    },
   };
   const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, prepOut } = makeClient($Client);
 
@@ -1279,7 +1339,9 @@ module.exports = function initNet(ctx) {
       return x;
     }
     const pub = o.pub && typeof o.pub === 'object' ? o.pub : {},
-      mine = t => (t.charId && t.charId === me.charId) || (t.party && me.party),
+      // свой персонаж или его спутник (у листа спутника на столе pet.owner — хозяин, pets.js)
+      myPet = id => !!me.charId && !!(o.chars && o.chars[id] && o.chars[id].pet && o.chars[id].pet.owner === me.charId),
+      mine = t => (t.charId && (t.charId === me.charId || myPet(t.charId))) || (t.party && me.party),
       party = t => t.pc || t.party || (t.charId && me.pcs.has(t.charId));
     const ours = new Set();
     const tokens = sc.tokens.map(t => {
@@ -1304,6 +1366,7 @@ module.exports = function initNet(ctx) {
     x.chars = {};
     if (me.charId && o.chars && o.chars[me.charId] && tokens.some(t => t && t.charId === me.charId))
       x.chars[me.charId] = o.chars[me.charId];
+    for (const t of tokens) if (t && t.charId && myPet(t.charId)) x.chars[t.charId] = o.chars[t.charId];
     return x;
   }
   // кто этот игрок для своей копии стола
@@ -1375,6 +1438,12 @@ module.exports = function initNet(ctx) {
   // персонаж сохранен в этом приложении
   function charSaved(c) {
     if (!c || !c.id) return;
+    // спутник (pets.js) идет по сети вместе с хозяином: его правка — это правка хозяина
+    if (c.pet && c.pet.owner && c.pet.owner !== c.id) {
+      same.delete(c.id);
+      const o = readJSON(charPath(c.pet.owner));
+      return o ? charSaved(o) : undefined;
+    }
     if (same.delete(c.id)) return;
     // у ведущего: персонаж игрока поменялся — отправить игроку. Первая правка уходит сразу, следующие («+/−» подряд)
     // копятся четверть секунды и уходят одной, последней версией с диска. Прежде и первая ждала четверть секунды:

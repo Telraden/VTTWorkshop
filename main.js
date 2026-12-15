@@ -906,6 +906,8 @@ app.whenReady().then(() => {
           ...(j.netMine ? { netMine: true } : {}),
           // кто из игроков сетевой игры видит и может взять персонажа
           ...(j.netAccess ? { netAccess: j.netAccess } : {}),
+          // спутник: id хозяина (pets.js) — на главной он под хозяином, а не отдельной строкой
+          ...(j.pet && j.pet.owner ? { petOf: String(j.pet.owner) } : {}),
         };
       })
       .filter(Boolean)

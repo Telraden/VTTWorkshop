@@ -627,7 +627,11 @@ async function home(v) {
   if (G$.Qol && G$.Qol.ready) await G$.Qol.ready;
   const oldUi = !!(G$.Qol && G$.Qol.get('oldUi'));
   const [list0, sys, trash] = await Promise.all([api.charList(), api.sysList(), trashGet()]);
-  const list = await dropFresh(list0);
+  const listAll = await dropFresh(list0);
+  // спутники (pets.js) — не отдельной строкой, а под хозяином; спутник без хозяина в списке — обычной строкой
+  const petsBy = new Map();
+  for (const c of listAll) if (c.petOf && listAll.some(o => o.id === c.petOf)) petsBy.set(c.petOf, [...(petsBy.get(c.petOf) || []), c]);
+  const list = listAll.filter(c => !(c.petOf && petsBy.has(c.petOf)));
   // выбранные карточки для действий сразу над несколькими персонажами; щелчок по пустому месту списка и Esc снимают выбор
   // (ui-select.js, решение автора 15.12.2026; повторное нажатие — тот же флажок)
   const sel = new Set();
@@ -812,7 +816,14 @@ async function home(v) {
         <span class="row"><button type="button" class="x" data-dup="${c.id}" data-tip="Сделать копию персонажа" aria-label="Сделать копию персонажа">${icon('copy')}</button><button type="button" class="x" data-del="${c.id}\
         " \
         data-tip="Удалить (можно вернуть из корзины)" aria-label="Удалить (можно вернуть из корзины)">${icon('delete')}</button>\
-        </span></article>`;
+        </span>${
+          petsBy.has(c.id)
+            ? `<span class="cpets"><small>Спутники:</small>${petsBy
+                .get(c.id)
+                .map(x => `<button type="button" class="chip" data-open="${x.id}">${esc(x.name || 'Без имени')}</button>`)
+                .join('')}</span>`
+            : ''
+        }</article>`;
     // создание не закончено — отдельной группой сверху, чтобы черновики не терялись среди готовых персонажей
     const drafts = l.filter(c => c.wiz),
       done = l.filter(c => !c.wiz);
@@ -1526,9 +1537,11 @@ async function home(v) {
         ))
       )
         return;
-      for (const c of L) await toTrash(c.id);
+      const pg = G$.Pets ? await G$.Pets.ownerGone(L.map(c => c.id)) : [];
+      if (!pg) return;
+      for (const id of [...L.map(c => c.id), ...pg]) await toTrash(id);
       sel.clear();
-      toastUndo(`Удалено: ${L.length}.`, () => fromTrash(L.map(c => c.id)));
+      toastUndo(`Удалено: ${L.length}.`, () => fromTrash([...L.map(c => c.id), ...pg]));
       return render();
     }
     if (b.id === 'hTrash') return trashDlg();
@@ -1664,14 +1677,19 @@ async function home(v) {
         !(await askOk(`Убрать «${c.name || 'Без имени'}» в корзину? Его можно будет вернуть оттуда ${TRASH_DAYS} дней.`, 'В корзину'))
       )
         return;
-      await toTrash(c.id);
-      toastUndo('Персонаж удален: ' + (c.name || 'без имени') + '.', () => fromTrash([c.id]));
+      // спутники хозяина: вместе с ним в корзину или отдельными персонажами (pets.js)
+      const pg = G$.Pets ? await G$.Pets.ownerGone([c.id]) : [];
+      if (!pg) return;
+      for (const id of [c.id, ...pg]) await toTrash(id);
+      toastUndo('Персонаж удален: ' + (c.name || 'без имени') + '.', () => fromTrash([c.id, ...pg]));
       return render();
     }
     if (b.dataset.dup) {
       const c = await api.charLoad(b.dataset.dup);
       const n = cleanChar(clone(c));
       n.id = uid();
+      // спутники остаются у прежнего хозяина
+      delete n.petIds;
       n.name = copyName(
         n.name,
         list.map(x => x.name)

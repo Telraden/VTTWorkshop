@@ -5,7 +5,7 @@ import { Chars } from './data-io.js';
 // Вкладка помнит свое место (экран, персонаж и вкладка листа, книга и страница лора, раздел хроники) и свою историю «назад/вперед».
 // Вкладки перетаскиваются по строке и собираются в группы (название, цвет, свернуть), как в Chrome.
 // Вынести в отдельное окно: правая кнопка по вкладке или группе → «Открыть в новом окне», или просто вытащить за пределы строки.
-// Клавиши: Ctrl+T — новая, Ctrl+W — закрыть, Ctrl+Tab / Ctrl+Shift+Tab и Ctrl+PgDn / Ctrl+PgUp — соседняя, Ctrl+1…8 — по номеру, Ctrl+9 — последняя.
+// Клавиши: Ctrl+T — новая, Ctrl+W — закрыть, Ctrl+Tab / Ctrl+Shift+Tab и Ctrl+PgDn / Ctrl+PgUp — соседняя, Ctrl+2…8 — по номеру, Ctrl+9 — последняя (Ctrl+1 — «Спутники» персонажа, hotkeys.js).
 // Средняя кнопка мыши закрывает вкладку. Вкладки главного окна сохраняются до следующего запуска.
 // VTT Workshop © Sardor Isakhodjaev.
 const KEY = 'vtt-tabs';
@@ -691,7 +691,8 @@ function bind() {
         e.preventDefault();
         return step(e.code === 'PageUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1);
       }
-      const n = /^Digit([1-9])$/.exec(e.code);
+      // Ctrl+1 — раздел «Спутники» открытого персонажа (hotkeys.js, решение автора 15.12.2026); вкладки — Ctrl+2…8 и Ctrl+9
+      const n = /^Digit([2-9])$/.exec(e.code);
       if (n) {
         e.preventDefault();
         const k = Number(n[1]),

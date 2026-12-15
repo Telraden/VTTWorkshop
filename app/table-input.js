@@ -1,4 +1,4 @@
-import { TS, clampZoom, dropToken, netOwn, can } from './table-state.js';
+import { TS, clampZoom, dropToken, netOwn, can, myChar } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, askOk, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
@@ -281,7 +281,7 @@ function makeInput(T) {
       const own = TS.net && TS.netChar && e.button === 0 && tokenAt(x, y),
         P = TS.netPerms || {};
       // свой токен (если ведущий не запретил) или токен партии (если разрешил)
-      if (own && ((own.charId === TS.netChar && P.move !== false) || (own.party && P.party))) {
+      if (own && ((myChar(own.charId) && P.move !== false) || (own.party && P.party))) {
         TS.drag = { netTok: own, ox: x - own.x, oy: y - own.y, sx: own.x, sy: own.y };
         return;
       }
@@ -1134,7 +1134,7 @@ function makeInput(T) {
   const canTurn = t =>
     !!t &&
     (!TS.player ||
-      (TS.net && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && (TS.netPerms || {}).party))));
+      (TS.net && ((t.charId && myChar(t.charId) && (TS.netPerms || {}).move !== false) || (t.party && (TS.netPerms || {}).party))));
   function onWheel(e) {
     e.preventDefault();
     if (e.ctrlKey && TS.sc) {

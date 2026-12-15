@@ -78,7 +78,16 @@ function makeClient(X) {
     });
   }
   // своя копия персонажа: помечена адресом ведущего, версия — как у ведущего
-  const keepLocal = ch => {
+  const keepLocal = ch0 => {
+    // спутники персонажа (pets.js) — своими файлами рядом с ним; свой лист с тем же номером не затирается
+    const ch = { ...ch0 };
+    delete ch._pets;
+    for (const p of Array.isArray(ch0._pets) ? ch0._pets.slice(0, 20) : []) {
+      if (!p || !p.id || !p.pet || p.pet.owner !== ch.id) continue;
+      const pc = X.readJSON(X.charPath(p.id));
+      if (pc && !pc.netHost) continue;
+      X.writeJSON(X.charPath(p.id), { ...p, netHost: C.http, ...(C.run ? { netRun: C.run } : {}) });
+    }
     const cur = X.readJSON(X.charPath(ch.id)),
       // свой персонаж, принесенный в эту игру: копия ведущего встает на его место и помечается «мой» (netMine)
       mine = !!((cur && cur.netMine) || C.uploaded === ch.id);
@@ -119,7 +128,9 @@ function makeClient(X) {
     if (c && X.dirs && X.dirs().IMGDIR) await ownImgs(c, X.dirs().IMGDIR, { ext: true }).catch(() => 0);
     return imgsOut(c);
   }
-  function sendChar(copy) {
+  function sendChar(copy0) {
+    // вместе со своими спутниками (pets.js): их листы лежат у игрока рядом
+    const copy = X.withPets ? X.withPets(copy0) : copy0;
     C.inflight = true;
     C.sent = copy;
     const ws = C.ws,
@@ -199,7 +210,7 @@ function makeClient(X) {
         // повторная отправка при подключении: без перехода на лист, ждущие запросы уходят снова
         C.autoUp = pick.as;
         C.charId = '';
-        prepOut(copy).then(c => X.send(ws, { t: 'upload', c }));
+        prepOut(X.withPets ? X.withPets(copy) : copy).then(c => X.send(ws, { t: 'upload', c }));
       } else if (C.charId) X.send(ws, { t: 'pick', id: C.charId });
       return X.ev('client', { status: clientStatus() });
     }

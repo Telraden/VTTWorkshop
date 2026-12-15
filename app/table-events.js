@@ -1,4 +1,4 @@
-import { TS, tField, combatOrder, dropToken, netMine, netOwn, can } from './table-state.js';
+import { TS, tField, combatOrder, dropToken, netMine, netOwn, can, myChar } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { $, Basket, askText, clone, imgX, rollAny, toast, uid, askOk } from './util.js';
 import { Enc } from './table-enc.js';
@@ -175,7 +175,7 @@ function makeEvents(T) {
       if (keys.length && !look && !keys.some(k => NETP_OK.test(k))) return toast('Это делает ведущий');
       if (b.dataset.ttool && !can('tool:' + b.dataset.ttool)) return toast('Это делает ведущий');
       // лист со стола — только своего персонажа
-      if ((b.dataset.topen || b.dataset.tquick) && (b.dataset.topen || b.dataset.tquick) !== TS.netChar)
+      if ((b.dataset.topen || b.dataset.tquick) && !myChar(b.dataset.topen || b.dataset.tquick))
         return toast('Лист чужого персонажа открывает ведущий');
       // бросок инициативы — только за свои строки трекера
       if (b.dataset.tcroll) {

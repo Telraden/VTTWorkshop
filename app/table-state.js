@@ -108,11 +108,13 @@ function combatOrder(sc = TS.sc) {
     L = C.list.filter(x => sc.tokens.some(t => t.id === x.tid && !t.party));
   return C.mode === 'init' ? L.sort((a, b) => (b.init ?? -99) - (a.init ?? -99)) : L;
 }
-// сетевая игра у игрока: свой токен (свой персонаж, если ведущий не запретил) или токен партии (если разрешил)
+// свой персонаж игрока или его спутник (pets.js: у листа спутника pet.owner — id хозяина; права хозяина — и на спутника)
+const myChar = id => !!id && !!TS.netChar && (id === TS.netChar || (((TS.chars || {})[id] || {}).pet || {}).owner === TS.netChar);
+// сетевая игра у игрока: свой токен (свой персонаж или спутник, если ведущий не запретил) или токен партии (если разрешил)
 const netOwn = t =>
-  !!t && ((t.charId && t.charId === TS.netChar && (TS.netPerms || {}).move !== false) || (t.party && !!(TS.netPerms || {}).party));
+  !!t && ((t.charId && myChar(t.charId) && (TS.netPerms || {}).move !== false) || (t.party && !!(TS.netPerms || {}).party));
 // свой токен вообще (без учета запрета двигать): ход, маневр, инициатива, «Ваш ход» — даже когда ведущий запретил движение
-const netMine = t => !!t && ((t.charId && t.charId === TS.netChar) || (t.party && !!(TS.netPerms || {}).party));
+const netMine = t => !!t && ((t.charId && myChar(t.charId)) || (t.party && !!(TS.netPerms || {}).party));
 // слой объекта (как в Roll20): tok — токены, gm — только ведущему, map — под токенами, fore — над токенами.
 // По умолчанию токен — на слое токенов, рисунок — на слое карты (рисунок «только ведущему» — на слое ведущего)
 const layerOf = (o, tok) => (o && o.layer) || (tok ? 'tok' : o && o.gm ? 'gm' : 'map');
@@ -220,9 +222,10 @@ const keysText = () =>
     .join(', ') + '.';
 // импорт поверх персонажа (мини-лист, шапка листа): ведущему и тому, кто играет без сети, — любой; игроку в сетевой
 // игре — только свой персонаж
-const charOwn = c => !!c && (!TS.netp || (!!TS.netChar && c.id === TS.netChar));
+const charOwn = c => !!c && (!TS.netp || myChar(c.id));
 export {
   charOwn,
+  myChar,
   can,
   ACT,
   KEYS,

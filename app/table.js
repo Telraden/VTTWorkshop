@@ -891,6 +891,8 @@ const Table = (() => {
     system: c.system,
     data: c.data,
     token: c.token,
+    // спутник: хозяин — права игрока-хозяина на токен спутника (table-state.js myChar, net-main.js playerView)
+    ...(c.pet ? { pet: c.pet } : {}),
     items: (c.items || []).filter(i => i.cat === 'Доспехи'),
   });
   const img = src => {

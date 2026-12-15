@@ -36,9 +36,15 @@ const { chromium } = require('playwright');
     await p.keyboard.press('Control+Tab');
     await p.waitForTimeout(900);
     ok('Ctrl+Tab — вторая вкладка, Картограф', (await view()) === 'maps');
-    await p.keyboard.press('Control+1');
+    // Ctrl+1 — «Спутники» персонажа (решение автора 15.12.2026): к первой вкладке — Ctrl+Shift+Tab, Ctrl+2 — вторая
+    await p.keyboard.press('Control+Shift+Tab');
     await p.waitForTimeout(900);
-    ok('Ctrl+1 — первая вкладка', (await view()) === 'table');
+    ok('Ctrl+Shift+Tab — первая вкладка', (await view()) === 'table');
+    await p.keyboard.press('Control+2');
+    await p.waitForTimeout(900);
+    ok('Ctrl+2 — вторая вкладка', (await view()) === 'maps');
+    await p.keyboard.press('Control+Shift+Tab');
+    await p.waitForTimeout(900);
     // история «назад» своя у вкладки
     await p.evaluate(() => VTT.go('lore'));
     await p.waitForTimeout(800);

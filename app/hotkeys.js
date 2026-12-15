@@ -5,6 +5,7 @@
 //   J — журнал: на столе — вкладка «Журналы» боковой панели, вне стола — «Хроника» персонажа;
 //   Y — раздел «Навыки» листа;
 //   P — книга заклинаний (spellbook.js); у кого нет заклинаний — подсказка. Метка на столе — теперь G.
+//   Ctrl+1 — раздел «Спутники» листа (pets.js; решение автора 15.12.2026: вкладки приложения — с Ctrl+2).
 // Клавиша — по физической кнопке (e.code), поэтому на русской раскладке это Ш, Л, О, Н, З.
 // Без Ctrl, Alt, Meta и Shift; не в полях ввода, select, contenteditable, не поверх окон и не при открытом меню.
 // Персонаж: на столе — выбранный токен с листом, иначе свой персонаж игрока сетевой игры, иначе открытый лист,
@@ -152,6 +153,20 @@ document.addEventListener('keydown', async e => {
   if (!id) return;
   await ACT[k](id);
 });
+// Ctrl+1 — «Спутники» персонажа (у спутника — раздел его хозяина); в полях ввода и поверх окон не срабатывает
+ACT.pets = async id => G$.Pets && G$.Pets.hotkey(id);
+document.addEventListener(
+  'keydown',
+  async e => {
+    if (e.code !== 'Digit1' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
+    if (SKIP_VIEWS.includes(st().view) || busy(e)) return;
+    e.preventDefault();
+    const id = await charId();
+    if (!id) return toast('Открой персонажа: «Спутники» — раздел его листа.');
+    await ACT.pets(id);
+  },
+  true
+);
 const Hotkeys = { KEYS, run: async k => ACT[k] && ACT[k](await charId()) };
 reg({ Hotkeys: () => Hotkeys });
 export { Hotkeys };

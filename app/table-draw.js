@@ -1,7 +1,7 @@
 import { G$ } from './reg.js';
 import { cvFont, esc } from './util.js';
 import { Conds } from './conds.js';
-import { TS, layerOf, netOwn, pickable } from './table-state.js';
+import { TS, layerOf, netOwn, pickable, myChar } from './table-state.js';
 import { MAN } from './combat.js';
 import { Doors } from './table-doors.js';
 import { TableProps } from './table-props.js';
@@ -527,7 +527,7 @@ function makeDraw(T) {
     const S = T.shapePts(d);
     if (!S.closed || S.pts.length < 3) return false;
     return TS.sc.tokens.some(t => {
-      if (t.hidden || !(t.pc || t.party || (t.charId && (!TS.netp || t.charId === TS.netChar)))) return false;
+      if (t.hidden || !(t.pc || t.party || (t.charId && (!TS.netp || myChar(t.charId))))) return false;
       return T.inShape(d, ...T.tc(t));
     });
   };

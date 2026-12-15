@@ -876,11 +876,15 @@ function doorNear(sc, charId, w) {
     return false;
   });
 }
+// свой токен игрока: его персонаж или спутник его персонажа (pets.js: у листа спутника pet.owner — id хозяина)
+const myTok = (e, tk) => !!e.charId && !!tk.charId && (tk.charId === e.charId || (!!G$.Pets && G$.Pets.ownerOf(tk.charId) === e.charId));
 async function applyPatch(e) {
   const { T, open, st, sc, tk, onTable } = await sceneOf(e);
   if (!tk) return;
+  // лист спутника — чтобы узнать хозяина (стол может быть закрыт)
+  if (tk.charId && tk.charId !== e.charId && G$.Pets) await G$.Pets.charOf(tk.charId);
   const P = e.perms || {},
-    own = (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
+    own = (myTok(e, tk) && P.move !== false) || (tk.party && P.party);
   let changed = false;
   const doneOf = async X => {
     if (X.open) {
@@ -935,7 +939,7 @@ async function applyPatch(e) {
       }
   }
   // имя и картинка своего токена — с разрешением «Имя и картинка» (двигать токен для этого не нужно)
-  const mine = (e.charId && tk.charId === e.charId) || (tk.party && P.party);
+  const mine = myTok(e, tk) || (tk.party && P.party);
   if (e.f && mine && P.look) {
     if (typeof e.f.name === 'string') {
       const n = e.f.name.replace(/[<>]/g, '').trim().slice(0, 60);
@@ -976,7 +980,8 @@ async function applyTurn(e) {
   const { T, open, sc, tk, onTable } = await sceneOf(e);
   if (!tk || !sc || !sc.combat || sc.combat.active !== tk.id) return;
   const P = e.perms || {};
-  if (!((e.charId && tk.charId === e.charId) || (tk.party && P.party))) return;
+  if (tk.charId && tk.charId !== e.charId && G$.Pets) await G$.Pets.charOf(tk.charId);
+  if (!(myTok(e, tk) || (tk.party && P.party))) return;
   if (!open || !onTable)
     return toast(`${e.name || 'Игрок'} закончил ход — открой сцену «${sc.name || 'Сцена'}», чтобы передать ход дальше`);
   if (T.kit && T.kit.side && T.kit.side.show) T.kit.side.show('combat', { keepFold: true });
@@ -994,7 +999,7 @@ function moveToken(e) {
   const T = G$.Table,
     P = e.perms || {};
   if (!T || !T.now || !isFinite(e.x) || !isFinite(e.y)) return;
-  const ok = tk => (e.charId && tk.charId === e.charId && P.move !== false) || (tk.party && P.party);
+  const ok = tk => (myTok(e, tk) && P.move !== false) || (tk.party && P.party);
   // стол закрыт: сцены в памяти могли устареть — ход пишется прямо в сохраненные сцены
   const S = G$.state;
   const wall = () => toast(`${e.name || 'Игрок'}: стена мешает пройти`, 'bad');
@@ -1157,6 +1162,22 @@ if (has())
           await K.need([e.charId]);
           K.multi.dropAdd(e.charId, '', Number(pm[1]), Number(pm[2]));
           toast(`${e.name || 'Игрок'} поставил токен своего персонажа`);
+        })().catch(err => console.error(err));
+        return;
+      }
+      // игрок просит поставить токен своего спутника (pets.js): рядом с токеном хозяина, иначе в середину видимой ведущему сцены
+      const pp = String(e.id || '').match(/^pplace:([A-Za-z0-9_-]+)$/);
+      if (pp) {
+        if (!e.charId || !K) return;
+        (async () => {
+          const pc = G$.Pets ? await G$.Pets.charOf(pp[1]) : null;
+          if (!pc || !pc.pet || pc.pet.owner !== e.charId) return toast(`${e.name || 'Игрок'}: это не его спутник`, 'bad');
+          if (sc.tokens.some(t => t.charId === pc.id)) return toast(`${e.name || 'Игрок'}: «${pc.name}» уже на сцене`);
+          const g = (sc.grid && sc.grid.size) || 70,
+            o = sc.tokens.find(t => t.charId === e.charId);
+          await K.need([pc.id]);
+          K.multi.dropAdd(pc.id, '', o ? o.x + (o.size || 1) * g + g / 2 : g * 3, o ? o.y + g / 2 : g * 3);
+          toast(`${e.name || 'Игрок'} поставил токен спутника «${pc.name}»`);
         })().catch(err => console.error(err));
         return;
       }
