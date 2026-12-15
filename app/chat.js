@@ -904,7 +904,7 @@ document.addEventListener('contextmenu', e => {
   if (pool.n[d] > 0) pool.n[d]--;
   poolSync();
 });
-// подсказки значков чата (data-tip) — общий модуль ui-tip.js: через 2 с наведения или сразу с клавиатуры
+// подсказки значков чата (data-tip) — общий модуль ui-tip.js: через 1 с наведения или сразу с клавиатуры
 // высота поля ввода: ручка над режимами видимости тянется вверх и вниз, высота запоминается
 function inSet(h, save) {
   inH = Math.round(Math.max(IN_MIN, Math.min(IN_MAX, h)));

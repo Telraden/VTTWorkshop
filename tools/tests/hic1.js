@@ -112,11 +112,11 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
       const tb = await p.$('#topAct > .tab:not(.on)');
       const r = await tb.boundingBox();
       await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
-      await p.waitForTimeout(1200);
+      await p.waitForTimeout(500);
       const t0 = await p.$('.ui-tip');
-      await p.waitForTimeout(1200);
+      await p.waitForTimeout(900);
       const t1 = await p.evaluate(() => (document.querySelector('.ui-tip') || {}).textContent || '');
-      ok(`${w} подсказка вкладки-значка — через 2 с`, !t0 && !!t1, t1);
+      ok(`${w} подсказка вкладки-значка — через 1 с`, !t0 && !!t1, t1);
       await p.mouse.move(5, h - 5);
     }
     // «±»: число появляется, когда есть модификатор

@@ -4,7 +4,7 @@
 // мастерская, сеть, настройки) и на 1440, 1280 и 390:
 //   1) в шапке (кнопки шапки, кнопки экрана #topAct, меню «⋯», нижняя полоса на узком экране) один значок — одно действие;
 //   2) у каждой кнопки-значка (подпись не видна) есть название: data-tip и aria-label;
-//   3) на 1440 у кнопок экрана подсказка ui-tip всплывает после 2 с наведения и показывает название.
+//   3) на 1440 у кнопок экрана подсказка ui-tip всплывает после 1 с наведения и показывает название.
 // Снимок шапки листа GURPS на 1440 — notes/menu-witcher/impl/icons-1440.png.
 // Запуск: node tools/tests/serve.js, затем node tools/tests/icd1.js
 // VTT Workshop © Sardor Isakhodjaev
@@ -107,7 +107,7 @@ async function hoverTips(p, lab) {
     const early = await p.evaluate(() => !!document.querySelector('.ui-tip'));
     await p.waitForTimeout(1700);
     const got = await p.evaluate(() => (document.querySelector('.ui-tip') || {}).textContent || '');
-    if (early || got !== want) bad.push(`${want}: ${early ? 'раньше 2 с' : got ? '«' + got + '»' : 'нет'}`);
+    if (early || got !== want) bad.push(`${want}: ${early ? 'раньше 1 с' : got ? '«' + got + '»' : 'нет'}`);
   }
   await p.mouse.move(5, 300);
   const dbg = n
@@ -120,7 +120,7 @@ async function hoverTips(p, lab) {
           document.querySelector('#topAct').innerHTML.slice(0, 200),
         ].join(' | ')
       );
-  ok(`${lab}: подсказка кнопок экрана через 2 с с названием (${n})`, n > 0 && !bad.length, bad.join('; ') + dbg);
+  ok(`${lab}: подсказка кнопок экрана через 1 с с названием (${n})`, n > 0 && !bad.length, bad.join('; ') + dbg);
 }
 (async () => {
   const b = await chromium.launch();

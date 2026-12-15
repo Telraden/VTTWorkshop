@@ -508,7 +508,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       // кнопка или поле внутри строки с подсказкой («+», «−», число ресурса) — подсказку строки не показываем
       const ctl = el && e.target.closest('button,input,select,textarea,a[href],[role="button"]');
       if (ctl && ctl !== el && el.contains(ctl)) el = null;
-      // значок или кнопка — подсказка ui-tip.js (через 2 с), не эта: одна плашка на элемент
+      // значок или кнопка — подсказка ui-tip.js (через 1 с), не эта: одна плашка на элемент
       if (el && G$.UiTip && G$.UiTip.owns(el)) el = null;
       if (el === cur) return;
       if (el && el.dataset.tip) show(el);

@@ -37,11 +37,11 @@ async function tips(p, sel, lab) {
     const early = await p.evaluate(() => !!document.querySelector('.ui-tip'));
     await p.waitForTimeout(1700);
     const got = await p.evaluate(() => (document.querySelector('.ui-tip') || {}).textContent || '');
-    if (early || got !== want) bad.push(`${want}: ${early ? 'раньше 2 с' : got ? '«' + got + '»' : 'нет'}`);
+    if (early || got !== want) bad.push(`${want}: ${early ? 'раньше 1 с' : got ? '«' + got + '»' : 'нет'}`);
     done++;
   }
   await p.mouse.move(3, 400);
-  ok(`${lab}: подсказка через 2 с с названием у ${done} из ${n}`, n > 0 && done === n && !bad.length, bad.join('; '));
+  ok(`${lab}: подсказка через 1 с с названием у ${done} из ${n}`, n > 0 && done === n && !bad.length, bad.join('; '));
 }
 (async () => {
   const app = await _electron.launch(elLaunch(process.argv[2]));

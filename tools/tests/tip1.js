@@ -1,5 +1,5 @@
 // Подсказки значков без текста (ui-tip.js, 14.12.2026): у кнопок-значков шапки нет title (одна подсказка, не две),
-// подсказка не появляется раньше 2 с наведения и появляется после; с клавиатуры — сразу; Esc убирает; data-tip у любого элемента.
+// подсказка не появляется раньше 1 с наведения и появляется после; с клавиатуры — сразу; Esc убирает; data-tip у любого элемента.
 // Также: ни у одной видимой кнопки подсказка не повторяет ее надпись. Нужен сервер на 8765.
 const { chromium } = require('playwright');
 let n = 0,
@@ -32,11 +32,11 @@ const ok = (name, v, x = '') => {
     return [r.x + r.width / 2, r.y + r.height / 2];
   });
   await p.mouse.move(box[0], box[1]);
-  await p.waitForTimeout(1200);
-  ok('через 1,2 с наведения подсказки еще нет', !(await p.$('.ui-tip')));
-  await p.waitForTimeout(1200);
+  await p.waitForTimeout(500);
+  ok('через 0,5 с наведения подсказки еще нет', !(await p.$('.ui-tip')));
+  await p.waitForTimeout(900);
   const t = await p.evaluate(() => (document.querySelector('.ui-tip') || {}).textContent || '');
-  ok('после 2 с наведения подсказка видна', /Настройки/.test(t), t);
+  ok('после 1 с наведения подсказка видна', /Настройки/.test(t), t);
   await p.mouse.move(10, 600);
   await p.waitForTimeout(100);
   ok('увел курсор — подсказки нет', !(await p.$('.ui-tip')));

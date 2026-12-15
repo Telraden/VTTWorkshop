@@ -79,11 +79,11 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.click('#chat [data-chdie="10"]');
     await p.click('#chat [data-chdpool="clear"]');
     ok('«×» убирает набор', (await ta(p)) === '' && (await p.$eval('#chat [data-chdpool="roll"]', x => x.disabled)));
-    // подсказка — только через 2 с
+    // подсказка — только через 1 с
     await p.hover('#chat [data-chvis="gm"]');
-    await p.waitForTimeout(1200);
+    await p.waitForTimeout(500);
     const early = !!(await p.$('.ui-tip'));
-    await p.waitForTimeout(1200);
+    await p.waitForTimeout(900);
     const tip = await p.$('.ui-tip');
     ok(
       `подсказка не раньше 2 с, потом «${tip && (await tip.textContent()).slice(0, 30)}»`,
