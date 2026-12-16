@@ -120,6 +120,10 @@ function scan() {
       if (a.contains(b) || b.contains(a)) continue;
       // окно поверх страницы (свое закрепленное место) и страница под ним — разные слои, их пересечение не наезд
       if (layer(a) !== layer(b)) continue;
+      // кнопка внутри поля («Случайное имя» в поле имени): поле с отступом под нее — так задумано
+      const fld = x => /^(INPUT|TEXTAREA)$/.test(x.tagName);
+      if ((fld(a) && b.parentElement && b.parentElement.contains(a)) || (fld(b) && a.parentElement && a.parentElement.contains(b)))
+        continue;
       const ix = Math.min(A.right, B.right) - Math.max(A.left, B.left),
         iy = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
       if (ix < 3 || iy < 3) continue;

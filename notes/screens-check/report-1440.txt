@@ -1,0 +1,224 @@
+[английский] текст: Обход avpp [avpp] @b «Обход avpp»
+    где: 1440/dark/главная, 1440/dark/play-actors, 1440/dark/что-нового-карточка, 1440/dark/свободный-бросок, 1440/light/главная, 1440/light/меню и еще 3
+[английский] aria-label: Выбрать Обход avpp [avpp] @input «Выбрать Обход avpp»
+    где: 1440/dark/главная, 1440/dark/что-нового-карточка, 1440/dark/свободный-бросок, 1440/light/главная, 1440/light/что-нового-карточка, 1440/light/свободный-бросок
+[английский] текст: HTML-файл листа [HTML-] @b «HTML-файл листа»
+    где: 1440/dark/fom2-export, 1440/dark/gurps4-export, 1440/dark/avpp-export, 1440/dark/dnd2024-export, 1440/dark/pf2e-export, 1440/light/fom2-export и еще 4
+[английский] текст: Word (.doc) [Word doc] @button.btn.ghost «Word (.doc)»
+    где: 1440/dark/fom2-export, 1440/dark/gurps4-export, 1440/dark/avpp-export, 1440/dark/dnd2024-export, 1440/dark/pf2e-export, 1440/light/fom2-export и еще 4
+[английский] текст: Персонаж для системы Fate Core Official. Чтобы загрузить, создай персо [Fate Core Official] @small «Персонаж для системы Fate Core Official.»
+    где: 1440/dark/fom2-export, 1440/light/fom2-export
+[английский] текст: · Flexible [Flexible] @small.muted.inv-note «· Flexible»
+    где: 1440/dark/gurps4-old-eq, 1440/dark/gurps4-witcher-eq, 1440/light/gurps4-old-eq, 1440/light/gurps4-witcher-eq
+[английский] текст: · Burns for 1 hour [Burns for hour] @small.muted.inv-note «· Burns for 1 hour»
+    где: 1440/dark/gurps4-old-eq, 1440/dark/gurps4-witcher-eq, 1440/light/gurps4-old-eq, 1440/light/gurps4-witcher-eq
+[английский] текст: Обход avpp [avpp] @button.tab-b «Обход avpp»
+    где: 1440/dark/avpp-old-p1, 1440/dark/avpp-old-p2, 1440/dark/avpp-old-p3, 1440/dark/avpp-old-mag, 1440/dark/avpp-old-p4, 1440/dark/avpp-old-eq и еще 46
+[английский] data-tip: Обход avpp [avpp] @div.tab.on «Обход avpp✕»
+    где: 1440/dark/avpp-old-p1, 1440/dark/avpp-old-p2, 1440/dark/avpp-old-p3, 1440/dark/avpp-old-mag, 1440/dark/avpp-old-p4, 1440/dark/avpp-old-eq и еще 46
+[английский] текст: По SRD 5.2.1: нужен инструмент из списка «Craft» с владением, материал [Craft] @p.small.muted «По SRD 5.2.1: нужен инструмент из с
+    где: 1440/dark/dnd2024-old-p5, 1440/light/dnd2024-old-p5
+[английский] текст: Варвар (Barbarian) [Barbarian] @b «Варвар (Barbarian)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Бард (Bard) [Bard] @b «Бард (Bard)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Жрец (Cleric) [Cleric] @b «Жрец (Cleric)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Друид (Druid) [Druid] @b «Друид (Druid)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Воин (Fighter) [Fighter] @b «Воин (Fighter)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Монах (Monk) [Monk] @b «Монах (Monk)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Паладин (Paladin) [Paladin] @b «Паладин (Paladin)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Следопыт (Ranger) [Ranger] @b «Следопыт (Ranger)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Плут (Rogue) [Rogue] @b «Плут (Rogue)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Чародей (Sorcerer) [Sorcerer] @b «Чародей (Sorcerer)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Колдун (Warlock) [Warlock] @b «Колдун (Warlock)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: Волшебник (Wizard) [Wizard] @b «Волшебник (Wizard)»
+    где: 1440/dark/dnd2024-wizard, 1440/light/dnd2024-wizard
+[английский] текст: По Player Core: Ремесло Не обучен +0, уровень 1. Материалы — половина  [Player Core Income Earned] @p.small.muted «По Player Core: Ремесло Не обучен +
+    где: 1440/dark/pf2e-old-p6, 1440/light/pf2e-old-p6
+[английский] текст: Инструменты профессии: без них изготовление идет с −5, подручные дают  [Suitcase Lab] @small.cp-mt «Инструменты профессии: без них изгото
+    где: 1440/dark/лавка, 1440/dark/comp-rules, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-rules, 1440/light/comp-shop
+[английский] текст: Урон укол+1 реж.; Досягаемость C; Парирование 0; СЛ —; Вес 0,1 кг; Кас [cut] @small.cp-mt «Урон укол+1 реж.; Досягаемость C; Пар
+    где: 1440/dark/лавка, 1440/dark/comp-rules, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-rules, 1440/light/comp-shop
+[английский] текст: Быстродействующий яд III [III] @b «Быстродействующий яд III»
+    где: 1440/dark/лавка, 1440/dark/comp-rules, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-rules, 1440/light/comp-shop
+[английский] текст: Сытость III: +1 к ЗД на 1 час (как «Блюдо «сытости»»). Бонус не суммир [III] @small.cp-mt «Сытость III: +1 к ЗД на 1 час (как «Б
+    где: 1440/dark/лавка, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-shop
+[английский] текст: Дурманящий яд III [III] @b «Дурманящий яд III»
+    где: 1440/dark/лавка, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-shop
+[английский] текст: Колет из буйволовой кожи (Leather) [Leather] @b «Колет из буйволовой кожи (Leather)»
+    где: 1440/dark/лавка, 1440/dark/comp-shop, 1440/light/лавка, 1440/light/comp-shop
+[английский] data-tip: Карта Universal VTT (.dd2vtt, .df2vtt, .uvtt) со стенами, дверями и св [Universal] @button.btn.ghost «UVTT»
+    где: 1440/dark/play-scenes, 1440/light/play-scenes
+[английский] текст: Адаптация к поверхности ([Terrain Type]) [Terrain Type] @b «Адаптация к поверхности ([Terrain Type])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация навыка ([Speciality]) [Speciality] @b «Адаптация навыка ([Speciality])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация оружия ([Skill to Skill]) [Skill Skill] @b «Адаптация оружия ([Skill to Skill])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация приема ([Technique]) [Technique] @b «Адаптация приема ([Technique])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация стиля ([Styles]) [Styles] @b «Адаптация стиля ([Styles])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация шаблона ([Templates]) [Templates] @b «Адаптация шаблона ([Templates])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Адаптация школы ([School]) [School] @b «Адаптация школы ([School])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Аксессуар ([Tool]) [Tool] @b «Аксессуар ([Tool])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Альтернативная форма ([Form]) [Form] @b «Альтернативная форма ([Form])»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Combat Skill@ [Skill] @small.cp-mt «техника · от @Combat Skill@»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Unarmed or Melee Weapon Skill@ [Unarmed Melee Weapon Skill] @small.cp-mt «техника · от @Unarmed or Melee Weapon
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биоинженерия (Cloning) [Cloning] @b «Биоинженерия (Cloning)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биоинженерия (Genetic Engineering) [Genetic Engineering] @b «Биоинженерия (Genetic Engineering)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биоинженерия (Tissue Engineering) [Tissue Engineering] @b «Биоинженерия (Tissue Engineering)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Earthlike) [Earthlike] @b «Биология (Earthlike)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Gas Giants) [Gas Giants] @b «Биология (Gas Giants)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Hostile Terrestrial) [Hostile Terrestrial] @b «Биология (Hostile Terrestrial)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Ice Dwarfs) [Ice Dwarfs] @b «Биология (Ice Dwarfs)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Ice Worlds) [Ice Worlds] @b «Биология (Ice Worlds)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Биология (Rock Worlds) [Rock Worlds] @b «Биология (Rock Worlds)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Reach 1 Weapon Skill@ [Reach Weapon Skill] @small.cp-mt «техника · от @Reach 1 Weapon Skill@»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Reach 2 Weapon Skill@ [Reach Weapon Skill] @small.cp-mt «техника · от @Reach 2 Weapon Skill@»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Reach 3 Weapon Skill@ [Reach Weapon Skill] @small.cp-mt «техника · от @Reach 3 Weapon Skill@»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Unarrmed or Weapon Skill@ [Unarrmed Weapon Skill] @small.cp-mt «техника · от @Unarrmed or Weapon Skil
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Ammo) [Ammo] @b «Быстрое выхватывание (Ammo)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Arrow) [Arrow] @b «Быстрое выхватывание (Arrow)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Force Sword) [Force Sword] @b «Быстрое выхватывание (Force Sword)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Knife) [Knife] @b «Быстрое выхватывание (Knife)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Long Arm) [Long Arm] @b «Быстрое выхватывание (Long Arm)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Pistol) [Pistol] @b «Быстрое выхватывание (Pistol)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Sword) [Sword] @b «Быстрое выхватывание (Sword)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое выхватывание (Two-Handed Sword) [Two-Handed Sword] @b «Быстрое выхватывание (Two-Handed Sword)»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрое убирание оружия ([Fast-Draw Specialty]) [Fast-Draw Specialty] @b «Быстрое убирание оружия ([Fast-Draw Spec»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Быстрый возврат конечности ([Kick or Punch]) [Kick Punch] @b «Быстрый возврат конечности ([Kick or Pun»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: Метамагия · цена 1 / subject [subject] @small.cp-mt «Метамагия · цена 1 / subject»
+    где: 1440/dark/comp-rules, 1440/dark/comp-spells, 1440/light/comp-rules, 1440/light/comp-spells
+[английский] текст: техника · от @Fencing Weapon Skill@ [Fencing Weapon Skill] @small.cp-mt «техника · от @Fencing Weapon Skill@»
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: техника · от @Non-Fencing Melee Combat Skill@ [Non-Fencing Melee Skill] @small.cp-mt «техника · от @Non-Fencing Melee Comba
+    где: 1440/dark/comp-rules, 1440/light/comp-rules
+[английский] текст: GURPS Magic: Plant Spells [Plant Spells] @b.bk-nm «GURPS Magic: Plant Spells PS»
+    где: 1440/dark/comp-books, 1440/light/comp-books
+[английский] aria-label: Путь к файлу: GURPS Magic: Plant Spells [Plant Spells] @input.bk-path «Путь к файлу: GURPS Magic: Plant Sp
+    где: 1440/dark/comp-books, 1440/light/comp-books
+[английский] aria-label: Сдвиг страниц: GURPS Magic: Plant Spells [Plant Spells] @input «Сдвиг страниц: GURPS Magic: Plant Spells»
+    где: 1440/dark/comp-books, 1440/light/comp-books
+[английский] aria-label: Забыть файл: GURPS Magic: Plant Spells [Plant Spells] @button.x «Забыть файл: GURPS Magic: Plant Spells»
+    где: 1440/dark/comp-books, 1440/light/comp-books
+[английский] текст: Знание, Растения · цена 1 на 10 yards [yards] @small.cp-mt «Знание, Растения · цена 1 на 10 yards
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Свет и тьма · цена 1 candle, 2 torch, 3 дн. [candle torch] @small.cp-mt «Свет и тьма · цена 1 candle, 2 torch,
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Наложение чар · цена 200xspell энергии [xspell] @small.cp-mt «Наложение чар · цена 200xspell энерги
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Починка и поломка · цена 1 / 6" of edge [edge] @small.cp-mt «Починка и поломка · цена 1 / 6" of ed
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Метамагия · цена 3 / очко of energy [energy] @small.cp-mt «Метамагия · цена 3 / очко of energy»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Метамагия · цена 2 / 1 yard wall [yard wall] @small.cp-mt «Метамагия · цена 2 / 1 yard wall»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Земля · цена 8 на cubic yard [cubic yard] @small.cp-mt «Земля · цена 8 на cubic yard»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Растения · цена 8 на cubic yard [cubic yard] @small.cp-mt «Растения · цена 8 на cubic yard»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Технологии · цена 1 / фунт. of fuel [fuel] @small.cp-mt «Технологии · цена 1 / фунт. of fuel»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Наложение чар · цена 20xspell энергии [xspell] @small.cp-mt «Наложение чар · цена 20xspell энергии
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Знание, Свет и тьма · цена 3 + Time modifier [Time modifier] @small.cp-mt «Знание, Свет и тьма · цена 3 + Time m
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Технологии · цена 4 / фунт. of fuel [fuel] @small.cp-mt «Технологии · цена 4 / фунт. of fuel»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных ([Animal]) [Animal] @b «Контроль животных ([Animal])»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных (Bird) [Bird] @b «Контроль животных (Bird)»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных (Fish) [Fish] @b «Контроль животных (Fish)»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных (Mammal) [Mammal] @b «Контроль животных (Mammal)»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных (Reptile) [Reptile] @b «Контроль животных (Reptile)»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Контроль животных (Vermin) [Vermin] @b «Контроль животных (Vermin)»
+    где: 1440/dark/comp-spells, 1440/light/comp-spells
+[английский] текст: Шаблон GCS (.gct) [gct] @button.btn «Шаблон GCS (.gct)»
+    где: 1440/dark/tools-gurps, 1440/light/tools-gurps
+[английский] текст: Только этот раздел: .adq, .skl, .spl или .eqp. [adq skl spl eqp] @p.muted.small «Только этот раздел: .adq, .skl, .sp
+    где: 1440/dark/tools-gurps, 1440/light/tools-gurps
+[английский] текст: .gcs, .gct, .adq, .skl, .spl, .eqp. Записи появятся в мастерской, их м [gct adq skl spl] @p.muted.small «.gcs, .gct, .adq, .skl, .spl, .eqp.
+    где: 1440/dark/tools-gurps, 1440/light/tools-gurps
+[английский] текст: Fate в мире Морровинда: аспекты, знак рождения, народ, навыки, трюки [Fate] @span.sys-d «Fate в мире Морровинда: аспекты, знак 
+    где: 1440/dark/tools-blank, 1440/light/tools-blank
+[английский] текст: Вернуть Roboto [Roboto] @button.btn.ghost «Вернуть Roboto»
+    где: 1440/dark/настройки-look, 1440/light/настройки-look
+[английский] текст: © 2026 Sardor Isakhodjaev. Все права защищены. [Sardor Isakhodjaev] @p «© 2026 Sardor Isakhodjaev. Все права защ»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: D&D 5.5e: System Reference Document 5.2 (Wizards of the Coast) под лиц [System Reference Document Wizards] @p.muted «D&D 5.5e: System Reference Document 5.2 »
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: GURPS — торговая марка Steve Jackson Games. Данные библиотеки GURPS (ч [Steve Jackson Games master] @p.muted «GURPS — торговая марка Steve Jackson Gam»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: Значки систем и символы Картографа — game-icons.net (Lorc, Delapouite  [Lorc Delapouite Creative Commons] @p.muted «Значки систем и символы Картографа — gam»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: Заметки по расам: Wowpedia (CC BY-SA). [Wowpedia BY-SA] @p.muted «Заметки по расам: Wowpedia (CC BY-SA).»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: 3D-вид карты — библиотека three.js (авторы three.js) под лицензией MIT [three three MIT vendor] @p.muted «3D-вид карты — библиотека three.js (авто»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: Туннель сетевой игры через интернет — программа cloudflared (Cloudflar [cloudflared Cloudflare Inc Apache] @p.muted «Туннель сетевой игры через интернет — пр»
+    где: 1440/dark/настройки-about, 1440/light/настройки-about
+[английский] текст: Инвентарь в виде «Новый» (GURPS и АвПП): у каждой вещи свое место — «Н [Delete] @li «Инвентарь в виде «Новый» (GURPS и АвПП):»
+    где: 1440/dark/что-нового-карточка, 1440/dark/что-нового-список, 1440/light/что-нового-карточка, 1440/light/что-нового-список
+[английский] текст: Fate 4dF [Fate] @button.pal-i «Fate 4dF»
+    где: 1440/dark/свободный-бросок, 1440/light/свободный-бросок
+[многоточие в кнопке] button.tab-b «Обход dnd2024»
+    где: 1440/dark/dnd2024-old-p1, 1440/dark/dnd2024-old-p3, 1440/dark/dnd2024-old-p4, 1440/dark/dnd2024-old-p5, 1440/dark/dnd2024-old-pets, 1440/dark/dnd2024-old-p7 и еще 18
+[многоточие в кнопке] button.tab-b «Мастерская токенов»
+    где: 1440/dark/tools-tokens, 1440/light/tools-tokens
+[многоточие в кнопке] button.tab-b «Мастерская GURPS»
+    где: 1440/dark/tools-gurps, 1440/light/tools-gurps
+[многоточие в кнопке] button.tab-b «Массовый бой»
+    где: 1440/dark/tools-mass, 1440/light/tools-mass
+[на «вы»] data-tip: Щит: вы блокируете и бьете щитом. Специализация по виду щита.
+    где: 1440/dark/gurps4-old-p3, 1440/dark/gurps4-witcher-p3, 1440/dark/avpp-old-p3, 1440/dark/avpp-witcher-p3, 1440/light/gurps4-old-p3, 1440/light/gurps4-witcher-p3 и еще 2
+[на «вы»] data-tip: Первая помощь: вы помогаете раненым в полевых условиях. Вы умеете перевязать рану, останов
+    где: 1440/dark/gurps4-old-p3, 1440/dark/gurps4-witcher-p3, 1440/dark/avpp-old-p3, 1440/dark/avpp-witcher-p3, 1440/light/gurps4-old-p3, 1440/light/gurps4-witcher-p3 и еще 2
+[на «вы»] data-tip: Скрытность: вы умеете прятаться и двигаться бесшумно.
+    где: 1440/dark/gurps4-old-p3, 1440/dark/gurps4-witcher-p3, 1440/dark/avpp-old-p3, 1440/dark/avpp-witcher-p3, 1440/light/gurps4-old-p3, 1440/light/gurps4-witcher-p3 и еще 2
+[на «вы»] data-tip: Огненный шар: вы мечете огненный шар из руки: 1/2D 25, Макс 50, Точн 1. Он наносит 1d обжи
+    где: 1440/dark/gurps4-old-mag, 1440/dark/gurps4-witcher-mag, 1440/dark/avpp-old-mag, 1440/dark/avpp-witcher-mag, 1440/dark/книга-заклинаний, 1440/light/gurps4-old-mag и еще 4
+[на «вы»] data-tip: Воспламенение: вы создаете точку жара, которая поджигает легко воспламеняемый предмет. Жив
+    где: 1440/dark/gurps4-old-mag, 1440/dark/gurps4-witcher-mag, 1440/dark/avpp-old-mag, 1440/dark/avpp-witcher-mag, 1440/dark/книга-заклинаний, 1440/light/gurps4-old-mag и еще 4

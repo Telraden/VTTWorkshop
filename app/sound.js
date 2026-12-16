@@ -3,6 +3,7 @@ import { $, HTM, esc, icon, sfx, toast, uid, askOk } from './util.js';
 import { TS } from './table-state.js';
 import { Rules } from './rules.js';
 import { Net } from './data-io.js';
+import { Morph } from './ui-morph.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Sound: () => Sound });
 // Звук ведущего: обстановка (наборы зацикленных дорожек со своей громкостью, плавный вход и уход), панель эффектов
@@ -928,8 +929,11 @@ const Sound = (() => {
   function mount(el, isFull = false) {
     el._sndFull = isFull;
     mounts.add(el);
-    el.innerHTML =
-      isFull === 'net' ? netPanel() : isFull === 'app' ? appPanel() : isFull === 'music' ? music() : isFull ? full() : compact();
+    // сверкой, а не записью innerHTML: неизменные части панели не покидают документ (без мигания)
+    Morph.html(
+      el,
+      isFull === 'net' ? netPanel() : isFull === 'app' ? appPanel() : isFull === 'music' ? music() : isFull ? full() : compact()
+    );
     if (el._snd) return el;
     el._snd = true;
     el.addEventListener('click', e => {

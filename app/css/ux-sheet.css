@@ -374,3 +374,6 @@
     width: 100%;
   }
 }
+/* выбор с длинными вариантами (магические вещи D&D, руны PF2e) не шире своего места: на телефоне страница не уезжает вбок */
+#view .sheet select { max-width: 100%; min-width: 0; }
+#view .cf-opts label.f { grid-template-columns: minmax(0, 1fr); }

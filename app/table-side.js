@@ -79,6 +79,12 @@ function makeSide(T) {
     if (!tb) return;
     tb.classList.toggle('no-r', !ui.right);
     if (ui.sheetH) tb.style.setProperty('--sheet-h', ui.sheetH + '%');
+    // телефон: настоящая высота нижней шторки — колонка инструментов кончается над ней, а не уходит под нее (ux-table.css)
+    const side = $('.tb-side', tb);
+    if (side && !side._tbsH && typeof ResizeObserver !== 'undefined') {
+      side._tbsH = new ResizeObserver(() => tb.style.setProperty('--tbs-h', side.offsetHeight + 'px'));
+      side._tbsH.observe(side);
+    }
     $$('[data-ttab]', TS.root).forEach(b => {
       const on = b.dataset.ttab === ui.tab;
       b.classList.toggle('on', on);
