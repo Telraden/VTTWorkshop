@@ -107,7 +107,11 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('UVTT: размер по клетке файла', sc.g === 50 && sc.w === 500 && sc.h === 400, `${sc.g} ${sc.w}x${sc.h}`);
     ok('UVTT: стены и двери', sc.walls === 4 && sc.doors === 1, `${sc.walls}/${sc.doors}`);
     ok('UVTT: свет из клеток в px', sc.lights.length === 1 && sc.lights[0].x === 250 && sc.lights[0].dim === 3);
-    ok('UVTT: в подсказке сказано про окна', /окн|окон/i.test(await p.getAttribute('[data-tuvtt]', 'title')));
+    // подсказка — data-tip (ui-tip.js), а не title
+    ok(
+      'UVTT: в подсказке сказано про окна',
+      /окн|окон/i.test((await p.getAttribute('[data-tuvtt]', 'data-tip')) || (await p.getAttribute('[data-tuvtt]', 'title')) || '')
+    );
 
     // 0.037: персонажей ставят из выдвижной «Добавить на сцену»
     await p.click('[data-tui="left"]');
@@ -182,8 +186,11 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     ok('здоровье: полные хиты — «цел»', (await word()) === 'цел', await word());
     ok('у ведущего слов нет', (await dbg(() => VTT.Table._dbg().hpWord(VTT.Table._dbg().sc.tokens[2]))) === null);
     await left(false);
+    // токен уже выбран: повторный щелчок снимает выбор (решение автора 15.12.2026, ui-select.js) — сначала пустое место, потом токен
+    await p.mouse.click(...(await at(200, 120)));
+    await p.waitForTimeout(400);
     await p.mouse.click(...(await at(75, 75)));
-    await p.waitForTimeout(200);
+    await p.waitForTimeout(400);
     await p.fill('[data-tcmd]', '/hp -2');
     await p.press('[data-tcmd]', 'Enter');
     await p.waitForTimeout(500);
