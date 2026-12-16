@@ -1,0 +1,40 @@
+[рамка: за рамкой] div.w.w-dnd.hp > div.w-in > section.blk.d-hpb «Хиты−0/ 0+ Урон или лечениеЛечениеУр» [348×413]: span.d-dpair > span > button.pip «Ячейка: отметить или снять» — право -6 px
+    где: 390/dark-forged/dnd2024-old-p1, 390/light-forged/dnd2024-old-p1
+[рамка: за рамкой] div#setP-help.set-panel > details.set-d «Горячие клавишиВездеCtrl+KБыстрый пе» [348×4455]: текст «Быстрый переход: персонаж, экр» — право -3 px
+    где: 390/dark-forged/настройки-help, 390/dark-quiet/настройки-help, 390/light-forged/настройки-help, 390/light-quiet/настройки-help
+[рамка: за рамкой] div.w.w-dnd.hp > div.w-in > section.blk.d-hpb «Хиты−0/ 0+ Урон или лечениеЛечениеУр» [348×409]: span.d-dpair > span > button.pip «Ячейка: отметить или снять» — право -6 px
+    где: 390/dark-quiet/dnd2024-old-p1, 390/light-quiet/dnd2024-old-p1
+[рамка: за рамкой] div#setP-help.set-panel > details.set-d «Горячие клавишиВездеCtrl+KБыстрый пе» [348×4293]: текст «Быстрый лист сбоку (в тексте л» — право -13 px
+    где: 390/dark-soft/настройки-help, 390/light-soft/настройки-help
+[рамка: у рамки] div#clist.clist «ОPОбход pf2ePathfinder 2e (ремастер,» [319×582]: рамка div#clist.clist > article.citem «ОPОбход pf2ePathfinder 2e (ремастер,» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-forged/главная
+[рамка: у рамки] main#view > div.shead.sh-min «Обход avppХод 4▾ ЕЖ−10/ 10+ЕУ−10/ 10» [348×52]: main#view > div.shead.sh-min > button.sh-fold «▾» — верх 3.2 px, нужно 4 (padding 3.2/8/3.2/8)
+    где: 390/dark-forged/книга-профессий, 390/dark-forged/лавка, 390/dark-quiet/книга-профессий, 390/dark-quiet/лавка, 390/dark-soft/книга-профессий, 390/dark-soft/лавка и еще 6
+[рамка: у рамки] button.pw-card > span.pw-cb > div.pw-bar «Первая помощь: 1 из 12 очков» [242×18]: текст «Ученик · 1/12 очк. · до ступен» — право 0 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-forged/книга-профессий, 390/dark-quiet/книга-профессий, 390/dark-soft/книга-профессий, 390/light-forged/книга-профессий, 390/light-quiet/книга-профессий, 390/light-soft/книга-профессий
+[рамка: у рамки] ul.dir-root > li.dir-i > div.tb-sc.pl «Первая сцена у игроков» [372×48]: div.tb-sc.pl > span.tb-scx > button.x.tb-scrm «Удалить сцену» — право 3.2 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-forged/play-scenes, 390/dark-quiet/play-scenes, 390/dark-soft/play-scenes, 390/light-forged/play-scenes, 390/light-quiet/play-scenes, 390/light-soft/play-scenes
+[рамка: у рамки] div.tb-panes > div.tb-pane.tb-act > div.tb-party «ПартияТокенВ партии никого: «+ в пар» [372×93]: текст «В партии никого: «+ в партию» » — лево 7.2 px, нужно 8 (padding 5.6/7.2/5.6/7.2)
+    где: 390/dark-forged/play-actors, 390/dark-quiet/play-actors, 390/dark-soft/play-actors, 390/light-forged/play-actors, 390/light-quiet/play-actors, 390/light-soft/play-actors
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [314×1567]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-forged/comp-books, 390/light-forged/comp-books
+[рамка: у рамки] div.mdl-b.wide > div.rt.one > div.rt-side «Таблиц пока нет. Создай свою или воз» [303×172]: текст «Таблиц пока нет. Создай свою и» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-forged/comp-tables, 390/dark-quiet/comp-tables, 390/dark-soft/comp-tables, 390/light-forged/comp-tables, 390/light-quiet/comp-tables, 390/light-soft/comp-tables
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [314×120]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-forged/настройки-systems, 390/light-forged/настройки-systems
+[рамка: у рамки] section#saveDirs.blk «Сохранения на компьютерЕсть только в» [314×29]: текст «Есть только в приложении для к» — лево 0 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-forged/настройки-data, 390/dark-quiet/настройки-data, 390/dark-soft/настройки-data, 390/light-forged/настройки-data, 390/light-quiet/настройки-data, 390/light-soft/настройки-data
+[рамка: у рамки] div#clist.clist «ОAОбход avppWarcraft: АвПП · 150 оч.» [319×582]: рамка div#clist.clist > article.citem «ОAОбход avppWarcraft: АвПП · 150 оч.» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-forged/что-нового-карточка, 390/dark-forged/свободный-бросок, 390/light-forged/главная, 390/light-forged/что-нового-карточка, 390/light-forged/свободный-бросок
+[рамка: у рамки] div#clist.clist «ОAОбход avppWarcraft: АвПП · 150 оч.» [319×606]: рамка div#clist.clist > article.citem «ОAОбход avppWarcraft: АвПП · 150 оч.» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 390/dark-quiet/главная, 390/dark-quiet/что-нового-карточка, 390/dark-quiet/свободный-бросок, 390/dark-soft/главная, 390/dark-soft/что-нового-карточка, 390/dark-soft/свободный-бросок и еще 6
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [314×1539]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-quiet/comp-books, 390/light-quiet/comp-books
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [314×118]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-quiet/настройки-systems, 390/light-quiet/настройки-systems
+[рамка: у рамки] div.w.w-dnd.hp > div.w-in > section.blk.d-hpb «Хиты−0/ 0+ Урон или лечениеЛечениеУр» [348×420]: span.d-dpair > span > button.pip «Ячейка: отметить или снять» — право -0.3 px, нужно 4 (padding 12.8/16/12.8/16)
+    где: 390/dark-soft/dnd2024-old-p1, 390/light-soft/dnd2024-old-p1
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [314×1588]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-soft/comp-books, 390/light-soft/comp-books
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [314×124]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 390/dark-soft/настройки-systems, 390/light-soft/настройки-systems

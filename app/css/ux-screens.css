@@ -365,7 +365,7 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.3rem 0.7rem;
-    padding: 0.35rem 0.5rem;
+    padding: var(--pad-box);
     align-items: center;
   }
   .wz-body .gp-left {

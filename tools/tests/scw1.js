@@ -22,6 +22,12 @@ fs.mkdirSync(OUT, { recursive: true });
 const found = []; // [ширина, тема, экран, вид, подробность]
 const add = (w, th, lab, kind, info) => found.push([w, th, lab, kind, info]);
 const WAIT = ms => new Promise(r => setTimeout(r, ms));
+// сторож отступов у рамок (правило 16.12.2026): tools/tests/box-pad.js; --pad — только его находки, итог с кодом выхода
+const { EXEMPT: PAD_EX, boxPadScan } = require('./box-pad.js');
+const PAD_ONLY = process.argv.includes('--pad');
+const PAD_KINDS = ['у рамки', 'за рамкой'];
+// виды оформления: по умолчанию «Кованый»; SCW_LOOKS=forged,quiet,soft — все три
+const LOOKS = (process.env.SCW_LOOKS || 'forged').split(',');
 
 // замер в странице
 function scan() {
@@ -237,7 +243,13 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       } catch (e) {
         add(W, th, lab, 'замер не прошел', e.message.slice(0, 120));
       }
+      if (PAD_ONLY) res = [];
       for (const [k, i] of res) add(W, th, lab, k, i);
+      try {
+        for (const [k, i] of await p.evaluate(boxPadScan, { exempt: PAD_EX })) add(W, th, lab, 'рамка: ' + k, i);
+      } catch (e) {
+        add(W, th, lab, 'замер рамок не прошел', e.message.slice(0, 120));
+      }
       const rd = await p
         .evaluate(
           n => (window.__vttRedraw || []).slice(n).map(x => (x.where || x.stack || JSON.stringify(x)).toString().slice(0, 160)),
@@ -248,7 +260,7 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       redraw0 = r0 + rd.length;
       await shot(th, lab);
     };
-    await p.goto('http://localhost:8765/index.html?dbg=1');
+    await p.goto((process.env.VTT_URL || 'http://localhost:8765/index.html') + '?dbg=1');
     await p.evaluate(() => localStorage.clear());
     await p.reload();
     await WAIT(1500);
@@ -293,8 +305,9 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       }
       return r;
     });
-    for (const th of THEMES) {
-      await p.evaluate(t => localStorage.setItem('vtt:appTheme', t), th);
+    for (const [tm, lk] of THEMES.flatMap(t => LOOKS.map(l => [t, l]))) {
+      const th = LOOKS.length > 1 ? tm + '-' + lk : tm;
+      await p.evaluate(([t, l]) => (localStorage.setItem('vtt:appTheme', t), localStorage.setItem('vtt:look', l)), [tm, lk]);
       await p.reload();
       await WAIT(1400);
       await prep();
@@ -395,6 +408,12 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       if (!groups.length) await look(th, 'настройки');
       for (const g of groups) {
         await p.evaluate(g => document.querySelector(`[data-setg="${CSS.escape(g)}"]`)?.click(), g);
+        // «Обновления»: строка скачивания, как на снимке автора 16.12.2026 (в браузере скачивать нечего — та же разметка)
+        if (g === 'about')
+          await p.evaluate(() => {
+            const r = document.querySelector('#updRes');
+            if (r) r.innerHTML = 'Скачиваю v0.049b… <progress max="100" value="16"></progress> 16%';
+          });
         await look(th, 'настройки-' + g, 600);
       }
       // «Что нового» и «Свободный бросок»
@@ -424,7 +443,12 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
   const txt = rows
     .map(r => `[${r.kind}] ${r.info}\n    где: ${[...r.at].slice(0, 6).join(', ')}${r.at.size > 6 ? ` и еще ${r.at.size - 6}` : ''}`)
     .join('\n');
-  fs.writeFileSync(path.join(OUT, 'report.txt'), txt + '\n');
+  fs.writeFileSync(
+    PAD_ONLY
+      ? path.join(OUT, '..', 'pad-shots', `scw1-pad-${WS.join('-')}${process.env.SCW_TAG ? '-' + process.env.SCW_TAG : ''}.txt`)
+      : path.join(OUT, 'report.txt'),
+    txt + '\n'
+  );
   const kinds = {};
   for (const r of rows) kinds[r.kind] = (kinds[r.kind] || 0) + 1;
   console.log(
@@ -433,4 +457,7 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       .join('\n') || 'находок нет'
   );
   console.log(`scw1: ${rows.length} разных находок`);
+  const pads = rows.filter(r => r.kind.startsWith('рамка')).length;
+  console.log(`scw1, рамки (box-pad): ${pads ? pads + ' нарушений' : 'нарушений нет'}`);
+  if (PAD_ONLY && pads) process.exitCode = 1;
 })();

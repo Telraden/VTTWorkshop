@@ -66,3 +66,17 @@
   gap: 0.8rem;
   white-space: nowrap;
 }
+/* на телефоне «успехи» и «провалы» — двумя строками, если в одну не входят: иначе ячейки выходят за рамку блока
+   (правило отступов у рамок, 16.12.2026) */
+@media (max-width: 480px) {
+  .d-death .d-dpair {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+  .d-death .d-dpair > * {
+    white-space: nowrap;
+  }
+  .d-ab .d-a small {
+    font-size: 11px;
+  }
+}

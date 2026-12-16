@@ -1,0 +1,58 @@
+[рамка: у рамки] div#clist.clist «ОPОбход pf2ePathfinder 2e (ремастер,» [1209×379]: рамка div#clist.clist > article.citem «ОPОбход pf2ePathfinder 2e (ремастер,» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-forged/главная
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Голова2лицо 0, глаза 0Нажми, чтобы н» [152×59]: текст «Голова» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Руки0Нажми, чтобы надеть» [152×45]: текст «Руки» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Кисти0Нажми, чтобы надеть» [152×45]: текст «Кисти» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Пах4дроб. 2Кольчужный хауберк» [152×59]: текст «Пах» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Шея0Нажми, чтобы надеть» [152×45]: текст «Шея» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Торс4дроб. 2Кольчужный хауберк» [152×59]: текст «Торс» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Ноги0Нажми, чтобы надеть» [152×45]: текст «Ноги» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] div.ar-doll > div.ar-col > div.ar-slot «Ступни0Нажми, чтобы надеть» [152×45]: текст «Ступни» — лево 7 px, нужно 8 (padding 3/7/3/7)
+    где: 1280/dark-forged/gurps4-old-eq, 1280/dark-forged/gurps4-witcher-eq, 1280/dark-quiet/gurps4-old-eq, 1280/dark-quiet/gurps4-witcher-eq, 1280/dark-soft/gurps4-old-eq, 1280/dark-soft/gurps4-witcher-eq и еще 6
+[рамка: у рамки] button.pw-card > span.pw-cb > div.pw-bar «Первая помощь: 1 из 12 очков» [298×18]: текст «Ученик · 1/12 очк. · до ступен» — право 0 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-forged/книга-профессий, 1280/dark-quiet/книга-профессий, 1280/dark-soft/книга-профессий, 1280/light-forged/книга-профессий, 1280/light-quiet/книга-профессий, 1280/light-soft/книга-профессий
+[рамка: у рамки] ul.dir-root > li.dir-i > div.tb-sc.pl «Первая сцена у игроков» [313×48]: div.tb-sc.pl > span.tb-scx > button.x.tb-scrm «Удалить сцену» — право 3.2 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-forged/play-scenes, 1280/dark-quiet/play-scenes, 1280/dark-soft/play-scenes, 1280/light-forged/play-scenes, 1280/light-quiet/play-scenes, 1280/light-soft/play-scenes
+[рамка: у рамки] div.tb-pane.tb-scp > section.tb-box > details.tb-menu.tb-fold «Атмосфера: День РассветДеньЗакатСуме» [313×189]: текст «Погода» — лево 6 px, нужно 8 (padding 3/6/3/6)
+    где: 1280/dark-forged/play-scenes, 1280/dark-quiet/play-scenes, 1280/dark-soft/play-scenes, 1280/light-forged/play-scenes, 1280/light-quiet/play-scenes, 1280/light-soft/play-scenes
+[рамка: у рамки] div.tb-panes > div.tb-pane.tb-act > div.tb-party «ПартияТокенВ партии никого: «+ в пар» [313×127]: текст «В партии никого: «+ в партию» » — лево 7.2 px, нужно 8 (padding 5.6/7.2/5.6/7.2)
+    где: 1280/dark-forged/play-actors, 1280/dark-quiet/play-actors, 1280/light-forged/play-actors, 1280/light-quiet/play-actors
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [827×633]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-forged/comp-books, 1280/light-forged/comp-books
+[рамка: у рамки] div.mdl-b.wide > div.rt.one > div.rt-side «Таблиц пока нет. Создай свою или воз» [955×137]: текст «Таблиц пока нет. Создай свою и» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-forged/comp-tables, 1280/dark-quiet/comp-tables, 1280/dark-soft/comp-tables, 1280/light-forged/comp-tables, 1280/light-quiet/comp-tables, 1280/light-soft/comp-tables
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [827×74]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-forged/настройки-systems, 1280/light-forged/настройки-systems
+[рамка: у рамки] section#saveDirs.blk «Сохранения на компьютерЕсть только в» [827×29]: текст «Есть только в приложении для к» — лево 0 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-forged/настройки-data, 1280/dark-quiet/настройки-data, 1280/dark-soft/настройки-data, 1280/light-forged/настройки-data, 1280/light-quiet/настройки-data, 1280/light-soft/настройки-data
+[рамка: у рамки] section#updBox.blk.upd-box «ОбновленияВ браузере обновлять нечег» [827×146]: текст «В браузере обновлять нечего: о» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-forged/настройки-about, 1280/light-forged/настройки-about
+[рамка: у рамки] div#clist.clist «ОAОбход avppWarcraft: АвПП · 150 оч.» [1209×379]: рамка div#clist.clist > article.citem «ОAОбход avppWarcraft: АвПП · 150 оч.» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-forged/что-нового-карточка, 1280/dark-forged/свободный-бросок, 1280/light-forged/главная, 1280/light-forged/что-нового-карточка, 1280/light-forged/свободный-бросок
+[рамка: у рамки] div#clist.clist «ОAОбход avppWarcraft: АвПП · 150 оч.» [1209×394]: рамка div#clist.clist > article.citem «ОAОбход avppWarcraft: АвПП · 150 оч.» — верх 0 px, нужно 4 (padding 0/0/0/0)
+    где: 1280/dark-quiet/главная, 1280/dark-quiet/что-нового-карточка, 1280/dark-quiet/свободный-бросок, 1280/dark-soft/главная, 1280/dark-soft/что-нового-карточка, 1280/dark-soft/свободный-бросок и еще 6
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [827×619]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-quiet/comp-books, 1280/light-quiet/comp-books
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [827×72]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-quiet/настройки-systems, 1280/light-quiet/настройки-systems
+[рамка: у рамки] section#updBox.blk.upd-box «ОбновленияВ браузере обновлять нечег» [827×144]: текст «В браузере обновлять нечего: о» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-quiet/настройки-about, 1280/light-quiet/настройки-about
+[рамка: у рамки] div.wz > section.blk.wz-body > div.gp-bar «143осталось из 150Атрибуты0Преимущес» [847×64]: текст «143» — верх 2.4 px, нужно 4 (padding 6.4/11.2/6.4/11.2)
+    где: 1280/dark-soft/avpp-wizard, 1280/light-soft/avpp-wizard
+[рамка: у рамки] div.tb-panes > div.tb-pane.tb-act > div.tb-party «ПартияТокенВ партии никого: «+ в пар» [313×109]: текст «В партии никого: «+ в партию» » — лево 7.2 px, нужно 8 (padding 5.6/7.2/5.6/7.2)
+    где: 1280/dark-soft/play-actors, 1280/light-soft/play-actors
+[рамка: у рамки] section#booksSet.blk.bk-set «Книги GURPSСвои PDF книг: ссылки вид» [827×661]: текст «Свои PDF книг: ссылки вида «B3» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-soft/comp-books, 1280/light-soft/comp-books
+[рамка: у рамки] section#sysSet.blk «Системы и пакетыУстановленные систем» [827×78]: текст «Установленные системы, пакеты » — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-soft/настройки-systems, 1280/light-soft/настройки-systems
+[рамка: у рамки] dl > dt > kbd «Ctrl+C / Ctrl+V / Ctrl+X / Ctrl+A» [137×43]: текст «Ctrl+C / Ctrl+V / Ctrl+X / Ctr» — право -1 px, нужно 8 (padding 1.6/6.4/1.6/6.4)
+    где: 1280/dark-soft/настройки-help, 1280/light-soft/настройки-help
+[рамка: у рамки] section#updBox.blk.upd-box «ОбновленияВ браузере обновлять нечег» [827×150]: текст «В браузере обновлять нечего: о» — лево 0 px, нужно 8 (padding 0/0/0/0)
+    где: 1280/dark-soft/настройки-about, 1280/light-soft/настройки-about

@@ -1021,13 +1021,16 @@ body.ui-bar .top > .brand {
 .set-b > :first-child {
   margin-top: 0;
 }
-/* разделы, которые перерисовываются сами: свой заголовок — уже в строке блока, рамка — у блока */
+/* разделы, которые перерисовываются сами: свой заголовок — уже в строке блока, рамка — у блока.
+   Отступ обнулен, поэтому рамку, фон и уголки снимаем той же силой: общие правила видов оформления (ux-look.css)
+   сильнее по селектору и возвращали вложенную рамку без отступа — текст «Обновлений» лежал на линии (16.12.2026) */
 .set-b > section.blk {
   margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
+  border: 0 !important;
+  border-image: none !important;
+  background: none !important;
+  box-shadow: none !important;
 }
 .set-b > section.blk > h2:first-child {
   display: none;

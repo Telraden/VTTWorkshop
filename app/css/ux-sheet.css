@@ -205,7 +205,7 @@
   .shead.sh-auto {
     flex-wrap: nowrap;
     gap: 0.5rem;
-    padding-block: 0.2rem;
+    padding-block: var(--pad-box-sm);
   }
   .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-pins, .sh-ptsw),
   .shead.sh-auto > .sh-nm > :not(b),

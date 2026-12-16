@@ -831,7 +831,7 @@
 .tb-sc::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 12, 18, .85), rgba(4, 12, 18, .35)); }
 .tb-sc.on { border-color: var(--c-accent, #34d6c8); box-shadow: inset 3px 0 0 var(--c-accent, #34d6c8); }
 .tb-scgo { all: unset; position: relative; flex: 1; padding: .5rem .6rem; cursor: pointer; font-weight: 600; font-size: .9rem; color: #eaf6ff; }
-.tb-scx { position: relative; display: flex; gap: 1px; padding-right: .2rem; }
+.tb-scx { position: relative; display: flex; gap: 1px; padding-right: var(--pad-box-sm); }
 .tb-scx .x { width: 1.6rem; height: 1.6rem; color: #dbeef6; }
 .tb-scback { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
 .tb-camp { margin-bottom: .3rem; }
@@ -886,7 +886,7 @@
 .tb-gmv { display: flex; align-items: baseline; justify-content: space-between; }
 .tb-gmb { display: grid; gap: 4px; }
 .tb-gmb .btn { justify-content: flex-start; }
-.tb-party { border: 1px solid var(--c-line); border-radius: 6px; padding: .35rem .45rem; margin-bottom: .45rem; display: grid; gap: .3rem; }
+.tb-party { border: 1px solid var(--c-line); border-radius: 6px; padding: .35rem var(--pad-box); margin-bottom: .45rem; display: grid; gap: .3rem; }
 .tb-pmem { display: flex; flex-wrap: wrap; gap: 3px; }
 .tb-actors .x.on, .dir-i .x.on { color: var(--c-accent, #34d6c8); }
 
@@ -962,6 +962,8 @@
 /* таблицы случайностей: без выбранной таблицы — одна колонка (справа нечего показывать), кнопки ровной сеткой */
 .rt.one { grid-template-columns: 1fr; }
 .rt.one > :not(.rt-side) { display: none; }
+/* у колонки таблиц своя рамка (виды оформления) — внутренний отступ по правилу рамок (16.12.2026) */
+.rt-side { padding: var(--pad-box-sm) var(--pad-box); }
 .rt-side .rt-tools { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
 .rt-side .rt-tools .btn { justify-content: center; width: 100%; min-height: 2rem; }
 .rt-side .rt-l { max-height: 26vh; }

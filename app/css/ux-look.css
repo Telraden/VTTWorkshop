@@ -183,6 +183,15 @@
   border: 1px solid var(--ln-box);
   border-radius: var(--lk-r-card);
 }
+/* строки списка главной лежат в рамке списка: у строки только разделитель снизу, иначе рамка в рамке вплотную
+   (правило отступов у рамок, 16.12.2026; tools/tests/box-pad.js) */
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .home .clist > .citem {
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+:root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .home .clist > .citem:last-child {
+  border-bottom-width: 0;
+}
 :root:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):not(.old-ui) .citem {
   transition: background-color var(--lk-dur) var(--lk-ease), border-color var(--lk-dur) var(--lk-ease), box-shadow var(--lk-dur) var(--lk-ease);
 }
