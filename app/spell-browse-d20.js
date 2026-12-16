@@ -176,7 +176,7 @@ function open(o) {
     $('.sb-more').hidden = P.length <= st.n;
     $('.sb-n').textContent = `Найдено: ${P.length}`;
     $('.sb-note').textContent =
-      st.av === 'mine' ? `Показаны заклинания ваших классов до ${maxL} круга. «Все заклинания» снимает ограничение.` : '';
+      st.av === 'mine' ? `Показаны заклинания твоих классов до ${maxL} круга. «Все заклинания» снимает ограничение.` : '';
   };
   draw();
   const ch = (sel, k) =>

@@ -60,7 +60,9 @@ export const codesRu = s =>
       new RegExp(`\\b(sw|thr)([+−-]\\d+)?\\s+(${DCODES})(?![\\w+-])`, 'g'),
       (m, a, n, t) => (a === 'sw' ? 'замах' : 'укол') + (n || '') + ' ' + DMG_RU[t][0]
     )
-    .replace(new RegExp(`\\b(\\d+d(?:[+−-]\\d+)?)\\s+(${DCODES})(?![\\w+-])`, 'g'), (m, d, t) => d + ' ' + DMG_RU[t][0])
+    .replace(new RegExp(`\\b(\\d+[dк](?:[+−-]\\d+)?)\\s+(${DCODES})(?![\\w+-])`, 'g'), (m, d, t) => d + ' ' + DMG_RU[t][0])
+    // яды АвПП: «1 ЕЖ урона tox каждые 5 секунд» → «1 ЕЖ урона яда …»
+    .replace(new RegExp(`(урона) (${DCODES})(?![\\w+-])`, 'g'), (m, a, t) => a + ' ' + DMG_RU[t][2])
     .replace(/(реж|дроб|прон|пробив|разъед|устал)\.\./g, '$1.');
 export const dmgRuTip = s =>
   [...String(s || '').matchAll(/(?:^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g)]

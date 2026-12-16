@@ -67,7 +67,7 @@ function makeGDefense(X) {
                         } <input type="number" class="g-bst" min="1" max="40" data-gbst="${w.bow.eq}" value="${w.bow.st}" style="width:4em"></label>`
                       : ` <small class="muted" data-tip="Урон и дальность — по СЛ оружия (Basic Set, с. 270)">СЛ ${w.bow.st}</small>`
                     : ''
-                }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</span></td><td class="muted g-wm"${w.usage && X.G.usageRu(w.usage) !== w.usage ? ` data-tip="${esc(w.usage)}"` : ''}>${esc(X.G.usageRu(w.usage))}</td><td class="g-wd">${
+                }${w.note ? `<br><small class="muted">${esc(w.note)}</small>` : ''}</span></td><td class="muted g-wm"${w.usage && X.G.usageRu(w.usage, X.S) !== w.usage ? ` data-tip="${esc(w.usage)}"` : ''}>${esc(X.G.usageRu(w.usage, X.S))}</td><td class="g-wd">${
                   X.blank
                     ? ''
                     : `<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}">${esc(X.G.dmgRu(w.damage))}</button>`

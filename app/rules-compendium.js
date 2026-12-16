@@ -540,7 +540,9 @@ function makeCompendium(X) {
               [X.TYPES[e.type] || e.type, ...meta(e).cats.slice(0, 1).map(X.catRu), e.skill || '', e.race || ''].filter(Boolean).join(' · ')
           )}${
             // одноименные техники различаются базовым навыком («Агрессивное парирование» от Boxing, Brawling, Karate)
-            ((e.raw || {}).default || {}).name && e.type !== 'spell' ? esc(' · от ' + e.raw.default.name) : ''
+            ((e.raw || {}).default || {}).name && e.type !== 'spell'
+              ? esc(' · от ' + ((S.engine === 'gurps4' && G$.GURPS4 && G$.GURPS4.ruName(S, 's', e.raw.default.name)) || e.raw.default.name))
+              : ''
           }</small>\
           </button>${
             canQuick(e)

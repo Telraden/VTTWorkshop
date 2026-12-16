@@ -69,7 +69,7 @@ bus.on('attackLanded', e => {
     } catch (er) {
       v = 0;
     }
-    L.push(`Яд «${co.name}»: ${P.dmg.replace('d6', 'к')}${seen ? ` (${seen})` : ''} = ${v} tox, СП против яда не действует.`);
+    L.push(`Яд «${co.name}»: ${P.dmg.replace('d6', 'к')}${seen ? ` (${seen})` : ''} = ${v} урона ядом, СП против яда не действует.`);
     if (v && K && K.injure) L.push(...K.injure(e.tgt, v, { gurps: true, noSave: true, noShock: false }));
     if (co.left) {
       co.left -= 1;
@@ -91,7 +91,7 @@ bus.on('attackLanded', e => {
         c.pnext = num(TS.sc && TS.sc.wmin) + P.sec / 60;
       }
       L.push(
-        `Яд «${co.name}»: ${nm} отравлен — ${P.dmg} ЕЖ tox каждые ${P.sec} секунд, ${P.n} ${P.times}; каждый раз бросок ЗД, успех — урона нет${had ? ' (яд обновлен)' : ''}.`
+        `Яд «${co.name}»: ${nm} отравлен — ${P.dmg} ЕЖ урона ядом каждые ${P.sec} секунд, ${P.n} ${P.times}; каждый раз бросок ЗД, успех — урона нет${had ? ' (яд обновлен)' : ''}.`
       );
     }
   } else {

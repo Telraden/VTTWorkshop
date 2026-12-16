@@ -89,7 +89,7 @@ const FIX = [
   // B72: Patron — частота появления (без «постоянно»)
   { name: 'Patron', add: FREQ(false) },
   // B131: Dependent — частота и важность одним выбором
-  { name: 'Dependent (@Who@)', set: [[/^(Acquaintance|Friend|Loved one)$/, { grp: 'Кто он вам' }]], add: FREQ(false) },
+  { name: 'Dependent (@Who@)', set: [[/^(Acquaintance|Friend|Loved one)$/, { grp: 'Кто он тебе' }]], add: FREQ(false) },
   // B135: Enemy — частота; Злой двойник −10 (−15, −20 сильнее); «неизвестный» −5 складывается с силой врага; намерение одним выбором
   {
     name: 'Enemy (@Who@)',

@@ -66,8 +66,8 @@ const dmgShow = d =>
       .replace(/\bsw\b/g, 'замах')
       .replace(/\bthr\b/g, 'укол')
   );
-const usShow = u => {
-  const t = GURPS4.usageRu(u);
+const usShow = (u, S) => {
+  const t = GURPS4.usageRu(u, S);
   return t ? t[0].toUpperCase() + t.slice(1) : '';
 };
 const skShow = (S, w) => {
@@ -95,7 +95,7 @@ const itemView = (S, t) => ({
       head: ['Режим', 'Урон', 'Досягаемость', 'Парирование', 'Блок', 'СЛ', 'Навык'],
       rows: (t.weapons || [])
         .filter(w => !(w.ranged || w.range))
-        .map(w => [usShow(w.usage) || 'Атака', dmgShow(w.damage), w.reach, w.parry, w.block, w.strength, skShow(S, w)]),
+        .map(w => [usShow(w.usage, S) || 'Атака', dmgShow(w.damage), w.reach, w.parry, w.block, w.strength, skShow(S, w)]),
     },
     {
       title: 'Дальний бой',
@@ -103,7 +103,7 @@ const itemView = (S, t) => ({
       rows: (t.weapons || [])
         .filter(w => w.ranged || w.range)
         .map(w => [
-          usShow(w.usage) || 'Выстрел',
+          usShow(w.usage, S) || 'Выстрел',
           dmgShow(w.damage),
           w.accuracy,
           w.range,

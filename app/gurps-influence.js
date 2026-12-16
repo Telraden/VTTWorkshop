@@ -110,8 +110,8 @@ function reactionList(d) {
     if (/^(appearance|внешность)(?![а-яёa-z])/i.test(base(t.en || t.name || '')) || /^(appearance|внешность)/i.test(String(t.ru || ''))) {
       const ap = appearance(txt);
       if (ap) {
-        if (ap.n) push(src, ap.n, 'от тех, кто вас видит', true, false);
-        if (ap.extra) push(src, ap.extra, 'от тех, кого привлекают люди вашего пола (Basic Set, с. 21)', false, true);
+        if (ap.n) push(src, ap.n, 'от тех, кто тебя видит', true, false);
+        if (ap.extra) push(src, ap.extra, 'от тех, кого привлекают люди твоего пола (Basic Set, с. 21)', false, true);
       }
       continue;
     }
@@ -123,7 +123,7 @@ function reactionList(d) {
     }
     if (/^(status|статус)(?![а-яёa-z])/i.test(String(t.en || t.name || t.ru || ''))) {
       // разница статусов: только если статус очевиден окружающим (Basic Set, с. 28)
-      if (L > 0) push(src, L, 'от тех, кто ниже по статусу и видит ваш статус', false, true);
+      if (L > 0) push(src, L, 'от тех, кто ниже по статусу и видит твой статус', false, true);
     }
   }
   return out;

@@ -1642,7 +1642,7 @@ const Table = (() => {
     const L = combatOrder(sc),
       i = L.findIndex(x => x.tid === C.active),
       nx = i >= 0 && L.length > 1 ? sc.tokens.find(t => t.id === L[(i + 1) % L.length].tid) : null;
-    if (nx && netMine(nx)) toast(`Вы следующий: ${nx.name || 'ваш токен'}`);
+    if (nx && netMine(nx)) toast(`Ты следующий: ${nx.name || 'твой токен'}`);
   }
   function turnBanner(big, small) {
     const host = TS.cv && TS.cv.parentElement;

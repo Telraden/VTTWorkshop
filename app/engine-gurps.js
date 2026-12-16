@@ -1530,6 +1530,12 @@ GURPS4.quick = (S, c, head) => {
 
 // названия для показа (gurps-names.js): типы урона, коды урона в тексте, режимы атаки, пол
 Object.assign(GURPS4, GNames);
+// режим атаки с названием навыка («Broadsword Swing» у оружия АвПП): с системой S навык тоже по-русски — «Палаш замах»
+GURPS4.usageRu = (s, S) => {
+  const t = GNames.usageRu(s);
+  if (!S || !/[A-Za-z]{3}/.test(t)) return t;
+  return t.replace(/[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g, w => GURPS4.ruName(S, 's', w) || w);
+};
 export { GURPS4 };
 // Следующее число очков навыка при «+» и «−»: 1, 2, 4, далее +4; у универсального (Дж) — втрое: 3, 6, 12, далее +12
 GURPS4.skillStep = (s, up) => {

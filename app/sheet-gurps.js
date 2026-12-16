@@ -117,7 +117,14 @@ const GSheet = (() => {
     )}'${
       // подсказка — только почему уровень такой (решение автора 14.12.2026: голое «3d6 под 12» не нужно)
       why || m ? ` data-tip="${[why ? esc(why) : '', m ? `было ${target}, состояния ${m}` : ''].filter(Boolean).join('; ')}"` : ''
-    } aria-label="Бросок: ${esc({ СЛ: 'Сила', ЛВ: 'Ловкость', ИН: 'Интеллект', ЗД: 'Здоровье' }[title] || title)} ${t2}">${t2}</button>`;
+    } aria-label="Бросок: ${esc(
+      { СЛ: 'Сила', ЛВ: 'Ловкость', ИН: 'Интеллект', ЗД: 'Здоровье' }[title] ||
+        // название для чтения с экрана — по-русски: «Палаш: Палаш» вместо «Broadsword: Broadsword» (в броске — как в записи)
+        String(title)
+          .split(': ')
+          .map(x => (S && (G.ruName(S, 's', x) || G.ruName(S, 'e', x) || G.ruName(S, 'p', x))) || x)
+          .join(': ')
+    )} ${t2}">${t2}</button>`;
   };
   // желтые и красные значения (как в gmentor): на пределе Basic Set или снижено ранами, усталостью, нагрузкой — желтое;
   // за пределом или снижено сильно — красное; причина — в подсказке
@@ -1049,6 +1056,8 @@ const GSheet = (() => {
   const LOCK_SVG =
     '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>';
   function traitBlock(title, pred) {
+    // свой список групп у каждого блока черт: id на странице не повторяется (два блока — преимущества и недостатки)
+    const dl = 'gtgl-' + [...String(title)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
     if (blank)
       return HTM`<section class="blk"><h3>${title}</h3>${Array.from(
         { length: 10 },
@@ -1108,7 +1117,7 @@ const GSheet = (() => {
         ${sum.t || dsc || refs ? '<i class="g-tbr" aria-hidden="true"></i>' : ''}${
           sum.t ? `<small class="muted g-tsum"${sum.cut ? ' data-cut="1"' : ''}> · ${esc(sum.t)}</small>` : ''
         }\
-        ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="gtgl">` : ''}${
+        ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="${dl}">` : ''}${
           sum.cut || dsc || refs
             ? `<details class="g-td"><summary>описание</summary>${sum.cut && sumNorm(full) !== sumNorm(dsc) ? `<p class="g-tfull">${esc(full)}</p>` : ''}${
                 dsc || refs
@@ -1135,7 +1144,7 @@ const GSheet = (() => {
       };
     return HTM`<section class="blk"><h3>${title}</h3><div class="row gap g-addrow">${G.customBtn ? G.customBtn('t') : ''}<button type="button" class="btn ghost sm" data-gadd="trait">${icon('plus')}Добавить \
       черту</button>\
-      </div><datalist id="gtgl">${[...new Set((D.traits || []).map(t => t.group).filter(Boolean))]
+      </div><datalist id="${dl}">${[...new Set((D.traits || []).map(t => t.group).filter(Boolean))]
         .map(g => `<option value="${esc(g)}">`)
         .join('')}\
       </datalist>${

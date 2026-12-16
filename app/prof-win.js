@@ -280,7 +280,7 @@ function cardHtml(S, D, p, x, s, it) {
   const ws = ((it && it.weapons) || [])
     .map(
       w =>
-        `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage))}</i>` : ''}<b>${esc(G.dmgRu(w.damage))}</b>${w.reach ? `<small>дос. ${esc(w.reach)}</small>` : ''}${
+        `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage, S))}</i>` : ''}<b>${esc(G.dmgRu(w.damage))}</b>${w.reach ? `<small>дос. ${esc(w.reach)}</small>` : ''}${
           w.range ? `<small>дальн. ${esc(w.range)}</small>` : ''
         }${w.parry ? `<small>пар. ${esc(w.parry)}</small>` : ''}${w.strength ? `<small>СЛ ${esc(w.strength)}</small>` : ''}</div>`
     )

@@ -1022,7 +1022,7 @@ function makeGInv(X) {
             ['отдача', w.recoil, 1],
             ['СЛ', w.strength],
           ].filter(([, v, more]) => (full || !more) && v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
-        return `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage))}</i>` : ''}<b>${esc(G.dmgRu(m ? m.damage : w.damage))}</b>${F.map(
+        return `<div class="wv-wm">${w.usage ? `<i>${esc(G.usageRu(w.usage, K.S))}</i>` : ''}<b>${esc(G.dmgRu(m ? m.damage : w.damage))}</b>${F.map(
           ([k, v]) => `<small><span>${k}</span> ${esc(v)}</small>`
         ).join('')}</div>`;
       })
@@ -1297,7 +1297,7 @@ function makeGInv(X) {
     const atk = WC.filter(w => !w.natural)
       .map(
         w =>
-          `<div class="wv-atk"><span>${esc(G.ruName(K.S, 'e', { name: w.item }) || w.item)}${w.usage ? ` <small>${esc(G.usageRu(w.usage))}</small>` : ''}</span>${
+          `<div class="wv-atk"><span>${esc(G.ruName(K.S, 'e', { name: w.item }) || w.item)}${w.usage ? ` <small>${esc(G.usageRu(w.usage, K.S))}</small>` : ''}</span>${
             w.skill == null
               ? ''
               : X.R(

@@ -106,7 +106,7 @@ function makeGEquip(X) {
               ['отдача', w.recoil],
               ['СЛ', w.strength],
             ].filter(([, v]) => v !== undefined && v !== null && v !== '' && !/^no$/i.test(String(v)));
-          return `<div class="inv-ws">${w.usage ? `<i data-tip="${esc(w.usage)}">${esc(X.G.usageRu(w.usage))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
+          return `<div class="inv-ws">${w.usage ? `<i data-tip="${esc(w.usage)}">${esc(X.G.usageRu(w.usage, X.S))}</i> ` : ''}${F.map(([k, v]) => (k ? `<span><small>${k}</small> ${esc(v)}</span>` : `<b>${esc(v)}</b>`)).join('')}</div>`;
         })
         .join('');
     // что дает обвес: из модификатора gmentor (fx) или из заметки
@@ -462,7 +462,7 @@ function makeGEquip(X) {
             b.equipped !== false ? 'Сбросить' : 'Поднять'
           }</button>${
             X.ED() ? ` ${Inv.select(L, b, `data-gein="${bi}"`, ruE)}` : ''
-          }<button type="button" class="ib" data-gesell="${bi}" data-tip="Продать контейнер за полцены (содержимое останется у вас)" aria-label="Продать контейнер за полцены (содержимое останется у вас)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" data-tip="Убрать контейнер (содержимое останется у вас)" aria-label="Убрать контейнер (содержимое останется у вас)">×</button>`,
+          }<button type="button" class="ib" data-gesell="${bi}" data-tip="Продать контейнер за полцены (содержимое останется у персонажа)" aria-label="Продать контейнер за полцены (содержимое останется у персонажа)">½</button><button type="button" class="ib x" data-gedel="equip|${bi}" data-tip="Убрать контейнер (содержимое останется у персонажа)" aria-label="Убрать контейнер (содержимое останется у персонажа)">×</button>`,
           ` inv-box${carried ? '' : ' off'}`,
           Inv.id(b)
         ).replace('<summary>', `<summary data-grec="e|${bi}">`);
