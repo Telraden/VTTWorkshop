@@ -1,6 +1,6 @@
 // hfit1: шапка экрана в виде «А» (меню поверх экрана) в одну строку (app-menu.js barFit, 14.12.2026): кнопки экрана
 // (#topAct) не переносятся, не влезшие уходят в «⋯» сразу за ними; строка поиска сжимается до лупы раньше; меню «⋯»
-// открывается, пункт нажимает настоящую кнопку, Esc закрывает; на главной «⋯» нет; на 390 — прежняя прокрутка.
+// открывается, пункт нажимает настоящую кнопку, Esc закрывает; на главной «⋯» нет; на 390 — шапка в один ряд, лишнее в «⋯» (17.12.2026).
 // Листы GURPS, АвПП, D&D, PF2e на 1920, 1440, 1280. Запуск (нужен сервер на 8765): node tools/tests/hfit1.js
 // VTT Workshop © Sardor Isakhodjaev
 const { chromium } = require('playwright');
@@ -92,7 +92,7 @@ const { chromium } = require('playwright');
     } else ok(`${w}: на листе D&D/PF2e/Создании есть что спрятать в «⋯»`, w >= 1440, JSON.stringify(g));
     await p.close();
   }
-  // 390: прежний вид — кнопки экрана отдельной строкой с прокруткой, без «⋯»
+  // 390: шапка в один ряд (решение автора 17.12.2026) — лишнее уходит в «⋯», страница не шире экрана
   const m = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage();
   await m.goto('http://localhost:8765/index.html');
   await m.evaluate(() => localStorage.clear());
@@ -103,8 +103,16 @@ const { chromium } = require('playwright');
   await m.waitForTimeout(2000);
   const g3 = await geo(m);
   ok(
-    '390: без «⋯», ничего не спрятано, страница не шире экрана',
-    !g3.more && !g3.hidden && (await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)),
+    '390: кнопки шапки в один ряд, спрятанное — в «⋯», страница не шире экрана',
+    (await m.evaluate(() => {
+      const mb = document.querySelector('#menuBtn').getBoundingClientRect();
+      const row = [...document.querySelectorAll('header.top > button, header.top > .mnu-bmore, #topAct > *')].filter(
+        e => e.offsetWidth > 0
+      );
+      return document.body.classList.contains('ui-row1') && row.every(e => Math.abs(e.getBoundingClientRect().top - mb.top) < 14);
+    })) &&
+      g3.more === g3.hidden > 0 &&
+      (await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)),
     JSON.stringify(g3)
   );
   ok('без ошибок страницы', !errs.length, errs.join(' | '));

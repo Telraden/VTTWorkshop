@@ -2,6 +2,7 @@
 // Время года — одна функция в cal-calc.js; бестиарий и настройки токена — на общем механизме окон (размер за края, место
 // помнится); своего перетаскивания у окон нет; мини-лист, сдвинутый рукой, не прыгает к другому токену; вкладка не обрезает
 // подпись при свободном месте; конец листа не прячется под рядом сумок; поиск в мастерах D&D и PF2e держит курсор; Ammo.box.
+// Решения автора по аудиту 6: шапка на телефоне в один ряд и непрозрачная, «⋯»; примечания вещей GURPS по-русски; описания на «ты».
 // Запуск: node tools/tests/serve.js, затем node tools/tests/au6.js
 // VTT Workshop © Sardor Isakhodjaev
 const { chromium } = require('playwright');
@@ -232,6 +233,63 @@ const W = ms => new Promise(r => setTimeout(r, ms));
       return a ? [a.scrollWidth, a.clientWidth, a.textContent.trim()] : null;
     });
     ok('390: подпись короткой вкладки целиком', tab2 && (tab2[0] <= tab2[1] + 1 || tab2[2].length > 14), JSON.stringify(tab2));
+    // решения автора по аудиту 6 (17.12.2026): шапка на телефоне в один ряд, непрозрачная; лишнее — в «⋯»
+    const hd = await q.evaluate(() => {
+      const H = document.querySelector('header.top'),
+        mb = document.getElementById('menuBtn').getBoundingClientRect(),
+        row = [...document.querySelectorAll('header.top > button, header.top > .mnu-bmore, #topAct > *')].filter(e => e.offsetWidth > 0),
+        bg = getComputedStyle(H).backgroundColor,
+        a = (/rgba\([^)]*,\s*([\d.]+)\)/.exec(bg) || [0, 1])[1];
+      return {
+        row1: document.body.classList.contains('ui-row1'),
+        one: row.every(e => Math.abs(e.getBoundingClientRect().top - mb.top) < 14),
+        n: row.length,
+        bg,
+        opaque: +a >= 0.99 && bg !== 'transparent',
+        w: document.documentElement.scrollWidth <= innerWidth + 1,
+      };
+    });
+    ok('390: кнопки шапки в один ряд, страница не шире экрана', hd.row1 && hd.one && hd.w, JSON.stringify(hd));
+    ok('390: шапка непрозрачна — лист под ней не просвечивает', hd.opaque, JSON.stringify(hd));
+    const mo = await q.evaluate(async () => {
+      const b = document.querySelector('header.top > .mnu-bmore .mnu-bmb');
+      if (!b || !b.offsetWidth) return { more: false, hid: document.querySelectorAll('.mnu-ovh').length };
+      b.click();
+      await new Promise(r => setTimeout(r, 200));
+      const m = document.querySelector('header.top > .mnu-bmore .mnu-bmenu'),
+        R = m && m.getBoundingClientRect(),
+        n = m ? m.querySelectorAll('button').length : 0;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return { more: true, n, hid: document.querySelectorAll('.mnu-ovh').length, inside: R && R.left >= 0 && R.right <= innerWidth + 1 };
+    });
+    ok('390: спрятанные кнопки — пунктами в «⋯», меню на экране', mo.more ? mo.n >= mo.hid && mo.inside : !mo.hid, JSON.stringify(mo));
+    // примечания вещей GCS по-русски, английское — рядом (noteEn); описания GURPS на «ты»
+    const nt = await q.evaluate(() => {
+      const L = (state.sys || {}).lib || {},
+        N = [...new Set((L.equipment || []).map(e => e.notes).filter(Boolean))],
+        left = N.filter(n => !/[а-я]/i.test(GURPS4.codesRu(n)));
+      return { all: N.length, left, en: GURPS4.noteEn('Box of 50'), ru: GURPS4.codesRu('Box of 50') };
+    });
+    ok(
+      'примечания вещей GURPS переведены (без источника — одно, «Sticks in Shields…»)',
+      nt.all >= 170 && nt.left.length <= 1,
+      JSON.stringify(nt).slice(0, 300)
+    );
+    ok(
+      'примечание: русский текст и английский рядом',
+      nt.ru === 'Коробка на 50 штук.' && nt.en === 'Box of 50',
+      JSON.stringify(nt).slice(0, 200)
+    );
+    const D = JSON.parse(src('systems/gurps4/lib/desc.json')),
+      vy = Object.entries(D).filter(([, v]) => typeof v === 'string' && /(^|[^а-яё])(вы|вас|вам|вами|ваш[а-я]*)(?![а-яё])/i.test(v));
+    ok(
+      'описания GURPS — на «ты», без «вы»',
+      !vy.length,
+      vy
+        .slice(0, 3)
+        .map(x => x[0])
+        .join(', ')
+    );
     // мастер D&D: поиск держит курсор после перерисовки
     await q.evaluate(async () => {
       await VTT.go('home');

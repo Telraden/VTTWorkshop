@@ -131,8 +131,8 @@
 | `rich-edit.js` | `util.js`, `lore-secrets.js` | `table.js`, `lore.js`, `app.js` |
 | `gurps-bs.js` | — | — |
 | `gurps-art.js` | `util.js` | — |
-| `gurps-lib.js` | `gurps-bs.js` | — |
 | `gurps-names.js` | — | — |
+| `gurps-lib.js` | `gurps-bs.js`, `gurps-names.js` | — |
 | `gurps-limbs.js` | — | — |
 | `gurps-core.js` | `gurps-throw.js`, `util.js`, `sys-ui.js`, `spell-cols.js`, `gurps-art.js`, `gurps-lib.js`, `gurps-limbs.js` | `rules.js` |
 | `gurps-items.js` | `util.js`, `sys-ui.js`, `gurps-core.js` | — |
@@ -310,7 +310,8 @@
 | `welcome.js` | `data-io.js`, `util.js` | `rules.js`, `qol.js`, `table.js`, `lore.js`, `app.js` |
 | `net-lore.js` | `lore-secrets.js`, `bestiary-net.js`, `lore-names.js` | — |
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |
-| `app-menu.js` | `data-io.js`, `util-base.js`, `util.js`, `sys-ui.js`, `qol.js` | `gurps-core.js`, `rules.js`, `settings-ui.js`, `qol.js`, `sound.js`, `campaign.js`, `sheet-gurps.js`, `lore.js`, `net.js`, `prep.js`, `app.js`, `foe-maker.js`, `bestiary.js`, `prof-win.js`, `spellbook.js` |
+| `menu-row1.js` | — | — |
+| `app-menu.js` | `data-io.js`, `util-base.js`, `util.js`, `sys-ui.js`, `qol.js`, `menu-row1.js` | `gurps-core.js`, `rules.js`, `settings-ui.js`, `qol.js`, `sound.js`, `campaign.js`, `sheet-gurps.js`, `lore.js`, `net.js`, `prep.js`, `app.js`, `foe-maker.js`, `bestiary.js`, `prof-win.js`, `spellbook.js` |
 | `card-grid.js` | — | — |
 | `ui-morph.js` | — | — |
 | `sound.js` | `data-io.js`, `util.js`, `table-state.js`, `rules.js`, `ui-morph.js` | — |

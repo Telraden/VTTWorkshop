@@ -158,6 +158,8 @@ const { chromium } = require('playwright');
   });
   await W(1500);
   const opened = await p.evaluate(async () => {
+    // книга заклинаний грузится лениво (app/lazy.js, «books», 17.12.2026): сначала модуль, потом окно
+    await (await import('./lazy.js')).need('books');
     const { BookFrame } = await import('./book-frame.js');
     BookFrame.open('spells', { ch: VTT.state.char });
     return true;

@@ -1,4 +1,5 @@
 import { bsFix, spFix } from './gurps-bs.js';
+import { setNotesRu } from './gurps-names.js';
 // Загрузка библиотеки GURPS: файлы GCS, поправки по Basic Set и Magic (gurps-bs.js), библиотека сеттинга (АвПП), указатели
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из engine-gurps.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeLib(X) {
@@ -97,6 +98,8 @@ function makeLib(X) {
     for (const k of ['desc', 'icons', 'names']) L[k] = R[k] || {};
     // словарь имен — и для поиска черт листа по русскому имени без системы под рукой (GURPS4.traitOf, gurps-combat.js)
     if (L.names.t) X.GURPS4.NAMES = L.names;
+    // примечания вещей GCS по-русски (names.json → n)
+    if (L.names.n) setNotesRu(L.names.n);
     // сеттинг поверх GURPS (например, АвПП): свои расы, классы и правила создания
     if (S.extraLib) {
       try {

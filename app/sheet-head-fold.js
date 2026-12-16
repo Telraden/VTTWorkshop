@@ -76,8 +76,18 @@ const tick = () => {
 export const headFoldWatch = el => {
   if (el) {
     // перерисовка листа: сжатая шапка остается сжатой, если страница уже прокручена
-    if (narrow() && was && window.scrollY > TOP) el.classList.add('sh-auto');
-    else was = false;
+    if (narrow() && was && window.scrollY > TOP) {
+      el.classList.add('sh-auto');
+      // новый лист сначала бывает другой высоты, и браузер сдвигает прокрутку — это не движение пользователя
+      acc = 0;
+      hold = 2;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          lastY = window.scrollY;
+          hold = 0;
+        })
+      );
+    } else was = false;
     foldSync(el);
   }
   if (on) return;

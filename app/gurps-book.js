@@ -87,6 +87,7 @@ const itemView = (S, t) => ({
     ['Технологический уровень', t.tl || ''],
     ['Бонус защиты щита', t.db ? '+' + t.db : ''],
     ['Примечание', GURPS4.codesRu(t.notes)],
+    ['Примечание по-английски', GURPS4.noteEn ? GURPS4.noteEn(t.notes) : ''],
     ['Книга', GURPS4.refText(t.reference)],
   ],
   tables: [
@@ -292,9 +293,9 @@ function bookMake(S) {
       cats: t.tags || [],
       name: GURPS4.ruName(S, 'e', t) || t.name,
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',
-      // короткая строка в списке: чем отличаются одноименные предметы; заметка GCS на английском не показывается —
-      // тогда только ТУ и цена
-      sub: [/[а-я]/i.test(t.notes || '') ? GURPS4.codesRu(t.notes) : '', t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)]
+      // короткая строка в списке: чем отличаются одноименные предметы; заметка GCS без перевода (names.json → n)
+      // не показывается — тогда только ТУ и цена
+      sub: [(n => (/[а-я]/i.test(n) ? n : ''))(GURPS4.codesRu(t.notes)), t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)]
         .filter(Boolean)
         .join(' · '),
       ...itemView(S, t),

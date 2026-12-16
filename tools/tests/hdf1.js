@@ -86,8 +86,15 @@ const ok = (name, v, x = '') => {
         y: scrollY,
       };
     });
+  // колесо — над местом листа без счетчиков и полей: колесо над «−/+» ЕЖ и ЕУ меняет число, а не листает страницу
   const wheel = async (dy, steps = 6) => {
-    await p.mouse.move(200, 700);
+    const y = await p.evaluate(() =>
+      [700, 640, 760, 580, 820, 520].find(y => {
+        const e = document.elementFromPoint(200, y);
+        return e && !e.closest('.stepper, input, select, textarea, button');
+      })
+    );
+    await p.mouse.move(200, y || 700);
     for (let i = 0; i < steps; i++) {
       await p.mouse.wheel(0, dy / steps);
       await W(60);

@@ -702,6 +702,51 @@ body.ui-fit #topAct.ta-ic > .tab .badge,
 body.ui-fit #topAct.ta-ic > .btn.f-ic .badge {
   font-size: 0.8rem;
 }
+/* узкий экран (решение автора 17.12.2026, аудит 6): шапка — одним рядом, лишнее в «⋯» (app-menu.js, row1Fit);
+   полоса вкладок — своим рядом ниже */
+body.ui-row1 header.top > .mnu-ovh,
+body.ui-row1 #topAct > .mnu-ovh {
+  display: none !important;
+}
+body.ui-row1 #topAct {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  width: auto;
+  margin-left: auto;
+  overflow: visible;
+}
+body.ui-row1 #topAct.ta-ic > .tab,
+body.ui-row1 #topAct.ta-ic > .btn.f-ic {
+  font-size: 0;
+  gap: 0;
+  padding: 0.4rem 0.5rem;
+}
+body.ui-row1 #topAct.ta-ic > .tab .i,
+body.ui-row1 #topAct.ta-ic > .btn.f-ic .i {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+}
+body.ui-row1 #topAct.ta-ic > .tab .badge,
+body.ui-row1 #topAct.ta-ic > .btn.f-ic .badge {
+  font-size: 0.8rem;
+}
+/* шапка не просвечивает: под ней при прокрутке идет лист, мелкий текст сквозь значки читался (аудит 6) */
+body header.top,
+body.mat header.top {
+  background-color: var(--c-panel-1, var(--pan));
+}
+body.ui-row1 header.top > .mnu-bmore {
+  order: 10;
+  margin-left: 0;
+}
+/* меню «⋯» узкой шапки длинное: прокручивается внутри экрана */
+body.ui-row1 header.top > .mnu-bmore > .mnu-bmenu {
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  max-width: calc(100vw - 16px);
+}
 /* вид «А» (меню поверх экрана): кнопки экрана в шапке — одной строкой, лишние в «⋯» (barFit) */
 body.ui-fit:not(.ui-bar) #topAct {
   flex-wrap: nowrap;

@@ -54,6 +54,7 @@ const ok = (n, c, d) => out.push((c ? 'OK   ' : 'FAIL ') + n + (d !== undefined 
             !e.querySelector('svg, img') &&
             e.textContent.trim() &&
             !e.closest('#goHome, .tabs-bar, .tab-bar, .ctabs') &&
+            !e.classList.contains('mnu-bmb') && // «⋯» — знак-значок меню спрятанных кнопок
             !/tab-/.test(e.className)
         ).map(e => (e.id || e.className) + ':' + e.textContent.trim()),
         menu: (e =>

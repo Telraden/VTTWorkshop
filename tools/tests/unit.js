@@ -663,7 +663,7 @@ b`,
       eq(
         'GURPS: навык и черта с одним названием получают разные описания',
         GURPS4.descOf(G, { name: 'Flight', difficulty: 'ht/a' }) !== GURPS4.descOf(G, { name: 'Flight' }) &&
-          /Полет: вы тренировали/.test(GURPS4.descOf(G, { name: 'Flight', difficulty: 'ht/a' })),
+          /Полет: ты тренировал/.test(GURPS4.descOf(G, { name: 'Flight', difficulty: 'ht/a' })),
         true
       );
     }

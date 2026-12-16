@@ -53,8 +53,13 @@ export const dmgRu = s =>
 // коды урона в свободном тексте (заметки предметов): «Урон замах sw+3 cr» → «Урон замах+3 дроб.», «4d pi» → «4d пробив.»;
 // только для показа — в данных коды остаются (по ним пересчитывается урон с качеством)
 const DCODES = 'pi\\+\\+|pi\\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat';
+// примечания вещей библиотеки GCS по-русски (names.json → n: английский текст → перевод по названиям русских книг);
+// в данных остается английский, перевод — только для показа (английский — в подсказке «Оригинал» через noteEn)
+let NOTES = {};
+export const setNotesRu = m => (NOTES = m || {});
+export const noteEn = s => (NOTES[String(s || '').trim()] ? String(s).trim() : '');
 export const codesRu = s =>
-  String(s || '')
+  String(NOTES[String(s || '').trim()] || s || '')
     .replace(/(замах|укол)\s+(?=(?:sw|thr)\b)/g, '')
     .replace(
       new RegExp(`\\b(sw|thr)([+−-]\\d+)?\\s+(${DCODES})(?![\\w+-])`, 'g'),

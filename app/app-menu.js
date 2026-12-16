@@ -16,6 +16,7 @@ import { dlgOpen, dlgClose } from './util-base.js';
 import { gurpsy, sysCap } from './sys-ui.js';
 import { Qol } from './qol.js';
 import { Chars } from './data-io.js';
+import { makeRow1, barIcons } from './menu-row1.js';
 
 // разделы: ключ, название, значок
 const SECS = [
@@ -1105,33 +1106,8 @@ async function barPaint() {
 // в меню «⋯» — их копии-ссылки, щелчок нажимает настоящую кнопку (обработчики экрана остаются на #topAct)
 // Так же — шапка экрана в виде «А» (меню поверх экрана, 14.12.2026): кнопки экрана в первой строке шапки в одну линию,
 // не влезшие — в «⋯» сразу за ними (body.ui-fit); строка поиска уступает им место первой (qFit).
-// подпись вкладки или кнопки без чисел значка
-const barLab = k =>
-  [...k.childNodes]
-    .filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('svg, .i, .badge')))
-    .map(n => n.textContent)
-    .join('')
-    .trim();
-function barIcons(kids, on) {
-  for (const k of kids) {
-    if (!k.matches('.tab, .btn.f-ic')) continue;
-    if (!on) {
-      if (k.dataset.tipAuto) {
-        delete k.dataset.tip;
-        delete k.dataset.tipAuto;
-        k.removeAttribute('aria-label');
-      }
-      continue;
-    }
-    const lab = barLab(k);
-    if (!lab || k.getAttribute('aria-label')) continue;
-    k.setAttribute('aria-label', lab);
-    if (!k.dataset.tip) {
-      k.dataset.tip = lab;
-      k.dataset.tipAuto = '1';
-    }
-  }
-}
+// шапка узкого экрана в один ряд — menu-row1.js (кнопки шапки и экрана, «⋯»)
+const { hdrBtns, moreEl, row1Fit } = makeRow1({ Bar, $, qFit: () => qFit(), barMenu: o => barMenu(o) });
 function barFit() {
   const t = $('#topAct');
   if (!Bar.act || !t) return;
@@ -1145,17 +1121,16 @@ function barFit() {
   // в «Старом интерфейсе» и на узком экране подпись видна — подсказка ее не повторяет
   barIcons(kids, fit);
   if (fit) t.classList.add('ta-ic');
+  // узкий экран (решение автора 17.12.2026, аудит 6): шапка — одним рядом, лишнее в «⋯» в конце ряда
+  if (!oldUi() && narrow()) return row1Fit(t, kids);
+  document.body.classList.remove('ui-row1');
+  hdrBtns().forEach(k => k.classList.remove('mnu-ovh'));
   if (!fit) {
     if (more) more.hidden = true;
     qFit();
     return barMenu(false);
   }
-  if (!more) {
-    more = Bar.more = document.createElement('span');
-    more.className = 'mnu-bmore';
-    more.innerHTML =
-      '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" data-tip="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
-  }
+  more = moreEl();
   // «⋯» — сразу за кнопками экрана, где бы они ни стояли (вторая строка полосы или шапка)
   if (t.nextElementSibling !== more) t.after(more);
   more.hidden = true;
@@ -1179,7 +1154,7 @@ function barMenu(open) {
   const b = $('.mnu-bmb', more),
     m = $('.mnu-bmenu', more);
   if (open) {
-    const hid = [...$('#topAct').children].filter(k => k.classList.contains('mnu-ovh'));
+    const hid = [...$('#topAct').children, ...hdrBtns()].filter(k => k.classList.contains('mnu-ovh'));
     m.innerHTML = hid
       .map((k, i) => {
         const lab = (k.getAttribute('aria-label') || k.getAttribute('title') || k.textContent || '').trim().split('\n')[0];
