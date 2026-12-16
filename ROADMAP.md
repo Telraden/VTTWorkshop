@@ -763,6 +763,13 @@
 - Проверки: `ia1` 10, `bs1` 23 (примеры из книги: Duty −7, табак −5, героин −40, Magery 3 One College 23 и др.).
 - Сверено по книге: Tunnel у Permeation +40% (B75) — как в GCS. Ключевые числа сверки агента перепроверены по тексту вручную (Alternate Form, Modular Abilities, Lifting ST, Increased Consumption, Compulsive Behavior, Bestial, Secret Identity, Magery, Rank, Arm DX и Arm ST, Evil Twin, Compartmentalized Mind).
 
+## 0.049c (установщик `VTT-Workshop-Setup-0.049c.exe`, 16.12.2026) — сумки, плитки «Инвентаря», отступы у рамок
+
+- Сумки в духе WoW и Bagnon (`bag-bar.js`, `css/bag-bar.css`): ряд значков сумок в листе GURPS и АвПП и на столе, окна сумок и «Весь инвентарь» на `WinFloat`, перетаскивание между сумками, клавиша B (`bag1`).
+- «Инвентарь»: плитки меньше, фигура крупнее; СП по частям тела — пары вместе или П./Л., плитка ЖВО (`gurps-limbs.js` `drTiles`, `invt1`, `lmb1`).
+- Обязательные отступы у рамок: токены `--pad-box`, `--pad-box-y`, `--pad-box-sm` в `tokens/layout.css`, правило в CLAUDE.md, сторож `tools/tests/box-pad.js` в `scw1 --pad` (до 78 нарушений, после 0).
+- Проверки: deps, lint, unit 166, ui 83 + flk1 24 + invg1 173, сценарии 682 из 682, smoke 1440 и 390, автопрогон m3x 1440 и 390 — NO ERRORS; сборка — el24, el-export.
+
 ## 0.049b (установщик `VTT-Workshop-Setup-0.049b.exe`, 16.12.2026) — исправления после 0.049a и проход по всем экранам
 
 - Обновление из приложения: повтор и докачка при обрыве связи, причина по-русски (`main-update.js`, `upd2`).

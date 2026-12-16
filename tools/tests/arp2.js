@@ -112,7 +112,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
   );
   ok(
     'ступни с разным СП: «П. ступня» 0 и «Л. ступня» N, общей плитки нет',
-    dr.length === 2 && dr[0][0] === 'П. ступня' && dr[0][1] === '0' && dr[1][0] === 'Л. ступня' && +dr[1][1] > 0 && !(await p.$('[data-wvlimb="foot"]')),
+    dr.length === 2 &&
+      dr[0][0] === 'П. ступня' &&
+      dr[0][1] === '0' &&
+      dr[1][0] === 'Л. ступня' &&
+      +dr[1][1] > 0 &&
+      !(await p.$('[data-wvlimb="foot"]')),
     JSON.stringify(dr)
   );
   const drh = await p.$eval('[data-wvlimb="hand"] b', x => x.textContent);
