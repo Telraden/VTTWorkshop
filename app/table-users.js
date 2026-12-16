@@ -51,7 +51,7 @@ function html() {
       ? ''
       : `<ul class="tu-l">${R.map(
           (r, i) =>
-            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" data-tip="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(вы)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
+            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" data-tip="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(ты)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
         ).join('')}</ul>`
   }`;
 }

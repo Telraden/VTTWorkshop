@@ -749,7 +749,7 @@ function makeGInv(X) {
       bags.length ? `<div class="wv-rscroll">${bags.map(tile).join('')}</div><span class="wv-rmore" aria-hidden="true"></span>` : ''
     }<div class="wv-rfix">${aw.map(tile).join('')}</div></nav>`;
     const cls = p => (p.b ? ' box' + (p.drop ? ' off' : '') : p.k === PL_AWAY ? ' away' : '');
-    const empty = '<p class="wv-empty">Пусто: перетащи сюда предмет</p>';
+    const empty = '<p class="wv-empty">Перетащи сюда предмет</p>';
     // группа «Все»: заголовок — кнопка свернуть, у сумки — сброс
     const grp = p => {
       const vis = p.items.filter(shown);

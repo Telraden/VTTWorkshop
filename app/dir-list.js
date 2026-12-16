@@ -51,7 +51,7 @@ function html(kind, opt) {
     .join('');
   return HTM`<div class="dir" data-dir="${kind}"><div class="dir-top">${opt.create || ''}<button type="button" class="btn ghost sm" data-dirnew="${kind}">${icon('u-folder')}Папка</button>${opt.extra || ''}</div>
     <div class="dir-s"><input type="search" data-dirq="${kind}" value="${esc(opt.q || '')}" placeholder="${esc(opt.ph || 'Найти')}" aria-label="${esc(opt.ph || 'Найти')}"><button type="button" class="x${D.az ? ' on' : ''}" data-diraz="${kind}" data-tip="${D.az ? 'Сортировка по алфавиту. Щелчок — как добавлены' : 'Сортировать по алфавиту'}" aria-label="Сортировать по алфавиту" aria-pressed="${!!D.az}">${icon('u-sort')}</button><button type="button" class="x" data-dircoll="${kind}" data-tip="Свернуть все папки" aria-label="Свернуть все папки">${icon('u-collapse')}</button></div>
-    <ul class="dir-root" data-dirroot="${kind}">${folders}${root.map(li).join('')}${items.length ? '' : `<li class="dir-e muted small">${esc(opt.empty || 'Пока пусто')}</li>`}</ul></div>`;
+    <ul class="dir-root" data-dirroot="${kind}">${folders}${root.map(li).join('')}${items.length ? '' : `<li class="dir-e muted small">${esc(opt.empty || 'Здесь пока ничего нет')}</li>`}</ul></div>`;
 }
 const redo = kind => {
   const h = H[kind];

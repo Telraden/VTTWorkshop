@@ -156,7 +156,7 @@ function open(o) {
     const have = new Set((d.skills || []).filter(x => x.tech).map(x => x.name)),
       sp = new Set((d.spells || []).flatMap(x => [x.name, x.en].filter(Boolean)));
     box2.innerHTML =
-      `<h4>Техники класса</h4><p class="small muted">Техника не выше уровня заклинания-родителя: сначала выучите его.</p><ul class="sb-list">` +
+      `<h4>Техники класса</h4><p class="small muted">Техника не выше уровня заклинания-родителя: сначала выучи его.</p><ul class="sb-list">` +
       T.map(t => {
         const par = (t.default || {}).name,
           ok = sp.has(par),

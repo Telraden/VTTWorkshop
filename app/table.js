@@ -1644,7 +1644,7 @@ const Table = (() => {
     const C = sc.combat,
       a = C.active && sc.tokens.find(t => t.id === C.active);
     if (a && netMine(a)) {
-      turnBanner('Ваш ход', a.name || '');
+      turnBanner('Твой ход', a.name || '');
       return chime();
     }
     const L = combatOrder(sc),

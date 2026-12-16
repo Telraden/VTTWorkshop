@@ -410,9 +410,7 @@ const Chron = (() => {
                     HTM`<li><span class="ch-tl-d">Сессия ${x.n}</span><div><b>${esc(x.title)}</b><p>${esc(plainT(x.html).slice(0, 240))}</p>\
                       </div></li>`
                 ).join('') ||
-                (EV.length
-                  ? ''
-                  : '<li class="muted">Пока пусто. Сессии, в итогах которых упомянут персонаж, и события с ним появятся здесь.</li>')
+                (EV.length ? '' : '<li class="muted">Здесь появятся сессии, в итогах которых упомянут персонаж, и события с ним.</li>')
               }\
               </ol>\
               </section>

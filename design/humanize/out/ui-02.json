@@ -1,0 +1,5 @@
+[
+{"k":"app/rest.js#ui","old":"Отметьте, что вернуть.","new":"Отметь, что вернуть."},
+{"k":"app/table-users.js#ui","old":"<small class=\"muted\">(вы)</small>","new":"<small class=\"muted\">(ты)</small>"},
+{"k":"app/table.js#ui","old":"turnBanner('Ваш ход',","new":"turnBanner('Твой ход',"}
+]

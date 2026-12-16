@@ -89,7 +89,7 @@ async function rollEnc(t) {
     { e } = cfg(P),
     out = G$.RTables ? await G$.RTables.roll(e.table) : null;
   if (!out) {
-    toast(`Таблицы «${e.table}» нет. Создайте ее в «Таблицах» или выберите другую в настройках партии`, 'bad');
+    toast(`Таблицы «${e.table}» нет. Создай ее в «Таблицах» или выбери другую в настройках партии`, 'bad');
     return '';
   }
   const text = out.join('; ');

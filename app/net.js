@@ -151,7 +151,7 @@ function hostHtml() {
     }
     <h3>Способ 2. Напрямую — локальная сеть, VPN или белый IP</h3>
     ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}${invBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
-    <p class="muted small">Подходит, если вы в одной сети или VPN, либо порт ${H.port} открыт на роутере.</p>
+    <p class="muted small">Подходит, если вы с игроками в одной сети или VPN, либо порт ${H.port} открыт на роутере.</p>
     </section>
     <section class="blk net-card on" data-netpart="players"><h2>${icon('u-party')}За столом</h2>
     <h3>Игроки <small class="muted">${(H.players || []).length}</small></h3>

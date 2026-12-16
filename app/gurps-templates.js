@@ -255,7 +255,7 @@ async function editor(S, T0, done) {
               .join('')}</ul>`
           : ''
       )
-      .join('') || '<p class="muted small">Пока пусто: найди черты, навыки или заклинания справа и добавь кнопкой «+».</p>';
+      .join('') || '<p class="muted small">Шаблон пока пуст: найди черты, навыки или заклинания справа и добавь кнопкой «+».</p>';
   const found = () => {
     const q = st.q.trim().toLowerCase(),
       L = LIB[st.f].filter(x => !q || (x.name + ' ' + nm(S, st.f, x)).toLowerCase().includes(q)).slice(0, 80);

@@ -65,7 +65,7 @@ const Shop = (() => {
       </label><label class="f">Кол-во<input type="number" min="1" step="1" data-buyq value="1"></label>
     ${
       fitOf(S, c, it)
-        ? `<small class="muted buy-fit">${esc(fitOf(S, c, it).why)}. Готовое по фигуре бывает в большом городе на ТУ6+ — тогда верните обычную цену.</small>`
+        ? `<small class="muted buy-fit">${esc(fitOf(S, c, it).why)}. Готовое по фигуре бывает в большом городе на ТУ6+ — тогда верни обычную цену.</small>`
         : ''
     }<span class="buy-t">Итого: <b data-buyt>${fmt(cost(S, c, it))}</b> \
       ${unit(S)} · в кошельке: <span data-buyw>${esc(wallet(S, c.data))}</span>\

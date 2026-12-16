@@ -1,0 +1,154 @@
+[
+ {
+  "k": "app/wizard-gurps.js#172",
+  "t": "Стоимость расового шаблона: его недостатки и причуды снижают ее и в пределы персонажа не входят (Basic Set, с. 11)"
+ },
+ {
+  "k": "app/wizard-gurps.js#179",
+  "t": "В предел входят недостатки и сниженные атрибуты; расовые недостатки не входят"
+ },
+ {
+  "k": "app/wizard-gurps.js#342",
+  "t": ">${G.length} черт · ${sum} оч. · меняется вместе с ${k === 'race' ? 'расой' : 'классом'} на шаге «Концепция»</span></summary><ul class="
+ },
+ {
+  "k": "app/wizard-gurps.js#365",
+  "t": "<p class=\"muted small\">Здесь появятся черты шаблона. Включи «Брать черты в шаблон» и выбери черты в библиотеке или нажми «раса» у взятой черты.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#368",
+  "t": ">Богатство (обязательно): определяет стартовые деньги<select data-gwealth="
+ },
+ {
+  "k": "app/wizard-gurps.js#393",
+  "t": "Черта расового шаблона: недостатки и причуды расы не входят в предел (Basic Set, с. 11)"
+ },
+ {
+  "k": "app/wizard-gurps.js#429",
+  "t": "<p class=\"muted\">Пока нет черт. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#480",
+  "t": "Навык засчитывается в требованиях других записей и не ниже уровня универсала"
+ },
+ {
+  "k": "app/wizard-gurps.js#480",
+  "t": "Навык засчитывается в требованиях других записей и не ниже уровня универсала"
+ },
+ {
+  "k": "app/wizard-gurps.js#520",
+  "t": "<p class=\"muted\">Пока нет навыков. Щелкни по строке в библиотеке справа, чтобы добавить; правый щелчок покажет описание.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#548",
+  "t": "нет Магичности (Magery) или Дарованной силы — заклинания без прибавки"
+ },
+ {
+  "k": "app/wizard-gurps.js#574",
+  "t": "Сначала выбери класс на шаге «Раса и класс» — от него зависит список заклинаний."
+ },
+ {
+  "k": "app/wizard-gurps.js#576",
+  "t": "Показаны только заклинания класса «${esc(CS.cls.name)}»: ${spLib.length}. Особые заклинания класса дает шаблон класса.${CS.note ? ' ' + esc(CS.note) : ''}${CS.src ? ' Источник: ' + esc(CS.src) + '.' : ''}"
+ },
+ {
+  "k": "app/wizard-gurps.js#577",
+  "t": "Класс «${esc(CS.cls.name)}» заклинания из библиотеки не учит."
+ },
+ {
+  "k": "app/wizard-gurps.js#638",
+  "t": "<p class=\"muted\">Пока ничего нет. «+» в библиотеке покупает предмет, щелчок по строке дает его бесплатно.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#748",
+  "t": "<p class=\"bad small\">В путеводителе шаблон стоит ${R.cost} оч., а черт разобрано на ${R.sum}. Недостающее добавь вручную на шаге «Черты».</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#756",
+  "t": "<p class=\"muted wz-or-hint\">Выбери расу в списке: здесь появится ее шаблон с полным описанием черт.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#763",
+  "t": " data-tip=\"Обычно эта раса таким классом не играет, но выбрать можно\" data-offrace=\"1\""
+ },
+ {
+  "k": "app/wizard-gurps.js#817",
+  "t": "<p class=\"small muted\">Начальный тотем — один из четырех, по стихии; остальные эффекты изучаются позже.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#818",
+  "t": "<p class=\"small muted\">Недоступные сейчас заклинания в окне показаны серыми, причина написана под названием.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#832",
+  "t": "<div class=\"wz-otabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" data-wotab=\"race\" aria-selected=\"${tab === 'race'}\" class=\"${tab === 'race' ? 'on' : ''}\">Раса${R ? ': ' + esc(R.name) : ''}</button><button type=\"button\" role=\"tab\" data-wotab=\"class\" aria-selected=\"${tab === 'class'}\" class=\"${tab === 'class' ? 'on' : ''}\">Класс${K ? ': ' + esc(K.name) : ''}</button></div>${tab === 'race' ? raceHtml : clsHtml}<p class=\"muted small\">Шаблоны из «Азерот: в преддверии Пылающего похода» добавляют черты, навыки и заклинания сами. Расовые недостатки в предел недостатков не входят.</p>"
+ },
+ {
+  "k": "app/wizard-gurps.js#849",
+  "t": "<span class=\"wz-end\"><button type=\"button\" class=\"btn ghost\" data-step=\"open-sheet\" data-tip=\"Лист откроется, персонаж останется на этапе «Создание»: стартовые лимиты действуют\">Открыть лист</button> <button type=\"button\" class=\"btn\" data-wzfinish=\"1\" data-tip=\"Создание закончено: стартовые лимиты больше не действуют, дальше очки тратятся из заработанных\">Начать игру</button></span>"
+ },
+ {
+  "k": "app/wizard-gurps.js#909",
+  "t": "${why}Начать игру? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе)."
+ },
+ {
+  "k": "app/wizard-gurps.js#913",
+  "t": "Начать игру? Стартовые лимиты перестанут проверяться, дальше очки тратятся из заработанных (кнопка «+ очки» на листе)."
+ },
+ {
+  "k": "app/wizard-gurps.js#1035",
+  "t": "Предел недостатков ${Number(d.dlimit) || -75}: уже ${P.disCount}, «${nice(t.name)}» стоит ${cost}.\\n\\nВзять как черту расового шаблона? Расовые недостатки в предел не входят. Сам предел меняется на шаге «Концепция»."
+ },
+ {
+  "k": "app/wizard-gurps.js#1038",
+  "t": "Предел недостатков ${Number(d.dlimit) || -75}: черта взята сверх него."
+ },
+ {
+  "k": "app/wizard-gurps.js#1042",
+  "t": "Предел причуд ${Number(d.qlimit) || -5}: уже ${qNow}.\\n\\nВзять как причуду расового шаблона? Расовые причуды в предел не входят."
+ },
+ {
+  "k": "app/wizard-gurps.js#1045",
+  "t": "Предел причуд ${Number(d.qlimit) || -5}: причуда взята сверх него."
+ },
+ {
+  "k": "app/wizard-gurps.js#1074",
+  "t": "Предел недостатков ${Number(d.dlimit) || -75}: уровень повышен сверх него."
+ },
+ {
+  "k": "app/wizard-gurps.js#1080",
+  "t": "Черту расы или класса убрать из шаблона нельзя: она меняется вместе с расой или классом"
+ },
+ {
+  "k": "app/wizard-gurps.js#1093",
+  "t": "Черту расы или класса убрать нельзя: она меняется вместе с расой или классом"
+ },
+ {
+  "k": "app/wizard-gurps.js#1148",
+  "t": "Универсальный навык пишется с «!» в конце («Наука!»). Привязанные к нему навыки не ниже его уровня."
+ },
+ {
+  "k": "app/wizard-pf2.js#69",
+  "t": "ОЗ ${k.hp} + ТЕЛ за уровень · ключевая ${k.key.map(a => ABR[a]).join(' или ')}${k.spellcasting ? ' · заклинания' : ''} · ${k.src}"
+ },
+ {
+  "k": "app/wizard-pf2.js#121",
+  "t": "<h2>Концепция</h2><div class=\"wz-cc\"><section class=\"wz-cc-l\"><h3>Кто это</h3><label class=\"f\">Имя персонажа<input data-c=\"name\" value=\"${esc(c.name)}\"></label><label class=\"f\">Пол<select data-gsex=\"1\" data-tip=\"Для случайного имени\" aria-label=\"Для случайного имени\"><option value=\"\"${c.gender ? '' : ' selected'}>не указан</option><option value=\"m\"${c.gender === 'm' ? ' selected' : ''}>Мужчина</option><option value=\"f\"${c.gender === 'f' ? ' selected' : ''}>Женщина</option></select></label>${levelSel}<h3>Выбрано</h3><p>${cl ? '<b>' + esc(ru1(cl.id, cl.name)) + '</b>' : '<span class=\"muted\">класс не выбран</span>'} · ${an ? '<b>' + esc(ru1(an.id, an.name)) + '</b>' : '<span class=\"muted\">народ не выбран</span>'}</p></section><section class=\"wz-cc-r\"><div class=\"wz-otabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" data-wotab=\"class\" aria-selected=\"${tab === 'class'}\" class=\"${tab === 'class' ? 'on' : ''}\">Класс${cl ? ': ' + esc(ru1(cl.id, cl.name)) : ''}</button><button type=\"button\" role=\"tab\" data-wotab=\"anc\" aria-selected=\"${tab === 'anc'}\" class=\"${tab === 'anc' ? 'on' : ''}\">Народ${an ? ': ' + esc(ru1(an.id, an.name)) : ''}</button></div>${tab === 'anc' ? HTM"
+ },
+ {
+  "k": "app/wizard-pf2.js#121",
+  "t": " : ''}<div class=\"wz-or\">${tab === 'class' ? classPart : ancPart}${(tab === 'class' ? cl : an) ? '' : '<p class=\"muted wz-or-hint\">Выбери в списке: здесь появится полное описание.</p>'}</div></section></div>"
+ },
+ {
+  "k": "app/wizard-pf2.js#260",
+  "t": ">Навык класса: ${ch.options.map(o => (SK[o] || [o])[0]).join(' или ')}<select data-pch="
+ },
+ {
+  "k": "app/wizard-pf2.js#407",
+  "t": "Спрятать черты, требования которых персонаж пока не выполняет"
+ },
+ {
+  "k": "app/wizard-pf2.js#679",
+  "t": "Одно из повышений должно быть ${first.map(x => ABR[x]).join(' или ')}."
+ }
+]

@@ -1218,7 +1218,7 @@ function makePanels(T) {
                 HTM`<li><span>${esc(e.it.name || 'Предмет')} <small class="muted">×${qtyOf(e.it)}${e.by ? ' · положил ' + esc(e.by) : ''}</small></span>\
                   <span class="row"><button type="button" class="btn ghost sm" data-tpc="sell|${i}">Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}">Взять</button></span></li>`
             ).join('')}</ul>`
-          : '<p class="muted small">Пока пусто.</p>'
+          : '<p class="muted small">Здесь появятся вещи, которые партия положит в общий инвентарь.</p>'
       }\
       ${
         P.length

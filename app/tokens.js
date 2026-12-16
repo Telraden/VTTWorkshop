@@ -466,7 +466,7 @@ const Tokens = (() => {
     el.innerHTML = HTM`<div class="tkw"><section class="blk tk-l"><h2>Мастерская токенов</h2>${
       forC
         ? `<div class="row gap tk-for"><button type="button" class="btn" data-tkfor="${esc(forC.id)}">${icon('check')}Поставить токен: ${esc(forC.name || 'персонаж')}</button><span class="muted small">${
-            forC.portrait ? 'Портрет персонажа уже подставлен.' : 'У персонажа нет портрета: вставьте или перетащите картинку.'
+            forC.portrait ? 'Портрет персонажа уже подставлен.' : 'У персонажа нет портрета: вставь или перетащи картинку.'
           }</span></div>`
         : ''
     }<div class="tk-cv tk-main"><canvas width="${SZ}" height="${SZ}">\

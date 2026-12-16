@@ -200,7 +200,7 @@ async function ask(min, skip) {
   if (!box) return;
   const draw = () => {
     const rows = L.map(ch => ({ ch, items: plan(ch, min, ctx) })).filter(r => r.items.length);
-    box.innerHTML = HTM`<h2>Отдых: что восстановить?</h2><p class="small muted">Прошло ${hm(min)}.${min < 480 ? '' : ' Долгий отдых.'} Отметьте, что вернуть.</p>\
+    box.innerHTML = HTM`<h2>Отдых: что восстановить?</h2><p class="small muted">Прошло ${hm(min)}.${min < 480 ? '' : ' Долгий отдых.'} Отметь, что вернуть.</p>\
       ${
         L.some(c => chCap(c, 'res'))
           ? HTM`<div class="row gap wrap rest-ctx"><label class="f sm">Место<select data-rctx="place">${PLACES.map(p => `<option value="${p[0]}"${ctx.place === p[0] ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></label>\
