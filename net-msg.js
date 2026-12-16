@@ -14,7 +14,11 @@ function makeNetMsg(X) {
       if (fl && fl.until > now) return no('Слишком много неверных паролей: подожди минуту');
       // общий предел (аудит 5, п. 23): адрес можно менять (IPv6, туннель без настоящего адреса), поэтому после 30
       // неверных паролей за минуту от всех вместе пароль минуту не проверяется
-      if (X.failAll.until > now) return no('Слишком много неверных паролей: подожди минуту');
+      // уже входившие в эту игру (адрес или ключ приложения) общим пределом не блокируются: иначе чужой подбор пароля
+      // минуту за минутой не пускал бы своих игроков (внешний аудит 2, п. 8)
+      const good = X.H.good || new Set();
+      if (X.failAll.until > now && !good.has('ip:' + X.c.ip) && !(m.key && good.has('k:' + String(m.key).slice(0, 40))))
+        return no('Слишком много неверных паролей: подожди минуту');
       // пароль сравнивается постоянным по времени способом
       const a = Buffer.from(String(m.pw || '')),
         b = Buffer.from(X.H.pw || '');
@@ -31,7 +35,11 @@ function makeNetMsg(X) {
       // отключенный ведущим не возвращается в эту игру
       if (X.H.banned.has(String(m.key || '')) || (X.c.ip && !X.LOOP.test(X.c.ip) && X.H.banned.has('ip:' + X.c.ip)))
         return no('Ведущий отключил тебя от этой игры');
+      // не больше 32 игроков сразу (внешний аудит 2, п. 8)
+      if ([...X.H.clients.values()].filter(o => o.ok && o.key !== String(m.key || '').slice(0, 40)).length >= 32)
+        return no('В игре уже 32 игрока — больше сервер ведущего не принимает');
       X.c.ok = true;
+      if (X.H.good) X.H.good.add('ip:' + X.c.ip).add('k:' + String(m.key || '').slice(0, 40));
       clearTimeout(X.wait);
       X.unpend();
       // переподключение: прежнее соединение того же приложения (тот же ключ) могло еще не закрыться — оно уступает место
@@ -97,7 +105,13 @@ function makeNetMsg(X) {
       X.c.win = now;
       X.c.cnt = 0;
       X.c.rq = 0;
+      X.c.ch = 0;
     }
+    // листы персонажа: игрок шлет следующий только после ответа на прежний — больше 8 в секунду не бывает;
+    // и не больше 256 МБ за 10 с от одного игрока (внешний аудит 2, п. 8: расход памяти и времени ведущего)
+    if (now - (X.c.bw || 0) > 10000) ((X.c.bw = now), (X.c.bytes = 0));
+    if ((X.c.bytes = (X.c.bytes || 0) + String(raw).length) > 256 * 1024 * 1024) return X.ws.close();
+    if ((m.t === 'char' || m.t === 'offline') && ++X.c.ch > 8) return;
     // предел частоты: правки листа и просьбы (у них свой предел и ответ) не выбрасываются молча
     if (++X.c.cnt > 40 && m.t !== 'char' && m.t !== 'req') return;
     if (m.t === 'req' && ++X.c.rq > 10) return X.send(X.ws, { t: 'res', id: m.id, ok: false, text: 'Слишком часто — подожди секунду' });
@@ -193,6 +207,8 @@ function makeNetMsg(X) {
       };
       for (const k of ['netHost', 'netDirty', 'netKey', 'netMine', 'netRun', '_pets']) delete ch[k];
       X.writeJSON(X.charPath(id), ch);
+      // данные поменялись: автокопия и другие окна это видят (внешний аудит 2, п. 5)
+      X.bump();
       // спутники принесенного персонажа — своими листами (только если номер хозяина не сменился)
       if (id === src.id) X.petsIn(ch, src._pets);
       X.c.charId = id;
@@ -225,7 +241,7 @@ function makeNetMsg(X) {
       if (String(raw).length > 32 * 1024 * 1024) return X.send(X.ws, { t: 'char', c: X.pub(cur), conflict: true });
       // ведущий запретил править лист: правка не принимается, игроку — версия ведущего
       if (!X.permsOf(X.c).sheet) return X.send(X.ws, { t: 'char', c: X.pub(cur), conflict: true, denied: true });
-      if (Number(m.base) !== rev) return X.send(X.ws, { t: 'char', c: X.pub(cur), conflict: true });
+      const stale = Number(m.base) !== rev;
       delete ch.netHost;
       delete ch.netDirty;
       delete ch.netRun;
@@ -246,6 +262,10 @@ function makeNetMsg(X) {
         }
         ((ch.extImg = ext), (ch.extAt = at));
       } else (delete ch.extImg, delete ch.extAt);
+      // правка на старой версии: ведущий успел поменять персонажа — игроку его версия. Но тот же лист, что уже принят
+      // (повтор после потерянного подтверждения, net-client.js), — просто подтверждение, без ложного конфликта
+      if (stale)
+        return X.send(X.ws, X.bare(ch) === X.bare(cur) ? { t: 'ack', id: ch.id, rev } : { t: 'char', c: X.pub(cur), conflict: true });
       // спутники игрока — своими листами; правка без изменений (повторная запись того же) — версия не растет
       const petsN = X.petsIn({ ...ch, campId: cur.campId, campaign: cur.campaign }, petsGot);
       if (petsN) X.ev('char', { id: ch.id, from: X.c.name, pets: petsN });

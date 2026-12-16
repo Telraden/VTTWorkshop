@@ -242,7 +242,7 @@ const Lore = (() => {
   };
   // записать отложенное сохранение сразу; перечитать книги с диска (их поменяло другое окно)
   const flush = async () => {
-    if (!saveT) return;
+    if (!saveT) return Parts.idle('lore'); // и уже начатую запись (аудит «с пристрастием», п. 11)
     clearTimeout(saveT);
     saveT = null;
     await Parts.save('lore', 'books', db);

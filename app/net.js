@@ -331,9 +331,10 @@ async function doReq(e) {
     const at = P.members.indexOf(me.id);
     if (e.op === 'join' && at < 0) P.members.push(me.id);
     if (e.op === 'quit' && at >= 0) P.members.splice(at, 1);
-    await Party.save();
+    const text = e.op === 'join' ? 'Ты в партии' : 'Ты вышел из партии';
+    await Party.reqTx(e, [], text);
     say(`${me.name} ${e.op === 'join' ? 'вступает в партию' : 'выходит из партии'}`);
-    return reply(true, e.op === 'join' ? 'Ты в партии' : 'Ты вышел из партии');
+    return reply(true, text);
   }
   if (e.op === 'put') {
     const bag = bagOf(me),
@@ -341,9 +342,8 @@ async function doReq(e) {
     if (i < 0) return reply(false, 'Предмет не найден: лист успел поменяться, попробуй еще раз');
     const copy = takeOut(bag, i, e.n);
     stashPut(P.stash, copy, me.system, me.name);
-    // сначала партия, потом персонаж: при сбое вещь не пропадет
-    await Party.save();
-    await api.charSave(me);
+    // партия и персонаж — одной операцией: после сбоя вещь не окажется у обоих (внешний аудит 2, п. 1)
+    await Party.reqTx(e, [{ char: me }], 'Положено в общий инвентарь');
     freshChar(me.id);
     say(`${me.name} кладет в общий инвентарь: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
     return reply(true, 'Положено в общий инвентарь');
@@ -355,11 +355,9 @@ async function doReq(e) {
     if (!ent) return reply(false, 'Этой вещи уже нет в общем инвентаре');
     const n = qty(qtyOf(ent.it), e.n);
     if (!(await putTo(me, { ...ent.it, qty: n }, ent.sys))) return reply(false, 'Вещь из другой системы: попроси ведущего');
-    await api.charSave(me);
-    // номер мог сдвинуться за время записи (ведущий брал из общего инвентаря на столе) — по самой записи
     if (n >= qtyOf(ent.it)) P.stash.splice(P.stash.indexOf(ent), 1);
     else ent.it.qty = qtyOf(ent.it) - n;
-    await Party.save();
+    await Party.reqTx(e, [{ char: me }], 'Взято');
     freshChar(me.id);
     say(`${me.name} берет из общего инвентаря: ${ent.it.name || 'предмет'}${n > 1 ? ' ×' + n : ''}`);
     return reply(true, 'Взято');
@@ -376,8 +374,8 @@ async function doReq(e) {
     if (i < 0) return reply(false, 'Предмет не найден: лист успел поменяться, попробуй еще раз');
     const copy = takeOut(bag, i, e.n);
     if (!(await putTo(to, copy, me.system))) return reply(false, 'Получатель из другой системы: такую вещь не перенести');
-    await api.charSave(to);
-    await api.charSave(me);
+    // получатель и отправитель — одной операцией
+    await api.dataTx([{ char: to }, { char: me }], { rid: e.rid, ok: true, text: `Передано: ${to.name}` });
     freshChar(me.id);
     freshChar(to.id);
     say(`${me.name} → ${to.name}: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);

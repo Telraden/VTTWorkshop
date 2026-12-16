@@ -21,7 +21,8 @@ const REG = 'tables',
   campOf = s => (s && s.camp) || '';
 // объект стола (все сцены) → объекты хранилищ кампаний, прочитанные вместе с ним: Parts помнит у них, что записано
 const SUBS = new WeakMap();
-let migr = null;
+let migr = null,
+  missShown = 0;
 
 const pickPer = o => {
   const m = {};
@@ -35,7 +36,8 @@ async function oldLoad() {
   if (ix && ix.movedAt) return { ix, scenes: [] };
   if (!ix || !Array.isArray(ix.parts)) return ix ? { ix, scenes: ix.scenes || [] } : null;
   const got = await Promise.all(ix.parts.map(id => api.kvGet(OLD + '-' + id, null)));
-  return { ix, scenes: got.filter(Boolean) };
+  // miss — сцены оглавления, которые не прочитались (испорченный файл): перенос без них не отмечается сделанным
+  return { ix, scenes: got.filter(Boolean), miss: got.filter(x => !x).length };
 }
 // перенос «table» → хранилища кампаний. Повторный запуск не дублирует: сцены пишутся под своими id
 async function migrate() {
@@ -82,6 +84,13 @@ async function migrate() {
   if (n !== O.scenes.length) throw new Error('Перенос стола: число сцен не сошлось');
   const camps = [...new Set([...(reg0.camps || []), ...by.keys()])];
   await api.kvSet(REG, { ...reg0, v: 1, camps, camp: cur, shared });
+  // часть сцен прежнего стола не прочиталась: прочитанные перенесены, а пометки нет — перенос повторится при следующем
+  // открытии (после возврата файла из копии .bad или автокопии), прежнее хранилище не считается пустым (внешний аудит 2, п. 3)
+  if (O.miss) {
+    if (G$.toast && !missShown++)
+      G$.toast(`Перенос стола: ${O.miss} сцен прежнего стола не читаются — прежнее хранилище оставлено как есть`, 'err');
+    return { scenes: n, camps: camps.length, miss: O.miss };
+  }
   await api.kvSet(OLD, { ...O.ix, movedAt: new Date().toISOString(), movedTo: camps.map(keyOf) });
   return { scenes: n, camps: camps.length };
 }

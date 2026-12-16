@@ -404,6 +404,32 @@ import { G$ } from './reg.js';
       else set('kv:' + k, v);
       return true;
     },
+    // оглавление и части одной операцией (main.js kv:parts; здесь без журнала — localStorage пишется сразу)
+    async kvParts(key, o = {}) {
+      let n = 0;
+      for (const [id, v] of Object.entries(o.put || {})) (set('kv:' + key + '-' + id, v), n++);
+      if (o.ix) {
+        const ix = { ...o.ix, parts: [...(o.ix.parts || [])] };
+        if (o.merge) {
+          const gone = new Set([...(o.gone || []), ...(o.del || [])]),
+            disk = get('kv:' + key, null);
+          if (disk && Array.isArray(disk.parts))
+            for (const id of disk.parts) if (!ix.parts.includes(id) && !gone.has(id)) ix.parts.push(id);
+        }
+        set('kv:' + key, ix);
+        n++;
+      }
+      for (const id of o.del || []) (localStorage.removeItem('forge:kv:' + key + '-' + id), n++);
+      return n;
+    },
+    // связанные записи (main.js data:tx): персонажи и ключи хранилища
+    async dataTx(ops = []) {
+      const out = [];
+      for (const o of ops)
+        if (o && o.char) out.push({ id: o.char.id, updated: await this.charSave(o.char), rev: Number(o.char.rev) || 0 });
+        else if (o && typeof o.kv === 'string') await this.kvSet(o.kv, o.v);
+      return out;
+    },
     async backupMake() {
       const d = {
         app: 'VTT Workshop',

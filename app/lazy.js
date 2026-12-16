@@ -63,6 +63,19 @@ export function need(k) {
   );
 }
 export const isLoaded = k => done.has(k);
+// экран из ленивого модуля: сбой загрузки — сообщение и кнопка «Повторить» на месте экрана, а не пустой экран, похожий
+// на вечную загрузку (аудит «с пристрастием», п. 16). open(m) — открыть экран модуля
+export function needIn(cv, k, open) {
+  return need(k).then(
+    m => cv.isConnected && open(m),
+    e => {
+      if (!cv.isConnected) return;
+      cv.innerHTML = `<div class="blk"><p>Часть приложения не загрузилась (${String((e && e.message) || e).replace(/[<>&]/g, '')}).</p>
+        <button type="button" class="btn" data-lzretry="1">Повторить</button></div>`;
+      cv.querySelector('[data-lzretry]').onclick = () => ((cv.innerHTML = ''), needIn(cv, k, open));
+    }
+  );
+}
 
 // заглушка имени реестра: вызов метода загружает модуль и вызывает настоящий метод
 const STUB = {};

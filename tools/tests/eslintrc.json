@@ -83,6 +83,8 @@
     "net-client.js",
     "net-table.js",
     "net-msg.js",
+    "net-fetch.js",
+    "net-done.js",
     "book-text.js",
     "preload.js",
     "tools/**/*.js"

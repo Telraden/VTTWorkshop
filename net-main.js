@@ -7,7 +7,6 @@
 // Доступ: напрямую (локальная сеть, белый IP, VPN) или туннелем без белого IP — Cloudflare (cloudflared, без аккаунта),
 // localtunnel (встроен) или ngrok (если установлен). Игрокам нужно только это приложение.
 const http = require('http');
-const https = require('https');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +37,8 @@ const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082b
 
 const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
+const { makeFetch } = require('./net-fetch');
+const { makeDone } = require('./net-done');
 const { makeClient } = require('./net-client');
 const { makeTable } = require('./net-table');
 const { makeNetMsg } = require('./net-msg');
@@ -461,14 +462,19 @@ module.exports = function initNet(ctx) {
       res.writeHead(404);
       return res.end();
     }
+    // картинки и звуки — тоже только подключенному игроку с ключом соединения (внешний аудит 2, п. 9): прежде их
+    // отдавали любому, кто знал адрес сервера и имя файла
     if (m) {
+      const k = String(u.searchParams.get('k') || ''),
+        who = k.length >= 32 && [...H.clients.values()].find(x => x.ok && x.ftok === k);
       const name = path.basename(m[2]),
-        ok = m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name),
+        ok = !!who && (m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name)),
         p = path.join(m[1] === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name);
       if (ok && fs.existsSync(p)) {
         res.writeHead(200, {
           'content-type': m[1] === 'img' ? 'image/' + name.split('.')[1] : 'application/octet-stream',
-          'cache-control': 'max-age=31536000',
+          'cache-control': 'private, max-age=31536000',
+          'bypass-tunnel-reminder': '1',
         });
         return fs.createReadStream(p).pipe(res);
       }
@@ -542,19 +548,21 @@ module.exports = function initNet(ctx) {
           return r && send(ws, r);
         }
       }
-      {
-        const r = onMsg_1(raw0, isBin, m, raw);
+      // сбой разбора (например, диск ведущего заполнен) не роняет главный процесс, и игрок получает ответ, а не ждет
+      // вечно (аудит «с пристрастием», п. 6)
+      try {
+        let r = onMsg_1(raw0, isBin, m, raw);
         if (r !== NEXT) return r;
-      }
-      // частота: не больше 40 сообщений в секунду (ходы токеном при перетаскивании), запросов — 10 в секунду
-      const now = Date.now();
-      {
-        const r = onMsg_2(raw0, isBin, m, now, raw);
+        // частота: не больше 40 сообщений в секунду (ходы токеном при перетаскивании), запросов — 10 в секунду
+        const now = Date.now();
+        r = onMsg_2(raw0, isBin, m, now, raw);
         if (r !== NEXT) return r;
-      }
-      {
-        const r = onMsg_3(raw0, isBin, m, now, raw);
-        if (r !== NEXT) return r;
+        return onMsg_3(raw0, isBin, m, now, raw);
+      } catch (e) {
+        console.error('net: сообщение игрока', m && m.t, e);
+        if (m && m.t === 'req')
+          send(ws, { t: 'res', id: m.id, ok: false, text: 'У ведущего не получилось выполнить запрос: ' + e.message });
+        else if (m && m.t === 'char') send(ws, { t: 'err', text: 'Ведущий не смог записать правку листа: ' + e.message });
       }
     };
     // Сервер ведущего: разбор сообщений подключенного игрока по видам (части обработчика onMsg) — в net-msg.js
@@ -747,8 +755,9 @@ module.exports = function initNet(ctx) {
     H.loreJ = '';
     H.hold = new Map();
     H.banned = new Set();
-    H.done = new Map();
     H.running = new Map();
+    DONE.load();
+    H.good = new Set();
     fails.clear();
     pend.clear();
     Object.assign(failAll, { n: 0, t: 0, until: 0 });
@@ -1211,40 +1220,9 @@ module.exports = function initNet(ctx) {
       else sendChar(copy);
     }
   }
-  // недостающая картинка у игрока — с сервера ведущего (и сохраняется)
-  async function fetchAsset(kind, name) {
-    if (!C.http) return null;
-    if (kind === 'file' && (!C.ftok || !dirs().FILEDIR)) return null;
-    const url = `${C.http}/${kind}/${name}` + (kind === 'file' ? '?k=' + C.ftok : '');
-    return new Promise(res => {
-      (url.startsWith('https') ? https : http)
-        .get(url, { headers: { 'bypass-tunnel-reminder': '1' }, timeout: 30000 }, r => {
-          if (r.statusCode !== 200) {
-            r.resume();
-            return res(null);
-          }
-          const bufs = [];
-          let got = 0;
-          // не больше 40 МБ на файл (вложение — до 64 МБ, как у ведущего)
-          const max = (kind === 'file' ? 64 : 40) * 1024 * 1024;
-          r.on('data', d => {
-            got += d.length;
-            if (got > max) return (r.destroy(), res(null));
-            bufs.push(d);
-          });
-          r.on('end', () => {
-            const b = Buffer.concat(bufs);
-            try {
-              fs.writeFileSync(path.join(kind === 'img' ? dirs().IMGDIR : kind === 'file' ? dirs().FILEDIR : dirs().AUDIODIR, name), b);
-            } catch (e) {
-              /* не сохранилось — отдаем из памяти */
-            }
-            res(b);
-          });
-        })
-        .on('error', () => res(null));
-    });
-  }
+  // недостающая картинка, звук или вложение у игрока — с сервера ведущего (net-fetch.js: срок, проверка, запись)
+  const fetchAsset = makeFetch({ C, dirs });
+  const DONE = makeDone({ H, dirs, readJSON, writeJSON });
 
   ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
   // окно ведущего открыло стол: ему — ходы и правки игроков (evOne)
@@ -1343,13 +1321,13 @@ module.exports = function initNet(ctx) {
     if (r.rev != null) res.rev = Number(r.rev) || 0;
     if (r.nid) res.nid = String(r.nid);
     H.running.delete(r.rid);
-    H.done.set(r.rid, res);
+    // ответ с записью данных уже на диске (data:tx); остальные — сейчас
+    if (!(H.done.has(r.rid) && JSON.stringify(H.done.get(r.rid)) === JSON.stringify(res))) (DONE.set(r.rid, res), DONE.save());
     // лист, записанный по запросу, уходит раньше ответа: игрок получает «Передано» уже с новой версией персонажа
     if (H.cq && H.cq.size) {
       clearTimeout(H.cqT);
       charFlush();
     }
-    if (H.done.size > 300) H.done.delete(H.done.keys().next().value);
     // ответ — тому соединению игрока, которое сейчас живо (после переподключения номер соединения другой)
     const c = [...H.clients.values()].find(x => x.ok && key && x.key === key) || H.clients.get(r.cid);
     if (c) send(c.ws, { t: 'res', id: r.rid, ...res });
@@ -1486,6 +1464,7 @@ module.exports = function initNet(ctx) {
     staleSave,
     charSaved,
     fetchAsset,
+    doneOp: d => DONE.op(d),
     playerWinReady,
     clientOn: () => !!C.want,
     stop: () => (hostStop(), clientLeave(true)),

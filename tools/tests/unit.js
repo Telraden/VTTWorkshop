@@ -476,6 +476,14 @@ b`,
       calls.push(k + (v === null ? ':del' : ''));
       return set0(k, v);
     };
+    // части и оглавление пишутся одним вызовом kvParts (main.js kv:parts): в списке — те же ключи
+    const parts0 = api.kvParts;
+    api.kvParts = (k, o = {}) => {
+      for (const id of Object.keys(o.put || {})) calls.push(k + '-' + id);
+      if (o.ix) calls.push(k);
+      for (const id of o.del || []) calls.push(k + '-' + id + ':del');
+      return parts0.call(api, k, o);
+    };
     const st = {
       active: 'a',
       scenes: [

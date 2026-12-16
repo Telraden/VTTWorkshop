@@ -2,7 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
 import { partsHTML, LOC_SHORT } from './util-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
-import { Chars, Net } from './data-io.js';
+import { Chars, Net, feedWrite } from './data-io.js';
 import { WinFloat } from './win-float.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (util-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
@@ -122,17 +122,17 @@ async function load() {
   if (!msgs) msgs = (await api.kvGet(KEY, [])) || [];
   return msgs;
 }
-let saveT = 0;
+// лента другого окна на диске — слиянием, записи «только себе» на диск не попадают (data-io.js feedWrite)
+const F = { t: 0, gone: new Set(), cleared: 0, get: () => msgs, set: v => (msgs = v) };
+const write = () => feedWrite(KEY, F, MAX);
 function persist() {
-  clearTimeout(saveT);
-  // записи «только себе» на диск не попадают
-  saveT = setTimeout(() => ((saveT = 0), api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX))), 300);
+  clearTimeout(F.t);
+  F.t = setTimeout(() => ((F.t = 0), write()), 300);
 }
 function flush() {
-  if (!saveT || !msgs) return;
-  clearTimeout(saveT);
-  saveT = 0;
-  return api.kvSet(KEY, msgs.filter(m => m.vis !== 'self').slice(-MAX));
+  if (!F.t || !msgs) return;
+  (clearTimeout(F.t), (F.t = 0));
+  return write();
 }
 const hm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const time = t => hm(new Date(t));
@@ -313,7 +313,7 @@ async function add(m, remote) {
 if (BC)
   BC.onmessage = e =>
     e.data && e.data.clear
-      ? ((msgs = []), open && draw())
+      ? ((msgs = []), (F.cleared = Date.now()), open && draw())
       : e.data && e.data.del
         ? delMsg(e.data.del, true)
         : e.data && e.data.id && add(e.data, true);
@@ -613,7 +613,7 @@ function delMsg(id, remote) {
   if (!msgs) return;
   const i = msgs.findIndex(m => m.id === id);
   if (i < 0) return;
-  msgs.splice(i, 1);
+  (msgs.splice(i, 1), F.gone.add(id));
   if (!remote) {
     persist();
     if (BC) BC.postMessage({ del: id });
@@ -622,7 +622,7 @@ function delMsg(id, remote) {
 }
 async function clear() {
   if (!(await askOk('Очистить ленту чата? Броски и сообщения пропадут.'))) return;
-  msgs = [];
+  ((msgs = []), (F.cleared = Date.now()));
   persist();
   // другие окна тоже очищают ленту, иначе их следующая запись вернула бы старую на диск
   if (BC) BC.postMessage({ clear: 1 });

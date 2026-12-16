@@ -36,12 +36,11 @@ const PORT = 30991;
     await h.waitForSelector('.home', { timeout: 30000 });
     await p.waitForSelector('.home', { timeout: 30000 });
     // у ведущего: два персонажа и картинка
-    const img = 'ab12cd34ef56ab12cd34.png';
+    // имя файла — хеш содержимого, как у приложения: игрок сверяет скачанное с именем
+    const imgB = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const img = require('crypto').createHash('sha1').update(imgB).digest('hex').slice(0, 20) + '.png';
     fs.mkdirSync(path.join(udH, 'images'), { recursive: true });
-    fs.writeFileSync(
-      path.join(udH, 'images', img),
-      Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
-    );
+    fs.writeFileSync(path.join(udH, 'images', img), imgB);
     await h.evaluate(async () => {
       await api.charSave({ id: 'n-hero', name: 'Герой', system: 'gurps4', data: { total: 150 }, fields: {} });
       await api.charSave({ id: 'n-mage', name: 'Маг', system: 'gurps4', data: { total: 150 }, fields: {} });
@@ -798,7 +797,12 @@ const PORT = 30991;
     const tb1 = (await p.evaluate(() => api.netStatus())).client.tbl;
     ok('сеть: разница по токенам используется', tb1.diff > tb0.diff, JSON.stringify({ tb0, tb1 }));
     // музыка и обстановка ведущего: файл докачивается у ведущего, у игрока играет с его громкостью
-    const aud = 'a1b2c3d4e5f6a7b8c9d0.wav';
+    const aud =
+      require('crypto')
+        .createHash('sha1')
+        .update(fs.readFileSync(path.join(__dirname, 'fixtures', 'beep.wav')))
+        .digest('hex')
+        .slice(0, 20) + '.wav';
     fs.mkdirSync(path.join(udH, 'audio'), { recursive: true });
     fs.copyFileSync(path.join(__dirname, 'fixtures', 'beep.wav'), path.join(udH, 'audio', aud));
     // ведущий сам раз в 15 с рассылает свое настоящее состояние звука (здесь — тишина): засчитывается приход посылки к игроку

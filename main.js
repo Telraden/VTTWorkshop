@@ -69,7 +69,11 @@ const { makeUpdate } = require('./main-update');
 const { makeBooks } = require('./main-books');
 const { makeBackup } = require('./main-backup');
 const { makeLoreIo } = require('./main-lore');
-const { extImages, fetchImg, ownImgs } = require('./main-img');
+const { extImages, fetchImg, ownImgs, hasUrl } = require('./main-img');
+const { fontFamilies } = require('./main-fonts');
+// файлы данных: запись, чтение, журнал связанных записей, хранилище ключ-значение (main-files.js)
+const FILES = require('./main-files').makeFiles({ BrowserWindow });
+const { IO, wfile, readJSON, writeJSON, txWrite, txReplay, tmpSweep, kvPath, kvOld, kvRead, touch } = FILES;
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -89,67 +93,9 @@ function ensureDirs() {
   // история версий персонажей: по файлу на персонажа, в резервную копию не входит
   HIST = path.join(DATA, 'history');
   for (const d of [CHARS, USYS, TPLS, BAK, IMGDIR, AUDIODIR, HIST, FILEDIR]) fs.mkdirSync(d, { recursive: true });
+  FILES.setDirs({ DATA, CHARS, HIST, TPLS, IMGDIR, AUDIODIR, FILEDIR });
 }
 
-// Запись через временный файл и переименование: при сбое или отключении питания старый файл остается целым.
-// Временный файл сбрасывается на диск (fsync) до переименования. На Windows переименование иногда отказывает
-// (EPERM/EBUSY: антивирус или индексатор держат файл) — несколько повторов с паузой; прямая запись — последний выход.
-// счетчики записей и чтений на диск (проверка «лишних перезаписей», net-save-arch.md; IPC dbg:io)
-const IO = { w: 0, wb: 0, r: 0, rb: 0, by: {} };
-// путь → хеш содержимого, записанного writeJSON этим запуском
-const WROTE = new Map();
-const ioKey = p => path.basename(String(p)).replace(/[0-9a-f]{6,}|\d{4,}/gi, '*');
-const wfile = (p, data, enc) => {
-  // любая запись мимо writeJSON (перенос, восстановление из копии) — запомненное содержимое больше не верно
-  WROTE.delete(p);
-  IO.w++;
-  IO.wb += data ? data.length || 0 : 0;
-  {
-    const k = 'w:' + ioKey(p);
-    IO.by[k] = (IO.by[k] || 0) + 1;
-  }
-  const tmp = p + '.tmp-' + process.pid;
-  // сбой записи временного файла (например, диск заполнен) — ошибка наружу: старый файл не трогаем
-  try {
-    const fd = fs.openSync(tmp, 'w');
-    try {
-      fs.writeFileSync(fd, data, enc);
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch (e) {
-    try {
-      fs.unlinkSync(tmp);
-    } catch (x) {
-      /* временного файла нет */
-    }
-    throw e;
-  }
-  try {
-    for (let i = 0; ; i++)
-      try {
-        fs.renameSync(tmp, p);
-        break;
-      } catch (e) {
-        if (i >= 4 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40 * (i + 1));
-      }
-  } catch (e) {
-    try {
-      fs.unlinkSync(tmp);
-    } catch (x) {
-      /* сбой не мешает работе: остается значение по умолчанию */
-    }
-    // последний выход — прямая запись поверх файла; прежнее содержимое — рядом (<файл>.bak), если запись оборвется
-    try {
-      if (fs.existsSync(p)) fs.copyFileSync(p, p + '.bak');
-    } catch (x) {
-      /* запасной копии не будет */
-    }
-    fs.writeFileSync(p, data, enc);
-  }
-};
 const openExt = url => {
   try {
     const u = new URL(url);
@@ -173,55 +119,6 @@ const isAppUrl = url => {
     return false;
   }
 };
-// испорченный файл данных (не JSON): прежде читался молча как «файла нет» — персонаж пропадал из списка, стол кампании
-// читался пустым. Теперь копия файла как был — <файл>.bad-<хеш содержимого> (одна на одно содержимое), и сообщение в окнах
-const BAD_SEEN = new Set();
-function badFile(p, t) {
-  const h = crypto.createHash('sha1').update(t).digest('hex').slice(0, 10),
-    key = p + '|' + h;
-  if (BAD_SEEN.has(key)) return;
-  BAD_SEEN.add(key);
-  // имя копии — по содержимому: то же испорченное содержимое при следующем запуске второй копии не дает
-  let copy = p + '.bad-' + h;
-  try {
-    if (!fs.existsSync(copy)) fs.copyFileSync(p, copy);
-  } catch (e) {
-    copy = '';
-  }
-  console.error('readJSON: файл не читается', p, copy);
-  const text = `Файл данных «${path.basename(p)}» поврежден и не читается${copy ? `: копия как был — «${path.basename(copy)}» в папке данных` : ''}. Данные можно вернуть из автокопии (Настройки → Данные)`;
-  setTimeout(() => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('net:ev', { text, type: 'datawarn' });
-  }, 3000);
-}
-const readJSON = (p, d = null) => {
-  let t;
-  try {
-    t = fs.readFileSync(p, 'utf8');
-  } catch (e) {
-    return d;
-  }
-  IO.r++;
-  IO.rb += t.length;
-  const k = 'r:' + ioKey(p);
-  IO.by[k] = (IO.by[k] || 0) + 1;
-  try {
-    return JSON.parse(t);
-  } catch (e) {
-    // пустой файл — как прежде, без сообщения (запись еще не дошла до диска)
-    // только файлы своей папки данных (не выбранный пользователем файл для импорта)
-    if (
-      t.trim() &&
-      DATA &&
-      path
-        .resolve(String(p))
-        .toLowerCase()
-        .startsWith(path.resolve(DATA).toLowerCase() + path.sep)
-    )
-      badFile(p, t);
-    return d;
-  }
-};
 // Картинки хранятся файлами в userData/images, в данных остается короткая ссылка vttimg://i/<имя>.
 // Туман войны (поля explored и fogMask — разведанное и туман вручную) остается в данных: он меняется при каждом шаге токена и мазке кисти.
 // ext — вынести картинки из текста JSON в файлы; inl — вернуть их в текст (выгрузка, резервная копия).
@@ -234,6 +131,7 @@ const ext = s =>
         name = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 20) + '.' + e,
         p = path.join(IMGDIR, name);
       if (!fs.existsSync(p)) wfile(p, Buffer.from(b64, 'base64'));
+      else touch(p);
       return name;
     } catch (er) {
       return null;
@@ -247,16 +145,7 @@ const inl = s =>
       return m;
     }
   });
-// запись данных: то же содержимое, что уже записано этим запуском, на диск второй раз не пишется
-// (сохранение без изменений — частый случай: стол, настройки, «+/−» туда и обратно); WROTE — выше, у wfile
-const writeJSON = (p, v) => {
-  const s = ext(JSON.stringify(v)),
-    h = crypto.createHash('sha1').update(s).digest('base64');
-  if (WROTE.get(p) === h && fs.existsSync(p)) return false;
-  wfile(p, s);
-  WROTE.set(p, h);
-  return true;
-};
+FILES.setExt(ext);
 // то же под другим именем: в обработчиках, где ext — расширение файла
 const extImg = s => ext(s);
 function dataFiles() {
@@ -286,9 +175,30 @@ function imagesStartup() {
       for (const m of t.matchAll(REF_RE)) used.add(m[1]);
       for (const m of t.matchAll(AUD_REF_RE)) used.add(m[1]);
     }
-    // картинки из истории версий персонажей тоже заняты (сама история не переписывается)
-    for (const f of fs.readdirSync(HIST))
-      if (f.endsWith('.json')) for (const m of fs.readFileSync(path.join(HIST, f), 'utf8').matchAll(REF_RE)) used.add(m[1]);
+    // картинки из истории версий, автокопий (картинки в них — ссылками), журнала связанных записей и запасных копий
+    // испорченных файлов (.bak, .bad-…: нужны для ручного спасения) тоже заняты (аудит «с пристрастием», пп. 7 и 13)
+    const scan = (dir, re) => {
+      let names = [];
+      try {
+        names = fs.readdirSync(dir).filter(f => re.test(f));
+      } catch (e) {
+        return;
+      }
+      for (const f of names)
+        try {
+          const fp = path.join(dir, f);
+          if (fs.statSync(fp).size > 256 * 1024 * 1024) continue;
+          const t = fs.readFileSync(fp, 'utf8');
+          for (const m of t.matchAll(REF_RE)) used.add(m[1]);
+          for (const m of t.matchAll(AUD_REF_RE)) used.add(m[1]);
+        } catch (e) {
+          /* не читается — пропустить */
+        }
+    };
+    scan(HIST, /\.json$/);
+    scan(BAK, /\.json$/);
+    scan(path.join(DATA, 'tx'), /^tx-/);
+    for (const d of [DATA, CHARS, TPLS]) scan(d, /\.json\.(bak|bad-[0-9a-f]+)$/);
     // файлы картинок и звука без ссылок из данных (старше суток) убираются
     const now = Date.now();
     for (const dir of [IMGDIR, AUDIODIR])
@@ -308,67 +218,6 @@ const safeId = id => {
   if (!raw) return '_empty';
   return raw.replace(/[^a-zA-Z0-9_-]/g, '') || 'id-' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 12);
 };
-// файл хранилища ключ-значение. Ключ только из безопасных знаков — как раньше; иначе (двоеточие, кириллица) — base64url,
-// чтобы разные ключи не попадали в один файл («cal:Кампания А» и «cal:Кампания Б» раньше оба давали store-cal.json).
-// Старый файл читается, пока новый не записан.
-const kvName = k => (/^[A-Za-z0-9_-]+$/.test(String(k)) ? String(k) : 'x-' + Buffer.from(String(k), 'utf8').toString('base64url'));
-const kvPath = k => path.join(DATA, 'store-' + kvName(k) + '.json');
-// старое имя файла ключа (до base64url) или null, если старый файл нельзя считать своим:
-// у ключей с кириллицей старые файлы общие (store-cal.json) и смешали бы разные кампании; ключ «cal:» (без кампании)
-// давал тот же общий store-cal.json — после двоеточия от него ничего не оставалось
-const kvOld = k => {
-  k = String(k);
-  if (/[^\x20-\x7e]/.test(k)) return null;
-  const i = k.indexOf(':');
-  if (i >= 0 && !k.slice(i + 1).replace(/[^a-zA-Z0-9_-]/g, '')) return null;
-  const old = path.join(DATA, 'store-' + k.replace(/[^a-zA-Z0-9_-]/g, '') + '.json');
-  return old !== kvPath(k) ? old : null;
-};
-// null в файле нового имени — «удалено»: старый файл не трогается, но и не читается
-const kvRead = (k, d) => {
-  const p = kvPath(k);
-  if (fs.existsSync(p)) {
-    const v = readJSON(p, d);
-    return v === null ? d : v;
-  }
-  const old = kvOld(k);
-  if (!old || !fs.existsSync(old)) return d;
-  // старый файл переносится под новое имя; сам он остается (его могли читать прежние версии)
-  try {
-    wfile(p, fs.readFileSync(old, 'utf8'));
-  } catch (e) {
-    /* перенос повторится при следующем чтении */
-  }
-  return readJSON(old, d);
-};
-// Семейства шрифтов, установленных в системе (для выбора шрифта интерфейса, листа и блоков шаблона).
-// Windows: семейства из .NET InstalledFontCollection (те же имена, что видит браузер); Linux: fc-list. Считается один раз.
-// Асинхронно: главный процесс не ждет PowerShell (иначе на время запроса стоят все окна). Один запрос на запуск.
-let FONTS = null;
-function fontFamilies() {
-  if (FONTS) return FONTS;
-  const { execFile } = require('child_process');
-  const run = (cmd, args) =>
-    new Promise(res => execFile(cmd, args, { encoding: 'utf8', windowsHide: true, timeout: 15000 }, (e, out) => res(e ? '' : out || '')));
-  return (FONTS = (async () => {
-    const txt = await (process.platform === 'win32'
-      ? run('powershell.exe', [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name }',
-        ])
-      : run('fc-list', [':', 'family']));
-    const out = new Set(
-      txt
-        .split(/\r?\n/)
-        .map(l => l.split(',')[0].trim())
-        .filter(Boolean)
-    );
-    return [...out].sort((a, b) => a.localeCompare(b));
-  })());
-}
-
 function listSystems() {
   const out = [];
   for (const [dir, builtin] of [
@@ -442,34 +291,61 @@ function fileKeep(p) {
       name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20) + '.' + ext,
       to = path.join(FILEDIR, name);
     if (!fs.existsSync(to)) wfile(to, buf);
+    else touch(to);
     return { n: path.basename(p), ref: 'vttfile://f/' + name, size };
   } catch (e) {
     return { err: 'не получилось скопировать: ' + path.basename(p) };
   }
 }
-// withAudio — ручная копия: звуки, на которые есть ссылки, едут внутри (ежедневная автокопия — без них, чтобы не раздувалась)
-function backupData(withAudio = false) {
+// withAudio — ручная копия: звуки и вложения лора, на которые есть ссылки, едут внутри.
+// refs — автокопия: картинки остаются ссылками vttimg:// на файлы папки images (уборка картинок не удаляет файлы,
+// на которые ссылаются копии): копия не собирается одной огромной строкой с картинками внутри и не упирается
+// в предел строки V8 у больших карт (аудит «с пристрастием», п. 13).
+// В копию входят история версий персонажей и сырой текст испорченных файлов (raw): испорченный персонаж не выпадает
+// из всех копий по очереди (аудит «с пристрастием», п. 5; внешний аудит 2, п. 6)
+function backupData(withAudio = false, refs = false) {
+  const raw = {};
+  const rdOne = p => {
+    const v = readJSON(p);
+    if (v === null)
+      try {
+        const t = fs.readFileSync(p, 'utf8');
+        if (t.trim()) raw[path.relative(DATA, p).split(path.sep).join('/')] = t;
+      } catch (e) {
+        /* файла уже нет */
+      }
+    return v;
+  };
   const rd = dir =>
     fs
       .readdirSync(dir)
       .filter(f => f.endsWith('.json'))
-      .map(f => readJSON(path.join(dir, f)))
+      .map(f => rdOne(path.join(dir, f)))
       .filter(Boolean);
   const store = {};
-  for (const f of fs.readdirSync(DATA).filter(f => /^store-.*\.json$/.test(f))) store[f.slice(6, -5)] = readJSON(path.join(DATA, f));
-  const out = JSON.parse(
-    inl(
-      JSON.stringify({
-        app: 'VTT Workshop',
-        kind: 'backup',
-        created: new Date().toISOString(),
-        chars: rd(CHARS),
-        templates: rd(TPLS),
-        fragments: readJSON(FRAG, []),
-        store,
-      })
-    )
-  );
+  for (const f of fs.readdirSync(DATA).filter(f => /^store-.*\.json$/.test(f))) store[f.slice(6, -5)] = rdOne(path.join(DATA, f));
+  const history = {};
+  try {
+    for (const f of fs.readdirSync(HIST).filter(f => f.endsWith('.json'))) {
+      const L = readJSON(path.join(HIST, f), null);
+      if (Array.isArray(L) && L.length) history[f.slice(0, -5)] = L;
+    }
+  } catch (e) {
+    /* папки истории нет */
+  }
+  const o0 = {
+    app: 'VTT Workshop',
+    kind: 'backup',
+    created: new Date().toISOString(),
+    chars: rd(CHARS),
+    templates: rd(TPLS),
+    fragments: readJSON(FRAG, []),
+    store,
+    history,
+    ...(Object.keys(raw).length ? { raw } : {}),
+    ...(refs ? { refs: true } : {}),
+  };
+  const out = refs ? o0 : JSON.parse(inl(JSON.stringify(o0)));
   if (withAudio) {
     const names = new Set([...JSON.stringify(out.store).matchAll(AUD_REF_RE)].map(m => m[1]));
     out.audio = {};
@@ -555,7 +431,7 @@ function autoBackup(force, start) {
     }
   }
   const name = 'auto-' + bakStamp() + '.json';
-  wfile(path.join(BAK, name), JSON.stringify(backupData()));
+  wfile(path.join(BAK, name), JSON.stringify(backupData(false, true)));
   bakVer = dataVer;
   const all = bakFiles(AUTO_RE),
     keep = bakKeep(all);
@@ -742,6 +618,7 @@ function audioKeep(p) {
       name = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20) + '.' + ext,
       to = path.join(AUDIODIR, name);
     if (!fs.existsSync(to)) wfile(to, buf);
+    else touch(to);
     return { name: path.basename(p, path.extname(p)), src: 'vttaudio://a/' + name };
   } catch (e) {
     return null;
@@ -862,13 +739,15 @@ function createWindow(q = {}, pos = null) {
   // новое окно видело данные на момент загрузки: первый фокус не считает его устаревшим
   win.webContents.on('did-finish-load', () => seen.set(wcId, dataVer));
   // закрытие: сначала окно дописывает отложенные сохранения (лист, стол, лор, звук) и правку листа, потом закрывается.
-  // Окно не ответило за 3 с (зависло) — закрывается все равно.
+  // Окно отвечает, когда записи дошли до диска; не ответило за 8 с (зависло) — закрывается все равно (прежде 3 с: запись
+  // с картинкой по ссылке могла не успеть; аудит «с пристрастием», п. 9). Выход из Windows — запись начинается сразу
   let closing = false;
+  win.on('query-session-end', () => void askFlush(win, 3000, 'close'));
   win.on('close', e => {
     if (closing) return;
     e.preventDefault();
     closing = true;
-    askFlush(win, 3000, 'close').then(() => {
+    askFlush(win, 8000, 'close').then(() => {
       if (!win.isDestroyed()) win.destroy();
     });
   });
@@ -902,6 +781,13 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   if (!SOLO) return;
   ensureDirs();
+  // недописанные связанные записи прошлого запуска — до конца, до первого чтения данных окнами
+  try {
+    txReplay();
+    tmpSweep();
+  } catch (e) {
+    console.error(e);
+  }
   // без стандартного меню: в нем Ctrl+R перезагружал окно и терял отложенные сохранения.
   // Масштаб, F11 и инструменты разработчика — в stdKeys; правка в полях (Ctrl+C/V/X/A/Z) на Windows работает без меню.
   Menu.setApplicationMenu(null);
@@ -1005,18 +891,40 @@ app.whenReady().then(() => {
       .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
   );
   ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
-  // записи одного персонажа — строго по очереди: запись ждет скачивания картинки по ссылке (до 20 с), и более ранняя,
-  // скачавшись позже, иначе легла бы поверх более поздней (аудит сохранения 17.12.2026, п. 9)
+  // записи одного персонажа — строго по очереди: иначе более ранняя запись, закончившись позже, легла бы поверх более
+  // поздней (аудит сохранения 17.12.2026, п. 9). Картинку по ссылке запись ждет не больше 2,5 с: что не скачалось,
+  // остается ссылкой, а файл ставится второй записью, когда скачается (аудит «с пристрастием», п. 3: прежде одна
+  // медленная загрузка держала все записи персонажа, уход с листа и перечитывание по сети)
   const charQ = new Map();
+  const IMG_WAIT = Number(process.env.VTT_IMG_WAIT) || 2500;
+  const charRun = (id, job) => {
+    const p = (charQ.get(id) || Promise.resolve()).then(job, job);
+    charQ.set(id, p);
+    p.finally(() => charQ.get(id) === p && charQ.delete(id)).catch(() => {});
+    return p;
+  };
+  // вторая запись: скачанные картинки — в файл персонажа, если в нем все еще эти ссылки (время правки не меняется)
+  const imgFix = id => () => {
+    const p = path.join(CHARS, id + '.json'),
+      c = readJSON(p);
+    if (!c || !hasUrl(c)) return null;
+    return ownImgs(c, IMGDIR, { wait: 1 }).then(n => {
+      if (!n) return null;
+      writeJSON(p, c);
+      dataVer++;
+      return n;
+    });
+  };
   ipcMain.handle('char:save', (e, c) => {
     // урезанная копия чужого стола (у игрока в сетевой игре) на диск не пишется
     if (!c || c._netSlim) return null;
-    wrote(e);
     const id = safeId(c.id),
       run = async () => {
         // картинка по ссылке, поставленная здесь (пришедшие по сети ссылки уже убраны, net-wire.js noExtImg), — сразу файлом;
         // отложенные адреса (extImg) — только у своего персонажа вне сетевой игры (свой персонаж в игре — при отправке, net-client.js)
-        await ownImgs(c, IMGDIR, { ext: !c.netHost && !c.netBy && !c.netByKey }).catch(() => 0);
+        const later = [];
+        await ownImgs(c, IMGDIR, { ext: !c.netHost && !c.netBy && !c.netByKey, wait: IMG_WAIT, later }).catch(() => 0);
+        if (later.length) Promise.allSettled(later).then(() => charRun(id, imgFix(id)).catch(() => {}));
         // копия листа у игрока старше версии ведущего: не пишется (ведущий главнее), версия игрока — в историю
         if (NET && NET.beforeSave(c) === 'stale') {
           NET.staleSave(c);
@@ -1025,16 +933,102 @@ app.whenReady().then(() => {
         }
         c.updated = new Date().toISOString();
         writeJSON(path.join(CHARS, id + '.json'), c);
+        // счетчик свежести — после записи: другое окно, перечитав раньше, получило бы прежний файл и считало бы себя
+        // свежим (аудит «с пристрастием», п. 10)
+        try {
+          wrote(e);
+        } catch (er) {
+          dataVer++;
+        }
         if (NET) NET.charSaved(c);
         // номер версии — окну: иначе его копия листа помнила бы прежний номер, и следующая запись ведущего в игре
         // считалась бы записью «поверх правки игрока» (лишний снимок в истории и предупреждение)
         return { updated: c.updated, rev: Number(c.rev) || 0 };
       };
-    const p = (charQ.get(id) || Promise.resolve()).then(run, run);
-    charQ.set(id, p);
-    p.finally(() => charQ.get(id) === p && charQ.delete(id)).catch(() => {});
+    return charRun(id, run);
+  });
+  // Связанные записи одной операцией (журнал txWrite): персонажи и ключи хранилища вместе — передача вещи, общий
+  // инвентарь (app/net.js). ops: [{ char }] и [{ kv, v }] (v null — удалить). done: { rid, ok, text } — ответ на
+  // запрос игрока пишется в той же операции (повтор запроса после перезапуска ведущего не выполнится второй раз).
+  // Ответ — [{ id, updated, rev }] по персонажам; копия игрока старше версии ведущего — ошибка, ничего не записано
+  ipcMain.handle('data:tx', (e, ops, done) => {
+    ops = Array.isArray(ops) ? ops : [];
+    const chars = ops.filter(o => o && o.char && o.char.id && !o.char._netSlim).map(o => o.char),
+      ids = [...new Set(chars.map(c => safeId(c.id)))];
+    const job = async () => {
+      for (const c of chars) {
+        const later = [];
+        await ownImgs(c, IMGDIR, { wait: IMG_WAIT, later }).catch(() => 0);
+        if (later.length) Promise.allSettled(later).then(() => charRun(safeId(c.id), imgFix(safeId(c.id))).catch(() => {}));
+      }
+      for (const c of chars) if (NET && NET.beforeSave(c) === 'stale') throw new Error('копия персонажа устарела — лист перечитается');
+      const now = new Date().toISOString(),
+        files = [];
+      for (const c of chars) {
+        c.updated = now;
+        files.push({ p: path.join(CHARS, safeId(c.id) + '.json'), t: ext(JSON.stringify(c)) });
+      }
+      for (const o of ops)
+        if (o && typeof o.kv === 'string' && o.kv)
+          files.push({ p: kvPath(o.kv), t: o.v === null || o.v === undefined ? null : ext(JSON.stringify(o.v)) });
+      if (done && NET && NET.doneOp) {
+        const d = NET.doneOp(done);
+        if (d) files.push(d);
+      }
+      txWrite(files);
+      try {
+        wrote(e);
+      } catch (er) {
+        dataVer++;
+      }
+      if (NET) for (const c of chars) NET.charSaved(c);
+      return chars.map(c => ({ id: c.id, updated: c.updated, rev: Number(c.rev) || 0 }));
+    };
+    // очередь записей каждого персонажа операции: и до нее, и после — по порядку
+    const prev = Promise.all(ids.map(id => (charQ.get(id) || Promise.resolve()).catch(() => {}))),
+      p = prev.then(job);
+    for (const id of ids) charQ.set(id, p);
+    p.finally(() => ids.forEach(id => charQ.get(id) === p && charQ.delete(id))).catch(() => {});
     return p;
   });
+  // оглавление и части хранилища (Parts, util-base.js) — одной операцией: части, оглавление (слитое с диском:
+  // части, добавленные другим окном, остаются), удаления последними. o: { put: {id: v}, del: [id], ix, gone: [id], merge }
+  ipcMain.handle('kv:parts', (e, key, o) => {
+    key = String(key || '');
+    o = o && typeof o === 'object' ? o : {};
+    if (!key) return 0;
+    const files = [],
+      put = o.put && typeof o.put === 'object' ? o.put : {},
+      del = new Set(Array.isArray(o.del) ? o.del.map(String) : []);
+    for (const [id, v] of Object.entries(put)) {
+      FILES.kvGuard(e.sender.id, kvPath(key + '-' + id), e.sender);
+      files.push({ p: kvPath(key + '-' + id), t: ext(JSON.stringify(v)) });
+    }
+    if (o.ix && typeof o.ix === 'object') {
+      const ix = { ...o.ix, parts: Array.isArray(o.ix.parts) ? [...o.ix.parts] : [] };
+      if (o.merge) {
+        const gone = new Set([...(Array.isArray(o.gone) ? o.gone.map(String) : []), ...del]),
+          disk = kvRead(key, null),
+          have = new Set(ix.parts);
+        if (disk && Array.isArray(disk.parts)) for (const id of disk.parts) if (!have.has(id) && !gone.has(String(id))) ix.parts.push(id);
+      }
+      files.push({ p: kvPath(key), t: ext(JSON.stringify(ix)) });
+    }
+    for (const id of del) {
+      const old = kvOld(key + '-' + id);
+      files.push({ p: kvPath(key + '-' + id), t: old && fs.existsSync(old) ? 'null' : null });
+    }
+    const n = txWrite(files);
+    if (n)
+      try {
+        wrote(e);
+      } catch (er) {
+        dataVer++;
+      }
+    return n;
+  });
+  // идущие записи персонажей — для проверки свежести другим окном (data:stale)
+  const charsIdle = ms => Promise.race([Promise.all([...charQ.values()].map(p => p.catch(() => {}))), new Promise(r => setTimeout(r, ms))]);
   ipcMain.handle('char:delete', (e, id) => {
     wrote(e);
     const p = path.join(CHARS, safeId(id) + '.json');
@@ -1357,7 +1351,7 @@ app.whenReady().then(() => {
     });
     return { files, over, other };
   });
-  ipcMain.handle('kv:get', (_, k, d) => kvRead(k, d ?? null));
+  ipcMain.handle('kv:get', (e, k, d) => (FILES.kvSeen(e.sender.id, kvPath(k)), kvRead(k, d ?? null)));
   ipcMain.handle('kv:set', (e, k, v) => {
     wrote(e);
     const p = kvPath(k);
@@ -1399,6 +1393,7 @@ app.whenReady().then(() => {
   ipcMain.handle('data:stale', async e => {
     const id = e.sender.id;
     await Promise.all([...appWins].filter(w => !w.isDestroyed() && w.webContents.id !== id).map(w => askFlush(w, 2000)));
+    await charsIdle(5000);
     const stale = (seen.get(id) || 0) < dataVer;
     seen.set(id, dataVer);
     return stale;

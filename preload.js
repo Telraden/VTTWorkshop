@@ -59,6 +59,8 @@ contextBridge.exposeInMainWorld('api', {
   hbOpen: inv('hb:open'),
   netGet: inv('net:get'),
   kvSet: inv('kv:set'),
+  kvParts: inv('kv:parts'),
+  dataTx: inv('data:tx'),
   imgExt: inv('img:ext'),
   imgUrl: inv('img:url'),
   dbgIo: inv('dbg:io'),

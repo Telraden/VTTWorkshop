@@ -7,7 +7,7 @@ import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 import { Fresh, normQ } from './util-base.js';
 import { need } from './lazy.js';
-import { Chars } from './data-io.js';
+import { Chars, Trash } from './data-io.js';
 import { gurpsy, capOf, sysWith } from './sys-ui.js';
 import { Sel } from './ui-select.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
@@ -60,15 +60,8 @@ const SYS_ABOUT = {
   dnd2024: 'Открытый контент SRD 5.2: класс, вид, предыстория, характеристики, заклинания',
   pf2e: 'Открытый контент ORC: класс, народ, наследие, предыстория, черты',
 };
-// корзина: удаленные персонажи целиком (kv home:trash), не больше TRASH_MAX и не дольше TRASH_DAYS
-const TRASH_MAX = 40,
-  TRASH_DAYS = 30;
-const trashGet = async () => {
-  const l = (await api.kvGet('home:trash', null)) || [];
-  const min = Date.now() - TRASH_DAYS * 864e5;
-  return (Array.isArray(l) ? l : []).filter(x => x && x.c && (x.at || 0) >= min);
-};
-const trashPut = async l => api.kvSet('home:trash', l.length ? l.slice(0, TRASH_MAX) : null);
+// корзина удаленных персонажей — data-io.js Trash
+const { MAX: TRASH_MAX, DAYS: TRASH_DAYS, get: trashGet, put: trashPut } = Trash;
 // поиск, порядок и вкладка кампании помнятся между запусками (kv home:ui)
 let uiLoaded = false,
   hMenuBound = false,
@@ -1310,11 +1303,11 @@ async function home(v) {
     return { files: out, info, dir: ens.some(x => x.isDirectory) };
   };
   // удаление — в корзину: персонаж целиком ложится в kv home:trash, потом стирается
-  const toTrash = async id => {
+  const toTrash = async (id, batch) => {
     const c = await api.charLoad(id);
     if (!c) return;
     const l = await trashGet();
-    l.unshift({ at: Date.now(), c });
+    l.unshift({ at: Date.now(), c, batch });
     await trashPut(l);
     await api.charDelete(id);
   };
@@ -1537,15 +1530,14 @@ async function home(v) {
     }
     if (b.dataset.bdel) {
       const L = list.filter(c => sel.has(c.id));
-      // удаление обратимо (корзина), но всегда с вопросом; после — сообщение с кнопкой «Вернуть», Ctrl+Z тоже возвращает.
-      // Корзина не резиновая: если в нее не влезет, самые старые записи пропадут насовсем — об этом в том же вопросе
+      // удаление обратимо (корзина), всегда с вопросом (что пропадет насовсем — в нем же); «Вернуть» и Ctrl+Z возвращают
       if (!L.length) return;
       const over = (await trashGet()).length + L.length - TRASH_MAX,
         who = L.length > 1 ? `персонажей (${L.length})` : `«${L[0].name || 'Без имени'}»`;
       if (
         !(await askOk(
           L.length > TRASH_MAX
-            ? `В корзину помещается ${TRASH_MAX} персонажей. Убрать ${who}? Вернуть получится только последних ${TRASH_MAX}, остальные удалятся насовсем.`
+            ? `Убрать ${who} в корзину? Она хранит ${TRASH_MAX} персонажей, эта пачка ляжет целиком: вернуть можно всех, пока не удалишь следующих. Потом останутся последние ${TRASH_MAX}.`
             : over > 0
               ? `Убрать ${who} в корзину? Она почти полна: самые старые записи в ней (${over}) удалятся насовсем.`
               : `Убрать ${who} в корзину? ${L.length > 1 ? 'Их' : 'Его'} можно будет вернуть оттуда ${TRASH_DAYS} дней.`,
@@ -1555,7 +1547,8 @@ async function home(v) {
         return;
       const pg = G$.Pets ? await G$.Pets.ownerGone(L.map(c => c.id)) : [];
       if (!pg) return;
-      for (const id of [...L.map(c => c.id), ...pg]) await toTrash(id);
+      const batch = Date.now().toString(36);
+      for (const id of [...L.map(c => c.id), ...pg]) await toTrash(id, batch);
       sel.clear();
       toastUndo(`Удалено: ${L.length}.`, () => fromTrash([...L.map(c => c.id), ...pg]));
       return render();

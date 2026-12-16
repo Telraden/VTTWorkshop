@@ -17,22 +17,29 @@ const DEG = Math.PI / 180;
 const PITCH = [12 * DEG, 89 * DEG];
 let cur = null; // открытое окно: { o, close }
 
-// картинка → готовая к отрисовке (Image ждет загрузки)
+// картинка → готовая к отрисовке (Image ждет загрузки). Предел 75 с: у игрока картинку отдает ведущий, и связь
+// может замолкнуть — тогда окно 3D открывается без текстуры, а не ждет вечно (аудит «с пристрастием», п. 2)
+const IMG_WAIT = 75000;
 function ready(src) {
   if (!src) return Promise.resolve(null);
+  const lim = p => Promise.race([p, new Promise(r => setTimeout(() => r(null), IMG_WAIT))]);
   if (typeof src !== 'string') {
     if (!(src instanceof HTMLImageElement) || (src.complete && src.naturalWidth)) return Promise.resolve(src);
-    return new Promise(r => {
-      src.addEventListener('load', () => r(src), { once: true });
-      src.addEventListener('error', () => r(null), { once: true });
-    });
+    return lim(
+      new Promise(r => {
+        src.addEventListener('load', () => r(src), { once: true });
+        src.addEventListener('error', () => r(null), { once: true });
+      })
+    );
   }
-  return new Promise(r => {
-    const im = new Image();
-    im.onload = () => r(im);
-    im.onerror = () => r(null);
-    im.src = src;
-  });
+  return lim(
+    new Promise(r => {
+      const im = new Image();
+      im.onload = () => r(im);
+      im.onerror = () => r(null);
+      im.src = src;
+    })
+  );
 }
 // холст текстуры: карта, поверх — туман игрока (непрозрачный, как на столе у игрока)
 function texCanvas(img, fog, w, h, max) {

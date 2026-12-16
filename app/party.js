@@ -80,12 +80,44 @@ function save() {
   if (G$.Net && G$.Net.partyChanged) G$.Net.partyChanged();
   return chain;
 }
+// партия вместе с персонажами и ответом на запрос игрока — одной операцией главного процесса (main.js data:tx,
+// журнал): вещь не окажется и у персонажа, и в общем инвентаре после сбоя посередине (внешний аудит 2, п. 1).
+// Ошибка — наружу (вызывающий отвечает игроку отказом и перечитывает партию); more — [{ char }], done — { rid, ok, text }
+function saveTx(more = [], done = null) {
+  const snap = JSON.parse(JSON.stringify(data || {}));
+  const run = () => api.dataTx([{ kv: 'party', v: snap }, ...more], done);
+  const p = chain.then(run, run);
+  chain = p.then(
+    () => {
+      if (bad) toast('Партия сохранена: прежний сбой записи исправлен', 'ok');
+      bad = false;
+    },
+    () => {}
+  );
+  if (G$.Net && G$.Net.partyChanged)
+    p.then(
+      () => G$.Net.partyChanged(),
+      () => {}
+    );
+  return p;
+}
+// запрос игрока (вещи, партия): ответ пишется вместе с данными (net-done.js) — повтор после перезапуска ведущего
+// не выполнится второй раз. Сбой записи — партия перечитывается с диска (в памяти — прежняя), ошибка — наружу
+const reqTx = (e, more, text) =>
+  saveTx(more, { rid: e.rid, ok: true, text }).catch(err =>
+    reload().then(
+      () => Promise.reject(err),
+      () => Promise.reject(err)
+    )
+  );
 const Party = {
   load,
+  reqTx,
   reload,
   of,
   adopt,
   save,
+  saveTx,
   get loaded() {
     return !!data;
   },

@@ -57,7 +57,7 @@ import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
-import { need, lazyInit } from './lazy.js'; // редкие функции — при первом вызове
+import { needIn, lazyInit } from './lazy.js'; // редкие функции — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -387,7 +387,7 @@ async function render() {
     topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
-    return need('mass').then(({ Mass }) => cv.isConnected && Mass.open(cv));
+    return needIn(cv, 'mass', ({ Mass }) => Mass.open(cv));
   }
   if (state.view === 'tokens') {
     setTheme(null);
@@ -405,7 +405,7 @@ async function render() {
     topAct('<button type="button" class="btn ghost" data-go="table">Стол</button>' + homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
-    return need('maps').then(({ Maps }) => cv.isConnected && Maps.open(cv));
+    return needIn(cv, 'maps', ({ Maps }) => Maps.open(cv));
   }
   if (state.view === 'gurps') {
     setTheme(null);
@@ -1156,8 +1156,8 @@ async function charView0(v) {
     saveT = setTimeout(async () => {
       snap(c);
       try {
+        // «Сохранено» ставит сам Chars.save, когда кончатся все идущие записи (data-io.js)
         await Chars.save(c);
-        saved('Сохранено');
       } catch (e) {
         syncMark('bad', 'Лист не сохранен: ' + ((e && e.message) || 'ошибка записи'));
       }

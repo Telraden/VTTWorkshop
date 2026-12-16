@@ -163,6 +163,18 @@ function makeClient(X) {
     const ws = C.ws,
       base = C.rev;
     prepOut(copy).then(c => C.ws === ws && X.send(ws, { t: 'char', c, base }));
+    // срок ответа 30 с: ведущий мог не ответить (сбой у него, отброшенное сообщение) — тогда последняя правка уходит
+    // снова, а не копится до переподключения (аудит «с пристрастием», п. 6). Повтор уже принятого ведущий подтверждает
+    clearTimeout(C.ackT);
+    C.ackT = setTimeout(
+      () => {
+        if (!C.inflight || C.sent !== copy || C.ws !== ws || C.state !== 'в игре') return;
+        const p = C.pending || copy0;
+        C.pending = null;
+        sendChar(p);
+      },
+      Number(process.env.VTT_ACK_MS) || 30000
+    );
   }
   function onClientMsg(m, ws, settle) {
     if (m.t === 'err') {
@@ -443,8 +455,13 @@ function makeClient(X) {
       const env = (Array.isArray(m.env) ? m.env : []).filter(ok).slice(0, 16),
         mu = ok(m.mus) ? m.mus : null;
       (async () => {
-        for (const x of [...env, ...(mu ? [mu] : [])])
-          if (!fs.existsSync(path.join(X.dirs().AUDIODIR, x.a))) await X.fetchAsset('aud', x.a);
+        // файлы — сразу все, а не по одному: один зависший (срок в fetchAsset) не держит остальные;
+        // что не скачалось, у игрока просто не звучит (аудит «с пристрастием», п. 2)
+        await Promise.all(
+          [...env, ...(mu ? [mu] : [])]
+            .filter(x => !fs.existsSync(path.join(X.dirs().AUDIODIR, x.a)))
+            .map(x => Promise.resolve(X.fetchAsset('aud', x.a)).catch(() => null))
+        );
         const pw = X.getPlayerWin(),
           w = X.BrowserWindow.getAllWindows()
             .filter(x => x !== pw && !x.isDestroyed())

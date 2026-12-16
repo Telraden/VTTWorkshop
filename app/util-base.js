@@ -1165,58 +1165,54 @@ const Parts = {
       );
     return (Parts.chain[key] = (Parts.chain[key] || Promise.resolve()).then(run, run));
   },
+  // части, оглавление и удаления — одной операцией главного процесса (main.js kv:parts, журнал): сбой посередине
+  // не оставит сцену без оглавления или оглавление со ссылкой на удаленную часть (внешний аудит 2, п. 4)
   async saveNow(key, list, obj) {
     if (Parts.virt[key]) return Parts.virt[key].save(obj);
     const seen = seenOf(obj),
       items = obj[list] || [],
       ids = new Set(items.map(x => x.id)),
-      jobs = [];
+      put = {},
+      putJ = {},
+      del = [];
     for (const x of items) {
       const j = JSON.stringify(x);
       if (seen.get(x.id) !== j) {
         seen.set(x.id, j);
-        // сбой записи: часть снова считается измененной и запишется при следующем сохранении
-        jobs.push(
-          api.kvSet(key + '-' + x.id, x).catch(e => {
-            if (seen.get(x.id) === j) seen.delete(x.id);
-            throw e;
-          })
-        );
+        put[x.id] = x;
+        putJ[x.id] = j;
       }
     }
-    // удаляются только части, которые были у этого объекта (он их видел) и из него ушли
     const gone = (seen.gone = seen.gone || new Set());
     for (const id of [...seen.keys()])
       if (id !== '#index' && !ids.has(id)) {
         seen.delete(id);
         gone.add(id);
-        jobs.push(
-          api.kvSet(key + '-' + id, null).catch(e => {
-            seen.set(id, '#retry');
-            throw e;
-          })
-        );
+        del.push(id);
       }
     for (const id of ids) gone.delete(id);
     const ix = { ...obj, parts: items.map(x => x.id) };
     delete ix[list];
-    const ij = JSON.stringify(ix);
-    if (seen.get('#index') !== ij) {
-      seen.set('#index', ij);
-      // части, добавленные с диска другим (их нет у объекта и он их не удалял), остаются в оглавлении
-      if (seen.size > 1 || gone.size) {
-        const disk = await api.kvGet(key, null).catch(() => null);
-        if (disk && Array.isArray(disk.parts)) for (const id of disk.parts) if (!ids.has(id) && !gone.has(id)) ix.parts.push(id);
-      }
-      jobs.push(
-        api.kvSet(key, ix).catch(e => {
-          if (seen.get('#index') === ij) seen.delete('#index');
-          throw e;
-        })
-      );
+    const ij = JSON.stringify(ix),
+      ixCh = seen.get('#index') !== ij;
+    if (ixCh) seen.set('#index', ij);
+    if (!ixCh && !del.length && !Object.keys(put).length) return 0;
+    try {
+      return await api.kvParts(key, {
+        put,
+        del,
+        ix: ixCh ? ix : null,
+        gone: [...gone],
+        // части, добавленные с диска другим (их нет у объекта и он их не удалял), остаются в оглавлении
+        merge: seen.size > 1 || gone.size > 0,
+      });
+    } catch (e) {
+      // сбой записи: части снова считаются измененными и запишутся при следующем сохранении
+      for (const [id, j] of Object.entries(putJ)) if (seen.get(id) === j) seen.delete(id);
+      for (const id of del) seen.set(id, '#retry');
+      if (ixCh && seen.get('#index') === ij) seen.delete('#index');
+      throw e;
     }
-    await Promise.all(jobs);
-    return jobs.length;
   },
 };
 // подмена окна ввода в проверках

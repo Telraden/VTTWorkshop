@@ -74,8 +74,34 @@ function pubLookup(host, opts, cb) {
     cb(null, addr, fam);
   });
 }
+// Срок: 20 с тишины и общий предел на всю загрузку с поиском имени (DNS) и переадресациями — o.all, по умолчанию 30 с.
+// Прежде «20 с» было только сроком тишины: медленный сервер держал запрос сколько угодно, DNS — без срока
+// (аудит «с пристрастием» 17.12.2026, п. 3)
+const IMG_ALL = 30000;
 function fetchImg(url, hops = 0, o = {}) {
-  return new Promise(res => {
+  if (!o.until) o = { ...o, until: Date.now() + (Number(o.all) > 0 ? Number(o.all) : IMG_ALL) };
+  return new Promise(res0 => {
+    let fin = false,
+      rq = null;
+    const res = v => {
+      if (fin) return;
+      fin = true;
+      clearTimeout(tm);
+      res0(v);
+    };
+    const left = o.until - Date.now();
+    const tm = setTimeout(
+      () => {
+        try {
+          if (rq) rq.destroy();
+        } catch (e) {
+          /* уже закрыт */
+        }
+        res({ err: 'картинка не скачалась за ' + Math.round((Number(o.all) > 0 ? Number(o.all) : IMG_ALL) / 1000) + ' с' });
+      },
+      Math.max(0, left)
+    );
+    if (left <= 0) return;
     let u;
     try {
       u = new URL(String(url || '').trim());
@@ -88,7 +114,7 @@ function fetchImg(url, hops = 0, o = {}) {
     const mod = u.protocol === 'https:' ? require('https') : require('http');
     const opt = { timeout: 20000, headers: { 'user-agent': 'VTT-Workshop', accept: 'image/*' } };
     if (o.pub) opt.lookup = pubLookup;
-    const rq = mod.get(u, opt, r => {
+    rq = mod.get(u, opt, r => {
       const st = r.statusCode || 0;
       if (st >= 300 && st < 400 && r.headers.location) {
         r.resume();
@@ -110,6 +136,7 @@ function fetchImg(url, hops = 0, o = {}) {
         res(kind ? { kind, b64: b.toString('base64') } : { err: 'по ссылке не картинка (png, jpeg, webp или gif)' });
       });
       r.on('error', e => res({ err: e.message }));
+      r.on('aborted', () => res({ err: 'связь оборвалась' }));
     });
     rq.on('timeout', () => (rq.destroy(), res({ err: 'сервер не ответил за 20 секунд' })));
     rq.on('error', e => res({ err: e.message }));
@@ -125,7 +152,16 @@ function saveB64(dir, kind, b64) {
     p = path.join(dir, name);
   // через временный файл и переименование, как остальные записи (main.js wfile): оборванная запись не оставит
   // половину картинки под ее окончательным именем
-  if (!fs.existsSync(p)) {
+  // та же картинка уже есть: время файла — сейчас, иначе уборка картинок без ссылок (main.js, файлы старше суток)
+  // могла удалить ее до первой записи данных со ссылкой (аудит «с пристрастием», п. 7)
+  if (fs.existsSync(p))
+    try {
+      const t = new Date();
+      fs.utimesSync(p, t, t);
+    } catch (e) {
+      /* только для чтения — не страшно */
+    }
+  else {
     const tmp = p + '.tmp-' + process.pid;
     fs.writeFileSync(tmp, Buffer.from(b64, 'base64'));
     try {
@@ -165,15 +201,38 @@ async function urlRef(dir, u, o = {}) {
   okUrl.set(u, ref);
   return ref;
 }
+// одна загрузка адреса на всех ждущих (две записи персонажа подряд не качают одно и то же дважды)
+const inflight = new Map();
+function urlRefP(dir, u, o = {}) {
+  u = String(u).trim();
+  if (okUrl.has(u)) return Promise.resolve(okUrl.get(u));
+  if (inflight.has(u)) return inflight.get(u);
+  const p = urlRef(dir, u, o).finally(() => inflight.delete(u));
+  inflight.set(u, p);
+  return p;
+}
 const hasUrl = (o, d = 0) =>
   !!o &&
   typeof o === 'object' &&
   d < 40 &&
   Object.keys(o).some(k => (typeof o[k] === 'string' ? IMG_KEY.test(k) && URL_RE.test(o[k]) : hasUrl(o[k], d + 1)));
 const BAD_KEY = new Set(['__proto__', 'constructor', 'prototype']);
+// o.wait — сколько мс ждать скачивания (запись персонажа): что не успело, остается ссылкой в этой записи и докачивается
+// дальше; o.later получает список таких загрузок (main.js ставит картинку второй записью). Без o.wait — ждет до конца
 async function ownImgs(c, dir, o = {}) {
   if (!c || typeof c !== 'object' || !dir) return 0;
   let n = 0;
+  const later = [];
+  let stop = null;
+  const until = o.wait > 0 ? new Promise(r => (stop = setTimeout(() => r(''), o.wait))) : null;
+  const get = (u, oo) => {
+    const p = urlRefP(dir, u, oo);
+    if (!until) return p;
+    return Promise.race([p, until]).then(ref => {
+      if (!ref && inflight.has(String(u).trim())) later.push(p);
+      return ref;
+    });
+  };
   const walk = async (x, d) => {
     if (!x || typeof x !== 'object' || d > 40) return;
     for (const k of Object.keys(x)) {
@@ -181,7 +240,7 @@ async function ownImgs(c, dir, o = {}) {
       const v = x[k];
       if (typeof v === 'string') {
         if (IMG_KEY.test(k) && URL_RE.test(v)) {
-          const ref = await urlRef(dir, v);
+          const ref = await get(v);
           if (ref) ((x[k] = ref), n++);
         }
       } else if (v && typeof v === 'object') await walk(v, d + 1);
@@ -199,7 +258,7 @@ async function ownImgs(c, dir, o = {}) {
       const last = p[p.length - 1],
         free = t && typeof t === 'object' && !BAD_KEY.has(last) && !(Object.hasOwn(t, last) && t[last] && String(t[last]).trim());
       // адреса в extImg всегда пришли по сети — только общедоступные
-      const ref = free && URL_RE.test(u) ? await urlRef(dir, u, { pub: true }) : '';
+      const ref = free && URL_RE.test(u) ? await get(u, { pub: true }) : '';
       if (ref) ((t[last] = ref), n++, delete at[u]);
       else if (free) left.push(u);
       else delete at[u];
@@ -207,6 +266,8 @@ async function ownImgs(c, dir, o = {}) {
     if (left.length) ((c.extImg = left), (c.extAt = at));
     else (delete c.extImg, delete c.extAt);
   }
+  clearTimeout(stop);
+  if (Array.isArray(o.later)) o.later.push(...later);
   return n;
 }
 module.exports = { extImages, fetchImg, sniff, saveB64, ownImgs, hasUrl, privIp };

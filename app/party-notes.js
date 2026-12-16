@@ -193,12 +193,16 @@ async function apply(e, campId, reply) {
   // владелец с ключом — по ключу: сменил ник — остается владельцем; чужой с тем же ником — нет
   const who = p && p.own.byKey ? (key && key === p.own.byKey ? p.own.by || nick : nick === p.own.by ? '\u0001' + nick : nick) : nick;
   if (act === 'new') {
+    // повтор того же запроса (после перезапуска ведущего ответ мог не дойти) — та же записка, а не вторая
+    const was = e.rid && notesOf(B).find(x => x.rid === String(e.rid));
+    if (was) return reply(true, 'Записка создана', { nid: was.id, rev: was.rev });
     const n = addNote(
       B,
       { title: String(e.title || '').slice(0, 200), html: String(e.html || ''), nk: e.nk, parent: e.parent, own: e.own, bst: e.bst },
       nick,
       key
     );
+    if (e.rid) n.rid = String(e.rid).slice(0, 40);
     await done();
     return reply(true, 'Записка создана', { nid: n.id, rev: n.rev });
   }
