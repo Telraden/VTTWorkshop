@@ -193,7 +193,9 @@ function initSide({ state, go, render, TABS }) {
     if (!side) {
       // щелчок по названию с описанием: описание открывается в панели; кнопки и поля работают как раньше
       const tip = t.closest('#view [data-tip]');
-      if (tip && tip.dataset.tip && !t.closest('button, input, select, textarea, a, label, summary')) {
+      // промежуток в ряду плиток со своими подсказками — пустое место (ряд «СП по частям тела»)
+      const gap = tip && tip === t && tip.querySelector('[data-tip]');
+      if (tip && tip.dataset.tip && !gap && !t.closest('button, input, select, textarea, a, label, summary')) {
         // описание — попап рядом с названием (полная запись компендиума, если она нашлась)
         if (G$.InfoPop && G$.InfoPop.showFor(t, e.clientX, e.clientY)) return mode === 'info' ? close() : undefined;
         // название без приписок: у записи без русского имени берется текст до заметок, счетчиков и кнопок

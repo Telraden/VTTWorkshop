@@ -882,17 +882,14 @@ button.wv-tb:hover {
   color: var(--wv-teal);
 }
 .wv-drs .st-out,
-.wv-hurt .st-out,
 .wv-lb.st-out {
   --lst: var(--wv-gold);
 }
 .wv-drs .st-crip,
-.wv-hurt .st-crip,
 .wv-lb.st-crip {
   --lst: var(--wv-red);
 }
 .wv-drs .st-lost,
-.wv-hurt .st-lost,
 .wv-lb.st-lost {
   --lst: var(--wv-text-2);
 }
@@ -915,17 +912,6 @@ button.wv-tb:hover {
   position: absolute;
   left: 2px;
   bottom: 2px;
-}
-.wv-hurt {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 8px;
-  max-width: 260px;
-  font-size: 0.72rem;
-}
-.wv-hurt span {
-  color: var(--lst);
 }
 .wv-lpop {
   margin-top: 6px;
@@ -2486,5 +2472,99 @@ button.wv-tb:hover {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+/* пропорции вида «Инвентарь» (замечания автора 16.12.2026: «уменьшить плитки», «скелет прям мелкий выходит», «тут в принципе
+   можно чуть все пересчитать по размерам»): все меры — токенами. Плитки фигуры меньше (44 px вместо 54), картинка вещи занимает
+   большую долю плитки (38 из 44 вместо 42 из 54); фигура по высоте всей колонки слотов; пояс и сумки — рядом под фигурой и
+   колонками на всю ширину (прежде лежали в средней колонке и наезжали на боковые); колонки — одной ширины; плитки списка
+   вещей — 52 px вместо 58 */
+.sheet.wv {
+  --wv-fc: 44px; /* плитка фигуры: столбцы, пары П/Л, пояс, сумки */
+  --wv-fc-in: 6px; /* поле внутри плитки: картинка вещи = плитка − поле */
+  --wv-fc-gap: 6px; /* зазор между ячейками пары П/Л */
+  --wv-doll-h: 470px; /* фигура на широком экране */
+  --wv-doll-hm: 440px; /* фигура на телефоне */
+  --wv-gc: 52px; /* плитка списка вещей */
+  --wv-gc-in: 8px;
+}
+.sheet.wv .wv-hero {
+  --wv-fc: inherit;
+}
+.wv-col .wv-cell :is(img, .g-ic, svg.g-ic),
+.wv-bot .wv-slot .wv-cell :is(img, .g-ic) {
+  width: calc(var(--wv-fc) - var(--wv-fc-in));
+  height: calc(var(--wv-fc) - var(--wv-fc-in));
+}
+.wv-bot .wv-slot .wv-cell {
+  width: var(--wv-fc);
+  height: var(--wv-fc);
+}
+.wv-col .wv-cell.empty > svg,
+.wv-bot .wv-slot .wv-cell > svg {
+  width: calc(var(--wv-fc) * 0.5);
+  height: calc(var(--wv-fc) * 0.5);
+}
+.wv-pair {
+  gap: var(--wv-fc-gap);
+}
+.wv-hero.sides {
+  grid-template-columns: calc(var(--wv-fc) * 2 + var(--wv-fc-gap)) minmax(0, 1fr) calc(var(--wv-fc) * 2 + var(--wv-fc-gap));
+}
+.wv-hero:not(.sides) {
+  grid-template-columns: calc(var(--wv-fc) + 28px) minmax(0, 1fr) calc(var(--wv-fc) + 28px);
+}
+.wv-hero {
+  grid-template-areas: 'l doll r' 'b b b';
+  grid-template-rows: auto auto;
+}
+.wv-doll {
+  min-height: var(--wv-doll-h);
+}
+.wv-pic {
+  max-height: none;
+}
+.wv-bot {
+  align-self: start;
+  justify-content: center;
+}
+.wv-main {
+  grid-template-columns: minmax(360px, 1fr) minmax(380px, 480px) minmax(240px, 260px);
+}
+/* список вещей на широком экране; на узком — прежняя сетка по ширине (6 в ряд на телефоне) */
+@media (min-width: 901px) {
+  .wv-shelf .wv-grid {
+    grid-template-columns: repeat(auto-fill, var(--wv-gc));
+  }
+  .wv-shelf .wv-grid > :is(.wv-cell, .wv-free) {
+    width: var(--wv-gc);
+    height: var(--wv-gc);
+  }
+  .wv-shelf .wv-grid .wv-cell :is(img, .g-ic) {
+    width: calc(var(--wv-gc) - var(--wv-gc-in));
+    height: calc(var(--wv-gc) - var(--wv-gc-in));
+  }
+}
+@media (max-width: 1250px) {
+  .wv-main {
+    grid-template-columns: minmax(300px, 1fr) minmax(380px, 460px);
+  }
+}
+@media (max-width: 900px) {
+  .wv-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wv-hero.sides,
+  .wv-hero:not(.sides) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'doll' 'l' 'r' 'b';
+  }
+  .wv-doll {
+    min-height: 0;
+  }
+  .wv-pic {
+    height: var(--wv-doll-hm);
+    max-height: var(--wv-doll-hm);
   }
 }

@@ -1,6 +1,6 @@
 // Части тела в виде листа «Новый» (gurps-limbs.js, sheet-gurps-inv.js), 14.12.2026: состав тела по чертам (Extra Arm,
 // One Arm, One Eye, Lame (Missing Legs), Flight (Winged), хвост), выбита / искалечена / отсутствует щелчком по плитке
-// «СП по частям тела», отметка на плитке, на слоте и строкой под фигурой, строка в чат, закрепленное чертой не снимается,
+// «СП по частям тела», отметка на плитке и на слоте (строки под фигурой нет — замечание автора 16.12.2026), строка в чат, закрепленное чертой не снимается,
 // Esc закрывает окно; хранение D.limbs; GURPS и АвПП; 1440 и 390. Снимки — notes/witcher-shots/limbs-*.png.
 // Запуск (нужен сервер на 8765): node tools/tests/lmb1.js
 const { chromium } = require('playwright');
@@ -90,9 +90,23 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W();
   await p.click(`[data-open="${id}"]`);
   await W(1000);
-  ok('вид «Новый»: плитки рук, кистей, ног, ступней и головы — кнопки', (await p.$$('.wv-drs [data-wvlimb]')).length === 5);
+  // плитка с частью тела: пара вместе («arm») или по сторонам («larm», «rarm») — раскладка gurps-limbs.js drTiles (16.12.2026)
+  const tileFor = async (zone, side) => ((await p.$(`.wv-drs [data-wvlimb="${zone}"]`)) ? zone : (side === 'r' ? 'r' : 'l') + zone);
+  const openFor = async (zone, side) => {
+    const k = await tileFor(zone, side);
+    if ((await p.getAttribute(`.wv-drs [data-wvlimb="${k}"]`, 'aria-expanded')) !== 'true') await p.click(`.wv-drs [data-wvlimb="${k}"]`);
+    await W(300);
+    return k;
+  };
+  ok(
+    'вид «Новый»: все плитки — кнопки, с ЖВО',
+    (await p.$$('.wv-drs [data-wvlimb]')).length === 9 && !!(await p.$('.wv-drs [data-wvlimb="vitals"]'))
+  );
   ok('Голова: глаз по черте отмечен «нет»', /нет/.test(await p.textContent('.wv-drs [data-wvlimb="skull"]')));
-  ok('под фигурой: «Левый глаз: отсутствует»', /Левый глаз: отсутствует/.test(await p.textContent('.wv-doll figcaption')));
+  ok(
+    'под фигурой строки о частях тела нет (замечание автора 16.12.2026)',
+    !/отсутствует|искалечена|выбита/.test(await p.textContent('.wv-doll figcaption'))
+  );
   // рука: искалечена
   await p.click('.wv-drs [data-wvlimb="arm"]');
   await W(400);
@@ -104,11 +118,17 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W(600);
   let c = await load();
   ok('левая рука искалечена: D.limbs', c.data.limbs && c.data.limbs['arm-l'] === 'crip', JSON.stringify(c.data.limbs));
-  ok('плитка «Руки» — отметка «иск.»', /иск\./.test(await p.textContent('.wv-drs [data-wvlimb="arm"]')));
-  ok('на слоте «Руки» — значок', await p.$('[data-wvslot="arms"] .wv-lb.st-crip'));
-  ok('под фигурой — «Левая рука: искалечена»', /Левая рука: искалечена/.test(await p.textContent('.wv-doll figcaption')));
+  ok(
+    'руки разошлись: «Л. рука» с отметкой «иск.», «П. рука» без нее',
+    /иск\./.test(await p.textContent('.wv-drs [data-wvlimb="larm"]')) &&
+      !/иск\./.test(await p.textContent('.wv-drs [data-wvlimb="rarm"]')) &&
+      !(await p.$('.wv-drs [data-wvlimb="arm"]'))
+  );
+  ok('на слоте «Руки: левая» — значок', await p.$('[data-wvslot="arms-l"] .wv-lb.st-crip'));
+  ok('под фигурой — без строки «Левая рука: искалечена»', !/Левая рука: искалечена/.test(await p.textContent('.wv-doll figcaption')));
   ok('в чате «левая рука — искалечена»', await p.evaluate(() => VTT.Chat.msgs.some(m => /левая рука — искалечена/.test(m.text || ''))));
   ok('окно остается открытым, выбор отмечен', (await p.getAttribute('.wv-lpop [data-wvls="arm-l|crip"]', 'aria-checked')) === 'true');
+  await openFor('arm', 'r');
   await p.click('.wv-lpop [data-wvls="arm-r|out"]');
   await W(500);
   await p.screenshot({ path: path.join(SHOTS, 'limbs-1440.png') });
@@ -125,8 +145,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.click('.wv-lpop [data-wvlclose]');
   await W(300);
   // снять
-  await p.click('.wv-drs [data-wvlimb="arm"]');
-  await W(300);
+  await openFor('arm', 'l');
   await p.click('.wv-lpop [data-wvls="arm-l|"]');
   await W(500);
   c = await load();
@@ -179,14 +198,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W(500);
   f = await fx();
   ok('нет ноги: Базовый ход 2, −6 и −1 к ближней атаке', f.bm === Math.min(2, Math.floor(f.bs)) && f.lmb === -7, JSON.stringify(f));
+  await openFor('leg', 'r');
   await p.click('.wv-lpop [data-wvls="leg-r|crip"]');
   await W(500);
   f = await fx();
   ok('все ноги: Базовый ход 0, Ход 0 (Legless)', f.bm === 0 && f.move === 0, JSON.stringify(f));
   // рука искалечена — держит одна рука (с. 421)
   await p.click('.wv-lpop [data-wvlclose]');
-  await p.click('.wv-drs [data-wvlimb="arm"]');
-  await W(300);
+  await openFor('arm', 'l');
   await p.click('.wv-lpop [data-wvls="arm-l|crip"]');
   await W(500);
   f = await fx();

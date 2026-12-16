@@ -106,9 +106,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
     fl = await cellOf('feet-l');
   ok('левый сапог — только в левой ячейке', fl.on && !fr.on, fr.lbl + ' | ' + fl.lbl);
   ok('буквы сторон П и Л', (await p.$$eval('[data-wvtwin="feet"] .wv-sd', L => L.map(x => x.textContent).join(''))) === 'ПЛ');
-  // СП сторон в плитках справа: ступни — правая 0, левая 4
-  const dr = await p.$eval('[data-wvlimb="foot"]', x => [x.querySelector('b').textContent, x.getAttribute('aria-label')]);
-  ok('плитка «Ступни»: СП по сторонам «0/N»', /^0\/[1-9]\d*$/.test(dr[0]) && /правая 0, левая/.test(dr[1]), dr.join(' | '));
+  // СП сторон в плитках справа (решение автора 16.12.2026): у ступней разное СП — две плитки «П. ступня» 0 и «Л. ступня» N
+  const dr = await p.$$eval('[data-wvlimb="rfoot"], [data-wvlimb="lfoot"]', L =>
+    L.map(x => [x.querySelector('small').textContent, x.querySelector('b').textContent])
+  );
+  ok(
+    'ступни с разным СП: «П. ступня» 0 и «Л. ступня» N, общей плитки нет',
+    dr.length === 2 && dr[0][0] === 'П. ступня' && dr[0][1] === '0' && dr[1][0] === 'Л. ступня' && +dr[1][1] > 0 && !(await p.$('[data-wvlimb="foot"]')),
+    JSON.stringify(dr)
+  );
   const drh = await p.$eval('[data-wvlimb="hand"] b', x => x.textContent);
   ok('плитка «Кисти»: одинаковое СП — одним числом', /^\d+$/.test(drh), drh);
   // надеть правый рукав в ячейку «Руки: правая» из окна слота

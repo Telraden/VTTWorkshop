@@ -145,12 +145,62 @@ const hurt = D =>
     .filter(p => p.st);
 // плитка «СП по частям тела»: худшее состояние частей зоны (отсутствует > искалечена > выбита)
 const RANK = { '': 0, out: 1, crip: 2, lost: 3 };
-function zoneState(D, zone) {
-  const P = bodyOf(D).filter(p => p.zone === zone);
+function zoneState(D, zone, side = '') {
+  const P = bodyOf(D).filter(p => p.zone === zone && (!side || p.side === side));
   if (!P.length) return { parts: [], st: '', n: 0 };
   const S = P.map(p => stateOf(D, p)).filter(Boolean);
   return { parts: P, st: S.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), ''), n: S.length };
 }
+// плитки «СП по частям тела» — одни для всех мест листа (решение автора 16.12.2026): пара (руки, кисти, ноги, ступни) —
+// одной плиткой «Руки», если у правой и левой стороны одно СП и одно состояние; иначе две плитки «П. рука» и «Л. рука»
+// со своим СП и отметкой. ЖВО (жизненно важные органы, Basic Set с. 399; броня торса закрывает и их — engine-gurps.js drHit) —
+// своей плиткой после торса. zones — DOLL_ZONES листа ([[части], подпись, …]); drOf(часть) — СП части.
+// Плитка: { k (ключ: skull, torso, vitals, arm или rarm…), P (части для подробностей), n (подпись), zone, side ('r' | 'l' | '') }
+const SIDE_T = {
+  arm: [
+    ['rarm', 'П. рука'],
+    ['larm', 'Л. рука'],
+  ],
+  hand: [
+    ['rhand', 'П. кисть'],
+    ['lhand', 'Л. кисть'],
+  ],
+  leg: [
+    ['rleg', 'П. нога'],
+    ['lleg', 'Л. нога'],
+  ],
+  foot: [
+    ['rfoot', 'П. ступня'],
+    ['lfoot', 'Л. ступня'],
+  ],
+};
+function drTiles(D, zones, drOf) {
+  const body = bodyOf(D),
+    out = [];
+  for (const [P0, n] of zones) {
+    const z = P0[0],
+      P = P0.filter(g => g !== 'vitals');
+    if (SIDE_T[z]) {
+      const parts = body.filter(p => p.zone === z),
+        st = sd =>
+          parts
+            .filter(p => p.side === sd)
+            .map(p => stateOf(D, p))
+            .join(','),
+        [[kr, nr], [kl, nl]] = SIDE_T[z],
+        two = parts.some(p => p.side === 'r') && parts.some(p => p.side === 'l');
+      if (two && (drOf(kr) !== drOf(kl) || st('r') !== st('l'))) {
+        out.push({ k: kr, P: [kr], n: nr, zone: z, side: 'r' }, { k: kl, P: [kl], n: nl, zone: z, side: 'l' });
+        continue;
+      }
+    }
+    out.push({ k: z, P, n, zone: z, side: '' });
+    if (z === 'torso') out.push({ k: 'vitals', P: ['vitals'], n: 'ЖВО', zone: 'vitals', side: '' });
+  }
+  return out;
+}
+// плитка, в которой сейчас часть тела (после смены состояния пара может разойтись на стороны или сойтись в одну)
+const tileOf = (T, zone, side) => T.find(t => t.zone === zone && (!t.side || t.side === side)) || null;
 // ---------- последствия по Basic Set ----------
 const bad = st => st === 'crip' || st === 'lost';
 // { lame: 0–3, lameWhy, eyes: сколько глаз не видят, eyesAll, armsOut: сколько рук не держат, notes: [строки с. …] }
@@ -209,6 +259,23 @@ function basicMove(D, bm, bs) {
   return l === 3 ? 0 : l === 2 ? Math.min(bm, 2) : l === 1 ? Math.min(bm, Math.floor(bs / 2)) : bm;
 }
 const armsOut = D => fx(D).armsOut;
-const Limbs = { ST, stName, stShort, bodyOf, stateOf, setState, hurt, zoneState, fx, rollMod, rollWhy, basicMove, armsOut, bodyType };
+const Limbs = {
+  ST,
+  stName,
+  stShort,
+  bodyOf,
+  stateOf,
+  setState,
+  hurt,
+  zoneState,
+  drTiles,
+  tileOf,
+  fx,
+  rollMod,
+  rollWhy,
+  basicMove,
+  armsOut,
+  bodyType,
+};
 reg({ Limbs: () => Limbs });
 export { Limbs };

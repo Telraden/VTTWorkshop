@@ -933,7 +933,7 @@ function makeGInv(X) {
       <figure class="wv-doll${own ? ' own' : ''}"><img class="wv-pic" src="${esc(art)}" data-fb="assets/doll/human-${g}.webp" alt="${esc(
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
       )}" draggable="false">\
-      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${handsHtml(K)}${limbLine(K)}${
+      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${handsHtml(K)}${
         K.G.dollFormHtml ? K.G.dollFormHtml(C) : ''
       }</figcaption>\
       ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" aria-label="${own ? 'Заменить арт' : 'Загрузить арт'}" data-tip="${
@@ -1169,19 +1169,13 @@ function makeGInv(X) {
     }<button type="button" class="btn sm ghost gy-pen wv-edit" data-gypen="1">Редактировать</button>${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" data-tip="Продать одну штуку за полцены" aria-label="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" data-tip="Убрать предмет" aria-label="Убрать предмет">×</button></div>${more}</div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
-  // части тела: что не в порядке — строкой (подпись под фигурой, подписи для чтеца)
+  // части тела: что не в порядке — строкой (подписи для чтеца; под фигурой не пишется — замечание автора 16.12.2026)
   const limbSay = (K, z) =>
     z.parts
       .map(p => [p, Limbs.stateOf(K.D, p)])
       .filter(([, st]) => st)
       .map(([p, st]) => `${p.n.toLowerCase()} ${Limbs.stName(st)}`)
       .join(', ');
-  function limbLine(K) {
-    const H = Limbs.hurt(K.D);
-    return H.length
-      ? `<small class="wv-hurt">${H.map(p => `<span class="st-${p.st}">${esc(p.n)}: ${Limbs.stName(p.st)}</span>`).join('')}</small>`
-      : '';
-  }
   // последствия по Basic Set (gurps-limbs.js fx): что лист уже учел в Ходе, атаках и руках
   function limbNotes(K) {
     const N = Limbs.fx(K.D).notes;
@@ -1262,11 +1256,11 @@ function makeGInv(X) {
   // окно части тела: броня подробно, у конечностей — еще четыре состояния; закрепленное чертой — подписью, без кнопок
   function limbPop(K) {
     if (!limbK) return '';
-    const Z = X.DOLL_ZONES.find(([P]) => P[0] === limbK);
+    const Z = drTilesOf(K).find(t => t.k === limbK);
     if (!Z) return '';
-    const z = Limbs.zoneState(K.D, limbK),
-      zn = Z[1];
-    return HTM`<div class="wv-lpop" role="group" aria-label="${esc(zn)}"><h5>${esc(zn)}</h5>${drDetail(K, Z[0])}${
+    const z = Limbs.zoneState(K.D, Z.zone, Z.side),
+      zn = Z.n;
+    return HTM`<div class="wv-lpop" role="group" aria-label="${esc(zn)}"><h5>${esc(zn)}</h5>${drDetail(K, Z.P)}${
       z.parts.length
         ? `<small class="wv-wh">Состояние</small>${z.parts
             .map(p => {
@@ -1284,6 +1278,8 @@ function makeGInv(X) {
         : ''
     }<button type="button" class="btn sm ghost" data-wvlclose="1">Закрыть</button></div>`;
   }
+  // плитки «СП по частям тела»: пары вместе или по сторонам, ЖВО (gurps-limbs.js drTiles — общая раскладка листа)
+  const drTilesOf = K => Limbs.drTiles(K.D, X.DOLL_ZONES, gl => drv(K, gl));
   function statsHtml(K) {
     const { G, D } = K,
       c = X.calc(),
@@ -1315,18 +1311,18 @@ function makeGInv(X) {
     return HTM`<section class="wv-stats" aria-label="Главные числа"><div class="wv-sts">${num('hpLost', 'ЕЖ', c.hp)}${num('fpLost', 'ЕУ', c.fp)}${def('Уклонение', c.dodge)}${def(
       'Парирование',
       best('parry')
-    )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${X.DOLL_ZONES.map(([P, n]) => {
-      // плитка с конечностями — кнопка: выбита, искалечена, отсутствует (gurps-limbs.js)
-      const z = Limbs.zoneState(K.D, P[0]),
-        cls = `${drv(K, P[0]) ? 'on' : ''}${z.st ? ' st-' + z.st : ''}`,
-        // АвПП: у сторон разное СП — обе числом «правая/левая»
-        sd = K.SL.length > SLOTS.length ? K.G.drSidesTxt(K.D, P[0], '') : '',
-        sdv = sd ? K.G.drSides(K.D, P[0], '') : [];
-      // каждая плитка — кнопка: броня подробно (против видов урона, что дает СП); у конечностей — еще состояние
-      return `<button type="button" class="${cls}${limbK === P[0] ? ' open' : ''}" data-wvlimb="${P[0]}" aria-expanded="${limbK === P[0]}" aria-label="${esc(
-        `${n}: СП ${drv(K, P[0])}${sd ? ' (' + sd + ')' : ''}${z.st ? ', ' + limbSay(K, z) : ''}. Подробно${z.parts.length ? ' и состояние' : ''}`
-      )}"><small>${n}</small><b${sd ? ` class="wv-dsd"` : ''}>${sd ? sdv.join('/') : drv(K, P[0])}</b>${z.st ? `<i class="wv-lb st-${z.st}">${P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`;
-    }).join('')}</div>${limbPop(K)}<h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
+    )}${def('Блок', best('block'))}</div><h4>СП по частям тела</h4><div class="wv-drs">${drTilesOf(K)
+      .map(T => {
+        // плитка с конечностями — кнопка: выбита, искалечена, отсутствует (gurps-limbs.js)
+        const z = Limbs.zoneState(K.D, T.zone, T.side),
+          v = drv(K, T.k),
+          cls = `${v ? 'on' : ''}${z.st ? ' st-' + z.st : ''}`;
+        // каждая плитка — кнопка: броня подробно (против видов урона, что дает СП); у конечностей — еще состояние
+        return `<button type="button" class="${cls}${limbK === T.k ? ' open' : ''}" data-wvlimb="${T.k}" aria-expanded="${limbK === T.k}" aria-label="${esc(
+          `${T.n}: СП ${v}${z.st ? ', ' + limbSay(K, z) : ''}. Подробно${z.parts.length ? ' и состояние' : ''}`
+        )}"><small>${T.n}</small><b>${v}</b>${z.st ? `<i class="wv-lb st-${z.st}">${T.zone === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`;
+      })
+      .join('')}</div>${limbPop(K)}<h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
   }
   function topHtml(K) {
     const { G, S, D } = K,
@@ -1700,6 +1696,9 @@ function makeGInv(X) {
             }${drop ? '; роняет то, что было в этой руке (с. 421)' : ''}${F.notes.length ? '. ' + F.notes.join('; ') : ''}`,
             vis: 'open',
           });
+        // пара могла разойтись на стороны или сойтись: окно — у плитки, где теперь эта часть
+        const nt = Limbs.tileOf(drTilesOf(K), part.zone, part.side);
+        if (nt) limbK = nt.k;
         commit();
         return refocus(`[data-wvls="${key}|${st}"]`);
       }

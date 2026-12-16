@@ -147,25 +147,32 @@ function makeInfo(state) {
     box.style.left = Math.round(Math.max(8, Math.min(x + 12, innerWidth - w - 8))) + 'px';
     box.style.top = Math.round(y + 12 + ht > innerHeight - 8 ? Math.max(8, y - ht - 8) : y + 12) + 'px';
   };
-  const show = (html, x, y) => {
+  // по чему открыто описание: повторный щелчок по тому же закрывает (решение автора 15.12.2026 о снятии выбора)
+  let shut = { el: null, at: 0 };
+  const show = (html, x, y, from) => {
     close();
     box = h(`<div class="ipop" role="dialog">${html}</div>`);
+    box._from = from || null;
     document.body.append(box);
     place(x, y);
   };
   // описание для строки: запись компендиума или подсказка data-tip; false — показывать нечего
   const showFor = (t, x, y) => {
+    // щелчок в промежуток ряда плиток (у ряда своя подсказка, у плиток — свои): это пустое место, а не первая плитка
+    // (замечание автора 16.12.2026: щелчок мимо плитки «СП по частям тела» открывал «Голову»)
+    if (t.matches && t.matches('[data-tip]') && t.querySelector('[data-tip]')) return false;
     const rows = rowsOf(t);
     if (!rows.length) return false;
+    if (shut.el && shut.el === rows[0] && Date.now() - shut.at < 700) return ((shut = { el: null, at: 0 }), true);
     for (const rr of rows) {
       const e = find(rr);
-      if (e) return (show(entryHTML(e), x, y), true);
+      if (e) return (show(entryHTML(e), x, y, rows[0]), true);
     }
     const r = rows[0];
     const tp = t.closest('[data-tip]') || (r.matches('[data-tip]') ? r : r.querySelector('[data-tip]'));
     if (tp && tp.dataset.tip) {
       const n = namesOf(tp);
-      return (show(tipHTML(n[0] || 'Описание', n[1] && n[1] !== n[0] ? n[1] : '', tp.dataset.tip), x, y), true);
+      return (show(tipHTML(n[0] || 'Описание', n[1] && n[1] !== n[0] ? n[1] : '', tp.dataset.tip), x, y, rows[0]), true);
     }
     return false;
   };
@@ -192,7 +199,10 @@ function makeInfo(state) {
     }
   });
   document.addEventListener('mousedown', e => {
-    if (box && !(e.target.closest && e.target.closest('.ipop'))) close();
+    if (box && !(e.target.closest && e.target.closest('.ipop'))) {
+      shut = { el: box._from, at: Date.now() };
+      close();
+    }
   });
   document.addEventListener('click', e => {
     if (box && e.target.closest && e.target.closest('[data-ipx]')) close();

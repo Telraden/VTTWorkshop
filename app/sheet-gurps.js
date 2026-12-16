@@ -36,6 +36,7 @@ import { makeGDefense } from './sheet-gurps-defense.js';
 import { makeGMagic } from './sheet-gurps-magic.js';
 import { makeGSkills } from './sheet-gurps-skills.js';
 import { Wear } from './gurps-wear.js';
+import { Limbs } from './gurps-limbs.js';
 import { makeGInv } from './sheet-gurps-inv.js';
 import { PtsGrant } from './pts-grant.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -369,77 +370,84 @@ const GSheet = (() => {
       TY = ['cr', 'cut', 'imp', 'pi', 'burn'].map(k => [k, G.DMG_RU[k][0]]),
       TN = Object.fromEntries(Object.entries(G.DMG_RU).map(([k, v]) => [k, v[2]]));
     // плитки — по частям тела куклы брони (DOLL_ZONES): крупно — главная часть, мелко — входящие в нее, если СП другое
-    const SUB = { face: 'лицо', eye: 'глаза', vitals: 'органы' },
+    // пары вместе или по сторонам, ЖВО своей плиткой — общая раскладка (gurps-limbs.js drTiles), как в виде «Инвентарь»
+    const SUB = { face: 'лицо', eye: 'глаза' },
       drOf = g => G.drGcs(D, g, '') + (g === 'skull' ? 2 : 0);
-    const tiles = DOLL_ZONES.map(([P, n]) => {
-      const gl = P[0],
-        sk = gl === 'skull' ? 2 : 0,
-        v = G.drGcs(D, gl, '') + sk,
-        grp = {};
-      TY.forEach(([t, nm]) => {
-        const x = G.drGcs(D, gl, t) + sk;
-        if (x !== v) grp[x] = [...(grp[x] || []), nm];
-      });
-      const alt = Object.entries(grp)
-          .map(([x, L2]) => `${L2.join(', ')} ${x}`)
-          .join('; '),
-        // источники СП этой части тела: предмет или черта, сколько и против каких видов урона (null — против любого)
-        typesOf = sp => {
-          if (!sp) return null;
-          const t = String(sp).toLowerCase();
-          if (/burning|corrosion/.test(t)) return ['burn', 'cor'];
-          if (/crushing/.test(t)) return ['cr'];
-          return t.match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || null;
-        },
-        src = [
-          ...worn.flatMap(x =>
-            G.eqx(x)
-              .dr.filter(z => G.locAny(z.loc, gl))
-              .map(z => ({ name: ruE(x) + G.locSideTxt(z.loc, gl), n: Number(z.n) || 0, ty: typesOf(z.spec) }))
-          ),
-          ...(D.traits || []).flatMap(t =>
-            (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && (G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
-              .map(f => ({
-                name: G.ruName(S, 't', t) || t.name,
-                n: (Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1),
-                ty: typesOf(f.specialization),
-              }))
-          ),
-          ...(sk ? [{ name: 'Череп сам (Basic Set, таблица частей тела)', n: 2, ty: null }] : []),
-        ],
-        srcTxt = x => `${x.name} ${x.n}${x.ty ? ' (только ' + x.ty.map(t => TN[t] || t).join(', ') + ')' : ''}`,
-        // по каждому виду урона: итог из движка и слагаемые, что против него действует
-        perType = TY.map(([t]) => {
-          const tot = G.drGcs(D, gl, t) + sk,
-            parts = src.filter(x => !x.ty || x.ty.includes(t));
-          return `против ${TN[t] || t}: ${tot}${parts.length ? ' = ' + parts.map(x => x.name + ' ' + x.n).join(' + ') : ''}`;
-        }),
-        tip = [
-          `${n}: СП ${v} против любого урона`,
-          ...(src.length ? src.map(x => '• ' + srcTxt(x)) : ['ничего не надето']),
-          ...(alt ? ['', ...perType] : []),
-        ].join('\n');
-      // крупно — итоговое СП (против любого урона), ниже — каждый вид урона отдельно, если где-то отличается
-      const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]),
-        // лицо и глаза — против брони черепа без его собственных +2 (иначе «лицо 0, глаза 0» у всех без шлема)
-        sub = [
-          // правая и левая сторона с разным СП (отдельные части брони)
-          G.drSidesTxt(D, gl, ''),
-          ...P.slice(1)
-            .map(g => [SUB[g] || g, drOf(g)])
-            .filter(([, x]) => x !== v - sk)
-            .map(([nm, x]) => nm + ' ' + x),
-        ]
-          .filter(Boolean)
-          .join(', ');
-      return HTM`<div class="g-drt-i${v || alt || sub ? ' on' : ''}" data-tip="${esc(sub ? tip + '\n' + sub : tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${
-        alt
-          ? `<span class="g-drt-ty">${byT.map(([nm, x]) => `<span${x !== v ? ' class="up"' : ''}>${nm} <b>${x}</b></span>`).join('')}</span>`
-          : ''
-      }</div>`;
-    }).join('');
-    return HTM`<div class="g-drt" data-tip="При атаке на столе СП берется по выбранной части тела и виду урона">${tiles}</div>`;
+    const tiles = Limbs.drTiles(D, DOLL_ZONES, drOf)
+      .map(T => {
+        const gl = T.k,
+          P = T.P,
+          n = T.n,
+          zs = Limbs.zoneState(D, T.zone, T.side),
+          sk = gl === 'skull' ? 2 : 0,
+          v = G.drGcs(D, gl, '') + sk,
+          grp = {};
+        TY.forEach(([t, nm]) => {
+          const x = G.drGcs(D, gl, t) + sk;
+          if (x !== v) grp[x] = [...(grp[x] || []), nm];
+        });
+        const alt = Object.entries(grp)
+            .map(([x, L2]) => `${L2.join(', ')} ${x}`)
+            .join('; '),
+          // источники СП этой части тела: предмет или черта, сколько и против каких видов урона (null — против любого)
+          typesOf = sp => {
+            if (!sp) return null;
+            const t = String(sp).toLowerCase();
+            if (/burning|corrosion/.test(t)) return ['burn', 'cor'];
+            if (/crushing/.test(t)) return ['cr'];
+            return t.match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || null;
+          },
+          src = [
+            ...worn.flatMap(x =>
+              G.eqx(x)
+                .dr.filter(z => G.locAny(z.loc, gl))
+                .map(z => ({ name: ruE(x) + G.locSideTxt(z.loc, gl), n: Number(z.n) || 0, ty: typesOf(z.spec) }))
+            ),
+            ...(D.traits || []).flatMap(t =>
+              (t.features || [])
+                .filter(f => f.type === 'dr_bonus' && (G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
+                .map(f => ({
+                  name: G.ruName(S, 't', t) || t.name,
+                  n: (Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1),
+                  ty: typesOf(f.specialization),
+                }))
+            ),
+            ...(sk ? [{ name: 'Череп сам (Basic Set, таблица частей тела)', n: 2, ty: null }] : []),
+          ],
+          srcTxt = x => `${x.name} ${x.n}${x.ty ? ' (только ' + x.ty.map(t => TN[t] || t).join(', ') + ')' : ''}`,
+          // по каждому виду урона: итог из движка и слагаемые, что против него действует
+          perType = TY.map(([t]) => {
+            const tot = G.drGcs(D, gl, t) + sk,
+              parts = src.filter(x => !x.ty || x.ty.includes(t));
+            return `против ${TN[t] || t}: ${tot}${parts.length ? ' = ' + parts.map(x => x.name + ' ' + x.n).join(' + ') : ''}`;
+          }),
+          tip = [
+            `${n}: СП ${v} против любого урона`,
+            ...(src.length ? src.map(x => '• ' + srcTxt(x)) : ['ничего не надето']),
+            ...(alt ? ['', ...perType] : []),
+          ].join('\n');
+        // крупно — итоговое СП (против любого урона), ниже — каждый вид урона отдельно, если где-то отличается
+        const byT = TY.map(([t, nm]) => [nm, G.drGcs(D, gl, t) + sk]),
+          // лицо и глаза — против брони черепа без его собственных +2 (иначе «лицо 0, глаза 0» у всех без шлема)
+          sub = [
+            // состояние конечности (выбита, искалечена, нет)
+            zs.st ? Limbs.stName(zs.st) : '',
+            ...P.slice(1)
+              .map(g => [SUB[g] || g, drOf(g)])
+              .filter(([, x]) => x !== v - sk)
+              .map(([nm, x]) => nm + ' ' + x),
+          ]
+            .filter(Boolean)
+            .join(', ');
+        return HTM`<div class="g-drt-i${v || alt || sub ? ' on' : ''}" data-tip="${esc(sub ? tip + '\n' + sub : tip)}" tabindex="0"><small>${n}</small><b>${v}</b>${sub ? `<i>${esc(sub)}</i>` : ''}${
+          alt
+            ? `<span class="g-drt-ty">${byT.map(([nm, x]) => `<span${x !== v ? ' class="up"' : ''}>${nm} <b>${x}</b></span>`).join('')}</span>`
+            : ''
+        }</div>`;
+      })
+      .join('');
+    // пояснение ряда — словами для чтеца (подсказка на самом ряду открывала бы описание по щелчку в промежуток между плитками)
+    return HTM`<div class="g-drt" role="group" aria-label="СП по частям тела" aria-description="При атаке на столе СП берется по выбранной части тела и виду урона">${tiles}</div>`;
   }
   // этап персонажа: в игре нехватка очков — тихая кнопка «добавить в «Заработано»», не окно
   const phaseNow = () => (blank ? 'play' : G.phaseOf(D, C));
