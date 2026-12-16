@@ -5,10 +5,10 @@
 // (правки записываются в сцену перед шагом истории, table.js save). T — доступ к состоянию и функциям стола.
 // VTT Workshop © Sardor Isakhodjaev
 import { TS } from './table-state.js';
-import { G$ } from './reg.js';
 import { HTM, Parts, toast } from './util.js';
 import { Terrain } from './terrain.js';
 import { metersOf } from './map-3d-height.js';
+import { areaD } from './mapmaker-geom.js';
 import { MapNest } from './map-nest.js';
 
 // метры → единицы сцены (футы, если сетка в футах; иначе считаем метрами)
@@ -17,11 +17,11 @@ const fmt = v => (Math.round(v * 10) / 10).toLocaleString('ru-RU');
 
 // сетка из карты Картографа, с которой сделана сцена (sc.mapId, масштаб sc.mapK); null — карты нет или на ней нечего поднимать
 async function fromMap(sc) {
-  if (!sc.mapId || !G$.Maps) return null;
+  if (!sc.mapId) return null;
   const st = await Parts.load('maps', 'maps').catch(() => null),
     m = st && MapNest.byId(st.maps || [], sc.mapId);
   if (!m) return null;
-  const f = metersOf(m, G$.Maps.areaD, m.lvM),
+  const f = metersOf(m, areaD, m.lvM),
     k = Number(sc.mapK) || sc.w / (m.w || sc.w),
     u = perM(sc);
   return f ? Terrain.fromFn(sc, (x, y) => f(x / k, y / k) * u) : null;

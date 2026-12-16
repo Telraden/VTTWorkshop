@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   await p.reload();
   await p.waitForTimeout(2000);
   const r = await p.evaluate(async J => {
-    const PB = VTT.PF2PB,
+    const PB = (await window.__vttLazy.need('pathbuilder')).PF2PB, // импорт Pathbuilder грузится лениво (lazy.js)
       PF2 = VTT.PF2;
     const S = await api.sysGet('pf2e');
     await PB.load(S);

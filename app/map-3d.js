@@ -1,7 +1,8 @@
-import { G$, reg } from './reg.js';
+import { reg } from './reg.js';
 import { esc, toast } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
 import { heightOf, heightArr, metersOf } from './map-3d-height.js';
+import { areaD } from './mapmaker-geom.js';
 import { Terrain } from './terrain.js';
 // 3D-вид карты (решение автора 13.12.2026): картинка карты ложится на рельеф из сетки высот (map-3d-height.js),
 // камера наклоняется, вращается и приближается. Метки (токены) и маршрут путешествия — поверх рельефа.
@@ -429,11 +430,11 @@ async function fromMap(M, png) {
   } catch (e) {
     return toast('Не удалось собрать картинку карты: ' + (e.message || e), 'bad');
   }
-  const hgt = heightOf(M, G$.Maps.areaD);
+  const hgt = heightOf(M, areaD);
   // рельеф у сцены включен (флажок карты): настоящий масштаб — клетка стола 1,5 м, уровень — M.lvM метров
   let ter = null;
   if (M.ter3d) {
-    const f = metersOf(M, G$.Maps.areaD, M.lvM),
+    const f = metersOf(M, areaD, M.lvM),
       pseudo = { w: M.w, h: M.h, grid: { size: M.cell } };
     ter = { g: f ? Terrain.fromFn(pseudo, f) : Terrain.blank(pseudo), pxu: M.cell / 1.5 };
   }

@@ -30,7 +30,6 @@ import { headFoldWatch, headFoldOpen, foldSync } from './sheet-head-fold.js'; //
 import './engine-gurps.js';
 import { Texts } from './texts.js';
 import { Gurps } from './gurps.js';
-import './foundry.js';
 import { Table } from './table.js';
 import { charOwn } from './table-state.js';
 import { Sys } from './systems.js';
@@ -40,9 +39,7 @@ import { Grow } from './fom2-grow.js';
 import { Lore } from './lore.js';
 import { Tokens } from './tokens.js';
 import { Chron } from './chron.js';
-import { Mass } from './mass.js';
 import { Net } from './net.js';
-import { Maps } from './mapmaker.js';
 import { flowCols, printSheet } from './sheet-export.js';
 import { about, helpHTML, hotkeysHTML } from './settings.js';
 import { initUi } from './ui-common.js';
@@ -60,6 +57,7 @@ import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
+import { need, lazyInit } from './lazy.js'; // редкие функции — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -388,7 +386,8 @@ async function render() {
     crumbs(['Массовый бой']);
     topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
-    return Mass.open($('#cv'));
+    const cv = $('#cv');
+    return need('mass').then(({ Mass }) => cv.isConnected && Mass.open(cv));
   }
   if (state.view === 'tokens') {
     setTheme(null);
@@ -405,7 +404,8 @@ async function render() {
     crumbs(['Картограф']);
     topAct('<button type="button" class="btn ghost" data-go="table">Стол</button>' + homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
-    return Maps.open($('#cv'));
+    const cv = $('#cv');
+    return need('maps').then(({ Maps }) => cv.isConnected && Maps.open(cv));
   }
   if (state.view === 'gurps') {
     setTheme(null);
@@ -1925,6 +1925,7 @@ if (
     }).observe(document.body, { childList: true, subtree: true });
 }
 window.VTT = G$;
+lazyInit();
 
 // шапка стола: название открытой кампании и «Подготовка» (столы у кампаний свои: сцены хранят s.camp)
 function tableCrumbs() {
@@ -1994,7 +1995,7 @@ async function flushAll({ final = false } = {}) {
     saveT = null;
     jobs.push(Chars.save(state.char));
   }
-  for (const m of [Table, Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
+  for (const m of [Table, G$.Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
     try {
       if (m && m.flush) jobs.push(m.flush());
     } catch (e) {

@@ -12,6 +12,7 @@ import { Chars } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { Morph } from './ui-morph.js';
 import { KINDS } from './pets.js';
+import { need } from './lazy.js';
 
 const PCT = [25, 50, 75, 100, 150];
 const FREQ = [
@@ -137,6 +138,7 @@ function preview(owner, P) {
   return h;
 }
 async function formHtml(owner) {
+  if (W.gs) await need('foes'); // конструктор врагов (шаблоны существ) — при первом окне спутника GURPS
   const gs = W.gs,
     F = G$.FoeMaker,
     srcs = SRC.filter(s => s[0] !== 'tpl' || (gs && F)),

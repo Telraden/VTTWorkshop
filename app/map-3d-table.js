@@ -3,6 +3,7 @@ import { G$ } from './reg.js';
 import { Parts, toast } from './util.js';
 import { Map3D } from './map-3d.js';
 import { heightOf } from './map-3d-height.js';
+import { areaD } from './mapmaker-geom.js';
 import { MapNest } from './map-nest.js';
 import { Terrain } from './terrain.js';
 // Стол: кнопка «3D» на сцене, сделанной из карты Картографа (поле mapId). Обычный вид — по умолчанию, 3D открывается
@@ -23,13 +24,13 @@ function seen(t) {
 }
 // у ведущего на прежней сцене — сетка высот из карты Картографа (и запись в сцену, чтобы она дошла до игроков)
 async function hgtOf(sc) {
-  if (sc.hgt !== undefined || TS.player || !sc.mapId || !G$.Maps) return sc.hgt || null;
+  if (sc.hgt !== undefined || TS.player || !sc.mapId) return sc.hgt || null;
   const st = await Parts.load('maps', 'maps').catch(() => null),
     m = st && MapNest.byId(st.maps || [], sc.mapId);
   if (!m) return null;
   let h = null;
   try {
-    h = heightOf(m, G$.Maps.areaD);
+    h = heightOf(m, areaD);
   } catch (e) {
     h = null;
   }

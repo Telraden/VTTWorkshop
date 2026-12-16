@@ -70,6 +70,7 @@ const { chromium } = require('playwright');
         w1 = E.strikes(S, mk({ equip: [{ ...wp, potency: 1, striking: 1 }] })).find(s => /Longsword/i.test(s.name));
       out.weapon = [w1.hit - w0.hit, w0.dice, w1.dice];
       // импорт Pathbuilder: руны
+      await window.__vttLazy.need('pathbuilder'); // импорт Pathbuilder грузится лениво (lazy.js)
       await VTT.PF2PB.load(S);
       const json = {
         success: true,

@@ -6,7 +6,7 @@ import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 import { Fresh, normQ } from './util-base.js';
-import { PF2PB } from './pf2-pathbuilder.js';
+import { need } from './lazy.js';
 import { Chars } from './data-io.js';
 import { gurpsy, capOf, sysWith } from './sys-ui.js';
 import { Sel } from './ui-select.js';
@@ -207,7 +207,9 @@ const parseFile = async f => {
     ext = false,
     pb = false;
   // экспорт Pathbuilder 2e ({ build: { class, ancestry, … } }) — персонаж PF2e (pf2-pathbuilder.js)
-  if (!gmx && PF2PB.detect(j)) {
+  // импорт Pathbuilder грузится, только когда файл похож на него (есть build)
+  const PF2PB = !gmx && j && j.build ? (await need('pathbuilder')).PF2PB : null;
+  if (PF2PB && PF2PB.detect(j)) {
     ext = pb = true;
     const S = await api.sysGet('pf2e');
     await PF2PB.load(S);

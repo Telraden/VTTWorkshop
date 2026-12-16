@@ -21,7 +21,7 @@ import {
   uid,
   askOk,
 } from './util.js';
-import { Foundry } from './foundry.js';
+import { need } from './lazy.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Sheet } from './sheet.js';
 import { printSheet, sheetHtml } from './sheet-export.js';
@@ -277,7 +277,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
       printSheet({ c, S, t, name: (c.name || 'персонаж') + ' — карточки' });
     }
     if (b.dataset.ex === 'md' || b.dataset.ex === 'doc') exportTexts(c, b.dataset.ex);
-    if (b.dataset.ex === 'foundry') Foundry.exportChar(S, c);
+    if (b.dataset.ex === 'foundry') need('foundry').then(({ Foundry }) => Foundry.exportChar(S, c));
     if (b.dataset.ex === 'paper') sheetPdf(c, S, true);
     if (b.dataset.ex === 'open') api.openData();
   };

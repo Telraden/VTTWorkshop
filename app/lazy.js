@@ -1,0 +1,141 @@
+// Ленивая подгрузка модулей (просьба автора 16.12.2026: «разбивка на модули», «принцип их подтягивания без лишнего и перегрузки»).
+// Принцип: ядро и первый экран (оболочка, общие функции, главная, меню, лист и движки систем, стол) грузятся сразу —
+// они перечислены в index.html. Редкая функция (Картограф, массовый бой, мастер «Создания», шпаргалка, бестиарий,
+// книги профессий и заклинаний, конструктор врагов, выгрузка в Foundry, импорт Pathbuilder) — в момент первого
+// вызова, один раз, дальше модуль остается в памяти. Фоновой предзагрузки нет.
+// Ленивый модуль — запись в LAZY: f — файл (его части, которые импортирует только он, тоже ленивые);
+// g — имена в реестре G$; пока модуль не загружен, вместо них — заглушка: вызов любого метода загружает модуль
+// и вызывает настоящий (результат — обещание), методы из quiet без загрузки ничего не делают;
+// with — файлы, которые грузятся вместе с f (модуль из f — первый);
+// on — кнопки, которые обрабатывает сам модуль (щелчок по ним загружает модуль и повторяется);
+// qol — действия Qol.act (кнопки data-qol="имя"); wiz — движок системы, чей мастер «Создания» в модуле (SysUi).
+// Из кода: const { Maps } = await need('maps'). Список модулей index.html (tools/modules.js) ленивые не включает;
+// npm run deps не пускает обычный import ленивого модуля из модуля запуска. Проверка — tools/tests/lz1.js.
+// VTT Workshop © Sardor Isakhodjaev
+import { G$, reg, bus } from './reg.js';
+import { SysUi } from './sys-ui.js';
+
+export const LAZY = {
+  maps: { f: './mapmaker.js', g: ['Maps'], quiet: ['flush'] },
+  mass: { f: './mass.js', g: ['Mass', 'MassCamp', 'MassCmd'], quiet: ['flush'] },
+  wizGurps: { f: './wizard-gurps.js', wiz: 'gurps4' },
+  wizDnd: { f: './wizard-dnd.js', wiz: 'dnd2024' },
+  wizPf2: { f: './wizard-pf2.js', wiz: 'pf2e' },
+  wizFom2: { f: './wizard-fom2.js', wiz: 'fate-fom2' },
+  cheat: { f: './cheat.js', g: ['Cheat'], qol: ['cheat'] },
+  bestiary: { f: './bestiary.js', g: ['Bestiary'], on: '[data-bstopen], [data-bstfrom]', quiet: ['redraw'] },
+  // книги профессий и заклинаний — на одном каркасе с переключателем книг внизу: грузятся вместе
+  books: {
+    f: './prof-win.js',
+    with: ['./spellbook.js'],
+    g: ['ProfWin', 'SpellBook'],
+    qol: ['profs'],
+    on: '[data-sbook]',
+    quiet: ['refresh', 'close'],
+  },
+  foes: { f: './foe-maker.js', g: ['FoeMaker'] },
+  foundry: { f: './foundry.js', g: ['Foundry'] },
+  pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },
+};
+
+const P = {},
+  done = new Set();
+// загрузить модуль записи k (один раз); обещание модуля
+export function need(k) {
+  const L = LAZY[k];
+  if (!L) return Promise.reject(new Error('нет ленивого модуля: ' + k));
+  return (
+    P[k] ||
+    (P[k] = Promise.all([import(L.f), ...(L.with || []).map(f => import(f))])
+      .then(([m, ...more]) => Object.assign({}, ...more, m))
+      .then(
+        m => {
+          done.add(k);
+          bus.emit('lazy', k);
+          return m;
+        },
+        e => {
+          delete P[k];
+          console.error('не загрузился модуль', L.f, e);
+          throw e;
+        }
+      ))
+  );
+}
+export const isLoaded = k => done.has(k);
+
+// заглушка имени реестра: вызов метода загружает модуль и вызывает настоящий метод
+const STUB = {};
+const stub = (k, name) =>
+  STUB[name] ||
+  (STUB[name] = new Proxy(
+    {},
+    {
+      get(_, m) {
+        if (typeof m === 'symbol' || m === 'then' || m === 'toJSON') return undefined; // не похож на обещание
+        if (m === '__lazy') return k;
+        if ((LAZY[k].quiet || []).includes(m)) return () => undefined;
+        return (...a) =>
+          need(k).then(() => {
+            const R = G$[name];
+            if (!R || R === STUB[name]) throw new Error(`модуль ${LAZY[k].f} не объявил ${name}`);
+            return typeof R[m] === 'function' ? R[m](...a) : R[m];
+          });
+      },
+    }
+  ));
+for (const [k, L] of Object.entries(LAZY)) for (const n of L.g || []) reg({ [n]: () => stub(k, n) });
+
+// мастер «Создания»: заглушка в SysUi до первой загрузки; модуль мастера регистрирует настоящий и заменяет ее
+for (const [k, L] of Object.entries(LAZY))
+  if (L.wiz)
+    (SysUi.register(L.wiz, {
+      wizard: (...a) =>
+        need(k).then(() => {
+          const w = SysUi.get(L.wiz).wizard;
+          if (w && !w.__lazy) return w(...a);
+        }),
+    }),
+      (SysUi.get(L.wiz).wizard.__lazy = k));
+
+// кнопки, которые обрабатывает сам ленивый модуль: первый щелчок загружает модуль и повторяется
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'click',
+    e => {
+      for (const [k, L] of Object.entries(LAZY)) {
+        if (!L.on || done.has(k)) continue;
+        const b = e.target.closest && e.target.closest(L.on);
+        if (!b) continue;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        need(k).then(() => b.isConnected && b.click());
+        return;
+      }
+    },
+    true
+  );
+
+// действия Qol (кнопки data-qol): ставятся, когда Qol уже есть (lazyInit зовет app.js)
+export function lazyInit() {
+  for (const [k, L] of Object.entries(LAZY))
+    for (const a of L.qol || []) {
+      if (!G$.Qol || !G$.Qol.act) continue;
+      let busy = false; // модуль при загрузке ставит свое действие вместо этого; если не поставил — не зацикливаться
+      G$.Qol.act(a, (...x) => {
+        if (busy) return null;
+        return need(k).then(() => {
+          busy = true;
+          try {
+            return G$.Qol.run(a, ...x);
+          } finally {
+            busy = false;
+          }
+        });
+      });
+    }
+}
+
+// для проверок: какие ленивые модули уже загружены
+if (typeof window !== 'undefined') window.__vttLazy = { loaded: () => [...done], need, LAZY };
+reg({ Lazy: () => ({ need, isLoaded, LAZY }) });

@@ -2,6 +2,8 @@
 // Порядок — по import (модуль идет после всех, кого он импортирует), при прочих равных — как было: устоявшийся порядок
 // не меняется, новый модуль встает прямо перед первым, кто его импортирует (или после своих зависимостей, если его
 // никто не импортирует; совсем независимый — перед app.js). Удаленные файлы из списка уходят.
+// Ленивые модули (app/lazy.js, LAZY → f) и их части, которые импортируют только ленивые модули, в список не входят:
+// они грузятся import() при первом вызове. plan().lazy — их порядок по import (для tools/deps.js).
 // Обычные (не модульные) скрипты <script src="…"> без type="module" (theme-boot.js) и reg.js (только для import) не трогаются.
 // Запуск: node tools/modules.js — переписать список; node tools/modules.js --check — проверка (код 1, если список устарел;
 // ее зовет tools/deps.js, то есть npm run deps).
@@ -39,6 +41,18 @@ function plan() {
       .map(n => n.source.value.replace(/^\.\//, ''))
       .filter(x => !SKIP.has(x) && files.includes(x));
   }
+  // ленивые: записи LAZY в lazy.js и всё, что импортируют только ленивые модули
+  const lazySrc = fs.existsSync(path.join(APP, 'lazy.js')) ? fs.readFileSync(path.join(APP, 'lazy.js'), 'utf8') : '';
+  const lazyBlock = (lazySrc.match(/export const LAZY = \{[\s\S]*?\n\};/) || [''])[0];
+  const lazy = new Set([...lazyBlock.matchAll(/'\.\/([\w.-]+\.js)'/g)].map(m => m[1]).filter(f => files.includes(f)));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const f of files) {
+      if (lazy.has(f)) continue;
+      const by = files.filter(g => deps[g].includes(f));
+      if (by.length && by.every(g => lazy.has(g))) (lazy.add(f), (grew = true));
+    }
+  }
   // приоритет: место в нынешнем списке; новому — перед первым, кто его импортирует, иначе после его зависимостей
   const pos = {};
   cur.forEach((f, i) => files.includes(f) && pos[f] === undefined && (pos[f] = i));
@@ -51,14 +65,16 @@ function plan() {
   }
   // топологическая сортировка с выбором самого раннего по приоритету среди готовых
   const left = new Set(files),
-    out = [];
+    all = [];
   while (left.size) {
     const ready = [...left].filter(f => deps[f].every(d => !left.has(d)));
     if (!ready.length) throw new Error('цикл в import: ' + [...left].join(', '));
     ready.sort((a, b) => pos[a] - pos[b] || a.localeCompare(b));
-    out.push(ready[0]);
+    all.push(ready[0]);
     left.delete(ready[0]);
   }
+  const out = all.filter(f => !lazy.has(f)),
+    lazyOrder = all.filter(f => lazy.has(f));
   const block = out.map(f => `${ind}<script type="module" src="${f}"></script>`);
   const next = [...lines.slice(0, idx[0]), ...block, ...lines.slice(idx[idx.length - 1] + 1)].join(nl);
   const added = out.filter(f => !cur.includes(f)),
@@ -66,7 +82,7 @@ function plan() {
     moved = out.filter(
       (f, i) => cur.includes(f) && cur.filter(g => out.includes(g)).indexOf(f) !== out.filter(g => cur.includes(g)).indexOf(f) && i >= 0
     );
-  return { html, next, out, added, gone, moved };
+  return { html, next, out, added, gone, moved, lazy: lazyOrder };
 }
 
 if (require.main === module) {

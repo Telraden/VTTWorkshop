@@ -10,9 +10,13 @@ const fs = require('fs'),
 const ROOT = path.join(__dirname, '..'),
   APP = path.join(ROOT, 'app'),
   WRITE = process.argv.includes('--write');
-const order = [
+// модули запуска (index.html), за ними — ленивые (app/lazy.js, грузятся import() при первом вызове): ленивый модуль
+// может импортировать модули запуска, а модуль запуска ленивый — нет (иначе тот грузится при запуске)
+const startup = [
   ...fs.readFileSync(path.join(APP, 'index.html'), 'utf8').matchAll(/<script type="module" src="([^"]+\.js)"><\/script>/g),
 ].map(m => m[1]);
+const LAZY_ORDER = require('./modules.js').plan().lazy;
+const order = [...startup, ...LAZY_ORDER];
 const walk = (n, f) => {
   if (!n || typeof n.type !== 'string') return;
   f(n);
@@ -78,7 +82,11 @@ for (const f of order) {
   for (const m of I.imports)
     if (order.indexOf(m) < 0 || order.indexOf(m) >= i) {
       bad++;
-      console.log(`ПОРЯДОК: ${f} импортирует ${m}, который подключен не раньше него`);
+      console.log(
+        LAZY_ORDER.includes(m) && !LAZY_ORDER.includes(f)
+          ? `ЛЕНИВЫЙ: ${f} (модуль запуска) импортирует ленивый ${m} — нужно await need(…) из lazy.js`
+          : `ПОРЯДОК: ${f} импортирует ${m}, который подключен не раньше него`
+      );
     }
   for (const n of I.uses) {
     if (!reg[n]) {
@@ -106,5 +114,7 @@ if (/<!-- deps:start -->[\s\S]*<!-- deps:end -->/.test(md)) {
     }
   }
 }
-console.log(bad ? `deps: расхождений ${bad}` : `deps: OK, модулей ${order.length}`);
+console.log(
+  bad ? `deps: расхождений ${bad}` : `deps: OK, модулей ${order.length} (при запуске ${startup.length}, ленивых ${LAZY_ORDER.length})`
+);
 process.exit(bad ? 1 : 0);

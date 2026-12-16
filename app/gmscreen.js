@@ -10,7 +10,7 @@ import { Sound } from './sound.js';
 import { ENC, judge } from './encounter-rules.js';
 import { Enc } from './table-enc.js';
 import { Bst } from './bestiary-net.js';
-import { Cheat } from './cheat.js';
+import { need } from './lazy.js';
 import { RTables } from './rtables.js';
 import { CardGrid } from './card-grid.js';
 import { WinFloat } from './win-float.js';
@@ -344,7 +344,8 @@ const GmScreen = (() => {
   }
   // шпаргалки: закрепленное в Компендиуме (шпаргалка системы кампании), таблицы ведущего, свое
   async function cheatBody(c) {
-    const B = book(),
+    const { Cheat } = await need('cheat'),
+      B = book(),
       eng = c.eng || Cheat.engOf(B && B.sys) || 'gurps4',
       P = await Cheat.pinnedOf(eng),
       D = await RTables.load(),
@@ -479,7 +480,7 @@ const GmScreen = (() => {
       }
       if (t === 'bst') {
         if (!tableOn()) return toast('Открой стол ведущего: запись ставится на его текущую сцену', 'bad');
-        const B = G$.Bestiary;
+        const { Bestiary: B } = await need('bestiary');
         if (B) {
           B.st.camp = camp;
           B.st.mode = 'gm';
@@ -666,7 +667,8 @@ const GmScreen = (() => {
       T.panel();
       T.draw();
     }
-    if (k === 'cheat') return Cheat.open(null, null, c.eng || Cheat.engOf((book() || {}).sys) || 'gurps4');
+    if (k === 'cheat')
+      return need('cheat').then(({ Cheat }) => Cheat.open(null, null, c.eng || Cheat.engOf((book() || {}).sys) || 'gurps4'));
     if (k === 'rtroll') {
       const out = await RTables.roll(b.dataset.id, 1);
       if (out) rolls[c.id + b.dataset.id] = out;
