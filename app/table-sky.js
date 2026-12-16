@@ -1,16 +1,10 @@
 import { TS } from './table-state.js';
-import { hm, hourF } from './cal-calc.js';
+import { hm, hourF, seasonNow } from './cal-calc.js';
 // Стол: темнота сцены «на улице» идет за часом календаря кампании (kv `cal:<id кампании>`, его ведет календарь листа и главной).
 // Календарь здесь только читается. T — доступ к состоянию и функциям стола.
 function makeSky(T) {
   const draw = (...a) => T.draw(...a),
     push = (...a) => T.push(...a);
-  // время года — как в календаре (campaign.js): последнее, чей начальный месяц уже наступил, до первого — последнее в списке
-  const seasonNow = t => {
-    const L = [...(t.seasons || [])].sort((a, b) => a.from - b.from);
-    if (!L.length) return null;
-    return [...L].reverse().find(s => s.from <= t.m) || L[L.length - 1];
-  };
   // рассвет и сумерки: со временем года — час до и час после восхода и заката;
   // без него — по частям суток календаря: «Рассвет» 5–7, «Вечер» 17–21
   function ramps(t) {

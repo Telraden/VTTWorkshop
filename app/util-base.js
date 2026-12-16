@@ -1337,7 +1337,19 @@ function alignTo(el, ref) {
     f = x - Math.round(x);
   if (Math.abs(f) > 0.01) el.style.left = (parseFloat(el.style.left) || 0) - f / d + 'px';
 }
+// дождаться элемента по селектору (до ms миллисекунд); нет — null. Для переходов «открыть раздел и нажать в нем»
+const waitEl = (sel, ms = 3000) =>
+  new Promise(res => {
+    const t0 = Date.now(),
+      tick = () => {
+        const el = document.querySelector(sel);
+        if (el || Date.now() - t0 > ms) return res(el || null);
+        setTimeout(tick, 60);
+      };
+    tick();
+  });
 export {
+  waitEl,
   escLayer,
   numEdit,
   numAsk,

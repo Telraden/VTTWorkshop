@@ -65,4 +65,24 @@ function stepCls(c, id, ok) {
   const was = seen(c).has(id);
   return ok && was ? ' ok' : was ? '' : ' unseen';
 }
-export { failText, pending, sumItem, sumList, seen, stepCls };
+// поиск в мастере (поле .gq): перерисовать и вернуть курсор в новое поле поиска (общее для D&D и PF2e)
+// перерисовка асинхронная: ждем новое поле (до 90 кадров) — лист может перерисоваться не один раз; если фокус ушел со страницы — вернуть в поле поиска
+const keepQ = (root, t, wst, rerender) => {
+  const p0 = t.selectionStart,
+    atEnd = p0 === t.value.length;
+  rerender();
+  let n = 0;
+  const back = () => {
+    const g = (root.isConnected ? root : document).querySelector('.gq'),
+      a = document.activeElement;
+    if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
+      if (g.value !== wst.q) g.value = wst.q;
+      const p = atEnd ? g.value.length : Math.min(p0, g.value.length);
+      g.focus();
+      g.setSelectionRange(p, p);
+    }
+    if (n++ < 90) requestAnimationFrame(back);
+  };
+  requestAnimationFrame(back);
+};
+export { failText, pending, sumItem, sumList, seen, stepCls, keepQ };

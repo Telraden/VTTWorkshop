@@ -176,19 +176,7 @@ function open(o = {}) {
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - ww) / 2))}px;top:${Math.max(0, Math.min(60, innerHeight - hh))}px;width:${ww}px;height:${hh}px;z-index:74`;
     w.innerHTML = `<header class="qw-h"><b class="qw-nm">${icon('u-builder-npc')}Бестиарий</b><small class="muted bst-sub"></small><span class="sp"></span><button type="button" class="x" data-bstx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b bst-b"></div>`;
     document.body.appendChild(w);
-    w.querySelector('.qw-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button') || innerWidth < 700) return;
-      const r = w.getBoundingClientRect(),
-        ox = e.clientX - r.left,
-        oy = e.clientY - r.top;
-      const mv = ev => {
-        w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-        w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-      };
-      const up = () => (removeEventListener('pointermove', mv), removeEventListener('pointerup', up));
-      addEventListener('pointermove', mv);
-      addEventListener('pointerup', up);
-    });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     w.addEventListener('click', onClick);
     w.addEventListener('change', onChange);
     w.addEventListener('input', onInput);

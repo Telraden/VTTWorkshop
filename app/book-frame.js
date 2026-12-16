@@ -187,23 +187,7 @@ function mkWin() {
     `<nav class="bf-books" aria-label="Книги"></nav>`;
   document.body.appendChild(w);
   w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
-  w.querySelector('.qw-h').addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('button, select, input') || narrow()) return;
-    const r = w.getBoundingClientRect(),
-      ox = e.clientX - r.left,
-      oy = e.clientY - r.top;
-    const mv = ev => {
-      w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-      w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv);
-      window.removeEventListener('pointerup', up);
-      saveGeo();
-    };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
-  });
+  // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
   if (window.ResizeObserver) {
     let first = true,
       tm = 0,

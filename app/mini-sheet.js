@@ -359,25 +359,13 @@ function makeMini(T) {
       }
     });
     el.addEventListener('pointerdown', () => (el.style.zIndex = '58'));
-    el.querySelector('.mns-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button, select')) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect(),
-        dx = e.clientX - r.left,
-        dy = e.clientY - r.top;
-      const mv = ev => {
-        W.moved = true;
-        el.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + 'px';
-        el.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)) + 'px';
-      };
-      const up = () => {
-        removeEventListener('pointermove', mv);
-        removeEventListener('pointerup', up);
-        remember();
-      };
-      addEventListener('pointermove', mv);
-      addEventListener('pointerup', up);
+    // сдвинули рукой (общий механизм окон) — окно остается на месте и не прыгает к выбранному токену
+    el.addEventListener('wf-end', e => {
+      if (e.detail && e.detail.mode !== 'move') return;
+      W.moved = true;
+      remember();
     });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     if (typeof ResizeObserver !== 'undefined') {
       let rt = 0,
         first = true;

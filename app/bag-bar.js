@@ -319,6 +319,7 @@ async function draw() {
 }
 function hideAll() {
   if (bar) bar.hidden = true;
+  room();
   closeAll(true);
   cid = '';
 }
@@ -337,6 +338,13 @@ function place() {
   }
   bar.style.right = r + 'px';
   bar.style.bottom = b + 'px';
+  room();
+}
+// место под рядом внизу страницы (аудит 6, 17.12.2026): конец листа прокручивается выше ряда сумок, а не прячется под ним
+function room() {
+  const on = !!bar && !bar.hidden && st().view !== 'table' && bar.getClientRects().length > 0;
+  document.body.classList.toggle('bb-on', on);
+  if (on) document.body.style.setProperty('--bb-room', Math.ceil(innerHeight - bar.getBoundingClientRect().top + 8) + 'px');
 }
 
 // ---------- окна ----------

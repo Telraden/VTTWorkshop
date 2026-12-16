@@ -17,8 +17,8 @@
 //     match: el => bool,             // дополнительная проверка (окно-модаль по содержимому)
 //     onBox: el => …,                // размер или место поменялись (боковая панель сдвигает страницу)
 //   });
-// Свой код перетаскивания у окон остается, но до него дело не доходит: заголовок и края ловятся здесь раньше (pointerdown
-// на document в фазе захвата). Экран ведущего и чат подключают другие треды тем же register.
+// Своего кода перетаскивания у окон нет (убран по аудиту 6, 17.12.2026): заголовок и края ловятся здесь раньше всех
+// (pointerdown на document в фазе захвата). После перетаскивания рукой окно получает событие 'wf-end' ({ mode: 'move' | 'size' }). Экран ведущего и чат подключают другие треды тем же register.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 
@@ -360,12 +360,14 @@ document.addEventListener(
 );
 const endDrag = () => {
   if (!drag) return;
-  const { el, moved } = drag;
+  const { el, moved, mode } = drag;
   drag = null;
   document.documentElement.classList.remove('wf-busy');
   if (moved) {
     clamp(el);
     save(el);
+    // окну — что его сдвинули или растянули рукой (мини-лист после этого не прыгает к токену)
+    el.dispatchEvent(new CustomEvent('wf-end', { detail: { mode } }));
     // поглотить щелчок, который браузер пошлет после перетаскивания
     const eat = ev => {
       ev.stopPropagation();

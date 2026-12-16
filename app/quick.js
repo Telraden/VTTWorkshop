@@ -647,23 +647,7 @@ const Quick = (() => {
     const X = { id, c: ch, S: S0, el: box, draw: () => winDraw(X) };
     wins.set(id, X);
     box.addEventListener('pointerdown', () => (box.style.zIndex = String(++zTop)));
-    // перетаскивание за шапку
-    box.querySelector('.qw-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
-      const r = box.getBoundingClientRect(),
-        ox = e.clientX - r.left,
-        oy = e.clientY - r.top;
-      const mv = ev => {
-        box.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-        box.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-      };
-      const up = () => {
-        window.removeEventListener('pointermove', mv);
-        window.removeEventListener('pointerup', up);
-      };
-      window.addEventListener('pointermove', mv);
-      window.addEventListener('pointerup', up);
-    });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     // часть тела для атак: помнится, пока окно открыто
     box.addEventListener('change', e => {
       if (!e.target.dataset.qwloc) return;

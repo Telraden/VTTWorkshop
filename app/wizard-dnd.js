@@ -1,5 +1,5 @@
 import { $, HTM, askOk, clone, emblem, esc, icon, smartHit, toast, uid } from './util.js';
-import { stepCls, seen, sumList } from './wizard-common.js';
+import { stepCls, seen, sumList, keepQ } from './wizard-common.js';
 import { G$ } from './reg.js';
 import { DND } from './engine-dnd.js';
 import { trHtml } from './tr-view.js';
@@ -643,26 +643,7 @@ async function wizard(root, S, c, save, rerender) {
     if (ds.gq) {
       wst.q = t.value;
       clearTimeout(qt);
-      qt = setTimeout(() => {
-        const p0 = t.selectionStart,
-          atEnd = p0 === t.value.length;
-        rerender();
-        // перерисовка асинхронная: ждем новое поле поиска (до секунды) и возвращаем в него курсор
-        // (за это время лист может перерисоваться и не один раз): если фокус ушел со страницы — вернуть в поле поиска
-        let n = 0;
-        const back = () => {
-          const g = (root.isConnected ? root : document).querySelector('.gq'),
-            a = document.activeElement;
-          if (g && g.isConnected && a !== g && (!a || a === document.body || !a.isConnected || a === t)) {
-            if (g.value !== wst.q) g.value = wst.q;
-            const p = atEnd ? g.value.length : Math.min(p0, g.value.length);
-            g.focus();
-            g.setSelectionRange(p, p);
-          }
-          if (n++ < 90) requestAnimationFrame(back);
-        };
-        requestAnimationFrame(back);
-      }, 250);
+      qt = setTimeout(() => keepQ(root, t, wst, rerender), 250);
       return;
     }
     if (ds.c) {

@@ -49,3 +49,6 @@ W({
 // шпаргалка (cheat.js) и календарь стола (table-cal.js)
 W({ name: 'cheat', sel: '.cs-win', head: '.qw-h', key: 'cheat', min: [340, 280] });
 W({ name: 'calendar', sel: '.tcal', head: '.tcal-h', key: 'calendar', camp: true, min: [300, 240] });
+// бестиарий и настройки токена (аудит 6, 17.12.2026: раньше — свое перетаскивание без размера за края и Alt+стрелок)
+W({ name: 'bestiary', sel: '.bst-win', head: '.qw-h', key: 'bestiary', min: [360, 300] });
+W({ name: 'token-cfg', sel: '.tkc', head: '.tkc-h', key: 'token-cfg', camp: true, min: [300, 240] });

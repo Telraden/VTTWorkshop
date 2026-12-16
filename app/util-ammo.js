@@ -259,6 +259,14 @@ const Ammo = {
       Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''
     }</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
   },
+  // блок боезапаса листа D&D и PF2e: оружие дальнего боя из снаряжения и магазины к нему; нет ни того, ни другого — пусто
+  box(eq, onSave) {
+    eq = eq || [];
+    const W = eq.filter(x => !x.mag && (x.type === 'weapon' || x.dmg) && x.range);
+    if (!W.length && !this.mags(eq).length) return '';
+    this.ctx = { eq, save: onSave };
+    return this.panel(eq, W);
+  },
   panel(eq, weaponItems, opt = {}) {
     const M = Ammo.mags(eq),
       W = weaponItems || [],

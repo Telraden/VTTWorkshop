@@ -164,25 +164,7 @@ function makeTokCfg(T) {
       }
       run(() => T.onClick(e)).then(() => W && render());
     });
-    // перетаскивание за шапку
-    el.querySelector('.tkc-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect(),
-        dx = e.clientX - r.left,
-        dy = e.clientY - r.top;
-      const mv = ev => {
-        el.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + 'px';
-        el.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)) + 'px';
-      };
-      const up = () => {
-        removeEventListener('pointermove', mv);
-        removeEventListener('pointerup', up);
-        remember();
-      };
-      addEventListener('pointermove', mv);
-      addEventListener('pointerup', up);
-    });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     // растянули за угол — размер запоминается
     if (typeof ResizeObserver !== 'undefined') {
       let rt = 0;

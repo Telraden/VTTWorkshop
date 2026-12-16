@@ -26,20 +26,13 @@ const DSheet = (() => {
     K = () => E.calc(S, D),
     sg = E.sg;
   // боезапас: оружие из снаряжения и магазины к нему (общий блок для всех систем)
-  const ammoBox = () => {
-    if (blank) return '';
-    const eq = D.equip || [],
-      W = eq.filter(x => !x.mag && (x.type === 'weapon' || x.dmg) && x.range);
-    if (!W.length && !Ammo.mags(eq).length) return '';
-    Ammo.ctx = {
-      eq,
-      save: () => {
-        save();
-        rerender();
-      },
-    };
-    return Ammo.panel(eq, W);
-  };
+  const ammoBox = () =>
+    blank
+      ? ''
+      : Ammo.box(D.equip, () => {
+          save();
+          rerender();
+        });
   // бросок d20 с учетом состояний: помеха/преимущество, истощение, автопровал спасбросков
   // extra: dis — своя причина помехи (доспех и Скрытность), остальное идет в описание броска (dmg, dmgx, crit, critx — урон атаки)
   const R = (title, mod, label = sg(mod), kind = 'chk', abil = '', extra = {}) => {

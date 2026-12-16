@@ -437,19 +437,7 @@ function openNote(id) {
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - W) / 2))}px;top:${Math.min(80, Math.max(0, innerHeight - H))}px;width:${W}px;height:${H}px;z-index:75`;
     w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-pnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body pn-b"></div>`;
     document.body.appendChild(w);
-    w.querySelector('.qw-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
-      const r = w.getBoundingClientRect(),
-        ox = e.clientX - r.left,
-        oy = e.clientY - r.top;
-      const mv = ev => {
-        w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-        w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-      };
-      const up = () => (removeEventListener('pointermove', mv), removeEventListener('pointerup', up));
-      addEventListener('pointermove', mv);
-      addEventListener('pointerup', up);
-    });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
   } else if (dirty) flushNow();
   fill(w, n);
   if (ctx.mode === 'net') takeDraft(w, id);

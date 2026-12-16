@@ -8,7 +8,7 @@
 // Добавление — окно pets-add.js. Сеть — net-main.js и net-client.js (спутники идут вместе с хозяином), права игрока — mineId.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg, bus } from './reg.js';
-import { HTM, esc, icon, toast, askOk, askText, askForm } from './util.js';
+import { HTM, esc, icon, toast, askOk, askText, askForm, waitEl } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { Chars, Net } from './data-io.js';
 import { TS } from './table-state.js';
@@ -425,18 +425,8 @@ if (typeof document !== 'undefined')
   });
 
 // ---------- Ctrl+1: раздел «Спутники» открытого персонажа ----------
-const waitEl = (sel, ms = 2500) =>
-  new Promise(res => {
-    const t0 = Date.now(),
-      tick = () => {
-        const el = document.querySelector(sel);
-        if (el || Date.now() - t0 > ms) return res(el || null);
-        setTimeout(tick, 60);
-      };
-    tick();
-  });
 async function openPage() {
-  await waitEl('[data-ptab]');
+  await waitEl('[data-ptab]', 2500);
   const b = [...document.querySelectorAll('.stab[data-ptab], .wv-tab[data-ptab]')].find(
     x => x.textContent.trim() === PAGE || (x.dataset.tip || '') === PAGE
   );

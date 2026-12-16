@@ -162,12 +162,8 @@ const Campaign = (() => {
 
   // ---------- виджет «Календарь» ----------
   // луны (свой цикл в днях) и события на датах (по мотивам Simple Calendar)
-  // время года: последнее, чей начальный месяц уже наступил (до первого в году действует последнее в списке); день — от восхода до заката
-  const seasonNow = t => {
-    const L = [...(t.seasons || [])].sort((a, b) => a.from - b.from);
-    if (!L.length) return null;
-    return [...L].reverse().find(s => s.from <= t.m) || L[L.length - 1];
-  };
+  // время года — CC.seasonNow (cal-calc.js, общее со столом); день — от восхода до заката
+  const seasonNow = CC.seasonNow;
   const seasonLine = t => {
     const s = seasonNow(t);
     if (!s) return '';

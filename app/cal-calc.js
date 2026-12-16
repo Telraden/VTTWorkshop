@@ -93,4 +93,29 @@ const evNext = (K, t, ev) => {
 const evOn = (K, list, y, m, d) => (list || []).filter(ev => ev.m === m && ev.d === d && (!ev.y || ev.y === y));
 // луны времени (t.moons) или, пока их не задавали на листе, луны самого календаря (K.moons, например у Тамриэля)
 const moonsOf = (K, t) => ((t && Array.isArray(t.moons) ? t.moons : K && K.moons) || []).filter(m => m && m.name);
-export { mdays, daysBefore, dayIndex, fest, weekIndex, wdOf, addHours, hm, hourF, PH, phaseIx, phase, evDay, evNext, evOn, moonsOf };
+// время года: последнее, чей начальный месяц уже наступил (до первого в году действует последнее в списке);
+// общее для календаря листа и главной (campaign.js) и темноты стола (table-sky.js)
+const seasonNow = t => {
+  const L = [...((t && t.seasons) || [])].sort((a, b) => a.from - b.from);
+  if (!L.length) return null;
+  return [...L].reverse().find(s => s.from <= t.m) || L[L.length - 1];
+};
+export {
+  mdays,
+  daysBefore,
+  dayIndex,
+  fest,
+  weekIndex,
+  wdOf,
+  addHours,
+  hm,
+  hourF,
+  PH,
+  phaseIx,
+  phase,
+  evDay,
+  evNext,
+  evOn,
+  moonsOf,
+  seasonNow,
+};

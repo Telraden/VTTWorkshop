@@ -98,23 +98,7 @@ async function open(o = {}) {
     w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-lwgo="1" data-tip="Открыть в «Лоре» (отдельное окно)" aria-label="Открыть в «Лоре» (отдельное окно)">${icon('u-lore')}</button><button type="button" class="x" data-lwx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body lw-b"></div>`;
     document.body.appendChild(w);
     w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
-    w.querySelector('.qw-h').addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
-      const r = w.getBoundingClientRect(),
-        ox = e.clientX - r.left,
-        oy = e.clientY - r.top;
-      const mv = ev => {
-        w.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox)) + 'px';
-        w.style.top = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy)) + 'px';
-      };
-      const up = () => {
-        window.removeEventListener('pointermove', mv);
-        window.removeEventListener('pointerup', up);
-        saveGeo();
-      };
-      window.addEventListener('pointermove', mv);
-      window.addEventListener('pointerup', up);
-    });
+    // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     if (window.ResizeObserver) {
       let first = true;
       new ResizeObserver(() => {

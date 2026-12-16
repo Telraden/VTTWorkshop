@@ -13,7 +13,7 @@
 // иначе последний открытый (как у кнопки «Персонаж», MainMenu.heroPick).
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { toast } from './util.js';
+import { toast, waitEl } from './util.js';
 import { Chars } from './data-io.js';
 import { gurpsy, SysMeta } from './sys-ui.js';
 
@@ -22,16 +22,6 @@ const SKIP_VIEWS = ['maps', 'tokens'];
 const st = () => G$.state || {};
 let back = null;
 
-const waitEl = (sel, ms = 3000) =>
-  new Promise(res => {
-    const t0 = Date.now(),
-      tick = () => {
-        const el = document.querySelector(sel);
-        if (el || Date.now() - t0 > ms) return res(el || null);
-        setTimeout(tick, 60);
-      };
-    tick();
-  });
 // поле ввода, открытое окно или меню — клавиша не наша
 function busy(e) {
   const t = e.target;

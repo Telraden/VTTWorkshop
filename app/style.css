@@ -1427,7 +1427,7 @@ body[data-view="char"] .crumbs { display: none; }
 .tab-menu button { padding: .45rem .7rem; border: 0; border-radius: 5px; background: none; color: var(--c-text); text-align: left; font: inherit; cursor: pointer; }
 .tab-menu button:hover, .tab-menu button:focus-visible { background: color-mix(in srgb, var(--c-accent, #34d6c8) 16%, transparent); }
 body.dense .tabs { margin: .05rem -.8rem -.25rem; }
-@media (max-width: 720px) { .tabs { margin: .1rem -.6rem -.4rem; } .tabs > .tab { max-width: 9rem; } .tab-x { width: 28px; height: 28px; } }
+@media (max-width: 720px) { .tabs { margin: .1rem -.6rem -.4rem; } .tabs > .tab { max-width: 12rem; } .tab-x { width: 28px; height: 28px; } }
 /* группы вкладок */
 .tab-g { align-self: center; margin: 0 2px 2px 6px; padding: .12rem .55rem; border: 0; border-radius: 999px; background: var(--g); color: #041015; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .tab-g.fold { opacity: .85; }
@@ -1600,8 +1600,8 @@ body.dense .tabs { margin: .05rem -.8rem -.25rem; }
 .x[title^="Удалить"]:hover, .x[title^="Убрать"]:hover, .x[data-tip^="Удалить"]:hover, .x[data-tip^="Убрать"]:hover, .x[data-tsdel]:hover, .x[data-twdel]:hover, .x[data-mmldel]:hover { color: var(--bad); border-color: var(--bad); }
 .ch-tn { color: var(--c-sea, var(--c-turquoise, #5fd4e6)); }
 .ch-th > b { display: block; padding-right: 2.4rem; }
-/* вкладки: не сжиматься до одной буквы — лучше прокрутка строки; длинное название группы — с многоточием */
-.tabs > .tab { flex: 0 1 9rem; min-width: 6rem; }
+/* вкладки: по ширине названия (до max-width), при нехватке места сжимаются, но не до одной буквы — лучше прокрутка строки (аудит 6: «Массовый б…» при свободном месте); длинное название группы — с многоточием */
+.tabs > .tab { flex: 0 1 auto; min-width: 6rem; }
 .tab-g { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .tb-r h4 .i, .tb-l h4 .i { margin-right: .35rem; vertical-align: -0.15em; }
 @media (max-width: 1250px) { .tb-l, .tb-r { padding-bottom: 72px; } }

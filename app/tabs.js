@@ -106,7 +106,7 @@ function paint() {
   for (const t of tabs) {
     const g = t.g && grp(t.g);
     if (g && g.id !== lastG)
-      h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" \ data-tip="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать">${esc(g.name || 'Группа')}${
+      h += `<button type="button" class="tab-g${g.fold ? ' fold' : ''}" draggable="true" data-tabg="${g.id}" style="--g:${g.color}" data-tip="«${esc(g.name || 'Группа')}». ${g.fold ? 'Развернуть' : 'Свернуть'} группу. Двойной щелчок — переименовать">${esc(g.name || 'Группа')}${
         g.fold ? ` <small>${tabs.filter(x => x.g === g.id).length}</small>` : ''
       }</button>`;
     lastG = g ? g.id : null;

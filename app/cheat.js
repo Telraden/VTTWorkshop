@@ -1087,39 +1087,7 @@ function mkWin() {
   w.style.cssText = `left:${X}px;top:${Y}px;width:${W}px;height:${H}px;z-index:75`;
   document.body.appendChild(w);
   w.addEventListener('pointerdown', () => (w.style.zIndex = '76'));
-  w.addEventListener('pointerdown', e => {
-    const hd = e.target.closest('.qw-h');
-    if (!hd || e.button !== 0 || e.target.closest('button, select, input') || innerWidth <= 560) return;
-    // перетаскивание сдвигом (transform) раз в кадр; left/top пишутся один раз в конце — без пересчета раскладки на каждое движение
-    const r = w.getBoundingClientRect(),
-      ox = e.clientX - r.left,
-      oy = e.clientY - r.top;
-    let nx = r.left,
-      ny = r.top,
-      raf = 0;
-    w.classList.add('cs-drag');
-    const mv = ev => {
-      nx = Math.max(0, Math.min(innerWidth - 80, ev.clientX - ox));
-      ny = Math.max(0, Math.min(innerHeight - 40, ev.clientY - oy));
-      if (!raf)
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          w.style.transform = `translate(${Math.round(nx - r.left)}px, ${Math.round(ny - r.top)}px)`;
-        });
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv);
-      window.removeEventListener('pointerup', up);
-      cancelAnimationFrame(raf);
-      w.style.transform = '';
-      w.style.left = Math.round(nx) + 'px';
-      w.style.top = Math.round(ny) + 'px';
-      w.classList.remove('cs-drag');
-      saveGeo();
-    };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
-  });
+  // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
   if (window.ResizeObserver) {
     let first = true,
       t = 0;
