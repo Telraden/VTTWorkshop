@@ -82,6 +82,7 @@
     "net-tunnel.js",
     "net-client.js",
     "net-table.js",
+    "net-msg.js",
     "book-text.js",
     "preload.js",
     "tools/**/*.js"
