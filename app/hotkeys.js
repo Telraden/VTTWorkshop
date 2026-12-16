@@ -5,6 +5,7 @@
 //   J — журнал: на столе — вкладка «Журналы» боковой панели, вне стола — «Хроника» персонажа;
 //   Y — раздел «Навыки» листа;
 //   P — книга заклинаний (spellbook.js); у кого нет заклинаний — подсказка. Метка на столе — теперь G.
+//   B — сумки (bag-bar.js, просьба автора 16.12.2026): открыть или закрыть все окна сумок; у ведущего на столе B — «Разрушение».
 //   Ctrl+1 — раздел «Спутники» листа (pets.js; решение автора 15.12.2026: вкладки приложения — с Ctrl+2).
 // Клавиша — по физической кнопке (e.code), поэтому на русской раскладке это Ш, Л, О, Н, З.
 // Без Ctrl, Alt, Meta и Shift; не в полях ввода, select, contenteditable, не поверх окон и не при открытом меню.
@@ -16,7 +17,7 @@ import { toast } from './util.js';
 import { Chars } from './data-io.js';
 import { gurpsy, SysMeta } from './sys-ui.js';
 
-const KEYS = { KeyI: 'inv', KeyK: 'craft', KeyJ: 'journal', KeyY: 'skills', KeyP: 'spells' };
+const KEYS = { KeyI: 'inv', KeyK: 'craft', KeyJ: 'journal', KeyY: 'skills', KeyP: 'spells', KeyB: 'bags' };
 const SKIP_VIEWS = ['maps', 'tokens'];
 const st = () => G$.state || {};
 let back = null;
@@ -131,6 +132,9 @@ const ACT = {
   async skills(id) {
     if (!(await sheetPage(id, /навык/i))) toast('На листе нет вкладки «Навыки»: она убрана в «Макете».');
   },
+  async bags(id) {
+    return G$.BagBar && G$.BagBar.toggleAll(id);
+  },
   async spells(id) {
     const c = await loadC(id);
     if (!c) return;
@@ -148,6 +152,8 @@ document.addEventListener('keydown', async e => {
   const k = KEYS[e.code];
   if (!k || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
   if (SKIP_VIEWS.includes(st().view) || busy(e)) return;
+  // B у ведущего на столе — инструмент «Разрушение» (table-input.js)
+  if (k === 'bags' && G$.BagBar && !G$.BagBar.keyOk()) return;
   e.preventDefault();
   const id = await charId();
   if (!id) return;

@@ -1,0 +1,18 @@
+/* Сумки в духе WoW и Bagnon (bag-bar.js, css/bag-bar.css): цвета рамок по качеству вещей АвПП — та же шкала, что в виде
+   «Инвентарь» (rules.grades.quality в avpp.json, assets/tokens/witcher.css). Остальные цвета окон — из темы приложения. */
+:root,
+[data-theme='dark'] {
+  --bb-q-gray: #8a94a0;
+  --bb-q-green: #3ddc97;
+  --bb-q-blue: #4da3ff;
+  --bb-q-purple: #a98bff;
+  --bb-q-orange: #ff9f43;
+}
+/* светлая тема: те же оттенки темнее — рамка видна на светлой ячейке */
+[data-theme='light'] {
+  --bb-q-gray: #5f6873;
+  --bb-q-green: #138a57;
+  --bb-q-blue: #1f6fd1;
+  --bb-q-purple: #6f4fd6;
+  --bb-q-orange: #b8620b;
+}

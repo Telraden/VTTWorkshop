@@ -1,0 +1,461 @@
+/* Сумки в духе WoW и Bagnon (bag-bar.js, 16.12.2026): ряд значков у правого нижнего края и окна-сетки сумок и «Весь инвентарь».
+   Цвета — из темы приложения (светлая и темная, акцент вида оформления), рамки качества — assets/tokens/bag-bar.css.
+   Свой префикс bb-/bgw-: стили вида «Инвентарь» (css/sheet-witcher.css) не затрагиваются. */
+.bbar,
+.bgw {
+  --bb-cell: 40px;
+  --bb-gap: 4px;
+  --bb-bg: color-mix(in srgb, var(--c-bg) 88%, var(--c-panel-1));
+  --bb-panel: var(--c-panel-1);
+  --bb-slot: color-mix(in srgb, var(--c-panel-3) 70%, var(--c-panel-2));
+  --bb-empty: color-mix(in srgb, var(--c-bg) 70%, var(--c-panel-1));
+  --bb-line: var(--c-line);
+  --bb-line-2: var(--c-line-strong);
+  --bb-acc: var(--c-turquoise);
+  --bb-text: var(--c-text);
+  --bb-text-2: var(--c-text-2);
+}
+/* ---------- ряд сумок ---------- */
+.bbar {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--bb-line);
+  background: color-mix(in srgb, var(--bb-bg) 86%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--c-bg) 60%, transparent);
+}
+.bbar[hidden] {
+  display: none;
+}
+.bb-b {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--bb-line-2);
+  background: radial-gradient(circle at 50% 38%, var(--c-panel-3), var(--bb-panel));
+  color: var(--bb-text-2);
+  cursor: pointer;
+}
+.bb-b:hover,
+.bb-b.bb-drop {
+  border-color: var(--bb-acc);
+  color: var(--bb-text);
+}
+.bb-b.on {
+  border-color: var(--bb-acc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bb-acc) 35%, transparent);
+  color: var(--bb-acc);
+}
+.bb-b.off {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.bb-b :is(img, .g-ic) {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  vertical-align: middle;
+  object-fit: contain;
+  pointer-events: none;
+}
+.bb-b > svg {
+  width: 18px;
+  height: 18px;
+}
+/* «Весь инвентарь» — крупнее, как рюкзак в ряду сумок WoW, со счетчиком вещей */
+.bb-all {
+  width: 46px;
+  height: 46px;
+}
+.bb-all > svg {
+  width: 26px;
+  height: 26px;
+}
+.bb-n {
+  position: absolute;
+  right: -4px;
+  bottom: -5px;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1px solid var(--bb-line-2);
+  background: var(--bb-bg);
+  color: var(--bb-text);
+  font-size: 0.72rem;
+  line-height: 16px;
+  text-align: center;
+}
+.bb-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 1px;
+  background: var(--bb-line);
+}
+.bb-sep:first-child {
+  display: none;
+}
+/* ---------- окно сумки ---------- */
+.bgw {
+  position: fixed;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: calc(6 * var(--bb-cell) + 5 * var(--bb-gap) + 22px);
+  max-width: calc(100vw - 16px);
+  max-height: min(70vh, 640px);
+  border-radius: 8px;
+  border: 1px solid var(--bb-line-2);
+  background: var(--bb-bg);
+  color: var(--bb-text);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--c-bg) 70%, transparent);
+  overflow: hidden;
+}
+.bgw:focus {
+  outline: none;
+}
+.bgw:focus-visible {
+  outline: 2px solid var(--c-focus, var(--bb-acc));
+}
+.bgw-all {
+  width: calc(10 * var(--bb-cell) + 9 * var(--bb-gap) + 22px);
+}
+.bgw-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-bottom: 1px solid var(--bb-line);
+  background: var(--bb-panel);
+  cursor: move;
+}
+.bgw-hi {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.bgw-hi :is(img, .g-ic, svg) {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: middle;
+}
+.bgw-t {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bgw-hb {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--bb-text-2);
+  cursor: pointer;
+}
+.bgw-hb:hover,
+.bgw-hb.on {
+  border-color: var(--bb-line-2);
+  color: var(--bb-text);
+  background: var(--bb-slot);
+}
+.bgw-hb > svg {
+  width: 16px;
+  height: 16px;
+}
+/* места во «Весь инвентарь»: при себе, сумки, не с собой */
+.bgw-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px 0;
+}
+.bgw-p {
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--bb-line);
+  background: var(--bb-empty);
+  color: var(--bb-text-2);
+  opacity: 0.6;
+  cursor: pointer;
+}
+.bgw-p.on {
+  opacity: 1;
+  border-color: var(--bb-acc);
+  background: var(--bb-slot);
+  color: var(--bb-text);
+}
+.bgw-p.bb-drop {
+  border-color: var(--bb-acc);
+  opacity: 1;
+}
+.bgw-p:disabled {
+  cursor: default;
+  border-style: dashed;
+}
+.bgw-p :is(img, .g-ic) {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.bgw-p > svg {
+  width: 16px;
+  height: 16px;
+}
+/* плотная сетка: вещи и пустые темные квадраты */
+.bgw-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--bb-cell));
+  grid-auto-rows: var(--bb-cell);
+  gap: var(--bb-gap);
+  align-content: start;
+  padding: 8px;
+  overflow: auto;
+}
+.bgw.bb-drop .bgw-grid {
+  outline: 2px dashed var(--bb-acc);
+  outline-offset: -4px;
+}
+.bgw-c {
+  position: relative;
+  width: var(--bb-cell);
+  height: var(--bb-cell);
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid var(--bb-line-2);
+  background: radial-gradient(circle at 50% 40%, var(--c-panel-3), var(--bb-slot));
+  color: var(--bb-text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.bgw-c:hover {
+  border-color: var(--bb-acc);
+}
+.bgw-c:focus-visible {
+  outline: 2px solid var(--c-focus, var(--bb-acc));
+  outline-offset: 1px;
+}
+.bgw-c.sel {
+  border-color: var(--bb-acc);
+  box-shadow:
+    0 0 0 2px var(--bb-acc),
+    0 0 10px color-mix(in srgb, var(--bb-acc) 40%, transparent);
+}
+.bgw-c.away {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.bgw-c.brk :is(img, .g-ic) {
+  filter: grayscale(0.8);
+}
+.bgw-c :is(img, .g-ic) {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  vertical-align: middle;
+  object-fit: contain;
+  pointer-events: none;
+}
+.bgw-c > svg {
+  width: 22px;
+  height: 22px;
+}
+.bgw-c.empty {
+  border-color: color-mix(in srgb, var(--bb-line) 70%, transparent);
+  background: var(--bb-empty);
+  cursor: default;
+}
+.bgw-c.empty:hover {
+  border-color: color-mix(in srgb, var(--bb-line) 70%, transparent);
+}
+/* качество вещи АвПП — цвет рамки */
+.bgw-c.bb-qf {
+  border-color: var(--q, var(--bb-line-2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--q, var(--bb-line-2)) 55%, transparent);
+}
+.bgw-c.bb-qf.sel {
+  box-shadow:
+    0 0 0 2px var(--bb-acc),
+    inset 0 0 0 1px color-mix(in srgb, var(--q, var(--bb-line-2)) 55%, transparent);
+}
+.bgw .q-gray {
+  --q: var(--bb-q-gray);
+}
+.bgw .q-green {
+  --q: var(--bb-q-green);
+}
+.bgw .q-blue {
+  --q: var(--bb-q-blue);
+}
+.bgw .q-purple {
+  --q: var(--bb-q-purple);
+}
+.bgw .q-orange {
+  --q: var(--bb-q-orange);
+}
+/* число штук в углу */
+.bgw-q {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--c-text);
+  text-shadow:
+    0 1px 2px var(--c-bg),
+    0 0 2px var(--c-bg);
+  pointer-events: none;
+}
+.bgw-none {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 0.85rem;
+  color: var(--bb-text-2);
+  pointer-events: none;
+}
+/* низ: вес и нагрузка, деньги */
+.bgw-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--bb-line);
+  background: var(--bb-panel);
+  font-size: 0.82rem;
+  color: var(--bb-text-2);
+}
+.bgw-f .wv-tb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.bgw-f .wv-tb b {
+  color: var(--bb-text);
+}
+.bgw-f .wv-tb.bad b {
+  color: var(--c-crimson);
+}
+.bgw-f svg {
+  width: 14px;
+  height: 14px;
+}
+.bgw-w {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bgw-money {
+  margin-left: auto;
+}
+.bgw-off {
+  color: var(--c-crimson);
+}
+/* меню настроек */
+.bgw-menu {
+  position: absolute;
+  top: 38px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  max-height: calc(100% - 46px);
+  overflow: auto;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--bb-line-2);
+  background: var(--bb-panel);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--c-bg) 70%, transparent);
+}
+.bgw-mi {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--bb-text);
+  text-align: left;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.bgw-mi:hover,
+.bgw-mi:focus-visible {
+  background: var(--bb-slot);
+}
+.bgw-ml {
+  padding: 4px 8px 2px;
+  font-size: 0.75rem;
+  color: var(--bb-text-2);
+}
+.bgw-menu hr {
+  width: 100%;
+  margin: 3px 0;
+  border: 0;
+  border-top: 1px solid var(--bb-line);
+}
+/* узкий экран: ячейки и кнопки чуть меньше, окно не шире экрана */
+@media (max-width: 760px) {
+  .bbar,
+  .bgw {
+    --bb-cell: 36px;
+  }
+  .bb-b {
+    width: 30px;
+    height: 30px;
+  }
+  .bb-all {
+    width: 40px;
+    height: 40px;
+  }
+  .bgw-all {
+    width: calc(100vw - 16px);
+  }
+}
+@media print {
+  .bbar,
+  .bgw {
+    display: none !important;
+  }
+}
