@@ -448,6 +448,8 @@ function undoChar(dir) {
   to.push(H.last);
   H.last = from.pop();
   const o = JSON.parse(H.last);
+  // номер версии остается из снимка: отмена к состоянию до правки с другой стороны сетевой игры — старая копия
+  // (ведущий главнее: у игрока она уходит в историю, у ведущего — с предупреждением, net-main.js beforeSave)
   for (const k of Object.keys(c)) delete c[k];
   Object.assign(c, o);
   Chars.save(c);
@@ -2024,6 +2026,9 @@ async function staleReload() {
   }
   await Lore.reload();
   if (G$.RTables && G$.RTables.reload) G$.RTables.reload();
+  // партия и история версий тоже держат копию в памяти окна: иначе прежняя записалась бы поверх (аудит сохранения, пп. 1 и 6)
+  if (G$.Party && G$.Party.reload) await G$.Party.reload().catch(() => {});
+  if (G$.Versions && G$.Versions.forget) G$.Versions.forget();
   // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
   await navTo(Tabs.here() || navSnap());
   toast('Данные обновлены: их поменяли в другом окне');

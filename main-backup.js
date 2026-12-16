@@ -22,8 +22,24 @@ function makeBackup(X) {
     if (r.canceled || !r.filePaths[0]) return null;
     const j = X.readJSON(r.filePaths[0]);
     if (!j || j.kind !== 'backup') throw new Error('Это не резервная копия VTT Workshop');
-    return restoreData(e, j, false);
+    await othersFlush(e);
+    const res = restoreData(e, j, false);
+    othersReload(e);
+    return res;
   });
+  // возврат из копии при нескольких окнах (аудит сохранения 17.12.2026, п. 7): остальные окна сначала дописывают свое,
+  // после возврата перезагружаются — иначе данные из их памяти (партия, чат, звук, экран ведущего) легли бы поверх
+  // возвращенных. Свое окно перезагружается само (app/backups.js)
+  const others = e => [...(X.appWins || [])].filter(w => !w.isDestroyed() && w.webContents.id !== e.sender.id);
+  const othersFlush = e => Promise.all(others(e).map(w => X.askFlush(w, 2000)));
+  const othersReload = e => {
+    for (const w of others(e))
+      try {
+        w.webContents.reload();
+      } catch (err) {
+        /* окно закрылось */
+      }
+  };
   // Запись данных из копии. Обычный режим — дополнить: свое новее остается. force — вернуться к копии: ее персонажи, макеты
   // и хранилища заменяют текущие; то, чего в копии нет (созданное позже), остается на месте.
   const restoreData = (e, j, force) => {
@@ -118,14 +134,18 @@ function makeBackup(X) {
       .sort((a, b) => b.t - a.t)
   );
   ipcMain.handle('bak:auto', () => X.autoBackup(true));
-  ipcMain.handle('bak:restoreFile', (e, name) => {
+  ipcMain.handle('bak:restoreFile', async (e, name) => {
     if (typeof name !== 'string' || !(X.AUTO_RE.test(name) || X.PRE_RE.test(name))) throw new Error('Нет такой копии');
     const j = X.readJSON(path.join(X.BAK, name));
     if (!j || j.kind !== 'backup') throw new Error('Файл копии не читается');
+    // остальные окна дописывают свое до копии текущего состояния: в ней должно быть и недописанное
+    await othersFlush(e);
     X.wfile(path.join(X.BAK, 'before-restore-' + X.bakStamp() + '.json'), JSON.stringify(X.backupData()));
     const old = X.bakFiles(X.PRE_RE);
     while (old.length > 3) fs.unlinkSync(path.join(X.BAK, old.shift()));
-    return restoreData(e, j, true);
+    const res = restoreData(e, j, true);
+    othersReload(e);
+    return res;
   });
   ipcMain.handle('bak:openDir', () => shell.openPath(X.BAK));
   // история версий персонажа: userData/history/<id>.json (картинки — ссылками, как в остальных данных)
@@ -142,6 +162,32 @@ function makeBackup(X) {
     }
     X.writeJSON(p, list.slice(-30));
     return true;
+  });
+  // одна запись — к тому, что на диске (а не весь список из памяти окна): снимки, которые дописала сеть
+  // (net-main.js histAdd: версия игрока, правка поверх правки игрока), не стираются (аудит сохранения 17.12.2026, п. 1).
+  // Ответ — список с диска после записи
+  const histRead = id => (X.readJSON(path.join(X.HIST, X.safeId(id) + '.json'), []) || []).filter(x => x && x.j);
+  ipcMain.handle('hist:add', (_, id, v) => {
+    if (!v || typeof v !== 'object' || typeof v.j !== 'string') return histRead(id);
+    const L = histRead(id);
+    // тот же снимок подряд не повторяется (кроме сохраненного вручную)
+    if (!(L.length && L[L.length - 1].j === v.j && v.kind !== 'manual')) {
+      L.push(v);
+      X.writeJSON(path.join(X.HIST, X.safeId(id) + '.json'), L.slice(-30));
+    }
+    return L.slice(-30);
+  });
+  ipcMain.handle('hist:del', (_, id, verId) => {
+    const L = histRead(id).filter(x => x.id !== verId),
+      p = path.join(X.HIST, X.safeId(id) + '.json');
+    if (L.length) X.writeJSON(p, L);
+    else
+      try {
+        fs.unlinkSync(p);
+      } catch (err) {
+        /* файла уже нет */
+      }
+    return L;
   });
   return {};
 }

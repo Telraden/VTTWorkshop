@@ -464,6 +464,18 @@ import { G$ } from './reg.js';
     async histGet(id) {
       return get('hist:' + id, []) || [];
     },
+    async histAdd(id, v) {
+      const L = (get('hist:' + id, []) || []).filter(x => x && x.j);
+      if (!(L.length && L[L.length - 1].j === v.j && v.kind !== 'manual')) L.push(v);
+      set('hist:' + id, L.slice(-30));
+      return L.slice(-30);
+    },
+    async histDel(id, verId) {
+      const L = (get('hist:' + id, []) || []).filter(x => x && x.j && x.id !== verId);
+      if (L.length) set('hist:' + id, L);
+      else localStorage.removeItem(LS + 'hist:' + id);
+      return L;
+    },
     async histSet(id, list) {
       if (!Array.isArray(list) || !list.length) localStorage.removeItem(LS + 'hist:' + id);
       else set('hist:' + id, list.slice(-30));

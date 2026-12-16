@@ -253,6 +253,8 @@ function makeNetMsg(X) {
       ch.rev = rev + 1;
       ch.updated = new Date().toISOString();
       X.writeJSON(X.charPath(ch.id), ch);
+      // какой номер версии записан правкой игрока: запись ведущего с меньшим номером — поверх нее (beforeSave)
+      (X.H.byPlayer = X.H.byPlayer || new Map()).set(ch.id, ch.rev);
       X.bump();
       X.ev('char', { id: ch.id, from: X.c.name });
       // для проверок: правка принята, но связь рвется до подтверждения
@@ -262,15 +264,19 @@ function makeNetMsg(X) {
       }
       return X.send(X.ws, { t: 'ack', id: ch.id, rev: ch.rev });
     }
-    // правки игрока вне игры, когда ведущий тоже менял персонажа: версия игрока — в историю версий у ведущего
+    // версия игрока, которую ведущий не принял (он тоже менял персонажа — главнее ведущий, решение автора 16.12.2026):
+    // в историю версий у ведущего. why 'game' — правка в игре (встречная правка, старая копия листа), иначе — вне игры
     if (m.t === 'offline' && m.c && m.c.id === X.c.charId && String(raw).length < 32 * 1024 * 1024) {
       const cur = X.readJSON(X.charPath(X.c.charId));
       if (!cur || X.bare(m.c) === X.bare(cur)) return;
+      const game = m.why === 'game';
       X.histAdd(
         { ...m.c, campId: cur.campId, campaign: cur.campaign },
-        `Версия игрока ${X.c.name}, сделанная вне игры (не принята: ведущий тоже менял персонажа)`
+        game
+          ? `Правка игрока ${X.c.name} в игре (не принята: ведущий одновременно менял персонажа)`
+          : `Версия игрока ${X.c.name}, сделанная вне игры (не принята: ведущий тоже менял персонажа)`
       );
-      return X.ev('char', { id: X.c.charId, from: X.c.name, offline: true });
+      return X.ev('char', { id: X.c.charId, from: X.c.name, offline: game ? 'game' : true });
     }
     if (m.t === 'chat' && m.m && typeof m.m === 'object') {
       // игрок говорит только от своего персонажа (без него — от своего ника), не от ведущего и не от чужих

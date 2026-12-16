@@ -780,7 +780,11 @@ async function reloadChar(id) {
     );
     return;
   }
-  // недописанное сохранение листа (пауза 0,4 с) потом запишет уже свежую копию — то же самое, версия не вырастет
+  // недописанная правка листа (пауза 0,4 с) сначала записывается: иначе перечитывание молча выбросило бы ее (и значение
+  // поля, которое было в фокусе: его change приходит раньше blur). Встречная правка решается как всегда — ведущий главнее,
+  // версия игрока остается в истории версий (аудит сохранения 17.12.2026, п. 3)
+  if (G$.flushAll) await G$.flushAll({ final: false }).catch(() => {});
+  if (S.view !== 'char' || !S.char || S.char.id !== id) return;
   const fresh = await api.charLoad(id);
   if (!fresh) return;
   Object.keys(S.char).forEach(k => delete S.char[k]);
@@ -1074,6 +1078,8 @@ if (has())
   api.onNet(e => {
     if (e.type === 'chat' && e.m && G$.Chat) return G$.Chat.add(e.m, !st.host.on);
     if (e.type === 'toast' && e.text) return netNote(String(e.text).slice(0, 300));
+    // оболочка: файл данных поврежден (main.js readJSON) — сообщением, а не только значком
+    if (e.type === 'datawarn' && e.text) return toast(String(e.text).slice(0, 400), 'err');
     // модификатор от ведущего — в корзину к следующему броску
     if (e.type === 'mod' && G$.Basket) {
       G$.Basket.add('Ведущий: ' + e.name, e.v);
@@ -1115,6 +1121,10 @@ if (has())
         toast(`${e.from}: правки персонажа вне игры не приняты, раз ты тоже его менял. Версия игрока — в истории версий персонажа`);
         return refresh();
       }
+      if (e.offline === 'game') {
+        toast(`${e.from}: правка персонажа не принята — ты менял его одновременно. Версия игрока — в истории версий персонажа`);
+        return refresh();
+      }
       if (e.mine) {
         if (e.offline === 'sent') toast('Твои правки, сделанные вне игры, отправлены ведущему');
         else if (e.offline === 'kept')
@@ -1128,8 +1138,8 @@ if (has())
         return G$.go('char', { charId: e.id, tab: 'sheet', char: null });
       }
       if (e.denied) toast('Ведущий закрыл правку листа: остается его версия', 'bad');
-      else if (e.conflict) toast('Ведущий поменял персонажа одновременно с тобой: остается его версия', 'bad');
-      else if (e.lost) toast('Пока не было связи, ведущий поменял персонажа: остается его версия', 'bad');
+      else if (e.conflict) toast('Ведущий поменял персонажа одновременно с тобой: остается его версия. Твоя — в истории версий', 'bad');
+      else if (e.lost) toast('Пока не было связи, ведущий поменял персонажа: остается его версия. Твоя — в истории версий', 'bad');
       else if (e.from && Date.now() - (fromSeen[e.from] || 0) > 60000) {
         // не чаще раза в минуту на игрока: лист сохраняется сам после каждой правки
         fromSeen[e.from] = Date.now();

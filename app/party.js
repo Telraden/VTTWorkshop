@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { toast } from './util.js';
 import { sysCap, capOf } from './sys-ui.js';
 // Партия кампании (по мотивам «Партии» PF2e в Foundry): состав (персонажи, которых добавили в партию сами игроки
 // или ведущий) и общий инвентарь. Хранится отдельно от сцен — ключ «party», по записи на кампанию
@@ -53,11 +54,29 @@ async function reload() {
   loading = null;
   return load();
 }
-let chain = Promise.resolve();
+let chain = Promise.resolve(),
+  bad = false;
 // запись по очереди; после записи — рассылка игрокам (если идет сетевая игра)
 function save() {
   const snap = JSON.parse(JSON.stringify(data || {}));
-  chain = chain.then(() => api.kvSet('party', snap)).catch(e => console.error(e));
+  // сбой записи — сообщение (прежде только консоль): данные остаются в памяти и запишутся при следующей перемене
+  chain = chain
+    .then(() => api.kvSet('party', snap))
+    .then(() => {
+      if (bad) toast('Партия сохранена: прежний сбой записи исправлен', 'ok');
+      bad = false;
+    })
+    .catch(e => {
+      console.error(e);
+      if (!bad)
+        toast(
+          'Не удалось сохранить партию: ' +
+            String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') +
+            '. Изменения пока только в памяти',
+          'err'
+        );
+      bad = true;
+    });
   if (G$.Net && G$.Net.partyChanged) G$.Net.partyChanged();
   return chain;
 }

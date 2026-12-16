@@ -54,7 +54,9 @@ module.exports = function initNet(ctx) {
   // иначе стол в другом окне потом записал бы сцену поверх ходов игроков), иначе то, что запустило игру,
   // если закрыто — первое открытое
   const evOne = (type, x = {}) => {
-    let w = H.tableWin && !H.tableWin.isDestroyed() ? H.tableWin : H.owner && !H.owner.isDestroyed() ? H.owner : null;
+    // окна, где стол открыт сейчас (последнее открывшее — первым); закрыло стол — снимается (net:tableHere false)
+    H.tableWins = (H.tableWins || []).filter(x => !x.isDestroyed());
+    let w = H.tableWins.length ? H.tableWins[0] : H.owner && !H.owner.isDestroyed() ? H.owner : null;
     if (!w) {
       const b = BrowserWindow.getAllWindows().find(o => !o.isDestroyed() && o !== getPlayerWin());
       w = b ? b.webContents : null;
@@ -920,7 +922,7 @@ module.exports = function initNet(ctx) {
       return withPets;
     },
   };
-  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, prepOut } = makeClient($Client);
+  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, prepOut, staleSave } = makeClient($Client);
 
   // ---------- связь с остальным приложением ----------
   // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
@@ -1141,6 +1143,11 @@ module.exports = function initNet(ctx) {
     // копия персонажа из сетевой игры: поменялась — помечается «не у ведущего», пока ведущий не подтвердит правку
     if (c.netHost) {
       const cur = readJSON(charPath(c.id));
+      // копия листа старше версии ведущего, пришедшей потом (режим правки, Ctrl+Z, недописанная правка): ведущий главнее —
+      // запись не идет, версия игрока — в историю (net-client.js staleSave). Решение автора 16.12.2026
+      if (C.hostSet && C.hostSet.id === c.id && c.netHost === C.http && (Number(c.rev) || 0) < C.hostSet.rev) return 'stale';
+      // номер версии — не ниже записанного (подтверждение ведущего поднимает его на диске, копия окна его не знает)
+      c.rev = Math.max(Number(c.rev) || 0, (cur && Number(cur.rev)) || 0);
       if (cur && cur.netDirty) c.netDirty = true;
       else if (!cur || bare(c) !== bare(cur)) c.netDirty = true;
       else delete c.netDirty;
@@ -1155,7 +1162,9 @@ module.exports = function initNet(ctx) {
     } else {
       // ведущий правил старую версию, а на диске уже новее (принятая правка игрока): она уходит в историю версий
       // и ведущему — предупреждение, чтобы правка игрока не пропала молча
-      if (H.server && cur && Number.isFinite(Number(c.rev)) && Number(c.rev) < rev) {
+      // (только если на диске версия, которую записала правка игрока: своя старая копия ведущего — из другого окна,
+      // Ctrl+Z — правкой игрока не считается)
+      if (H.server && cur && Number.isFinite(Number(c.rev)) && Number(c.rev) < rev && (H.byPlayer || new Map()).get(c.id) > Number(c.rev)) {
         histAdd(cur, 'Правка игрока до записи ведущего');
         ev('toast', { text: `«${cur.name || 'Персонаж'}»: записана ваша правка поверх правки игрока — прежняя версия в истории листа` });
       }
@@ -1239,7 +1248,14 @@ module.exports = function initNet(ctx) {
 
   ipcMain.handle('net:hostStart', (e, o) => ((H.owner = e.sender), hostStart(o)));
   // окно ведущего открыло стол: ему — ходы и правки игроков (evOne)
-  ipcMain.handle('net:tableHere', e => ((H.tableWin = e.sender), true));
+  // окно сообщает: стол открыт (on не false) или закрыт. Прежде отметка только ставилась: стол, закрытый в окне А,
+  // забирал ходы игроков у окна Б, где стол еще открыт, и окно Б потом записывало сцену без них (аудит сохранения, п. 8)
+  ipcMain.handle('net:tableHere', (e, on) => {
+    const s = e.sender;
+    H.tableWins = (H.tableWins || []).filter(x => x !== s && !x.isDestroyed());
+    if (on !== false) H.tableWins.unshift(s);
+    return true;
+  });
   ipcMain.handle('net:hostStop', () => hostStop(true));
   // незакрытая сессия кампании (для вопроса «Продолжить или начать новую» при запуске игры)
   ipcMain.handle('net:runInfo', (_, campId) => {
@@ -1467,6 +1483,7 @@ module.exports = function initNet(ctx) {
   return {
     tablePush,
     beforeSave,
+    staleSave,
     charSaved,
     fetchAsset,
     playerWinReady,

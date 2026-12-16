@@ -29,8 +29,10 @@ const pickPer = o => {
   return m;
 };
 // прочитать прежнее общее хранилище в обход подмены
+// (перенос уже сделан — сцены не читаются: прежде каждое чтение и запись стола читали с диска все сцены резерва)
 async function oldLoad() {
   const ix = await api.kvGet(OLD, null);
+  if (ix && ix.movedAt) return { ix, scenes: [] };
   if (!ix || !Array.isArray(ix.parts)) return ix ? { ix, scenes: ix.scenes || [] } : null;
   const got = await Promise.all(ix.parts.map(id => api.kvGet(OLD + '-' + id, null)));
   return { ix, scenes: got.filter(Boolean) };

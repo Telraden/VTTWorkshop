@@ -141,6 +141,12 @@ const wfile = (p, data, enc) => {
     } catch (x) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
+    // последний выход — прямая запись поверх файла; прежнее содержимое — рядом (<файл>.bak), если запись оборвется
+    try {
+      if (fs.existsSync(p)) fs.copyFileSync(p, p + '.bak');
+    } catch (x) {
+      /* запасной копии не будет */
+    }
     fs.writeFileSync(p, data, enc);
   }
 };
@@ -167,15 +173,52 @@ const isAppUrl = url => {
     return false;
   }
 };
-const readJSON = (p, d = null) => {
+// испорченный файл данных (не JSON): прежде читался молча как «файла нет» — персонаж пропадал из списка, стол кампании
+// читался пустым. Теперь копия файла как был — <файл>.bad-<хеш содержимого> (одна на одно содержимое), и сообщение в окнах
+const BAD_SEEN = new Set();
+function badFile(p, t) {
+  const h = crypto.createHash('sha1').update(t).digest('hex').slice(0, 10),
+    key = p + '|' + h;
+  if (BAD_SEEN.has(key)) return;
+  BAD_SEEN.add(key);
+  // имя копии — по содержимому: то же испорченное содержимое при следующем запуске второй копии не дает
+  let copy = p + '.bad-' + h;
   try {
-    const t = fs.readFileSync(p, 'utf8');
-    IO.r++;
-    IO.rb += t.length;
-    const k = 'r:' + ioKey(p);
-    IO.by[k] = (IO.by[k] || 0) + 1;
+    if (!fs.existsSync(copy)) fs.copyFileSync(p, copy);
+  } catch (e) {
+    copy = '';
+  }
+  console.error('readJSON: файл не читается', p, copy);
+  const text = `Файл данных «${path.basename(p)}» поврежден и не читается${copy ? `: копия как был — «${path.basename(copy)}» в папке данных` : ''}. Данные можно вернуть из автокопии (Настройки → Данные)`;
+  setTimeout(() => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('net:ev', { text, type: 'datawarn' });
+  }, 3000);
+}
+const readJSON = (p, d = null) => {
+  let t;
+  try {
+    t = fs.readFileSync(p, 'utf8');
+  } catch (e) {
+    return d;
+  }
+  IO.r++;
+  IO.rb += t.length;
+  const k = 'r:' + ioKey(p);
+  IO.by[k] = (IO.by[k] || 0) + 1;
+  try {
     return JSON.parse(t);
   } catch (e) {
+    // пустой файл — как прежде, без сообщения (запись еще не дошла до диска)
+    // только файлы своей папки данных (не выбранный пользователем файл для импорта)
+    if (
+      t.trim() &&
+      DATA &&
+      path
+        .resolve(String(p))
+        .toLowerCase()
+        .startsWith(path.resolve(DATA).toLowerCase() + path.sep)
+    )
+      badFile(p, t);
     return d;
   }
 };
@@ -444,11 +487,14 @@ function backupData(withAudio = false) {
   }
   return out;
 }
-// Автокопии: файл auto-<дата>T<время>.json в том же виде, что ручная копия (без звуков); остаются последние 10.
+// Автокопии: файл auto-<дата>T<время>.json в том же виде, что ручная копия (без звуков); остаются последние 10
+// и, кроме них, последняя копия каждого из 14 прошлых дней (аудит сохранения 17.12.2026, п. 4: копии при каждом
+// запуске вытесняли все прежние за несколько перезапусков).
 // Прежние ежедневные копии auto-ГГГГ-ММ-ДД.json под это правило не попадают и не удаляются.
 const AUTO_RE = /^auto-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/,
   PRE_RE = /^before-restore-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$/,
-  AUTO_KEEP = 10;
+  AUTO_KEEP = 10,
+  AUTO_DAYS = 14;
 const bakStamp = () => {
   const d = new Date(),
     z = n => String(n).padStart(2, '0');
@@ -462,13 +508,58 @@ const bakFiles = re =>
 let bakVer = -1,
   bakLast = 0;
 // force — копия нужна в любом случае (запуск, кнопка); иначе пропускается, если с прошлой копии ничего не записано
-function autoBackup(force) {
-  if (!force && bakVer === dataVer && bakFiles(AUTO_RE).length) return null;
+// что из автокопий остается: последние AUTO_KEEP и последняя копия каждого дня за AUTO_DAYS дней (по имени файла)
+function bakKeep(names, now = new Date()) {
+  const L = [...names].sort(),
+    keep = new Set(L.slice(-AUTO_KEEP)),
+    z = n => String(n).padStart(2, '0'),
+    days = new Set();
+  for (let i = 0; i < AUTO_DAYS; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    days.add(`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`);
+  }
+  const lastOf = new Map();
+  for (const f of L) {
+    const day = f.slice(5, 15);
+    if (days.has(day)) lastOf.set(day, f);
+  }
+  for (const f of lastOf.values()) keep.add(f);
+  return keep;
+}
+// время последней записи данных (файлы копии и папки персонажей и шаблонов: удаление файла меняет время папки)
+function dataStamp() {
+  let t = 0;
+  for (const p of [...dataFiles(), CHARS, TPLS])
+    try {
+      t = Math.max(t, fs.statSync(p).mtimeMs);
+    } catch (e) {
+      /* файла уже нет */
+    }
+  return t;
+}
+// force — копия нужна в любом случае (кнопка «Сделать копию сейчас»); start — запуск: копия, только если данные
+// записаны после последней автокопии; иначе по расписанию — если с прошлой копии в этом запуске что-то записано
+function autoBackup(force, start) {
+  const all0 = bakFiles(AUTO_RE);
+  if (!force && !start && bakVer === dataVer && all0.length) return null;
+  if (start && all0.length) {
+    let last = 0;
+    try {
+      last = fs.statSync(path.join(BAK, all0[all0.length - 1])).mtimeMs;
+    } catch (e) {
+      /* копии нет — делается новая */
+    }
+    if (last && dataStamp() <= last) {
+      bakVer = dataVer;
+      return null;
+    }
+  }
   const name = 'auto-' + bakStamp() + '.json';
   wfile(path.join(BAK, name), JSON.stringify(backupData()));
   bakVer = dataVer;
-  const all = bakFiles(AUTO_RE);
-  while (all.length > AUTO_KEEP) fs.unlinkSync(path.join(BAK, all.shift()));
+  const all = bakFiles(AUTO_RE),
+    keep = bakKeep(all);
+  for (const f of all) if (!keep.has(f)) fs.unlinkSync(path.join(BAK, f));
   return name;
 }
 // расписание автокопий: настройки в kv «qol» (bak — включено, bakHours — раз во сколько часов)
@@ -479,7 +570,7 @@ function bakTick(start) {
     const h = Math.max(0.25, Math.min(24, Number(q.bakHours) || 1));
     if (!start && Date.now() - bakLast < h * 3600e3) return;
     bakLast = Date.now();
-    autoBackup(start);
+    autoBackup(false, start);
   } catch (e) {
     console.error('autoBackup', e);
   }
@@ -914,18 +1005,35 @@ app.whenReady().then(() => {
       .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''))
   );
   ipcMain.handle('char:load', (_, id) => readJSON(path.join(CHARS, safeId(id) + '.json')));
-  ipcMain.handle('char:save', async (e, c) => {
+  // записи одного персонажа — строго по очереди: запись ждет скачивания картинки по ссылке (до 20 с), и более ранняя,
+  // скачавшись позже, иначе легла бы поверх более поздней (аудит сохранения 17.12.2026, п. 9)
+  const charQ = new Map();
+  ipcMain.handle('char:save', (e, c) => {
     // урезанная копия чужого стола (у игрока в сетевой игре) на диск не пишется
     if (!c || c._netSlim) return null;
     wrote(e);
-    // картинка по ссылке, поставленная здесь (пришедшие по сети ссылки уже убраны, net-wire.js noExtImg), — сразу файлом;
-    // отложенные адреса (extImg) — только у своего персонажа вне сетевой игры (свой персонаж в игре — при отправке, net-client.js)
-    await ownImgs(c, IMGDIR, { ext: !c.netHost && !c.netBy && !c.netByKey }).catch(() => 0);
-    c.updated = new Date().toISOString();
-    if (NET) NET.beforeSave(c);
-    writeJSON(path.join(CHARS, safeId(c.id) + '.json'), c);
-    if (NET) NET.charSaved(c);
-    return c.updated;
+    const id = safeId(c.id),
+      run = async () => {
+        // картинка по ссылке, поставленная здесь (пришедшие по сети ссылки уже убраны, net-wire.js noExtImg), — сразу файлом;
+        // отложенные адреса (extImg) — только у своего персонажа вне сетевой игры (свой персонаж в игре — при отправке, net-client.js)
+        await ownImgs(c, IMGDIR, { ext: !c.netHost && !c.netBy && !c.netByKey }).catch(() => 0);
+        // копия листа у игрока старше версии ведущего: не пишется (ведущий главнее), версия игрока — в историю
+        if (NET && NET.beforeSave(c) === 'stale') {
+          NET.staleSave(c);
+          const cur = readJSON(path.join(CHARS, id + '.json')) || {};
+          return { updated: cur.updated || '', rev: Number(cur.rev) || 0, stale: true };
+        }
+        c.updated = new Date().toISOString();
+        writeJSON(path.join(CHARS, id + '.json'), c);
+        if (NET) NET.charSaved(c);
+        // номер версии — окну: иначе его копия листа помнила бы прежний номер, и следующая запись ведущего в игре
+        // считалась бы записью «поверх правки игрока» (лишний снимок в истории и предупреждение)
+        return { updated: c.updated, rev: Number(c.rev) || 0 };
+      };
+    const p = (charQ.get(id) || Promise.resolve()).then(run, run);
+    charQ.set(id, p);
+    p.finally(() => charQ.get(id) === p && charQ.delete(id)).catch(() => {});
+    return p;
   });
   ipcMain.handle('char:delete', (e, id) => {
     wrote(e);
@@ -1156,6 +1264,12 @@ app.whenReady().then(() => {
     },
     get wrote() {
       return wrote;
+    },
+    get appWins() {
+      return appWins;
+    },
+    get askFlush() {
+      return askFlush;
     },
   };
   makeBackup($Backup);

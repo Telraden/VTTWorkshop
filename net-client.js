@@ -72,7 +72,13 @@ function makeClient(X) {
     if (!C.ws || C.state !== 'в игре') return Promise.reject(new Error('Нет связи с ведущим'));
     const id = crypto.randomBytes(5).toString('hex');
     return new Promise((res, rej) => {
-      const t = setTimeout(() => (waiting.delete(id), rej(new Error('Ведущий не ответил'))), 45000);
+      const t = setTimeout(
+        () => (
+          waiting.delete(id),
+          rej(new Error('Ведущий не ответил за 45 с. Запрос мог выполниться — проверь лист, прежде чем повторять'))
+        ),
+        45000
+      );
       waiting.set(id, { res, rej, t, q: { ...q, t: 'req', id } });
       X.send(C.ws, { ...q, t: 'req', id });
     });
@@ -99,9 +105,30 @@ function makeClient(X) {
       return false;
     }
     X.writeJSON(X.charPath(ch.id), { ...ch, netHost: C.http, ...(C.run ? { netRun: C.run } : {}), ...(mine ? { netMine: true } : {}) });
+    // версия ведущего легла на место своей копии: копия листа, прочитанная раньше (у нее rev меньше), устарела —
+    // ее запись не уходит ведущему, а остается в истории версий (beforeSave в net-main.js, решение автора 16.12.2026:
+    // при встречной правке главнее ведущий)
+    // (та же по содержанию копия — не правка ведущего: копия листа с прежним номером не устарела)
+    const strip = x => X.bare({ ...x, netMine: undefined, _pets: undefined });
+    if (!cur || strip(cur) !== strip(ch)) C.hostSet = { id: ch.id, rev: Number(ch.rev) || 0 };
     X.bump();
     return true;
   };
+  // своя версия, которую ведущий не принял (он успел поменять персонажа): в историю версий у себя и у ведущего
+  function keepMine(copy0, note, why = 'game') {
+    if (!copy0 || typeof copy0 !== 'object') return;
+    const copy = { ...copy0 };
+    for (const k of ['netHost', 'netDirty', 'netMine', 'netRun', '_pets']) delete copy[k];
+    X.histAdd(copy, note);
+    const ws = C.ws;
+    if (ws && C.state === 'в игре') prepOut(copy).then(c => C.ws === ws && X.send(ws, { t: 'offline', c, why }));
+  }
+  // запись своей копии, прочитанной до версии ведущего (режим правки листа, Ctrl+Z, недописанная правка): ведущему
+  // не уходит, на диск не пишется — версия игрока в историю, лист перечитывается (main.js char:save)
+  function staleSave(c) {
+    keepMine(c, 'Моя правка на старой копии листа (ведущий успел поменять персонажа — осталась его версия)');
+    X.ev('char', { id: c.id, conflict: true, kept: true });
+  }
   // Картинки своего персонажа (портрет, картинки в листе) лежат у игрока файлами, в данных — ссылка vttimg://i/<имя>.
   // У ведущего такого файла нет (и у других игроков: они берут картинки у ведущего), поэтому в первый раз за соединение
   // картинка уходит внутри персонажа; ведущий сохраняет ее файлом под тем же именем (имя — хеш содержимого),
@@ -219,10 +246,17 @@ function makeClient(X) {
       if (m.conflict) {
         // правка не принята: ведущий успел поменять персонажа (или запретил править лист) — его версия заменяет свою.
         // Правки, сделанные вне игры, не пропадают: они остаются в истории версий
-        if (C.offline && C.sent) {
-          X.histAdd(C.sent, 'Моя версия, сделанная вне игры (ведущий ее не принял)');
-          prepOut(C.sent).then(c => X.send(ws, { t: 'offline', c }));
-        }
+        // ведущий главнее (решение автора 16.12.2026); правки игрока — в истории версий у обоих: и сделанные вне игры,
+        // и в игре (последняя из ждущих: в ней есть и отправленная)
+        const mineV = C.pending || C.sent;
+        if (mineV)
+          keepMine(
+            mineV,
+            C.offline
+              ? 'Моя версия, сделанная вне игры (ведущий ее не принял)'
+              : 'Моя правка в игре (ведущий одновременно поменял персонажа — осталась его версия)',
+            C.offline ? '' : 'game'
+          );
         C.offline = false;
         C.inflight = false;
         C.sent = null;
@@ -280,14 +314,16 @@ function makeClient(X) {
           return X.ev('client', { status: clientStatus() });
         }
         const lost = !!p;
+        if (p) keepMine(p, 'Моя правка без связи (ведущий тоже поменял персонажа — осталась его версия)', '');
         C.pending = null;
         C.rev = hostRev;
         keepLocal(m.c);
-        return X.ev('char', { id: m.c.id, mine: !again, lost });
+        return X.ev('char', { id: m.c.id, mine: !again, lost, kept: lost });
       }
       // ведущий поменял персонажа: его версия; свои еще не отправленные правки уступают ей. Чужого персонажа не принимаем
       if (m.c.id !== C.charId) return;
       const lost = !!C.pending;
+      if (lost) keepMine(C.pending, 'Моя правка в игре (ведущий одновременно поменял персонажа — осталась его версия)');
       C.pending = null;
       C.rev = hostRev;
       keepLocal(m.c);
@@ -670,6 +706,6 @@ function makeClient(X) {
   function playerWinReady(pw) {
     if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
   }
-  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut, prepOut };
+  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut, prepOut, staleSave };
 }
 module.exports = { makeClient };

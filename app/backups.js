@@ -2,7 +2,7 @@ import { G$, reg } from './reg.js';
 import { askOk, esc, icon, toast } from './util.js';
 // Автокопии: список в настройках, «Сделать сейчас», «Восстановить», «Открыть папку», включение и интервал.
 // В приложении копии пишет оболочка (main.js: при запуске и по расписанию из kv «qol», папка userData/backups,
-// вид файла — как у ручной резервной копии, остаются последние 10). В браузере (заглушка api.js) расписание ведет
+// вид файла — как у ручной резервной копии, остаются последние 10 и по одной за день за 14 дней). В браузере (заглушка api.js) расписание ведет
 // этот модуль, копии лежат в localStorage. Перед восстановлением оболочка сама делает копию текущего состояния.
 // VTT Workshop © Sardor Isakhodjaev
 reg({ Backups: () => Backups });
@@ -13,11 +13,11 @@ async function html() {
     L = (await api.bakList()) || [],
     dir = api.desktop ? '' : ' В браузере копии лежат в памяти браузера.';
   return (
-    `<label class="chk"><input type="checkbox" data-qset="bak"${Q.get('bak') ? ' checked' : ''}><span>Делать автокопии: при запуске и дальше по расписанию</span></label>` +
+    `<label class="chk"><input type="checkbox" data-qset="bak"${Q.get('bak') ? ' checked' : ''}><span>Делать автокопии: при запуске, если данные менялись, и дальше по расписанию</span></label>` +
     `<div class="row gap wrap"><label class="f">Раз в сколько часов<input type="number" min="0.25" max="24" step="0.25" data-qset="bakHours" value="${Number(Q.get('bakHours')) || 1}"></label>` +
     `<button type="button" class="btn ghost sm" data-qol="bakNow">${icon('export')}Сделать копию сейчас</button>` +
     `<button type="button" class="btn ghost sm" data-qol="bakDir">Открыть папку</button></div>` +
-    `<p class="muted small">Копия — все данные одним файлом, кроме звуков. Хранятся последние 10.${dir}</p>` +
+    `<p class="muted small">Копия — все данные одним файлом, кроме звуков. Хранятся последние 10 и, кроме них, по одной за каждый из 14 прошлых дней.${dir}</p>` +
     (L.length
       ? `<ul class="bak-l">${L.map(
           b =>

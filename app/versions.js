@@ -45,16 +45,28 @@ async function load(id) {
     );
   return lists.get(id);
 }
+// снимок дописывается к списку на диске одной записью (hist:add): весь список из памяти окна больше не пишется —
+// иначе он стирал снимки, которые туда положила сеть (версия игрока, правка поверх правки игрока; аудит сохранения, п. 1)
 async function add(id, json, kind, note, name) {
   const L = await load(id);
   // тот же снимок подряд не повторяется
   if (L.length && L[L.length - 1].j === json && kind !== 'manual') return null;
   const v = { id: uid(), t: Date.now(), kind, note: note || '', name: name || '', j: json };
-  L.push(v);
-  while (L.length > MAX) L.shift();
-  await api.histSet(id, L);
+  if (api.histAdd)
+    lists.set(
+      id,
+      ((await api.histAdd(id, v)) || []).filter(x => x && x.j)
+    );
+  else {
+    L.push(v);
+    while (L.length > MAX) L.shift();
+    await api.histSet(id, L);
+  }
   return v;
 }
+// список с диска заново (окно истории, правка персонажа по сети, данные поменяло другое окно)
+const forget = id => (id ? lists.delete(id) : lists.clear());
+document.addEventListener('vtt-char', e => forget(e.detail && e.detail.id));
 const snap = (c, kind = 'manual', note = '') => (c && c.id ? add(c.id, pack(c), kind, note, c.name || '') : null);
 // показ листа: изменился уровень или опыт — снимок прежнего состояния
 function touch(c) {
@@ -186,6 +198,7 @@ async function open() {
   const st = G$.state,
     c = st && st.char;
   if (!c) return toast('Открой персонажа, чтобы увидеть его версии', 'bad');
+  forget(c.id);
   const L = await load(c.id);
   const row = v =>
     `<li data-verid="${v.id}"><span class="ver-w"><b>${G$.Qol.dt(v.t)}</b> <small class="badge">${KIND[v.kind] || v.kind}</small>${
@@ -222,8 +235,11 @@ async function open() {
       return;
     }
     if (k === 'del') {
-      L.splice(L.indexOf(v), 1);
-      await api.histSet(c.id, L);
+      if (api.histDel) await api.histDel(c.id, v.id);
+      else {
+        L.splice(L.indexOf(v), 1);
+        await api.histSet(c.id, L);
+      }
       return open();
     }
     if (k === 'back') {
@@ -234,10 +250,16 @@ async function open() {
         G$.Sheet.edit(false);
         if (G$.state) G$.state.editSnap = null;
       }
+      // номер версии и пометки сети — текущие: возвращенная версия — новая правка, а не копия старой
+      // (иначе у игрока ее запись считалась бы старой копией листа, у ведущего — записью поверх правки игрока)
       const o = unpack(v.j, c),
-        id = c.id;
+        id = c.id,
+        keep = {};
+      for (const k of ['rev', 'netHost', 'netRun', 'netMine', 'netBy', 'netByKey', 'netAccess'])
+        if (c[k] !== undefined) keep[k] = c[k];
+        else delete o[k];
       for (const key of Object.keys(c)) delete c[key];
-      Object.assign(c, o, { id });
+      Object.assign(c, o, { id }, keep);
       await Chars.save(c);
       mem.set(id, { json: pack(c), sig: sigOf(c) });
       if (st.hist && st.hist.id === id) st.hist = null;
@@ -250,5 +272,5 @@ async function open() {
   };
 }
 G$.Qol.act('versions', open);
-const Versions = { touch, changed, snap, open, load, diff, MAX };
+const Versions = { touch, changed, snap, open, load, diff, forget, MAX };
 export { Versions };

@@ -123,7 +123,22 @@ function saveB64(dir, kind, b64) {
   const e = kind === 'jpg' ? 'jpeg' : kind,
     name = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 20) + '.' + e,
     p = path.join(dir, name);
-  if (!fs.existsSync(p)) fs.writeFileSync(p, Buffer.from(b64, 'base64'));
+  // через временный файл и переименование, как остальные записи (main.js wfile): оборванная запись не оставит
+  // половину картинки под ее окончательным именем
+  if (!fs.existsSync(p)) {
+    const tmp = p + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, Buffer.from(b64, 'base64'));
+    try {
+      fs.renameSync(tmp, p);
+    } catch (e) {
+      try {
+        fs.unlinkSync(tmp);
+      } catch (x) {
+        /* временного файла нет */
+      }
+      if (!fs.existsSync(p)) throw e;
+    }
+  }
   return 'vttimg://i/' + name;
 }
 // Свои картинки по ссылке → файлы (замечание автора 13.12.2026: «если игрок у себя поставил картинку или токен, они у меня

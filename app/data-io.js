@@ -12,7 +12,19 @@ export const Chars = {
   save(c, why = '') {
     const a = A();
     if (!a || !a.charSave) return Promise.resolve();
-    const r = a.charSave(c);
+    // ответ оболочки — { updated, rev } (прежде строка updated): номер версии остается в копии окна, иначе
+    // следующая запись ведущего в сетевой игре считалась бы записью поверх правки игрока. stale — запись не прошла:
+    // копия старше версии ведущего (у игрока), лист перечитается по событию сети
+    const r = Promise.resolve(a.charSave(c)).then(x => {
+      if (x && typeof x === 'object') {
+        if (!x.stale) {
+          if (x.updated) c.updated = x.updated;
+          if (Number.isFinite(x.rev) && x.rev > 0) c.rev = x.rev;
+        }
+        return x.updated;
+      }
+      return x;
+    });
     bus.emit('charSave', { c, why });
     return r;
   },

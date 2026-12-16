@@ -1294,7 +1294,10 @@ const Table = (() => {
     // недописанное сохранение прошлого открытия пишется сразу, иначе загрузка с диска его потеряла бы
     await flush();
     // ходы и правки игроков сетевой игры — в это окно, к столу в памяти
-    if (Net.has('tableHere')) Net.send('tableHere').catch(() => {});
+    if (Net.has('tableHere')) {
+      TS.netHere = true;
+      Net.send('tableHere', true).catch(() => {});
+    }
     // персонажи перечитываются при каждом открытии стола: пока он был закрыт, их могли поменять на листе
     // (очистка на месте: модули стола держат ссылку на этот объект)
     for (const k of Object.keys(TS.chars)) delete TS.chars[k];
@@ -1588,6 +1591,11 @@ const Table = (() => {
         document.body.classList.remove('tb-on');
         // компактное окно стола не остается поверх другого экрана
         Pop.close();
+        // ходы игроков сетевой игры — больше не сюда: в окно, где стол еще открыт (net-main.js net:tableHere)
+        if (TS.netHere && Net.has('tableHere')) {
+          TS.netHere = false;
+          Net.send('tableHere', false).catch(() => {});
+        }
       }
     }).observe(document.getElementById('view') || document.body, { childList: true });
   }

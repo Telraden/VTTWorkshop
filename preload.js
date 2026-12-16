@@ -71,6 +71,8 @@ contextBridge.exposeInMainWorld('api', {
   bakOpenDir: inv('bak:openDir'),
   histGet: inv('hist:get'),
   histSet: inv('hist:set'),
+  histAdd: inv('hist:add'),
+  histDel: inv('hist:del'),
   zoom: inv('app:zoom'),
   dataDir: inv('app:dataDir'),
   fonts: inv('app:fonts'),
