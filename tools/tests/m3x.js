@@ -159,8 +159,15 @@ const W = Number(process.argv[2] || 1440);
       await p.waitForTimeout(250);
       // главная — общее меню (app-menu.js): плитка видна в своем разделе («Стол» и «Сеть» — в «Играть», лор — «Мир»
       // открывается сразу); «Настройки» — значок шестерни в шапке; «Системы и пакеты» плитки на главной не имеют
-      if (sel === '[data-go="about"]') await p.click('#setBtn');
-      else if (sel === '[data-go2="systems"]') await p.evaluate(() => VTT.go('systems'));
+      if (sel === '[data-go="about"]') {
+        // 17.12.2026: на узком экране (до 700 px) шестерня может уйти в «⋯» в конце ряда шапки (menu-row1.js) — тогда через «⋯»
+        const sb = p.locator('#setBtn').first();
+        if (await sb.isVisible()) await sb.click();
+        else {
+          await p.click('[data-mnuovf]');
+          await p.locator('.mnu-bmenu [role=menuitem]', { hasText: 'Настройки' }).first().click();
+        }
+      } else if (sel === '[data-go2="systems"]') await p.evaluate(() => VTT.go('systems'));
       else {
         const g = /data-go2="(\w+)"/.exec(sel),
           s = g

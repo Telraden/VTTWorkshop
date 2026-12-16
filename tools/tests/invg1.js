@@ -306,10 +306,15 @@ const DUMP = process.argv.includes('--dump');
         // карточка вещи по щелчку — на экране
         const cell = await p.$('.wv-grid [data-wvi]');
         if (cell) {
-          await cell.click();
+          // на узком экране сжатая шапка листа (sh-auto) прилипает сверху: щелкаем по ячейке в середине экрана, а не под шапкой
+          const tap = async () => {
+            await cell.evaluate(e => e.scrollIntoView({ block: 'center' }));
+            await cell.click();
+          };
+          await tap();
           await W(500);
           if (!(await p.$('.wv-card'))) {
-            await cell.click();
+            await tap();
             await W(400);
           }
           const cr = await p.evaluate(() => {
@@ -320,7 +325,10 @@ const DUMP = process.argv.includes('--dump');
           });
           ok(`${lab}: карточка вещи по щелчку — на экране по ширине`, cr && cr.l >= -0.5 && cr.r <= cr.w + 0.5, JSON.stringify(cr));
           if (theme === 'dark') await p.screenshot({ path: path.join(SHOTS, `card-${w}-${sys}.png`) });
-          await cell.click();
+          // закрыть карточку: на узком экране она закрывает ячейку, поэтому — кнопкой «×»
+          const cx = await p.$('.wv-card .wv-cx');
+          if (cx) await cx.click();
+          else await tap();
           await W(300);
         }
       }
