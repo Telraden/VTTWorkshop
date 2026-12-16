@@ -1,44 +1,24 @@
 import { Morph } from './ui-morph.js';
 import { G$, reg } from './reg.js';
-import {
-  HTM,
-  $,
-  $$,
-  Ammo,
-  Dice,
-  Inv,
-  dmgMin,
-  esc,
-  gurpsHurt,
-  icon,
-  rollAny,
-  rollLog,
-  setTheme,
-  sign,
-  toast,
-  toastUndo,
-  askOk,
-  askForm,
-  ok3,
-  escLayer,
-  portraitHtml,
-} from './util.js';
+import { HTM, $$, Ammo, Dice, Inv, esc, icon, setTheme, toast, escLayer, portraitHtml } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
 import { sheetBg, coinsRead } from './gurps-view.js';
-import { Books } from './books.js';
-import { SysUi, sysCap } from './sys-ui.js';
+
+import { SysUi } from './sys-ui.js';
 import { makeGEquip } from './sheet-gurps-equip.js';
 import { makeGDefense } from './sheet-gurps-defense.js';
 import { makeGMagic } from './sheet-gurps-magic.js';
 import { makeGSkills } from './sheet-gurps-skills.js';
-import { Wear } from './gurps-wear.js';
+
 import { Limbs } from './gurps-limbs.js';
 import { makeGInv } from './sheet-gurps-inv.js';
-import { PtsGrant } from './pts-grant.js';
+import { makeGClick } from './sheet-gurps-click.js';
+import { makeGRolls } from './sheet-gurps-rolls.js';
+import { makeGTraits } from './sheet-gurps-traits.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -1007,426 +987,89 @@ const GSheet = (() => {
     [/^(Handsome|Beautiful)/, [2, 4], 3],
     [/^Transcendent/, [2, 8], 5],
   ];
-  function appearReact(t) {
-    const on = (t.mods || []).filter(m => m.on).map(m => String(m.name || '')),
-      lv = on.map(nm => APPEAR.find(a => a[0].test(nm))).find(Boolean);
-    if (!lv) return [0, 0];
-    const flat = on.some(nm => /Androgynous|Impressive|Universal/.test(nm)) && lv[2] ? lv[2] : null;
-    return flat != null ? [flat, flat] : lv[1];
-  }
-  // «Модификатор реакции: +1 от Appearance, −2 от Social Stigma = −1» — как на листе GCS: сумма поправок реакции из черт (reaction_bonus)
-  function reactLine() {
-    const L = [];
-    (D.traits || []).forEach(t => {
-      if (t.disabled) return;
-      let n = 0,
-        hi = 0;
-      (t.features || []).forEach(f => {
-        if (f.type === 'reaction_bonus') n += (Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1);
-      });
-      hi = n;
-      if (t.name === 'Appearance') {
-        const ap = appearReact(t);
-        n = ap[0];
-        hi = ap[1];
-      }
-      if (n || hi) L.push([G.ruName(S, 't', t) || t.name, n, hi]);
-    });
-    if (!L.length) return '';
-    const tot = L.reduce((m, x) => m + x[1], 0),
-      top = L.reduce((m, x) => m + x[2], 0);
-    return HTM`<p class="g-react small" data-tip="Поправки к броску реакции из черт (Basic Set, с. 560); условные — в блоке «Условные модификаторы и реакции»">Модификатор реакции: ${L.map(([nm, n, hi]) => `${sign(n)}${hi !== n ? ' (до ' + sign(hi) + ')' : ''} от ${esc(nm)}`).join(', ')} <b>= ${sign(tot)}${top !== tot ? ' (до ' + sign(top) + ')' : ''}</b></p>`;
-  }
-  // условные модификаторы и реакции из черт (данные GCS): клик кладет поправку в корзину к следующему броску
-  function cmods() {
-    const L = [];
-    (D.traits || []).forEach(t =>
-      (t.features || []).forEach(f => {
-        if (f.type !== 'conditional_modifier' && f.type !== 'reaction_bonus') return;
-        const n = (Number(f.amount) || 0) * (f.per_level ? Number(t.levels) || 1 : 1);
-        if (n) L.push({ n, text: f.situation || '', from: t.name, re: f.type === 'reaction_bonus' });
-      })
-    );
-    if (!L.length) return '';
-    return HTM`<section class="blk"><h3>Условные модификаторы и реакции</h3><ul class="cmods">${L.map(
-      x =>
-        HTM`<li><button type="button" class="btn ghost sm" data-bskadd="${esc(x.from)}|${x.n}" data-tip="Добавить к следующему броску">${sign(x.n)}</button>\
-          <span>${x.re ? '<small class="muted">реакция · </small>' : ''}${esc(x.text)} <small class="muted">(${esc(x.from)})</small>\
-          </span></li>`
-    ).join('')}\
-      </ul>\
-      </section>`;
-  }
-  // черта шаблона расы или класса сеттинга (АвПП): убрать нельзя, только прокачать; нижний предел уровня — выданный шаблоном (lv0)
-  const tplFixed = t => !!(G.tplLocked && G.tplLocked(S, t));
-  const tplFloor = t => (t.lv0 !== undefined ? Number(t.lv0) || 0 : G.lv(t));
-  const LOCK_T = 'Черта расы или класса: убрать нельзя, можно только повысить уровень';
-  const LOCK_SVG =
-    '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>';
-  function traitBlock(title, pred) {
-    // свой список групп у каждого блока черт: id на странице не повторяется (два блока — преимущества и недостатки)
-    const dl = 'gtgl-' + [...String(title)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
-    if (blank)
-      return HTM`<section class="blk"><h3>${title}</h3>${Array.from(
-        { length: 10 },
-        (_, i) => `<div class="row between">${line(title[0] + '_' + i)}${line(title[0] + 'c_' + i, 'num')}</div>`
-      ).join('')}\
-        </section>`;
-    const L = (D.traits || []).filter(pred),
-      // расовые черты — под заголовком расы (как контейнер расы в gmentor), классовые — под заголовком класса; своя группа черты важнее.
-      // Порядок: раса, класс, группы игрока по алфавиту, «Свои черты» и записи без группы
-      hasTpl = (D.traits || []).some(t => t.tpl === 'race' || t.tpl === 'class'),
-      clsName = t => ((t.tags || []).find(x => /^Класс: /.test(x)) || '').replace(/^Класс: /, ''),
-      gk = t =>
-        t.group ||
-        (t.tpl === 'race'
-          ? 'Раса' + (D.raceName ? ': ' + D.raceName : '')
-          : t.tpl === 'class'
-            ? 'Класс' + (clsName(t) ? ': ' + clsName(t) : '')
-            : hasTpl
-              ? 'Свои черты'
-              : ''),
-      rank = g => (/^Раса(:|$)/.test(g) ? 0 : /^Класс(:|$)/.test(g) ? 1 : g === 'Свои черты' ? 3 : g === '' ? 4 : 2),
-      groups = [...new Set(L.map(gk))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'ru'));
-    const li = t => {
-      const i = D.traits.indexOf(t),
-        lvd = t.can_level || t.points_per_level,
-        // черта шаблона расы или класса сеттинга: не убирается, уровень — не ниже выданного шаблоном (решение автора 12.12.2026)
-        fix = tplFixed(t),
-        low = fix && G.lv(t) <= tplFloor(t),
-        // заметки сеттинга и свои — одним кратким текстом; описание библиотеки и статья книги — в «описание ▾»
-        full = [t.notes, t.local_notes].filter(Boolean).join(' · '),
-        sum = cutSum(full),
-        dsc = G.descOf(S, t),
-        refs = BookView.refsOf(t.reference).length;
-      return HTM`<li data-grec="t|${i}">${
-        ED()
-          ? HTM`<span class="row"><button type="button" class="x" data-gtmv="${i}|-1" data-tip="Выше" aria-label="Выше">▲</button><button type="button" class="x" data-gtmv="${i}|1" data-tip="Ниже" aria-label="Ниже">▼</button></span>`
-          : ''
-      }\
-        <span data-tip="${esc(tipOf(t))}"${bkTip('t', t)}>${G.iconOf(S, 't', t)}${G.nameHtml(S, 't', t)}${
-          lvd
-            ? HTM` <span class="stepper sm"><button type="button" data-gtl="${i}|-1" data-tip="${
-                low ? 'Ниже уровня, выданного расой или классом, нельзя' : 'Уровень ниже'
-              }" aria-label="${
-                low ? 'Ниже уровня, выданного расой или классом, нельзя' : 'Уровень ниже'
-              }"${low ? ' disabled' : ''}>−</button><b>${G.lv(t)}</b>\
-              <button type="button" data-gtl="${i}|1" data-tip="Уровень выше" aria-label="Уровень выше">+</button></span>`
-            : ''
-        }\
-        ${t.cr ? ` ${R('Самоконтроль: ' + G.nice(t.name), Number(t.cr), '', '')}` : ''}${
-          (t.mods || []).filter(m => m.on).length
-            ? `<small class="muted"> · ${t.mods
-                .filter(m => m.on)
-                .map(m => esc(m.name))
-                .join(', ')}</small>`
-            : ''
-        }\
-        ${sum.t || dsc || refs ? '<i class="g-tbr" aria-hidden="true"></i>' : ''}${
-          sum.t ? `<small class="muted g-tsum"${sum.cut ? ' data-cut="1"' : ''}> · ${esc(sum.t)}</small>` : ''
-        }\
-        ${ED() ? ` <input class="small g-tg" data-gtg="${i}" value="${esc(t.group || '')}" placeholder="группа" list="${dl}">` : ''}${
-          sum.cut || dsc || refs
-            ? `<details class="g-td"><summary>описание</summary>${sum.cut && sumNorm(full) !== sumNorm(dsc) ? `<p class="g-tfull">${esc(full)}</p>` : ''}${
-                dsc || refs
-                  ? BookView.block({ ref: t.reference, en: t.name, ru: G.ruName(S, 't', t) }, dsc ? `<p>${esc(dsc)}</p>` : '')
-                  : ''
-              }</details>`
-            : ''
-        }</span>\
-        <b class="${G.traitCost(t) < 0 ? 'bad' : ''}">${G.traitCost(t)}</b>${
-          fix
-            ? `<i class="ib g-lock" role="img" aria-label="${LOCK_T}" data-tip="${LOCK_T}">${LOCK_SVG}</i>`
-            : `<button type="button" class="ib x g-del" data-gedel="traits|${i}" data-tip="Убрать черту" aria-label="Убрать черту">×</button>`
-        }</li>`;
-    };
-    // группа черт сворачивается щелчком по заголовку; что свернуто — помнится для этого персонажа (kv «ui-view», файл не меняется)
-    const UIv = G$.UI || {},
-      shut = (UIv.fold || {})[(UIv.cid || '') + ':tg'] || [],
-      grp = (g, T) => {
-        const ul = `<ul class="g-tr">${T.map(li).join('')}</ul>`;
-        if (!g) return ul;
-        const key = title + '|' + g,
-          sum = T.reduce((n, t) => n + (Number(G.traitCost(t)) || 0), 0);
-        return `<details class="g-grpd" data-tgfold="${esc(key)}"${shut.includes(key) ? '' : ' open'}><summary><h4 class="g-grp">${esc(g)}</h4><small class="muted">${T.length} · ${sum} оч.</small></summary>${ul}</details>`;
-      };
-    return HTM`<section class="blk"><h3>${title}</h3><div class="row gap g-addrow">${G.customBtn ? G.customBtn('t') : ''}<button type="button" class="btn ghost sm" data-gadd="trait">${icon('plus')}Добавить \
-      черту</button>\
-      </div><datalist id="${dl}">${[...new Set((D.traits || []).map(t => t.group).filter(Boolean))]
-        .map(g => `<option value="${esc(g)}">`)
-        .join('')}\
-      </datalist>${
-        L.length
-          ? groups
-              .map(g =>
-                grp(
-                  g,
-                  L.filter(t => gk(t) === g)
-                )
-              )
-              .join('')
-          : '<p class="muted empty">Здесь появятся черты. Нажми «Добавить черту».</p>'
-      }\
-      </section>`;
-  }
-  const sys = 'gurps4';
-  // свойства блоков в редакторе макета: скрытие пустого списка на листе, строк в пустом бланке
-  const HIDE = { k: 'hideEmpty', l: 'Не показывать, пока список пуст', t: 'check', d: false },
-    ROWS = d => ({ k: 'rows', l: 'Строк в пустом бланке', t: 'number', d }),
-    PROPS = { spells: [HIDE, ROWS(10)], techniques: [HIDE, ROWS(6)], equip: [ROWS(16)] };
-  [
-    ['hero', 'Шапка с портретом', 12, 6, 190, 40],
-    ['attrs', 'Атрибуты', 12, 3, 100, 24],
-    ['derived', 'Вторичные, ЕЖ и ЕУ', 12, 5, 190, 40],
-    ['points', 'Очки', 6, 6, 86, 44],
-    ['adv', 'Преимущества', 6, 5, 94, 40],
-    ['dis', 'Недостатки', 6, 5, 94, 40],
-    ['cmods', 'Условные модификаторы', 6, 4, 94, 30],
-    ['skills', 'Навыки', 12, 8, 124, 100],
-    ['techniques', 'Техники', 12, 4, 124, 40],
-    ['spells', 'Заклинания', 12, 6, 190, 80],
-    ['defense', 'Защита и атаки', 12, 6, 190, 50],
-    ['enc', 'Нагрузка', 6, 5, 90, 44],
-    ['equip', 'Снаряжение', 12, 7, 190, 90],
-    ['texts', 'Все тексты', 12, 6, 190, 120],
-  ].forEach(([id, name, w, h, cw, ch]) =>
-    Tpl.reg('gurps.' + id, {
-      system: sys,
-      group: 'Блоки',
-      name,
-      size: { w, h },
-      csize: { w: cw, h: ch },
-      frame: false,
-      ...(PROPS[id] ? { props: PROPS[id] } : {}),
-      render: it => B[id](it),
-    })
-  );
-  // Калькулятор урона (GURPS Basic Set: множители типа урона — с. B379; части тела — B398–399; шок и тяжелая рана — B419–420)
-  // множители раны B379; названия — общий словарь GURPS4.DMG_RU
-  const DT = Object.fromEntries(
-    Object.entries({ cr: 1, cut: 1.5, imp: 2, 'pi-': 0.5, pi: 1, 'pi+': 1.5, 'pi++': 2, burn: 1, cor: 1, tox: 1, fat: 1 }).map(([k, m]) => [
-      k,
-      [`${GURPS4.DMG_RU[k][1]} (${k})`, m],
-    ])
-  );
-  const LOC = {
-    torso: 'Торс',
-    vitals: 'Жизненно важные органы',
-    skull: 'Череп',
-    eye: 'Глаз',
-    face: 'Лицо',
-    neck: 'Шея',
-    limb: 'Рука или нога',
-    ext: 'Кисть или стопа',
-    groin: 'Пах',
+  // Лист GURPS: реакции, модификаторы броска, блоки черт — в sheet-gurps-traits.js
+  const $GTraits = {
+    get APPEAR() {
+      return APPEAR;
+    },
+    get B() {
+      return B;
+    },
+    get D() {
+      return D;
+    },
+    get ED() {
+      return ED;
+    },
+    get G() {
+      return G;
+    },
+    get R() {
+      return R;
+    },
+    get S() {
+      return S;
+    },
+    get bkTip() {
+      return bkTip;
+    },
+    get blank() {
+      return blank;
+    },
+    get cutSum() {
+      return cutSum;
+    },
+    get line() {
+      return line;
+    },
+    get sumNorm() {
+      return sumNorm;
+    },
+    get tipOf() {
+      return tipOf;
+    },
   };
+  const { reactLine, cmods, tplFixed, tplFloor, traitBlock, DT, LOC } = makeGTraits($GTraits);
   // расчет травмы — общий с атакой по цели на столе (GURPS4.injury)
   // пол персонажа — для удара в пах (Basic Set, с. 399)
   const injury = (o, hp) => G.injury({ ...o, hp, flex: o.flex === '1', half: o.half === '1', sex: G.sexOf ? G.sexOf(D) : '' });
-  function injuryDialog() {
-    const c = calc(),
-      last = (typeof rollLog !== 'undefined' && rollLog[0] && /^Урон/.test(rollLog[0].title) && Number(rollLog[0].total)) || '';
-    // малое окно у кнопки: сверху — то, что нужно каждый раз (урон, тип, место, СП), редкие поправки — под «Подробнее»
-    const box = G$.Rules.pop(
-      HTM`<h2>Получить урон</h2><div class="pop-g"><label class="f" data-tip="Базовый урон: результат броска урона">Урон<input type="number" min="0" data-ij="dmg" value="${last}">\
-        </label><label class="f">Тип урона<select data-ij="type">${Object.entries(DT)
-          .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
-          .join('')}</select>\
-        </label>
-      <label class="f">Куда попали<select data-ij="loc">${Object.entries(LOC)
-        .map(([k, n]) => `<option value="${k}">${n}</option>`)
-        .join('')}</select>\
-        </label>
-      <label class="f" data-tip="СП цели в этом месте: подставляется с листа, число можно поправить">СП в этом месте<input type="number" min="0" data-ij="dr" value="0"></label></div>
-      <div class="ij-r"></div>
-      <div class="row gap pop-act"><button type="button" class="btn" data-ijok="1">${icon('check')}\
-        Применить</button>\
-        <label class="chk"><input type="checkbox" data-ijshock checked><span>добавить шок</span></label></div>
-      <details class="pop-more"><summary>Подробнее: делитель брони, уязвимость, взрыв</summary><div class="pop-g">\
-        <label class="f">Делитель брони<select data-ij="div">${[1, 2, 3, 5, 10, 100]
-          .map(n => `<option value="${n}">${n === 1 ? 'нет' : '(' + n + ')'}</option>`)
-          .join('')}</select>\
-        </label>
-      <label class="f">Усиленное СП, уровень<input type="number" min="0" max="5" data-ij="hardened" value="0">\
-        </label>
-      <label class="f">Броня в этом месте<select data-ij="flex"><option value="0">жесткая или нет</option>\
-        <option value="1">гибкая (тупая травма)</option></select></label>
-      <label class="f">Уязвимость к этому урону<select data-ij="vuln">\
-        <option value="1">нет</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option>\
-        </select></label>
-      <label class="f">Устойчивость к ранениям<select data-ij="tol"><option value="">нет</option>\
-        <option value="unliving">неживой</option><option value="homog">однородный</option><option value="diffuse">рассеянный</option>\
-        </select></label>
-      <label class="f">Дальше половинной дистанции<select data-ij="half"><option value="0">нет</option>\
-        <option value="1">да, урон вдвое меньше</option></select></label>
-      <label class="f">Взрыв: ярдов от центра (0 — не взрыв)<input type="number" min="0" \
-        data-ij="expl" value="0"></label></div>
-      <p class="small muted">По GURPS Basic Set: \
-        множители типа урона (с. B379), части тела (B398–399), шок и тяжелая рана (B419–420). Гибкая броня, взрывы и уязвимости не учитываются.</p></details>`
-    );
-    const get = () => {
-      const o = {};
-      box.querySelectorAll('[data-ij]').forEach(i => (o[i.dataset.ij] = i.value));
-      return o;
-    };
-    // СП подставляется с листа: надетые доспехи на выбранной части тела против этого типа урона; число можно поправить
-    const fillDr = () => {
-      const o = get(),
-        el = box.querySelector('[data-ij="dr"]');
-      if (el && G.DRLOC[o.loc]) el.value = G.drAt(D, o.loc, o.type);
-      // гибкая броня и устойчивость к травмам тоже берутся с листа
-      const P = G.targetProps(D, o.loc),
-        fx = box.querySelector('[data-ij="flex"]'),
-        tl = box.querySelector('[data-ij="tol"]');
-      if (fx) fx.value = P.flex ? '1' : '0';
-      if (tl && !tl.dataset.touched) tl.value = P.tol;
-    };
-    box.querySelectorAll('[data-ij="loc"], [data-ij="type"]').forEach(x => x.addEventListener('change', fillDr));
-    fillDr();
-    const draw = () => {
-      const o = get(),
-        r = injury(o, c.hp);
-      $('.ij-r', box).innerHTML =
-        HTM`<p>Пробило броню: <b>${r.pen}</b>${r.blunt ? ' · тупая травма' : ` · множитель ×${r.m}`} · травма: <b class="${r.inj ? 'bad' : ''}">${r.inj}</b> ${r.fat ? 'ЕУ' : 'ЕЖ'} \
-          (останется ${r.fat ? c.fp - (D.fpLost || 0) - r.inj : c.hp - (D.hpLost || 0) - r.inj})</p>
-      ${r.shock ? `<p>Шок: −${r.shock} к ЛВ и ИН на следующий ход.</p>` : ''}\
-          ${
-            r.kdRoll
-              ? `<p class="bad">${r.crip ? 'Конечность искалечена. ' : ''}${r.major ? 'Тяжелая рана' : 'Удар с шоком в голову или жизненно важные органы'}: бросок ЗД${r.kd ? ' ' + r.kd : ''}, при провале — оглушение и падение, при провале на 5 и больше — потеря сознания.</p>`
-              : ''
-          }\
-          ${r.note.map(n => `<p class="small muted">${n}</p>`).join('')}`;
-    };
-    box.oninput = box.onchange = draw;
-    draw();
-    box.addEventListener('click', e => {
-      if (!e.target.closest('[data-ijok]')) return;
-      const o = get(),
-        r = injury(o, c.hp);
-      if (!r.inj) {
-        $('#mdl').remove();
-        return toast('Урон не прошел броню');
-      }
-      const lines = G.hurt(S, D, r.inj, r.fat ? 'fp' : '') || [];
-      if (!r.fat && $('[data-ijshock]', box).checked) G.shock(D, r.inj, c.hp, D.traits, false, r.groinX ? 2 : 1);
-      // бросок от падения и оглушения сразу (B420): тяжелая рана или удар с шоком в голову и жизненно важные органы; провал —
-      // оглушен и падает, провал на 5 и больше или критический — без сознания (под яростью берсерка броска нет)
-      if (r.kdRoll && !r.fat && G.majorWound && !G$.Conds.has(D, 'berserk')) {
-        const mw = G.majorWound(D, r.kd);
-        lines.unshift(`${G.kdWhy(r)}: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${G.kdWord(mw)}`);
-        G.kdApply(D, mw);
-      }
-      $('#mdl').remove();
-      const sh = (G$.Conds.has(D, 'shock') || {}).n;
-      toast(`Травма ${r.inj} ${r.fat ? 'ЕУ' : 'ЕЖ'}${sh && !r.fat ? ', шок −' + sh : ''}`);
-      woundOut(lines);
-      save(true);
-    });
-  }
-  // «+» в строке «Общие приемы» (gurps-tech-auto.js): выбор навыка, от которого вложить очки; только подходящие навыки персонажа,
-  // требования техники проверяются (не выполнены — кнопка выключена, видно чего нет)
-  function techGen(id) {
-    const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0'),
-      g = (G$.TechAuto ? G$.TechAuto.general(S, D, calc()) : []).find(x => x.id === id);
-    if (!g) return toast('Техника уже недоступна', 'bad');
-    const box = G$.Rules.modal(
-      HTM`<h2>${esc(g.ru)}: вложить очки</h2><p class="muted small">${esc(g.phRu)} ${sg(g.mod)}${g.limit != null ? `, не выше навыка ${sg(g.limit)}` : ''}. От какого навыка покупать технику?</p><div class="g-defl">${g.items
-        .map(
-          a =>
-            HTM`<div class="g-defr"><span><b>${esc(a.parRu)}</b> <small class="muted">ур. ${a.lvl}${a.miss.length ? ` · нужно: ${esc(a.miss.join(', '))}` : ''}</small></span><button type="button" class="btn ghost sm" data-gtqadd="${esc(a.key)}"${a.miss.length ? ' disabled' : ''}>Вложить очки</button></div>`
-        )
-        .join('')}</div>`
-    );
-    box.addEventListener('click', e => {
-      const b = e.target.closest('[data-gtqadd]');
-      if (!b) return;
-      const r = G$.TechAuto.toBought(S, D, b.dataset.gtqadd);
-      if (!r) return toast('Вложить очки нельзя', 'bad');
-      (D.skills = D.skills || []).push(r);
-      G$.Rules.close();
-      toast(`Техника «${G.ruName(S, 's', r) || r.name}» от «${G.ruName(S, 's', r.default.name) || r.default.name}»: ${r.points} оч.`);
-      save(true);
-    });
-    const f = box.querySelector('[data-gtqadd]:not([disabled])');
-    if (f) f.focus();
-  }
-  // бросок навыка по умолчанию (по мотивам gurps-instant-defaults): навыки библиотеки, которых нет на листе,
-  // уровень — лучший из умолчаний (атрибут или навык на листе с поправкой, B173); нет умолчания — бросить нельзя
-  function defRoll() {
-    const c = calc(),
-      have = new Set((D.skills || []).filter(s => (Number(s.points) || 0) > 0).map(s => s.name)),
-      lib = ((S.lib || {}).skills || []).filter(x => !x.tech && !/@/.test(x.name) && !have.has(x.name)),
-      rows = lib
-        .map(x => {
-          const r = G.skillLevel(D, { ...x, points: 0, specialization: x.specialization || '' }, c);
-          return { x, r, ru: G.ruName(S, 's', x) || x.name };
-        })
-        .filter(o => o.r && o.r.lvl != null)
-        .sort((a, b) => a.ru.localeCompare(b.ru, 'ru'));
-    const box = G$.Rules.modal(
-      HTM`<h2>Бросок по умолчанию</h2><p class="muted small">Навыки, которых нет на листе: уровень по умолчанию (Basic Set, с. 173). Поиск по-русски и по-английски.</p><input type="search" class="g-defq" placeholder="Начни печатать: Лазание, Climbing…" aria-label="Поиск навыка"><div class="g-defl"></div>`,
-      'wide'
-    );
-    const L = box.querySelector('.g-defl'),
-      q = box.querySelector('.g-defq');
-    const draw = () => {
-      const k = q.value.trim().toLowerCase(),
-        F = rows.filter(o => !k || o.ru.toLowerCase().includes(k) || o.x.name.toLowerCase().includes(k)).slice(0, 60);
-      L.innerHTML = F.length
-        ? F.map(
-            o =>
-              HTM`<div class="g-defr"><span><b>${esc(o.ru)}</b>${o.ru !== o.x.name ? ` <small class="muted">${esc(o.x.name)}</small>` : ''}${
-                o.x.reference ? ` <small class="muted">${Books.refHtml(o.x.reference)}</small>` : ''
-              }</span>${R(o.ru + ' (по умолчанию)', o.r.lvl, 'skill', String(o.r.attr || '').toLowerCase())}<button type="button" class="x" data-gdefinfo="${esc(o.x.name)}" data-tip="Описание в компендиуме" aria-label="Описание в компендиуме">?</button></div>`
-          ).join('')
-        : '<p class="muted small">Ничего не нашлось или у навыка нет умолчания.</p>';
-    };
-    q.addEventListener('input', draw);
-    box.addEventListener('click', e => {
-      const b = e.target.closest('[data-gdefinfo]');
-      if (b) G$.Rules.compendium(b.dataset.gdefinfo, 'skill', { side: true });
-    });
-    draw();
-    q.focus();
-  }
-  // урон: "2d+1 cut" → бросок
-  function rollDmg(str, title) {
-    const m = String(str).match(/(\d+)d([+-]\d+)?(?:x(\d+))?/);
-    if (!m) return toast('Не понял урон: ' + str, 'bad');
-    rollAny({
-      kind: 'expr',
-      title: 'Урон: ' + title,
-      expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
-      ...dmgMin(str),
-      // тип и делитель брони: «Нанести» в чате считает травму по СП цели и части тела
-      hurt: gurpsHurt(str, 'torso'),
-      ...(C && C.id ? { cid: C.id } : {}),
-    });
-  }
-  // поиск среди заклинаний листа: строки прячутся на месте, без перерисовки (ввод не теряет фокус)
-  document.addEventListener('input', e => {
-    const f = e.target.closest && e.target.closest('[data-spq]');
-    if (!f) return;
-    (G.spellFilter = G.spellFilter || { q: '', col: '' }).q = f.value;
-    const q = f.value.trim().toLowerCase(),
-      blk = f.closest('.blk');
-    if (blk) blk.querySelectorAll('tr[data-grec]').forEach(r => (r.hidden = !!q && !r.textContent.toLowerCase().includes(q)));
-  });
-  // кнопки окон персонажа в боковой колонке листа (Tpl.rail, рядом с «Токен» и «Лавка»; аудит 5, 14.12.2026), в обоих видах:
-  // книга профессий — у систем с ремеслом (caps crafts, АвПП; как «Ремесло» в меню), книга заклинаний — когда у персонажа есть
-  // заклинания (как кнопка data-sbook во вкладке «Магия»)
-  function railX() {
-    if (!C || !C.id) return '';
-    const cid = esc(C.id);
-    return (
-      (sysCap(S, 'crafts') && G$.ProfWin
-        ? `<button type="button" class="srail-shop" data-qol="profs" data-cid="${cid}">${icon('u-alchemy')}<span>Профессии</span></button>`
-        : '') +
-      ((D.spells || []).length
-        ? `<button type="button" class="srail-shop" data-sbook="${cid}">${icon('u-spellbook')}<span>Книга заклинаний</span></button>`
-        : '')
-    );
-  }
+  // Лист GURPS: окно травмы, бросок защиты, урона и техник, кнопки справа от листа — в sheet-gurps-rolls.js
+  const $GRolls = {
+    get C() {
+      return C;
+    },
+    get D() {
+      return D;
+    },
+    get DT() {
+      return DT;
+    },
+    get G() {
+      return G;
+    },
+    get LOC() {
+      return LOC;
+    },
+    get R() {
+      return R;
+    },
+    get S() {
+      return S;
+    },
+    get calc() {
+      return calc;
+    },
+    get injury() {
+      return injury;
+    },
+    get save() {
+      return save;
+    },
+    get woundOut() {
+      return woundOut;
+    },
+  };
+  const { injuryDialog, techGen, defRoll, rollDmg, railX } = makeGRolls($GRolls);
   function render(root, sys, c, saveFn, rer) {
     bind(sys, c, saveFn, rer, false);
     Dice.fate = null;
@@ -1479,425 +1122,87 @@ const GSheet = (() => {
       const t = dy < 0 ? bs[bs.length - 1] : bs[0];
       t.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
     };
-    root.onclick = async e => {
+    // нажатия в листе (ветки по кнопкам — части onRootClick_N)
+    const NEXT = {}; // знак «обработчик идет дальше» для частей onRootClick_N
+    const onRootClick = async e => {
       const b = e.target.closest('button,[data-act]');
-      if (!b) return;
-      if (Campaign.onClick(b, rerender)) return;
-      if (G$.Conds.click(b, 'gurps4', D, () => save(true))) return;
-      if (b.dataset.ptab) {
-        curTab = b.dataset.ptab;
-        C.lastTab = curTab;
-        save(false);
-        return rerender();
+      {
+        const r = onRootClick_1(e, b);
+        if (r !== NEXT) return r;
       }
-      if (b.dataset.act === 'portrait') {
-        api.imgPick().then(img => {
-          if (img) {
-            C.portrait = img;
-            save(true);
-          }
-        });
-        return;
-      }
-      if (b.dataset.gres) {
-        // Shift+щелчок — шаг 5
-        const [i, n0] = b.dataset.gres.split('|').map(Number),
-          n = n0 * (e.shiftKey ? 5 : 1),
-          r = D.res[i];
-        r.v = Math.max(r.min ?? -Infinity, Math.min(r.max === '' || r.max == null ? Infinity : Number(r.max), (Number(r.v) || 0) + n));
-        return save(true);
-      }
-      if (b.dataset.gresdel) {
-        D.res.splice(Number(b.dataset.gresdel), 1);
-        return save(true);
-      }
-      if (b.dataset.gresadd) {
-        // поля — в окне, на листе только кнопка (решение автора 14.12.2026)
-        askForm(
-          'Новый ресурс',
-          [
-            { k: 'name', label: 'Название', ph: 'Например, Мана', req: true, maxlength: 30, reqMsg: 'Впиши название ресурса.' },
-            {
-              k: 'max',
-              label: 'Максимум',
-              type: 'number',
-              ph: '20',
-              min: 0,
-              int: true,
-              hint: 'Ресурс начнется полным. Пусто — без предела, начнется с 0.',
-            },
-            {
-              k: 'th',
-              label: 'Пороги',
-              ph: '0: нет сил; 3: мало',
-              hint: 'Подпись рядом со счетчиком: число и слово через двоеточие, пороги через точку с запятой.',
-            },
-          ],
-          {
-            check: v => {
-              const bad = {};
-              if ((D.res || []).some(r => String(r.name).trim().toLowerCase() === v.name.toLowerCase()))
-                bad.name = 'Ресурс с таким названием уже есть.';
-              if (v.th && v.th.split(';').some(p => p.trim() && !/^-?\d+(?:\.\d+)?\s*:\s*\S/.test(p.trim())))
-                bad.th = 'Каждый порог пиши так: число, двоеточие, подпись. Например: 0: нет сил; 3: мало.';
-              return bad;
-            },
-          }
-        ).then(v => {
-          if (!v) return;
-          (D.res = D.res || []).push({ name: v.name, v: v.max ?? 0, max: v.max, min: 0, th: v.th });
-          save(true);
-        });
-        return;
-      }
-      if (b.dataset.glost) {
-        const [k, n] = b.dataset.glost.split('|');
-        // через общий расчет раны: пороги ЕЖ и ЕУ, состояния, ярость берсерка, броски сознания и жизни; Shift+щелчок — шаг 5
-        woundOut(G.hurt(S, D, Number(n) * (e.shiftKey ? 5 : 1), k === 'fpLost' ? 'fp' : ''));
-        return save(true);
-      }
-      if (b.dataset.gdmg) return rollDmg(b.dataset.gdmg, b.dataset.gdt);
-      if (b.dataset.ginj) return injuryDialog();
-      if (b.dataset.spc !== undefined) {
-        (G.spellFilter = G.spellFilter || { q: '', col: '' }).col = b.dataset.spc;
-        return rerender();
-      }
-      if (b.dataset.gfright) return G$.Fright && C && G$.Fright.open([C]);
-      if (b.dataset.gdrop !== undefined) {
-        const it = D.equip[b.dataset.gdrop];
-        it.equipped = it.equipped === false;
-        toast(it.equipped ? `Поднят: ${it.name}` : `Сброшен: ${it.name} — вес не идет в нагрузку`);
-        return save(true);
-      }
-      if (b.dataset.gtl) {
-        const [i, n] = b.dataset.gtl.split('|'),
-          t = D.traits[i];
-        // шаблонная уровневая черта (Магичность, Запас сил…) повышается, но ниже уровня из шаблона расы или класса (lv0) не опускается
-        // (решение автора 12.12.2026: черты расы и класса только прокачиваются)
-        if (!t) return;
-        let nx = Math.max(1, G.lv(t) + Number(n));
-        if (tplFixed(t)) {
-          if (t.lv0 === undefined) t.lv0 = G.lv(t);
-          if (nx < tplFloor(t)) return toast('Ниже уровня, выданного расой или классом, нельзя');
-          nx = Math.max(nx, tplFloor(t));
-        }
-        t.levels = nx;
-        return save(true);
-      }
-      if (b.dataset.gtmv) {
-        const [i, n] = b.dataset.gtmv.split('|').map(Number),
-          k = i + n;
-        if (k < 0 || k >= D.traits.length) return;
-        [D.traits[i], D.traits[k]] = [D.traits[k], D.traits[i]];
-        return save(true);
-      }
-      if (b.dataset.govreset) {
-        delete D.over;
-        return save(true);
-      }
-      // «Своя запись»: пустая заготовка нужного вида и окно правки со всеми полями (как в gmentor)
-      if (b.dataset.gnew) return G.addCustom(S, C, b.dataset.gnew, () => save(true));
-      // заклинания GURPS и АвПП — окно подбора (вкладки школ, фильтры, доступность); остальное — компендиум сбоку
-      if (b.dataset.gadd === 'spell' && G$.SpellBrowse)
-        return G$.SpellBrowse.open({ S, c, mode: 'add', after: () => save(true), close: () => save(true) });
-      if (b.dataset.gadd) return G$.Rules.compendium('', b.dataset.gadd, { side: true });
-      if (b.dataset.gdefroll) return defRoll();
-      if (b.dataset.gdefinfo) return G$.Rules.compendium(b.dataset.gdefinfo, 'skill', { side: true });
-      if (b.dataset.gesort) {
-        // порядок предметов: по названию (как показано), категории, цене или весу; повторное нажатие ничего не ломает
-        const k = b.dataset.gesort,
-          nm = x => G.ruName(S, 'e', x) || x.name || '',
-          num = t => Number(String(t ?? '').replace(/[^\d.]/g, '')) || 0,
-          key = {
-            name: nm,
-            // по разделу вещи (АвПП — grp) или первой значимой метке по-русски; «АвПП» и служебные метки не в счет (аудит 4)
-            cat: x => {
-              const t0 = (x.tags || []).find(t => t !== 'АвПП' && !/^(UsesAmmoType|Money):/.test(t)) || '',
-                ru = G$.Rules && G$.Rules.catRu ? G$.Rules.catRu(t0) : t0;
-              return (x.grp || ru || '') + ' ' + nm(x);
-            },
-            price: x => -num(x.value),
-            weight: x => -G.lbs(x.weight),
-          }[k];
-        D.equip.sort((x, y) => (typeof key(x) === 'number' ? key(x) - key(y) : String(key(x)).localeCompare(String(key(y)), 'ru')));
-        return save(true);
-      }
-      if (b.dataset.gend) {
-        const [id, v, n] = b.dataset.gend.split('|'),
-          r = String(rollAny({ kind: 'gurps', target: Number(v), title: n + ': прийти в себя', noBasket: true })),
-          raw = Number(r.split('/')[0]);
-        // 3–4 — всегда успех, 17–18 — всегда провал (Basic Set, с. 348)
-        if (ok3(raw, Number(v))) {
-          G$.Conds.remove(D, id);
-          toast(n + ' снято');
-          return save(true);
-        }
-        return toast('Не удалось: состояние остается');
-      }
-      // правка на месте (режим «Редактировать»)
-      if (b.dataset.gea) {
-        const [k, n] = b.dataset.gea.split('|');
-        D.attrs[k] = (Number(D.attrs[k]) || 0) + Number(n);
-        return save(true);
-      }
-      // общая техника (Финт от любого навыка ближнего боя): выбор навыка для очков
-      if (b.dataset.gtqgen) return techGen(b.dataset.gtqgen);
-      // доступная техника (gurps-tech-auto.js) → купленная: запись в навыки персонажа с первым шагом очков
-      if (b.dataset.gtqbuy) {
-        const r = G$.TechAuto && G$.TechAuto.toBought(S, D, b.dataset.gtqbuy);
-        if (!r) {
-          const a = G$.TechAuto && G$.TechAuto.list(S, D).find(x => x.key === b.dataset.gtqbuy);
-          return toast(a && a.miss.length ? `Вложить очки нельзя: нужно ${a.miss.join(', ')}` : 'Техника уже недоступна', 'bad');
-        }
-        (D.skills = D.skills || []).push(r);
-        toast(`Техника «${G.ruName(S, 's', r) || r.name}»: ${r.points} оч.`);
-        return save(true);
-      }
-      if (b.dataset.ges) {
-        const [i, n] = b.dataset.ges.split('|'),
-          sk = D.skills[i],
-          p = Number(sk.points) || 0;
-        // техника: вложить очки можно, только если выполнены ее требования из данных (решение автора 14.12.2026)
-        const miss = sk.tech && Number(n) > 0 && G$.TechAuto ? G$.TechAuto.prereqMiss(S, D, sk.prereqs) : [];
-        if (miss.length) return toast(`Вложить очки нельзя: нужно ${miss.join(', ')}`, 'bad');
-        sk.points = sk.tech ? Math.max(0, p + Number(n)) : G.skillStep(sk, Number(n) > 0);
-        return save(true);
-      }
-      if (b.dataset.gps) {
-        const [i, n] = b.dataset.gps.split('|'),
-          sp = D.spells[i],
-          p = Number(sp.points) || 0;
-        sp.points = sp.tech ? Math.max(0, p + Number(n)) : G.skillStep(sp, Number(n) > 0);
-        return save(true);
-      }
-      if (b.dataset.geq) {
-        const [i, n] = b.dataset.geq.split('|');
-        D.equip[i].qty = Math.max(1, (Number(D.equip[i].qty) || 1) + Number(n));
-        return save(true);
-      }
-      if (b.dataset.gedel) {
-        const [k, i] = b.dataset.gedel.split('|');
-        const x = D[k][i];
-        if (!x) return;
-        // черта шаблона расы или класса не убирается (решение автора 12.12.2026): меняется только вместе с расой или классом
-        if (k === 'traits' && tplFixed(x)) return toast('Черту расы или класса убрать нельзя: она меняется вместе с расой или классом');
-        // без вопроса: убирается сразу, вернуть — кнопкой в сообщении или Ctrl+Z (история листа)
-        const nm = (k === 'equip' && G.ruName(S, 'e', x)) || x.name;
-        if (k === 'equip') dropItem(x);
-        else D[k].splice(Number(i), 1);
-        save(true);
-        toastUndo(`Убрано: «${nm}».`, () => G$.undoChar && G$.undoChar(-1));
-        return;
-      }
-      // продажа за полцены: одна штука; последняя — вместе с обвесами, содержимое контейнера остается у персонажа
-      if (b.dataset.gesell !== undefined) {
-        const x = D.equip[Number(b.dataset.gesell)];
-        if (!x) return;
-        const last = (Number(x.qty) || 1) <= 1,
-          A = last ? Inv.atts(D.equip, x) : [],
-          half = [x, ...A].reduce((n, y) => n + G.priceOf(S, { ...y, qty: 1 }) * (y === x ? 1 : Number(y.qty) || 1), 0) * 0.5,
-          // монеты: полцены округляется вниз до медяка (вещь за 1м продается за бесценок, за 3м — за 1м)
-          sum = G.mrule(S) ? Math.floor(half * 100 + 1e-6) / 100 : half,
-          nm = G.ruName(S, 'e', x) || x.name,
-          fmt = v => (G.mrule(S) ? G.coins(v) : '$' + Math.round(v * 100) / 100);
-        // предмет без цены продавать не за что — спрашивается, убрать ли его
-        if (
-          !(await askOk(
-            sum > 0
-              ? `Продать «${nm}»${A.length ? ' с обвесами' : ''} за ${fmt(sum)}?`
-              : half > 0
-                ? `Отдать «${nm}»${A.length ? ' с обвесами' : ''} за бесценок? Полцены меньше 1м, денег не прибавится.`
-                : `Убрать «${nm}»${A.length ? ' с обвесами' : ''}? Цены у предмета нет, денег не прибавится.`
-          ))
-        )
-          return;
-        D.money = Math.round(((Number(D.money) || 0) + sum) * 100) / 100;
-        if (last) dropItem(x);
-        else x.qty = (Number(x.qty) || 1) - 1;
-        toast(`Продано: ${nm}, +${fmt(sum)}`);
-        return save(true);
-      }
-      // вкладки инвентаря, размер надписей, столбцы
-      if (b.dataset.getabadd) {
-        return (async () => {
-          const n = String((await G$.askText('Название вкладки', 'Оружие')) || '').trim();
-          if (!n) return;
-          D.invTabs = [...new Set([...(D.invTabs || []), n])];
-          invView().tab = n;
-          save(true);
-        })();
-      }
-      if (b.dataset.getabdel !== undefined || (e.target.dataset && e.target.dataset.getabdel !== undefined)) {
-        const n = (e.target.dataset.getabdel ?? b.dataset.getabdel) || '';
-        if (!(await askOk(`Убрать вкладку «${n}»? Предметы останутся во вкладке «Все».`))) return;
-        D.invTabs = (D.invTabs || []).filter(t => t !== n);
-        (D.equip || []).forEach(x => {
-          if (x.tab === n) delete x.tab;
-          if (x.tabs) x.tabs = x.tabs.filter(t => t !== n);
-          if (x.tabs && !x.tabs.length) delete x.tabs;
-        });
-        invView().tab = '';
-        return save(true);
-      }
-      if (b.dataset.getab !== undefined) {
-        invView().tab = b.dataset.getab;
-        return save(true);
-      }
-      if (b.dataset.geuntab !== undefined) {
-        const x = D.equip[Number(b.dataset.geuntab)],
-          n = invView().tab;
-        if (x) {
-          x.tabs = (x.tabs || (x.tab ? [x.tab] : [])).filter(t => t !== n);
-          delete x.tab;
-          if (!x.tabs.length) delete x.tabs;
-        }
-        return save(true);
-      }
-      if (b.dataset.gskfold !== undefined) {
-        const F = skFold(),
-          g = b.dataset.gskfold;
-        F.has(g) ? F.delete(g) : F.add(g);
-        // группы «Техник» (tq:…, в наборе — раскрытые): строки уже на месте, меняется только класс — без перерисовки листа
-        if (g.startsWith('tq:')) {
-          const on = F.has(g),
-            tb = b.closest('tbody');
-          if (tb) tb.classList.toggle('fold', !on);
-          b.setAttribute('aria-expanded', String(on));
-          try {
-            localStorage.setItem('vtt:skfold', JSON.stringify([...F]));
-          } catch (e) {
-            /* без запоминания */
-          }
-          return;
-        }
-        try {
-          localStorage.setItem('vtt:skfold', JSON.stringify([...F]));
-        } catch (e) {
-          /* без запоминания */
-        }
-        return save(true);
-      }
-      if (b.dataset.gskv) {
-        D.skView = b.dataset.gskv;
-        return save(true);
-      }
-      if (b.dataset.arslot !== undefined) {
-        if (e.target.closest('[data-aroff],[data-aron]')) return;
-        const V = invView(),
-          k = Number(b.dataset.arslot);
-        V.slot = V.slot === k ? null : k;
-        return save(true);
-      }
-      if (b.dataset.aroff !== undefined) {
-        D.equip[Number(b.dataset.aroff)].worn = false;
-        return save(true);
-      }
-      if (b.dataset.aron) {
-        const L = D.equip,
-          [i] = b.dataset.aron.split('|').map(Number),
-          x = L[i];
-        if (!x) return;
-        // снимается то, что закрывает только места нового предмета (gurps-wear.js, общее с видом «Инвентарь»)
-        Wear.wear(G, L, x);
-        invView().slot = null;
-        toast('Надето: ' + (G.ruName(S, 'e', x) || x.name));
-        return save(true);
-      }
-      if (b.dataset.gedet !== undefined) {
-        const L = D.equip,
-          a = L[Number(b.dataset.gedet)],
-          p = a && Inv.parent(L, a);
-        if (!a) return;
-        delete a.att;
-        a.inside = p ? p.inside || '' : '';
-        if (p) {
-          L.splice(L.indexOf(a), 1);
-          L.splice(L.indexOf(p) + 1, 0, a);
-        }
-        toast('Снято: ' + (G.ruName(S, 'e', a) || a.name) + '. Надеть обратно — перетащить на оружие');
-        return save(true);
-      }
-      if (G.Purse && G.Purse.click(b, S, C, save)) return;
-      if (b.dataset.gegrp) {
-        const V = invView(),
-          k = b.dataset.gegrp;
-        V.exp = (V.exp || []).includes(k) ? V.exp.filter(x => x !== k) : [...(V.exp || []), k];
-        return save(true);
-      }
-      if (b.dataset.gefs) {
-        invView().fs = b.dataset.gefs;
-        return save(true);
-      }
-      if (b.dataset.gecols) {
-        invView().cols = Number(b.dataset.gecols);
-        return save(true);
-      }
-      if (b.dataset.gcov !== undefined) {
-        const s = D.skills[Number(b.dataset.gcov)];
-        if (!s) return;
-        return (async () => {
-          const v = await G$.askText(
-            'Какие навыки заполняет (через запятую, английские названия как в требованиях: Naturalist, Biology…)',
-            (s.covers || []).join(', ')
-          );
-          if (v == null) return;
-          s.covers = v
-            .split(/[,;]/)
-            .map(x => x.trim())
-            .filter(Boolean);
-          save(true);
-        })();
-      }
-      if (b.dataset.gneed) {
-        const n = Number(b.dataset.gneed) || 0;
-        if (!n || !(await askOk(`Не хватает ${n} оч. Добавить их в «Заработано»?`, 'Добавить'))) return;
-        G.grantPts(D, n, 'Прокачка: не хватало очков');
-        toast(`В «Заработано» добавлено ${n} оч.`);
-        return save(true);
-      }
-      if (b.dataset.gpts) {
-        // малое окно у кнопки: число и причина в одном месте; журнал выдач — под «Подробнее»
-        const log = Array.isArray(D.ptsLog) ? D.ptsLog : [],
-          box = G$.Rules.pop(
-            HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f">Сколько<input type="number" step="1" data-gpn value="" placeholder="впиши число"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
-            <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${calc().pts.left}</span></div>${G$.Improve ? G$.Improve.html(D, (C && C.name) || '') : ''}${
-              log.length
-                ? `<details class="pop-more"><summary>Подробнее: журнал выдач (${log.length})</summary><ul class="pop-log">${log
-                    .slice()
-                    .reverse()
-                    .map(
-                      x =>
-                        `<li><b>${x.pts > 0 ? '+' : ''}${esc(String(x.pts))}</b> ${esc(x.why || '')}<small>${esc(String(x.when || '').slice(0, 10))}</small></li>`
-                    )
-                    .join('')}</ul></details>`
-                : ''
-            }`
-          );
-        // число не вписано заранее: пустое поле — ничего не выдается; до записи — подтверждение «кому и сколько»
-        box.addEventListener('click', async ev => {
-          if (!ev.target.closest('[data-gpok]')) return;
-          const n = PtsGrant.num($('[data-gpn]', box).value),
-            why = $('[data-gpw]', box).value.trim() || 'Заработано';
-          if (!n) return toast('Впиши, сколько очков выдать (не ноль)', 'bad');
-          const who = { name: (C && C.name) || 'Персонаж', system: (C && C.system) || 'gurps4', data: D };
-          if (!(await askOk(PtsGrant.confirmText([who], n, why), 'Выдать'))) return;
-          G$.Rules.close();
-          G.grantPts(D, n, why);
-          toast(`Очки: ${n > 0 ? '+' : ''}${n} — ${why}`);
-          if (G$.CampLog) G$.CampLog.add('xp', `${why}: ${n > 0 ? '+' : ''}${n} — ${who.name}`, { each: n, who: [who.name] });
-          save(true);
-        });
-        return;
-      }
-      if (b.dataset.gfadd) {
-        (C.facts = C.facts || []).push({ k: '', v: '' });
-        return save(true);
-      }
-      if (b.dataset.gfdel !== undefined) {
-        C.facts.splice(Number(b.dataset.gfdel), 1);
-        return save(true);
+      {
+        const r = onRootClick_2(e, b);
+        if (r !== NEXT) return r;
       }
     };
+    // Лист GURPS: ветки обработчика нажатий в листе (части onRootClick_N из render в sheet-gurps.js) — в sheet-gurps-click.js
+    const $GClick = {
+      get C() {
+        return C;
+      },
+      get D() {
+        return D;
+      },
+      get G() {
+        return G;
+      },
+      get NEXT() {
+        return NEXT;
+      },
+      get S() {
+        return S;
+      },
+      get c() {
+        return c;
+      },
+      get calc() {
+        return calc;
+      },
+      get curTab() {
+        return curTab;
+      },
+      set curTab(v) {
+        curTab = v;
+      },
+      get defRoll() {
+        return defRoll;
+      },
+      get dropItem() {
+        return dropItem;
+      },
+      get injuryDialog() {
+        return injuryDialog;
+      },
+      get invView() {
+        return invView;
+      },
+      get rerender() {
+        return rerender;
+      },
+      get rollDmg() {
+        return rollDmg;
+      },
+      get save() {
+        return save;
+      },
+      get skFold() {
+        return skFold;
+      },
+      get techGen() {
+        return techGen;
+      },
+      get tplFixed() {
+        return tplFixed;
+      },
+      get tplFloor() {
+        return tplFloor;
+      },
+      get woundOut() {
+        return woundOut;
+      },
+    };
+    const { onRootClick_1, onRootClick_2 } = makeGClick($GClick);
+    root.onclick = onRootClick;
     // снаряжение: перетаскивание предмета на другой предмет (встать перед ним, в тот же контейнер) или на контейнер (лечь внутрь)
     root.ondragstart = e => {
       const tr = e.target.closest && e.target.closest('[data-gedrag]');

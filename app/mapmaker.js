@@ -1,16 +1,20 @@
 import { G$, reg } from './reg.js';
 import { $, Parts, askText, esc, icon, toast, uid, askOk } from './util.js';
-import { handlesOf, smoothD, sampleB, hdOf, hdShift, polyD, pathD, sample, ptsOf, ringsOf, areaD } from './mapmaker-geom.js';
-import { rnd, genDungeon, genCave, chambers, riverPath, hexAt, hexXY, hexLine, hexSteps, wobble } from './mapmaker-gen.js';
-import { LEVELS, assignPurposes } from './mapmaker-levels.js';
-import { furnishLevel, furnishOne, floorsOf } from './mapmaker-furnish.js';
-import { genForest, genTown, ROOFS } from './mapmaker-outdoor.js';
+import { handlesOf, sampleB, hdOf, polyD, sample, ptsOf, ringsOf, areaD } from './mapmaker-geom.js';
+import { rnd, hexAt, hexXY, hexSteps } from './mapmaker-gen.js';
+
+import { furnishOne } from './mapmaker-furnish.js';
+
 import { MapNest } from './map-nest.js';
 import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABELS, TOOLS, ROOM_THEMES } from './mapmaker-data.js';
 import { heightOf, metersOf } from './map-3d-height.js';
 import { Terrain } from './terrain.js';
-import { fmtNum, scaleBarSVG, COMPASS, compassSVG, PAPER, printPlan, printHTML } from './mapmaker-scale.js';
-import { Sel } from './ui-select.js';
+import { fmtNum, COMPASS } from './mapmaker-scale.js';
+
+import { makeMEvents } from './mapmaker-events.js';
+import { makeMMake } from './mapmaker-make.js';
+import { makeMStage } from './mapmaker-stage.js';
+import { makeMSvg } from './mapmaker-svg.js';
 // символы Картографа (тела SVG значков game-icons): app/assets/mapmaker/sprites.json — { id: [название, раздел, тело] },
 // viewBox 0 0 100 100; собирает tools/icon-open.js. Без файла Картограф работает, но без встроенных символов
 const SPR_P = 'assets/mapmaker/sprites.json';
@@ -858,609 +862,56 @@ const Maps = (() => {
     void key;
     return merged;
   }
-  // материал или высота на клетках: map ключ клетки → значение; v = null стирает
-  function paintMap(L, field, x1, y1, x2, y2, v, round) {
-    const Mp = (L[field] = L[field] || {});
-    for (const k of cellsIn(x1, y1, x2, y2, round)) {
-      if (v === null || v === undefined || v === 0) delete Mp[k];
-      else Mp[k] = v;
-    }
-  }
-  // клетки по значению: { значение: [ключи] }
-  function groups(Mp) {
-    const g = {};
-    for (const [k, v] of Object.entries(Mp || {})) (g[v] = g[v] || []).push(k);
-    return g;
-  }
-  // полы: каждый материал — слитный контур с заливкой и узором
-  function matSVG(L, m) {
-    const G = groups(L.mat);
-    return Object.entries(G)
-      .map(([val, cells]) => {
-        // значение клетки: «материал» или «материал|#цвет» (свой оттенок)
-        const [mid, tint] = String(val).split('|'),
-          A = matOf(mid);
-        if (!A) return '';
-        const d = loops(cells, step(m))
-          .map(P => polyD(P, true))
-          .join(' ');
-        // узор пола в масштабе карты («Узоры ×»), как у областей
-        const pk = Math.round((Number(m.patK) || 1) * 100) / 100,
-          pid = `mm-pk-${A.pat}-${String(pk).replace('.', '_')}`,
-          pat = !A.pat
-            ? ''
-            : pk !== 1
-              ? `<defs><pattern id="${pid}" href="#mm-p-${A.pat}" patternTransform="scale(${pk})"/></defs><path d="${d}" fill="url(#${pid})"/>`
-              : `<path d="${d}" fill="url(#mm-p-${A.pat})"/>`;
-        return `<path d="${d}" fill="${tint || A.fill}"/>${pat}<path d="${d}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.2"/>`;
-      })
-      .join('');
-  }
-  // высоты: уровни снизу вверх; у каждого — тень вниз-вправо, светлее заливка, кромка обрыва и отметка уровня
-  function elevSVG(L, m) {
-    const G = groups(L.elev),
-      s = step(m);
-    let out = '';
-    // ниже земли: уровень −N включает клетки с высотой ≤ −N, тень у верхнего и левого края внутрь (яма)
-    for (const lv of ELEV_DN) {
-      const cells = Object.entries(G)
-        .filter(([v]) => Number(v) <= -lv)
-        .flatMap(([, c]) => c);
-      if (!cells.length) continue;
-      const P = loops(cells, s),
-        d = P.map(p => polyD(p, true)).join(' '),
-        sh = 3 + lv * 2,
-        id = `mm-pit-${L.id}-${lv}`;
-      out += `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="#04080c" fill-opacity="${0.08 + lv * 0.05}"/><path d="${d}" clip-path="url(#${id})" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="${sh * 2}" transform="translate(${sh / 2} ${sh / 2})"/><path d="${d}" fill="none" stroke="#0e1a20" stroke-opacity=".7" stroke-width="${1.5 + lv * 0.6}" stroke-linejoin="round"/>`;
-      for (const p of P) {
-        const x = Math.min(...p.map(q => q[0])),
-          y = Math.min(...p.map(q => q[1]));
-        out += `<text x="${x + 6}" y="${y + 14}" font-family="Roboto, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#eef6f9" stroke="#0e1a20" stroke-width="3" paint-order="stroke">−${lv}</text>`;
-      }
-    }
-    for (const lv of ELEV) {
-      // уровень N включает все клетки с высотой ≥ N: плато лежат друг на друге
-      const cells = Object.entries(G)
-        .filter(([v]) => Number(v) >= lv)
-        .flatMap(([, c]) => c);
-      if (!cells.length) continue;
-      const P = loops(cells, s),
-        d = P.map(p => polyD(p, true)).join(' '),
-        sh = 3 + lv * 2;
-      out += `<path d="${d}" transform="translate(${sh} ${sh})" fill="#000" fill-opacity=".28"/><path d="${d}" fill="#dff1f6" fill-opacity="${0.05 + lv * 0.035}" stroke="#0e1a20" stroke-opacity=".7" stroke-width="${1.5 + lv * 0.6}" stroke-linejoin="round"/>`;
-      // отметка уровня — в верхнем левом углу каждого плато
-      for (const p of P) {
-        const x = Math.min(...p.map(q => q[0])),
-          y = Math.min(...p.map(q => q[1]));
-        out += `<text x="${x + 6}" y="${y + 14}" font-family="Roboto, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#eef6f9" stroke="#0e1a20" stroke-width="3" paint-order="stroke">+${lv}</text>`;
-      }
-    }
-    return out;
-  }
-  function paintCells(L, x1, y1, x2, y2, on, round, rad) {
-    const S = new Set(L.cells || []);
-    for (const k of cellsIn(x1, y1, x2, y2, round, rad)) {
-      if (on) S.add(k);
-      else S.delete(k);
-    }
-    L.cells = [...S];
-  }
-
-  // ---------- SVG ----------
-  // штриховка «старая школа»: пучки из трех коротких штрихов под случайным углом (рисуется один раз, повторяемо)
-  const OLD_HATCH = (() => {
-    const R = rnd('hatch');
-    let d = '';
-    for (let k = 0; k < 11; k++) {
-      const cx = 7 + R() * 26,
-        cy = 7 + R() * 26,
-        a = R() * Math.PI,
-        ux = Math.cos(a),
-        uy = Math.sin(a);
-      for (let t = -1; t <= 1; t++) {
-        const ox = cx - uy * t * 2.3,
-          oy = cy + ux * t * 2.3;
-        d += `M${(ox - ux * 4.5).toFixed(1)} ${(oy - uy * 4.5).toFixed(1)}L${(ox + ux * 4.5).toFixed(1)} ${(oy + uy * 4.5).toFixed(1)}`;
-      }
-    }
-    return d;
-  })();
-  // Узоры природы — россыпью: крупная плитка, в ней значки по сетке со случайным сдвигом, размером, отражением и пропусками
-  // (зерно постоянное: карта всегда рисуется одинаково). Значки у края плитки повторяются с другой стороны — стык не виден.
-  // Плитки, кирпич, доски, ковер и штриховка остаются ровными: им повтор к месту.
-  const SCATTER = {
-    forest: {
-      c: [15, 13],
-      n: [12, 12],
-      j: 0.8,
-      p: 0.88,
-      s: [0.7, 1.25],
-      st: [
-        [3, '<circle r="5.5" fill="#000" fill-opacity=".22"/><circle cx="-1.4" cy="-1.4" r="2.6" fill="#fff" fill-opacity=".14"/>'],
-        [1, '<circle r="3" fill="#000" fill-opacity=".16"/>'],
-      ],
+  // Картограф: отрисовка карты в SVG — материалы, высоты, узоры и россыпь, значки и текстуры, сетка, предметы, подземелье, номера комнат — в mapmaker-svg.js
+  const $MSvg = {
+    get ASSET_DATA() {
+      return ASSET_DATA;
     },
-    pines: {
-      c: [12, 12],
-      n: [14, 14],
-      j: 0.7,
-      p: 0.85,
-      s: [0.75, 1.3],
-      flip: 1,
-      st: [[1, '<path d="M0 -5 L5 5 H-5 Z" fill="#000" fill-opacity=".26"/><path d="M0 -5 L2.5 5 H5 Z" fill="#fff" fill-opacity=".1"/>']],
+    get ELEV() {
+      return ELEV;
     },
-    mount: {
-      c: [21, 17],
-      n: [9, 9],
-      j: 0.75,
-      p: 0.62,
-      s: [0.6, 1.35],
-      flip: 1,
-      st: [
-        [
-          3,
-          '<path d="M0 -8 L8 6 H0 Z" fill="#000" fill-opacity=".16"/><path d="M-9 6 L0 -8 L8 6" fill="none" stroke="#000" stroke-opacity=".42" stroke-width="1.6" stroke-linejoin="round"/><path d="M-2 -5 L0 -8 L2 -5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>',
-        ],
-        [
-          2,
-          '<path d="M0 -5 L6 5 H0 Z" fill="#000" fill-opacity=".14"/><path d="M-6 5 L0 -5 L6 5" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="1.4" stroke-linejoin="round"/>',
-        ],
-      ],
+    get ELEV_DN() {
+      return ELEV_DN;
     },
-    hill: {
-      c: [17, 12],
-      n: [11, 13],
-      j: 0.75,
-      p: 0.8,
-      s: [0.7, 1.3],
-      flip: 1,
-      st: [
-        [
-          2,
-          '<path d="M-7 4 Q0 -7 7 4" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.5"/><path d="M7 4 Q0 -3 0 4 Z" fill="#000" fill-opacity=".1"/>',
-        ],
-        [1, '<path d="M-5 3 Q0 -4 5 3" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1.2"/>'],
-      ],
+    get SPR() {
+      return SPR;
     },
-    swamp: {
-      c: [14, 11],
-      n: [13, 15],
-      j: 0.8,
-      p: 0.75,
-      s: [0.7, 1.3],
-      flip: 1,
-      st: [
-        [
-          2,
-          '<path d="M-4 3 H4" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/><path d="M-1 3 V-2 M1 3 L2 -1" stroke="#000" stroke-opacity=".35" stroke-width="1"/>',
-        ],
-        [1, '<path d="M-4 1 H4" stroke="#fff" stroke-opacity=".3" stroke-width="1.2"/>'],
-      ],
+    get TEXREG() {
+      return TEXREG;
     },
-    grass: {
-      c: [11, 11],
-      n: [16, 16],
-      j: 0.85,
-      p: 0.7,
-      s: [0.7, 1.3],
-      flip: 1,
-      st: [
-        [1, '<path d="M-2 2 l2 -4 l2 4" fill="none" stroke="#000" stroke-opacity=".24" stroke-width="1.1"/>'],
-        [1, '<path d="M-3 2 l1.5 -3 l1.5 3 M0 2 l1.5 -3.5 l1.5 3.5" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1"/>'],
-      ],
+    get cellsIn() {
+      return cellsIn;
     },
-    rubble: {
-      c: [13, 13],
-      n: [13, 13],
-      j: 0.8,
-      p: 0.7,
-      s: [0.6, 1.4],
-      rot: 1,
-      st: [
-        [1, '<path d="M-4 0 L0 -4 L4 -1 L1 3 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
-        [1, '<path d="M-3 -1 L2 -3 L4 2 L-1 4 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
-        [1, '<path d="M-2 -2 L2 -2 L2 2 Z" fill="#000" fill-opacity=".18" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>'],
-      ],
+    get dst() {
+      return dst;
     },
-    dots: {
-      c: [8, 8],
-      n: [20, 20],
-      j: 0.9,
-      p: 0.75,
-      s: [0.6, 1.4],
-      st: [
-        [3, '<circle r="1.1" fill="#000" fill-opacity=".28"/>'],
-        [1, '<circle r=".7" fill="#fff" fill-opacity=".3"/>'],
-      ],
+    get loops() {
+      return loops;
+    },
+    get loreOf() {
+      return loreOf;
+    },
+    get matOf() {
+      return matOf;
+    },
+    get simplifyRing() {
+      return simplifyRing;
+    },
+    get sprDef() {
+      return sprDef;
+    },
+    get step() {
+      return step;
+    },
+    get store() {
+      return store;
+    },
+    get taperD() {
+      return taperD;
     },
   };
-  const SCATTER_DEFS = Object.entries(SCATTER)
-    .map(([id, o]) => {
-      const R = rnd('pat-' + id),
-        [cw, ch] = o.c,
-        [cols, rows] = o.n,
-        W = cw * cols,
-        H = ch * rows,
-        tot = o.st.reduce((n, x) => n + x[0], 0),
-        L = [];
-      for (let r = 0; r < rows; r++)
-        for (let c = 0; c < cols; c++) {
-          if (R() > o.p) continue;
-          const x = (c + 0.5 + (R() - 0.5) * o.j) * cw,
-            y = (r + 0.5 + (R() - 0.5) * o.j) * ch,
-            k = o.s[0] + R() * (o.s[1] - o.s[0]);
-          let w = R() * tot,
-            st = o.st[0][1];
-          for (const [wt, b] of o.st)
-            if ((w -= wt) < 0) {
-              st = b;
-              break;
-            }
-          const fl = o.flip && R() < 0.5 ? -1 : 1,
-            ro = o.rot ? Math.round(R() * 360) : 0;
-          L.push([y, x, k, fl, ro, st]);
-        }
-      // нижние рисуются позже: горы и холмы перекрывают задние
-      L.sort((p, q) => p[0] - q[0]);
-      const pad = Math.max(cw, ch) * 1.2,
-        body = L.flatMap(([y, x, k, fl, ro, st]) => {
-          const xs = [x, ...(x < pad ? [x + W] : []), ...(x > W - pad ? [x - W] : [])],
-            ys = [y, ...(y < pad ? [y + H] : []), ...(y > H - pad ? [y - H] : [])];
-          return xs.flatMap(xx =>
-            ys.map(
-              yy =>
-                `<g transform="translate(${xx.toFixed(1)} ${yy.toFixed(1)})${ro ? ` rotate(${ro})` : ''} scale(${(k * fl).toFixed(2)} ${k.toFixed(2)})">${st}</g>`
-            )
-          );
-        }).join('');
-      return `<pattern id="mm-p-${id}" width="${W}" height="${H}" patternUnits="userSpaceOnUse">${body}</pattern>`;
-    })
-    .join('');
-  const PATS = st => `${SCATTER_DEFS}
-    <pattern id="mm-p-rows" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 4 H16 M0 12 H16" stroke="#000" stroke-opacity=".16" stroke-width="2"/><path d="M0 8 H16" stroke="#fff" stroke-opacity=".12" stroke-width="1"/></pattern>
-    <pattern id="mm-p-blocks" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M2 2 h8 v6 h-8 Z M13 2 h9 v9 h-9 Z M2 12 h6 v10 h-6 Z M11 14 h11 v8 h-11 Z" fill="#000" fill-opacity=".2" stroke="#000" stroke-opacity=".35" stroke-width=".8"/></pattern>
-    <pattern id="mm-p-tile" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0 H20 V20" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/><path d="M1.5 1.5 H18" stroke="#fff" stroke-opacity=".16" stroke-width="1"/></pattern>
-    <pattern id="mm-p-brick" width="24" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 H24 M0 8 H24 M6 0 V8 M18 8 V16" fill="none" stroke="#000" stroke-opacity=".32" stroke-width="1.3"/></pattern>
-    <pattern id="mm-p-planks" width="40" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M28 0 V10" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/><path d="M4 5 H18" stroke="#000" stroke-opacity=".1" stroke-width="1"/></pattern>
-    <pattern id="mm-p-veins" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M0 18 Q20 8 34 22 T60 30 M10 60 Q24 44 44 50" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="1"/><path d="M0 0 H60 V60" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="1"/></pattern>
-    <pattern id="mm-p-carpet" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 1 L15 8 L8 15 L1 8 Z" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><circle cx="8" cy="8" r="1.4" fill="#fff" fill-opacity=".25"/></pattern>
-    <pattern id="mm-p-waves" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 8 Q7 3 14 8 T28 8" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.3"/></pattern>
-    <pattern id="mm-p-cracks" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M4 10 L18 20 L16 34 M18 20 L36 16 L46 26 M26 44 L36 34" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="1.1"/></pattern>
-    <pattern id="mm-p-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9" stroke="${st.hatch}" stroke-width="2"/></pattern>
-    <pattern id="mm-p-hatch-cross" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0 V9 M0 0 H9" stroke="${st.hatch}" stroke-width="1.4"/></pattern>
-    <pattern id="mm-p-hatch-old" width="40" height="40" patternUnits="userSpaceOnUse"><path d="${OLD_HATCH}" stroke="${st.hatch}" stroke-width="1.3" stroke-linecap="round"/></pattern>
-    <filter id="mm-tex" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.12"/></filter>
-    <pattern id="mm-p-tex" width="256" height="256" patternUnits="userSpaceOnUse"><rect width="256" height="256" filter="url(#mm-tex)"/></pattern>`;
-  // описания значков не меняются: собираются один раз
-  let SPR_DEFS = '';
-  // свои шаблоны пользователя — общие для всех карт: lib.spr — значки, lib.pat — узоры
-  // { name, cat, vb: [x, y, w, h] — участок карты, с которого снят шаблон, body — SVG, fill — фон узора }
-  const lib = () => {
-    if (!store) return { spr: {}, pat: {} };
-    store.lib = store.lib || {};
-    store.lib.spr = store.lib.spr || {};
-    store.lib.pat = store.lib.pat || {};
-    return store.lib;
-  };
-  const userDefs = () => {
-    const L = lib();
-    return (
-      Object.entries(L.spr)
-        .map(([k, v]) => `<symbol id="mm-s-${k}" viewBox="${v.vb.join(' ')}">${v.body}</symbol>`)
-        .join('') +
-      Object.entries(L.pat)
-        .map(
-          ([k, v]) =>
-            `<pattern id="mm-p-${k}" patternUnits="userSpaceOnUse" width="${v.vb[2]}" height="${v.vb[3]}" viewBox="${v.vb.join(' ')}">${v.body}</pattern>`
-        )
-        .join('')
-    );
-  };
-  // текстуры, которые есть на карте (в материалах пола и узорах областей): замощение 2×2 с отражением — швов нет
-  const texUsed = m => {
-    if (!TEXREG.size) return [];
-    const ids = new Set(JSON.stringify(m.layers || []).match(/tx_[a-z0-9_]+/g) || []);
-    return [...ids].filter(id => TEXREG.has(id));
-  };
-  const texDefs = m => {
-    return texUsed(m)
-      .map(id => {
-        const t = TEXREG.get(id),
-          // готовые плитки — клетка пола 2,5 клетки карты; зеркалимые — крупнее, чтобы отражение не бросалось в глаза
-          S = m.cell * (t.tile === 'plain' ? 2.5 : 4),
-          ar = t.ar || 1,
-          w = ar >= 1 ? S : S * ar,
-          h = ar >= 1 ? S / ar : S,
-          href = esc(ASSET_DATA.get(t.src) || 'assets/' + t.src),
-          im = tr =>
-            `<image href="${href}" x="0" y="0" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none"${tr ? ` transform="${tr}"` : ''}/>`,
-          W2 = (2 * w).toFixed(2),
-          H2 = (2 * h).toFixed(2);
-        if (t.tile === 'plain')
-          return `<pattern id="mm-p-${id}" patternUnits="userSpaceOnUse" width="${w.toFixed(2)}" height="${h.toFixed(2)}">${im('')}</pattern>`;
-        return `<pattern id="mm-p-${id}" patternUnits="userSpaceOnUse" width="${W2}" height="${H2}">${im('')}${im(`translate(${W2} 0) scale(-1 1)`)}${im(`translate(0 ${H2}) scale(1 -1)`)}${im(`translate(${W2} ${H2}) scale(-1 -1)`)}</pattern>`;
-      })
-      .join('');
-  };
-  const sprName = id => (SPR[id] || [])[0] || (lib().spr[id] || {}).name;
-  const spriteDefs = () => (SPR_DEFS || (SPR_DEFS = spriteDefsNow())) + userDefs();
-  const spriteDefsNow = () =>
-    Object.entries(SPR)
-      .map(([id, [, , body]]) => `<symbol id="mm-s-${id}" viewBox="0 0 100 100">${body}</symbol>`)
-      .join('');
-  function gridSVG(m, clipId, color) {
-    const g = m.grid || {};
-    if (!g.show || g.type === 'none') return '';
-    const c = m.cell,
-      col = color || '#cfe7ef',
-      a = g.alpha ?? 0.2,
-      clip = clipId ? ` clip-path="url(#${clipId})"` : '';
-    // большая карта: сетка плиткой-узором (путь через каждую клетку на сотнях тысяч клеток слишком велик)
-    if ((m.w / c) * (m.h / c) > 40000) {
-      const id = `mm-grid-${g.type}-${Math.round(c * 10)}`;
-      let pt;
-      if (g.type === 'hex') {
-        const r = c / Math.sqrt(3),
-          w = c,
-          H = 3 * r,
-          half = (cx, cy) => `M${cx} ${cy - r}l${w / 2} ${r / 2}v${r}l${-w / 2} ${r / 2}`;
-        pt = `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${H}"><path d="${half(0, 0)}${half(0, H)}${half(w / 2, 1.5 * r)}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"/></pattern>`;
-      } else
-        pt = `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${c}" height="${c}"><path d="M0 0V${c}M${c} 0V${c}M0 0H${c}M0 ${c}H${c}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1"/></pattern>`;
-      return `<defs>${pt}</defs><rect width="${m.w}" height="${m.h}" fill="url(#${id})" pointer-events="none"${clip}/>`;
-    }
-    if (g.type === 'hex') {
-      // шестиугольники «острым верхом»: ширина √3·r, шаг по высоте 1.5·r
-      const r = c / Math.sqrt(3),
-        w = c,
-        h = 1.5 * r;
-      let d = '';
-      for (let row = 0, y = 0; y < m.h + r; row++, y += h)
-        for (let x = (row % 2) * (w / 2); x < m.w + w; x += w) {
-          const cx = x,
-            cy = y;
-          d += `M${cx.toFixed(1)} ${(cy - r).toFixed(1)}l${(w / 2).toFixed(1)} ${(r / 2).toFixed(1)}v${r.toFixed(1)}l${(-w / 2).toFixed(1)} ${(r / 2).toFixed(1)}`;
-        }
-      return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1" pointer-events="none"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
-    }
-    let d = '';
-    for (let x = c; x < m.w; x += c) d += `M${x} 0V${m.h}`;
-    for (let y = c; y < m.h; y += c) d += `M0 ${y}H${m.w}`;
-    return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${a}" stroke-width="1" pointer-events="none"${clipId ? ` clip-path="url(#${clipId})"` : ''}/>`;
-  }
-  // сколько в клетке (на карте мира и региона — пока не задано пользователем) и в чем
-  const tactical = m => m.kind === 'battle' || m.kind === 'dungeon';
-  const unitOf = m => ({ v: Number(m.unit ?? (tactical(m) ? 1.5 : 0)) || 0, n: m.unitName || (tactical(m) ? 'м' : 'км') });
-  function itemSVG(it, m, edit, nums) {
-    const id = edit ? ` data-id="${it.id}"` : '';
-    if (it.t === 'room') {
-      if (!m.nums) return '';
-      const z = it.size || Math.max(18, m.cell * 0.7),
-        st = dst(m);
-      return `<g${id} class="mm-room" transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})"><rect x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}" rx="${z * 0.22}" fill="${st.wall}" fill-opacity=".88" stroke="${st.floor}" stroke-width="${z * 0.06}"/><text text-anchor="middle" dominant-baseline="central" font-family="Roboto, 'Segoe UI', sans-serif" font-size="${z * 0.56}" font-weight="700" fill="${st.floor}">${(nums && nums.get(it.id)) || '?'}</text></g>`;
-    }
-    if (it.t === 'scale' || it.t === 'compass') {
-      const D = sprDef(m),
-        col = it.color || D.color,
-        fill = it.fill || D.fill;
-      return it.t === 'scale' ? scaleBarSVG(it, m, unitOf(m), col, fill, id) : compassSVG(it, col, fill, id);
-    }
-    if (it.t === 'area') {
-      const A = AREAS[it.kind] || AREAS.land,
-        d = it.rings ? areaD(it) : pathD(it, true),
-        fr = it.rings ? ' fill-rule="evenodd" clip-rule="evenodd"' : '',
-        fill = it.fill || A.fill,
-        stroke = it.stroke || A.stroke,
-        sw = it.sw ?? (A.stroke === 'none' ? 0 : 1.6),
-        op = it.op ?? A.op ?? 1,
-        cid = `mm-c-${it.id}`,
-        clip = `<clipPath id="${cid}"><path d="${d}"${fr}/></clipPath>`;
-      let s = '';
-      // береговая линия: полосы воды вокруг суши под заливкой
-      if (A.coast)
-        s += [30, 18, 9]
-          .map(
-            (w, i) =>
-              `<path d="${d}" fill="none" stroke="#9fd6e8" stroke-opacity="${[0.08, 0.16, 0.32][i]}" stroke-width="${w}" stroke-linejoin="round"/>`
-          )
-          .join('');
-      if (it.elev) s += `<path d="${d}"${fr} transform="translate(${it.elev * 3} ${it.elev * 3})" fill="#000" fill-opacity=".3"/>`;
-      s += `<g${op < 1 ? ` opacity="${op}"` : ''}><path d="${d}"${fr} fill="${fill}"/>`;
-      const pat = it.pat === 'none' ? '' : it.pat || A.pat;
-      if (pat) {
-        const pk = Math.round((Number(it.pk) || 1) * (Number(m.patK) || 1) * 100) / 100;
-        if (pk !== 1) {
-          // узор того же рисунка, увеличенный: свой pattern ссылается на общий
-          const pid = `mm-pk-${pat}-${String(pk).replace('.', '_')}`;
-          s += `<defs><pattern id="${pid}" href="#mm-p-${pat}" patternTransform="scale(${pk})"/></defs><path d="${d}"${fr} fill="url(#${pid})" stroke="none"/>`;
-        } else s += `<path d="${d}"${fr} fill="url(#mm-p-${pat})" stroke="none"/>`;
-      }
-      // объем: темнее у края изнутри, светлый блик сверху слева
-      if (A.shade)
-        s += `${clip}<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="16" stroke-linejoin="round"/><path d="${d}" transform="translate(-3 -3)" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5" stroke-linejoin="round"/></g>`;
-      // у воды — светлая полоса вдоль берега и рябь кругами внутрь
-      if (A.water)
-        s += `${clip}<g clip-path="url(#${cid})" fill="none" stroke="#9fd6e8" stroke-linejoin="round"><path d="${d}" stroke-opacity=".32" stroke-width="10"/><path d="${d}" stroke-opacity=".16" stroke-width="30" stroke-dasharray="18 10"/><path d="${d}" stroke-opacity=".08" stroke-width="56" stroke-dasharray="30 22"/></g>`;
-      if (sw > 0 && stroke !== 'none') s += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      s += '</g>';
-      return `<g${id}>${s}</g>`;
-    }
-    if (it.t === 'line') {
-      const Ln = LINES[it.kind] || LINES.road,
-        w = it.w || (Ln.w * m.cell) / 50, // ширина по умолчанию — в масштабе клетки карты
-        col = it.color || Ln.color,
-        op = it.op ?? Ln.op ?? 1,
-        oa = op < 1 ? ` opacity="${op}"` : '';
-      if (Ln.taper && it.pts.length > 1 && !it.closed) {
-        const P = ptsOf(it, false);
-        return `<g${id}${oa}><path d="${taperD(P, w, hdOf(it))}" fill="${col}" stroke="${col}" stroke-width="1" stroke-linejoin="round"/><path d="${taperD(P, w * 0.35, hdOf(it))}" fill="#fff" fill-opacity=".18"/></g>`;
-      }
-      const dd = pathD(it, !!it.closed),
-        cap = Ln.cap || (Ln.dash ? 'butt' : 'round');
-      let extra = '';
-      // у дороги — темная обочина под полотном
-      const casing = Ln.casing
-        ? `<path d="${dd}" fill="none" stroke="${Ln.casing}" stroke-opacity=".7" stroke-width="${w * 2}" stroke-linecap="round" stroke-linejoin="round"/>`
-        : '';
-      if (Ln.inner)
-        extra += `<path d="${dd}" fill="none" stroke="${Ln.inner.color}" stroke-width="${(Ln.inner.w * w) / Ln.w}" stroke-linecap="${Ln.inner.cap || 'butt'}" stroke-linejoin="round" stroke-dasharray="${Ln.inner.dash}"/>`;
-      if (Ln.posts) extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="${w} ${w * 7}"/>`;
-      if (Ln.ticks)
-        extra += `<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w * 3}" stroke-dasharray="1.5 7" transform="translate(${w} ${w})" stroke-opacity=".7"/>`;
-      return `<g${id}${oa}>${casing}<path d="${dd}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"${Ln.dash ? ` stroke-dasharray="${Ln.dash}"` : ''}/>${extra}${
-        edit ? `<path d="${dd}" fill="none" stroke="transparent" stroke-width="${Math.max(14, w + 8)}"/>` : ''
-      }</g>`;
-    }
-    if (it.t === 'sprite') {
-      const z = it.size || 48,
-        D = sprDef(m),
-        col = it.color || D.color,
-        c2 = it.fill || D.fill,
-        op = it.op ?? 1;
-      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}" style="color:${col};--mm2:${c2}"${op < 1 ? ` opacity="${op}"` : ''}><use href="#mm-s-${it.s}" x="${-z / 2}" y="${-z / 2}" width="${z}" height="${z}"/></g>`;
-    }
-    // ассет (картинка из app/assets: мебель, свет, обломки, эффекты по стилям); при выгрузке — встроенной картинкой
-    if (it.t === 'asset') {
-      // коробка предмета: size — длинная сторона, ar — отношение сторон «клеток по ширине / по высоте» (у мебели из таблицы
-      // обстановки); картинка вписывается в коробку без искажения (meet), поэтому предмет не вылезает за свое место
-      const z = it.size || m.cell,
-        ar = Number(it.ar) > 0 ? Number(it.ar) : 1,
-        bw = z * Math.min(1, ar),
-        bh = z * Math.min(1, 1 / ar),
-        href = ASSET_DATA.get(it.src) || 'assets/' + it.src;
-      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.rot || 0})${it.flip ? ' scale(-1 1)' : ''}"${(it.op ?? 1) < 1 ? ` opacity="${it.op}"` : ''}><image href="${esc(href)}" x="${(-bw / 2).toFixed(1)}" y="${(-bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/></g>`;
-    }
-    if (it.t === 'door') {
-      const st = dst(m),
-        L = m.cell * 0.8,
-        T = m.cell * 0.22;
-      return `<g${id} transform="translate(${it.x} ${it.y}) rotate(${it.v ? 90 : 0})"><rect x="${-L / 2}" y="${-T / 2}" width="${L}" height="${T}" fill="${st.floor}" stroke="${st.wall}" stroke-width="2.5"/></g>`;
-    }
-    if (it.t === 'pin') {
-      const z = it.size || Math.max(30, m.cell * 0.9),
-        { p, title } = loreOf(it),
-        tip = p
-          ? (p.html || '')
-              .replace(/<[^>]+>/g, ' ')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, 200)
-          : '';
-      return `<g${id} transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)})"><title>${esc(title)}${tip ? ' — ' + esc(tip) : ''}</title><path d="M0 0 C${-z * 0.12} ${-z * 0.35} ${-z * 0.42} ${-z * 0.5} ${-z * 0.42} ${-z * 0.82} A${z * 0.42} ${z * 0.42} 0 1 1 ${z * 0.42} ${-z * 0.82} C${z * 0.42} ${-z * 0.5} ${z * 0.12} ${-z * 0.35} 0 0Z" fill="${it.color || '#2aa7c9'}" stroke="#0d1a20" stroke-width="1.5"/><circle cy="${-z * 0.82}" r="${z * 0.16}" fill="#e6f3f7"/><text y="${-z * 1.4}" text-anchor="middle" font-family="Roboto, 'Segoe UI', sans-serif" font-size="${z * 0.5}" font-weight="600" fill="#0d1a20" stroke="#f7fafb" stroke-opacity=".8" stroke-width="${z * 0.1}" paint-order="stroke">${esc(title)}</text></g>`;
-    }
-    if (it.t === 'label') {
-      const T = LABELS[it.kind] || LABELS.place,
-        size = it.size || T.size,
-        col = it.color || T.color,
-        halo = T.light ? '#f7fafb' : '#0d1a20';
-      return `<text${id} x="${it.x.toFixed(1)}" y="${it.y.toFixed(1)}" transform="rotate(${it.rot || 0} ${it.x.toFixed(1)} ${it.y.toFixed(1)})" text-anchor="middle" dominant-baseline="middle" font-family="Roboto, 'Segoe UI', sans-serif" font-size="${size}" font-weight="${T.weight || 500}"${T.italic ? ' font-style="italic"' : ''} letter-spacing="${T.ls || 0}" fill="${col}" stroke="${halo}" stroke-opacity=".55" stroke-width="${Math.max(2, size / 10)}" paint-order="stroke" stroke-linejoin="round">${esc(T.caps ? String(it.text).toUpperCase() : it.text)}</text>`;
-    }
-    return '';
-  }
-  // вид подземелья: штриховка вокруг, тень у стен, стены «от руки» (дрожание 0–3), скругленные углы.
-  // Общий для карты (m.dlook), у слоя может быть свой (L.dlook). По умолчанию — как было до настроек.
-  const LOOK = { hatch: 'lines', shadow: 'hard', rough: 0, round: false };
-  const HATCH = { lines: 'Косые линии', cross: 'Сетка', old: 'Старая школа', none: 'Без штриховки' };
-  const SHADOW = { hard: 'Полоса у стен', soft: 'Мягкая тень', none: 'Без тени' };
-  const lookOf = (L, m) => ({ ...LOOK, ...(m.dlook || {}), ...(L.dlook || {}) });
-  // замкнутая ломаная со скругленными углами: у каждого угла кривая радиусом до r (не больше половины соседних сторон)
-  function roundD(P, r) {
-    const n = P.length,
-      f = q => q[0].toFixed(1) + ' ' + q[1].toFixed(1),
-      to = (a, b, k) => {
-        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        return [a[0] + ((b[0] - a[0]) * k) / L, a[1] + ((b[1] - a[1]) * k) / L];
-      };
-    let d = '';
-    for (let i = 0; i < n; i++) {
-      const a = P[(i - 1 + n) % n],
-        p = P[i],
-        b = P[(i + 1) % n],
-        k = Math.min(r, Math.hypot(p[0] - a[0], p[1] - a[1]) / 2, Math.hypot(b[0] - p[0], b[1] - p[1]) / 2);
-      d += `${i ? 'L' : 'M'}${f(to(p, a, k))} Q${f(p)} ${f(to(p, b, k))} `;
-    }
-    return d + 'Z';
-  }
-  // контур пола слоя; salt — другое дрожание для второго, «карандашного» штриха
-  function outlineD(L, m, look, salt = '') {
-    const s = step(m),
-      P = loops(L.cells, s);
-    if (look.rough) return P.map((p, i) => smoothD(wobble(p, s * 0.08 * look.rough, s, L.id + salt + i, true), true)).join(' ');
-    // ступеньки полуклеток сначала спрямляются в наклонные отрезки, потом углы скругляются
-    if (look.round) return P.map(p => roundD(simplifyRing([...p, p[0]], s * 0.75), m.cell * 0.75)).join(' ');
-    return P.map(p => polyD(p, true)).join(' ');
-  }
-  // слой подземелья: штриховка вокруг, пол, сетка по полу, стены
-  // part: 'under' — штриховка, тень и пол; 'over' — мягкая тень, сетка по полу и стены (поверх материалов и высот)
-  function dungeonSVG(L, m, part) {
-    if (!(L.cells || []).length) return '';
-    const st = dst(m),
-      look = lookOf(L, m),
-      d = outlineD(L, m, look),
-      cid = 'mm-f-' + L.id,
-      ww = Math.max(3, m.cell / 9),
-      join = look.rough || look.round ? 'round' : 'miter';
-    if (part === 'over') {
-      const soft =
-          look.shadow === 'soft'
-            ? `<g clip-path="url(#${cid})"><path d="${d}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${m.cell * 0.45}" filter="url(#mm-blur)"/></g>`
-            : '',
-        // второй тонкий штрих рядом с основным — как набросок карандашом
-        sketch = look.rough
-          ? `<path d="${outlineD(L, m, look, '~')}" fill="none" stroke="${st.wall}" stroke-opacity=".55" stroke-width="${ww * 0.35}" stroke-linejoin="round"/>`
-          : '';
-      return `${soft}${gridSVG({ ...m, grid: { ...m.grid, show: true, type: 'square' } }, cid, st.grid)}
-      <path d="${d}" fill="none" stroke="${st.wall}" stroke-width="${ww}" stroke-linejoin="${join}"/>${sketch}`;
-    }
-    const hatch =
-        look.hatch === 'none'
-          ? ''
-          : `<path d="${d}" fill="none" stroke="url(#mm-p-hatch${look.hatch === 'lines' ? '' : '-' + look.hatch})" stroke-width="${m.cell * 0.9}" stroke-linejoin="round"/>`,
-      shadow =
-        look.shadow === 'hard'
-          ? `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="${m.cell * 0.35}" stroke-linejoin="round"/>`
-          : look.shadow === 'soft'
-            ? `<path d="${d}" fill="#000" fill-opacity=".45" transform="translate(${m.cell * 0.12} ${m.cell * 0.12})" filter="url(#mm-blur)"/>`
-            : '';
-    return `<clipPath id="${cid}"><path d="${d}" fill-rule="nonzero"/></clipPath>${hatch}${shadow}
-      <path d="${d}" fill="${st.floor}" fill-rule="nonzero"/>`;
-  }
-  // только для ведущего: метки лора и номера комнат не уходят на стол и в печать для игроков
-  const GM_ONLY = new Set(['pin', 'room']);
-  // номера комнат по порядку предметов на карте (слои снизу вверх)
-  const roomNums = m => new Map(m.layers.flatMap(L => L.items.filter(it => it.t === 'room')).map((it, i) => [it.id, i + 1]));
-  // карта целиком. opt.edit — с id для выбора; opt.inkscape — слои Inkscape; opt.noGrid — без общей сетки (на стол);
-  // opt.noGrid и opt.players — без отметок ведущего (GM_ONLY)
-  function svgOf(m, o = {}) {
-    const st = dst(m),
-      bg = m.kind === 'dungeon' ? st.bg : m.bg,
-      nums = roomNums(m),
-      gm = !(o.noGrid || o.players);
-    const layers = m.layers
-      .filter(L => L.visible !== false || o.edit)
-      .map(L => {
-        const body =
-          dungeonSVG(L, m, 'under') +
-          matSVG(L, m) +
-          elevSVG(L, m) +
-          dungeonSVG(L, m, 'over') +
-          L.items
-            .filter(it => gm || !GM_ONLY.has(it.t))
-            .map(it => itemSVG(it, m, o.edit, nums))
-            .join('');
-        const attrs = o.inkscape ? ` inkscape:groupmode="layer" inkscape:label="${esc(L.name)}"` : ` data-layer="${L.id}"`;
-        const hid = L.visible === false ? ' style="display:none"' : '';
-        return `<g id="layer-${L.id}"${attrs}${hid}${L.opacity < 1 ? ` opacity="${L.opacity}"` : ''}>${body}</g>`;
-      })
-      .join('');
-    const grid = m.kind === 'dungeon' || o.noGrid ? '' : gridSVG(m);
-    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"${
-      o.inkscape ? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"' : ''
-    } viewBox="0 0 ${m.w} ${m.h}" width="${o.w || m.w}" height="${o.h || m.h}"><defs>${PATS(st)}${spriteDefs()}${texDefs(m)}<filter id="mm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${(m.cell * 0.12).toFixed(1)}"/></filter></defs>\
-<rect width="${m.w}" height="${m.h}" fill="${bg}"/>${layers}${
-      m.tex ? `<rect width="${m.w}" height="${m.h}" fill="url(#mm-p-tex)" opacity="${m.tex}" pointer-events="none"/>` : ''
-    }${grid ? `<g${o.inkscape ? ' inkscape:groupmode="layer" inkscape:label="Сетка"' : ''}>${grid}</g>` : ''}</svg>`;
-  }
+  const { paintMap, paintCells, lib, sprName, tactical, unitOf, itemSVG, HATCH, SHADOW, lookOf, roomNums, svgOf, texUsed } =
+    makeMSvg($MSvg);
 
   // ---------- экран: список карт ----------
   async function open(el) {
@@ -2428,1428 +1879,333 @@ const Maps = (() => {
     side();
   }
   const brushMode = () => tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush');
-  function bindStage(cv) {
-    // размер холста поменялся (панели, окно) — viewBox под новый размер без сдвига масштаба
-    if (window.ResizeObserver && !cv._ro) {
-      cv._ro = new ResizeObserver(() => setView());
-      cv._ro.observe(cv);
-    }
-    cv.oncontextmenu = e => e.preventDefault();
-    cv.onwheel = e => {
-      e.preventDefault();
-      const [mx, my] = toMap(e),
-        k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      view.s = Math.max(0.002, Math.min(64, view.s * k));
-      const s = svgEl(),
-        r = s.getBoundingClientRect();
-      view.x = mx - (e.clientX - r.left) / view.s;
-      view.y = my - (e.clientY - r.top) / view.s;
-      setView();
-      selBox();
-      tmp();
-    };
-    let lastDown = null;
-    cv.onpointerdown = e => {
-      const p = toMap(e),
-        now = Date.now(),
-        dbl = !!lastDown && now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
-      lastDown = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
-      cv.setPointerCapture(e.pointerId);
-      // сдвиг: инструмент «Сдвиг», средняя или правая кнопка, пробел
-      if (tool === 'pan' || e.button === 1 || e.button === 2 || spaceDown) {
-        drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
-        return;
-      }
-      if (e.button !== 0) return;
-      const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
-      // двойной щелчок по предмету с вложенной картой — открыть ее
-      if (dbl && !draft) {
-        const L1 = hitId ? findItem(hitId) : null,
-          lk = (L1 && L1.child && MapNest.byId(store.maps, L1.child) && { child: L1.child }) || MapNest.hitLink(store.maps, M, p[0], p[1]);
-        if (lk) {
-          drag = null;
-          return void gotoMap(lk.child);
-        }
-      }
-      if (tool === 'select') {
-        // двойной щелчок по контуру выбранной фигуры — новая точка
-        if (dbl && e.button === 0 && !(e.target.closest && e.target.closest('[data-vtx], [data-vh]')) && insertOnContour(p)) return;
-        // щелчок рядом с контуром выбранной фигуры (снаружи) не снимает выбор: первый щелчок двойного
-        if (
-          !hitId &&
-          sel &&
-          e.button === 0 &&
-          !(e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]')) &&
-          insertOnContour(p, true)
-        )
-          return;
-        // точки выбранной линии или области
-        const vt = e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]'),
-          cur = sel && findItem(sel);
-        if (vt && cur && cur.pts) {
-          const L = layerOf(sel);
-          if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-          if (vt.dataset.vh !== undefined) {
-            const [i, k] = vt.dataset.vh.split('|').map(Number);
-            if (e.altKey && cur.hd && cur.hd[i]) {
-              snapshot();
-              delete cur.hd[i];
-              persist();
-              paint();
-              return side();
-            }
-            drag = { vh: i, side: k, moved: false };
-            return;
-          }
-          if (vt.dataset.vtx !== undefined) {
-            const i = Number(vt.dataset.vtx);
-            if (e.altKey) {
-              if (cur.pts.length <= (isClosed(cur) ? 3 : 2)) return toast('Меньше точек у этой фигуры быть не может', 'bad');
-              snapshot();
-              cur.pts.splice(i, 1);
-              hdShift(cur, i, -1);
-              vsel = null;
-              persist();
-              paint();
-              return side();
-            }
-            drag = { vtx: i, moved: false };
-            vsel = { id: cur.id, i };
-            paint();
-            return;
-          }
-          const i = Number(vt.dataset.vins),
-            a = cur.pts[i],
-            b = cur.pts[(i + 1) % cur.pts.length];
-          snapshot();
-          cur.pts.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
-          hdShift(cur, i + 1, 1);
-          vsel = { id: cur.id, i: i + 1 };
-          drag = { vtx: i + 1, moved: true };
-          paint();
-          return side();
-        }
-        // ожидается вторая область для объединения или вычитания
-        if (boolOp) {
-          const A = findItem(boolOp.id),
-            B = hitId && findItem(hitId),
-            op = boolOp.op;
-          boolOp = null;
-          if (A && B && B !== A && B.t === 'area') {
-            const R = areaBool(A, B, op);
-            if (!R && op === 'cut') return toast('Вторая область закрывает первую целиком — ничего не останется', 'bad');
-            if (!R) return toast('Не получилось построить контур', 'bad');
-            snapshot();
-            A.pts = R[0];
-            if (R.length > 1) A.rings = R.slice(1);
-            else delete A.rings;
-            delete A.rough;
-            const L = layerOf(B.id);
-            if (L) L.items = L.items.filter(x => x !== B);
-            sel = A.id;
-            persist();
-            paint();
-            toast(op === 'cut' ? 'Вычтено' : 'Объединено');
-            tools();
-            side();
-            return selBox();
-          }
-          toast('Нужно щелкнуть по другой области', 'bad');
-        }
-        // повторный щелчок по выбранному без сдвига снимает выбор — на отпускании (ui-select.js, решение автора 15.12.2026)
-        // второй щелчок двойного (ожидание снятия еще идет) — не «повторный»: двойной щелчок по контуру добавляет точку
-        const again = !Sel.wait() && !!hitId && sel === hitId;
-        sel = hitId || null;
-        if (sel) {
-          const L = layerOf(sel);
-          if (L && L.locked) {
-            sel = null;
-            toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-          } else drag = { move: true, from: p, moved: false, again };
-        }
-        tools();
-        side();
-        return selBox();
-      }
-      // шаблон: рамка без привязки к сетке
-      if (tool === 'grab') {
-        draft = { t: 'rect', r: [...p, ...p] };
-        drag = { grab: true };
-        return tmp();
-      }
-      if (tool === 'erase') {
-        if (!hitId) return;
-        const L = layerOf(hitId);
-        if (L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-        snapshot();
-        L.items = L.items.filter(x => x.id !== hitId);
-        if (sel === hitId) sel = null;
-        persist();
-        paint();
-        return side();
-      }
-      if (tool === 'area' || tool === 'line') {
-        if (!canEdit()) return;
-        const kind = tool === 'area' ? opt.area : opt.line,
-          shape = tool === 'line' && opt.shape === 'blob' ? 'ellipse' : opt.shape;
-        // кисть области: мазок, потом слияние с такой же местностью
-        if (tool === 'area' && shape === 'brush') {
-          draft = { t: 'abrush', kind, pts: [p], w: (Number(opt.abw) || 2) * M.cell, erase: e.altKey, col: drawCol() };
-          drag = { abrush: true };
-          return tmp();
-        }
-        // фигура: ведение от угла до угла или от центра
-        if (shape !== 'pts' && !draft) {
-          draft = { t: 'shape', of: tool, kind, shape, a: p, b: p, sq: e.shiftKey, seed: uid(), col: drawCol() };
-          drag = { shape: true };
-          return tmp();
-        }
-        if (!draft) draft = { t: tool, kind, pts: [p], smooth: opt.smooth, free: false, col: drawCol() };
-        else draft.pts.push(p);
-        drag = { draw: true, from: p, n: draft.pts.length };
-        return tmp();
-      }
-      if (tool === 'floor' || tool === 'height') {
-        if (!canEdit()) return;
-        const field = tool === 'floor' ? 'mat' : 'elev',
-          tint = tool === 'floor' && (opt.col['mat:' + opt.mat] || {}).fill,
-          val = e.altKey
-            ? null
-            : tool === 'floor'
-              ? tint && tint !== colDef('mat:' + opt.mat).fill
-                ? opt.mat + '|' + tint
-                : opt.mat
-              : opt.elev;
-        if (opt.pmode === 'brush') {
-          snapshot();
-          drag = { paint: true, field, val };
-          paintAt(p, field, val);
-          return paint();
-        }
-        const a = [snap(p[0]), snap(p[1])];
-        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, field, val, round: opt.pmode === 'ellipse' };
-        drag = { room: true, field, val };
-        return tmp();
-      }
-      if (tool === 'room') {
-        if (!canEdit()) return;
-        const a = [snap(p[0]), snap(p[1])],
-          round = opt.rshape === 'ellipse';
-        draft = { t: 'rect', r: [...a, ...a], erase: e.altKey, round, rad: round ? 0 : (Number(opt.rrad) || 0) * M.cell };
-        drag = { room: true };
-        return tmp();
-      }
-      if (tool === 'brush') {
-        if (!canEdit()) return;
-        snapshot();
-        drag = { brush: true, erase: e.altKey };
-        brushAt(p, e.altKey);
-        return paint();
-      }
-      if (tool === 'door') {
-        if (!canEdit()) return;
-        return toggleDoor(p);
-      }
-      if (tool === 'asset' && opt.asset) {
-        if (!canEdit()) return;
-        snapshot();
-        const it = addItem({ t: 'asset', src: opt.asset, x: p[0], y: p[1], size: assetSize(opt.asset), ...assetAr(opt.asset) });
-        if (it) sel = it.id;
-        persist();
-        paint();
-        return side();
-      }
-      if (tool === 'sprite') {
-        if (!canEdit()) return;
-        snapshot();
-        placeSprite(p);
-        drag = { scatter: true, last: p };
-        persist();
-        return paint();
-      }
-      if (tool === 'deco') {
-        if (!canEdit()) return;
-        const it = addItem(
-          opt.deco === 'scale'
-            ? { t: 'scale', x: p[0], y: p[1], cells: Math.max(1, Math.round(Number(opt.decoCells) || 5)), k: Number(opt.decoK) || 1 }
-            : { t: 'compass', x: p[0], y: p[1], size: Math.round(M.cell * (Number(opt.decoSize) || 3)), style: opt.deco }
-        );
-        if (it) sel = it.id;
-        paint();
-        return side();
-      }
-      // путь по гексам: точки встают в середины гексов; черновик — обычная линия-тропа
-      if (tool === 'route') {
-        if (M.grid.type !== 'hex') return toast('Путь по гексам — для карты с сеткой шестиугольников', 'bad');
-        if (!canEdit()) return;
-        const q = hexSnap(p),
-          end = draft && draft.pts[draft.pts.length - 1];
-        if (!draft) draft = { t: 'line', kind: 'trail', pts: [q], smooth: false, free: false, col: {}, route: true };
-        else if (Math.hypot(end[0] - q[0], end[1] - q[1]) > 1) draft.pts.push(q);
-        return tmp();
-      }
-      if (tool === 'river') {
-        if (!canEdit()) return;
-        return riverFrom(p);
-      }
-      if (tool === 'pin') {
-        if (!canEdit()) return;
-        askLorePage().then(r => {
-          if (!r) return;
-          const it = addItem({ t: 'pin', ...r, x: p[0], y: p[1] });
-          if (it) sel = it.id;
-          paint();
-          side();
-        });
-        return;
-      }
-      if (tool === 'text') {
-        if (!canEdit()) return;
-        const col = drawCol();
-        askText('Подпись', '').then(t => {
-          if (!t) return;
-          const it = addItem({ t: 'label', kind: opt.label, text: String(t), x: p[0], y: p[1], ...col });
-          if (it) sel = it.id;
-          paint();
-          side();
-        });
-      }
-    };
-    cv.onpointermove = e => {
-      const p = toMap(e);
-      if (drag && drag.pan) {
-        view.x = drag.vx - (e.clientX - drag.sx) / view.s;
-        view.y = drag.vy - (e.clientY - drag.sy) / view.s;
-        setView();
-        return;
-      }
-      if (drag && drag.vh !== undefined && sel) {
-        const it = findItem(sel);
-        if (!it) return;
-        if (!drag.moved) snapshot();
-        drag.moved = true;
-        const i = drag.vh,
-          q = it.pts[i],
-          H = handlesOf(it.pts, isClosed(it), i, it.hd),
-          v = [p[0] - q[0], p[1] - q[1]],
-          other = H[1 - drag.side];
-        let o = other;
-        // по умолчанию узел гладкий: вторая сторона поворачивается напротив, со своей длиной
-        if (other && !e.altKey) {
-          const L0 = Math.hypot(...other),
-            Lv = Math.hypot(...v) || 1;
-          o = [(-v[0] / Lv) * L0, (-v[1] / Lv) * L0];
-        }
-        const inn = drag.side === 0 ? v : o || [0, 0],
-          out = drag.side === 1 ? v : o || [0, 0];
-        it.hd = { ...(it.hd || {}), [i]: [...inn, ...out].map(x => Math.round(x * 10) / 10) };
-        return paint();
-      }
-      if (drag && drag.vtx !== undefined && sel) {
-        const it = findItem(sel);
-        if (!it) return;
-        if (!drag.moved) snapshot();
-        drag.moved = true;
-        // Shift — точка к сетке полуклеток
-        it.pts[drag.vtx] = e.shiftKey ? [snap(p[0]), snap(p[1])] : p;
-        return paint();
-      }
-      if (drag && drag.move && sel) {
-        const dx = p[0] - drag.from[0],
-          dy = p[1] - drag.from[1];
-        if (!dx && !dy) return;
-        if (!drag.moved) snapshot();
-        drag.from = p;
-        drag.moved = true;
-        moveItem(findItem(sel), dx, dy);
-        paint();
-        return;
-      }
-      if (drag && drag.shape && draft) {
-        draft.b = p;
-        draft.sq = e.shiftKey;
-        return tmp();
-      }
-      if (drag && drag.draw && draft) {
-        // ведение с зажатой кнопкой — рисование от руки
-        const last = draft.pts[draft.pts.length - 1];
-        if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 4 / view.s) {
-          draft.free = true;
-          draft.pts.push(p);
-          tmp();
-        }
-        return;
-      }
-      if (drag && drag.grab && draft) {
-        draft.r[2] = p[0];
-        draft.r[3] = p[1];
-        return tmp();
-      }
-      if (drag && drag.room && draft) {
-        draft.r[2] = snap(p[0]);
-        draft.r[3] = snap(p[1]);
-        return tmp();
-      }
-      if (drag && drag.paint) {
-        hoverP = p;
-        paintAt(p, drag.field, drag.val);
-        return paint();
-      }
-      if (drag && drag.abrush && draft) {
-        hoverP = p;
-        const q = draft.pts[draft.pts.length - 1];
-        if (Math.hypot(p[0] - q[0], p[1] - q[1]) > draft.w / 8) draft.pts.push(p);
-        return tmp();
-      }
-      if (drag && drag.brush) {
-        hoverP = p;
-        brushAt(p, drag.erase);
-        return paint();
-      }
-      if (drag && drag.scatter) {
-        const gap = (opt.spriteSize * 0.9) / opt.scatter;
-        if (opt.smode === 'path') {
-          // цепочка: значки ровно через шаг вдоль пути мыши, повернуты по ходу
-          let d = Math.hypot(p[0] - drag.last[0], p[1] - drag.last[1]);
-          if (d < gap) return;
-          const ux = (p[0] - drag.last[0]) / d,
-            uy = (p[1] - drag.last[1]) / d,
-            dir = (Math.atan2(uy, ux) * 180) / Math.PI;
-          while (d >= gap) {
-            drag.last = [drag.last[0] + ux * gap, drag.last[1] + uy * gap];
-            placeSprite(drag.last, true, dir);
-            d -= gap;
-          }
-          return paint();
-        }
-        if (Math.hypot(p[0] - drag.last[0], p[1] - drag.last[1]) > gap) {
-          placeSprite(p, true);
-          drag.last = p;
-          paint();
-        }
-        return;
-      }
-      if (draft && (draft.t === 'area' || draft.t === 'line')) {
-        draft.hover = draft.route ? hexSnap(p) : p;
-        return tmp();
-      }
-      if (brushMode()) {
-        hoverP = p;
-        tmp();
-      }
-    };
-    cv.onpointerleave = () => {
-      if (hoverP && !drag) {
-        hoverP = null;
-        tmp();
-      }
-    };
-    cv.onpointerup = e => {
-      const d = drag;
-      drag = null;
-      if (!d) return;
-      if (d.abrush && draft) {
-        const dr = draft;
-        draft = null;
-        brushArea(dr);
-        paint();
-        tmp();
-        return side();
-      }
-      if (d.move && d.again && !d.moved) {
-        const id = sel;
-        Sel.soon(() => {
-          if (sel !== id) return;
-          sel = null;
-          selBox();
-          tools();
-          side();
-        });
-        return side();
-      }
-      if (d.move || d.vtx !== undefined || d.vh !== undefined) {
-        if (d.moved) persist();
-        side();
-      }
-      if (d.shape && draft) {
-        const dr = draft;
-        draft = null;
-        // щелчок без ведения — не фигура
-        if (Math.hypot(dr.b[0] - dr.a[0], dr.b[1] - dr.a[1]) * view.s > 4) {
-          const it = addItem(shapeItem(dr));
-          if (it) sel = it.id;
-          if (it && it.t === 'area' && opt.amode !== 'over') {
-            const j = joinSame(it);
-            if (j) sel = j.id;
-          }
-        }
-        paint();
-        side();
-      }
-      if (d.grab && draft) {
-        const r = draft.r;
-        draft = null;
-        tmp();
-        saveTpl(...r);
-      }
-      if (d.draw && draft && draft.free) finishDraft();
-      if (d.room && draft) {
-        const [x1, y1, x2, y2] = draft.r,
-          { round, rad } = draft;
-        draft = null;
-        if (x1 !== x2 && y1 !== y2) {
-          snapshot();
-          const L = layer(),
-            add = !d.erase && !e.altKey;
-          if (d.field) paintMap(L, d.field, x1, y1, x2, y2, d.val, round);
-          else {
-            paintCells(L, x1, y1, x2, y2, add, round, rad);
-            if (!add) dropRooms(L);
-            // при включенных номерах новая комната получает свой номер
-            else if (M.nums) L.items.push({ id: uid(), t: 'room', x: (x1 + x2) / 2, y: (y1 + y2) / 2 });
-          }
-          if (!d.field && !d.erase && !e.altKey && String(opt.furn).startsWith('purpose:')) {
-            const gid = furnishDrawn(x1, y1, x2, y2, opt.furn.slice(8), uid(), round);
-            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
-            tools();
-          } else if (!d.field && !d.erase && !e.altKey && opt.furn && ROOM_THEMES[opt.furn]) {
-            const gid = furnish(x1, y1, x2, y2, opt.furn, uid(), round);
-            lastFurn = gid ? { r: [x1, y1, x2, y2], theme: opt.furn, gid, round } : null;
-            tools();
-          }
-          persist();
-        }
-        paint();
-        side();
-      }
-      if (d.brush || d.scatter || d.paint) {
-        if (d.brush && d.erase) dropRooms(layer());
-        persist();
-        side();
-      }
-    };
-    cv.ondblclick = e => {
-      // двойной щелчок по выбранному — свое действие, выбор не снимается
-      Sel.wait();
-      if (draft && (draft.t === 'area' || draft.t === 'line')) {
-        if (!draft.route) draft.pts.pop(); // второй щелчок двойного добавил лишнюю точку (в пути по гексам — нет: тот же гекс)
-        draft.hover = null;
-        finishDraft();
-        return;
-      }
-    };
-  }
-  // новая точка на контуре выбранной линии или области там, где дважды щелкнули; false — щелчок не у контура
-  function insertOnContour(p, dry) {
-    const it = tool === 'select' && sel && findItem(sel);
-    if (!it || !it.pts || it.pts.length < 2) return false;
-    const L = layerOf(sel);
-    if (L && L.locked) return false;
-    const cl = isClosed(it),
-      seg = [],
-      S = it.smooth !== false ? sampleB(it.pts, 24, cl, it.hd, seg) : [];
-    let best = -1,
-      bd = Infinity,
-      bq = null;
-    if (it.smooth === false) {
-      // ломаная: ближайшая точка на отрезках
-      const n = it.pts.length;
-      for (let i = 0; i < (cl ? n : n - 1); i++) {
-        const a = it.pts[i],
-          b = it.pts[(i + 1) % n],
-          dx = b[0] - a[0],
-          dy = b[1] - a[1],
-          t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))),
-          q = [a[0] + dx * t, a[1] + dy * t],
-          dd = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (dd < bd) [bd, best, bq] = [dd, i, q];
-      }
-    } else
-      S.forEach((q, k) => {
-        const dd = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (dd < bd) [bd, best, bq] = [dd, seg[k], q];
-      });
-    if (best < 0 || bd * view.s > 14) return false;
-    if (dry) return true;
-    snapshot();
-    it.pts.splice(
-      best + 1,
-      0,
-      bq.map(v => Math.round(v * 10) / 10)
-    );
-    hdShift(it, best + 1, 1);
-    vsel = { id: it.id, i: best + 1 };
-    persist();
-    paint();
-    side();
-    toast('Новая точка');
-    return true;
-  }
-  let spaceDown = false;
-  // копия предмета в текущий слой, со сдвигом на полклетки
-  function pasteItem(src) {
-    if (!src || !canEdit()) return;
-    snapshot();
-    const c = JSON.parse(JSON.stringify(src));
-    c.id = uid();
-    if (c.seed) c.seed = uid();
-    moveItem(c, M.cell / 2, M.cell / 2);
-    layer().items.push(c);
-    sel = c.id;
-    clip = c;
-    persist();
-    paint();
-    tools();
-    side();
-  }
-  function onKey(e) {
-    if (!root || !root.isConnected) return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
-    if (!M) return; // список карт: клавиши редактора не нужны, но обработчик остается
-    if (e.target.closest && e.target.closest('input, textarea, select, .mdl')) return;
-    if (e.key === ' ') {
-      spaceDown = true;
-      e.preventDefault(); // пробел — сдвиг карты, а не нажатие кнопки в фокусе и не прокрутка
-    }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
-      e.preventDefault();
-      return undoStep(!e.shiftKey);
-    }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
-      e.preventDefault();
-      return undoStep(false);
-    }
-    // копирование по клавише на месте (KeyC), а не по букве: работает и в русской раскладке
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyC' && sel && findItem(sel)) {
-      e.preventDefault();
-      clip = JSON.parse(JSON.stringify(findItem(sel)));
-      return toast('Скопировано: ' + itemName(clip));
-    }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyV' && clip) {
-      e.preventDefault();
-      return pasteItem(clip);
-    }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD' && sel) {
-      e.preventDefault();
-      return pasteItem(findItem(sel));
-    }
-    if (e.key === 'Enter' && draft) return finishDraft();
-    if (e.key === 'Escape') {
-      if (boolOp) {
-        boolOp = null;
-        return toast('Объединение или вычитание отменено');
-      }
-      if (draft) {
-        draft = null;
-        return tmp();
-      }
-      sel = null;
-      selBox();
-      tools();
-      return side();
-    }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
-      const L = layerOf(sel);
-      if (!L || L.locked) return;
-      snapshot();
-      L.items = L.items.filter(x => x.id !== sel);
-      sel = null;
-      persist();
-      paint();
-      tools();
-      return side();
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase(),
-      ru = {
-        м: 'v',
-        р: 'h',
-        ф: 'a',
-        д: 'l',
-        к: 'r',
-        и: 'b',
-        в: 'd',
-        ы: 's',
-        е: 't',
-        у: 'e',
-        а: 'f',
-        п: 'g',
-        л: 'k',
-        ь: 'm',
-        т: 'n',
-        з: 'p',
-        ц: 'w',
-      },
-      T = TOOLS.find(t => t[3].toLowerCase() === (ru[k] || k));
-    if (T) setTool(T[0]);
-  }
-  function setTool(t) {
-    tool = t;
-    boolOp = null;
-    layerFor(tool);
-    draft = null;
-    hoverP = null;
-    tmp();
-    tools();
-    side();
-    selBox();
-  }
-  const onKeyUp = e => {
-    if (e.key === ' ') spaceDown = false;
+  // Картограф: холст — указатель (рисование, выбор, перетаскивание, кисть), клавиши, вставка, перенос и двери — в mapmaker-stage.js
+  const $MStage = {
+    get M() {
+      return M;
+    },
+    get addItem() {
+      return addItem;
+    },
+    get areaBool() {
+      return areaBool;
+    },
+    get askLorePage() {
+      return askLorePage;
+    },
+    get assetAr() {
+      return assetAr;
+    },
+    get assetSize() {
+      return assetSize;
+    },
+    get boolOp() {
+      return boolOp;
+    },
+    set boolOp(v) {
+      boolOp = v;
+    },
+    get brushArea() {
+      return brushArea;
+    },
+    get brushMode() {
+      return brushMode;
+    },
+    get canEdit() {
+      return canEdit;
+    },
+    get clip() {
+      return clip;
+    },
+    set clip(v) {
+      clip = v;
+    },
+    get colDef() {
+      return colDef;
+    },
+    get draft() {
+      return draft;
+    },
+    set draft(v) {
+      draft = v;
+    },
+    get drag() {
+      return drag;
+    },
+    set drag(v) {
+      drag = v;
+    },
+    get drawCol() {
+      return drawCol;
+    },
+    get dropRooms() {
+      return dropRooms;
+    },
+    get findItem() {
+      return findItem;
+    },
+    get finishDraft() {
+      return finishDraft;
+    },
+    get furnish() {
+      return furnish;
+    },
+    get furnishDrawn() {
+      return furnishDrawn;
+    },
+    get gotoMap() {
+      return gotoMap;
+    },
+    get hexSnap() {
+      return hexSnap;
+    },
+    get hoverP() {
+      return hoverP;
+    },
+    set hoverP(v) {
+      hoverP = v;
+    },
+    get isClosed() {
+      return isClosed;
+    },
+    get itemName() {
+      return itemName;
+    },
+    get joinSame() {
+      return joinSame;
+    },
+    get lastFurn() {
+      return lastFurn;
+    },
+    set lastFurn(v) {
+      lastFurn = v;
+    },
+    get layer() {
+      return layer;
+    },
+    get layerFor() {
+      return layerFor;
+    },
+    get layerOf() {
+      return layerOf;
+    },
+    get opt() {
+      return opt;
+    },
+    get paint() {
+      return paint;
+    },
+    get paintCells() {
+      return paintCells;
+    },
+    get paintMap() {
+      return paintMap;
+    },
+    get persist() {
+      return persist;
+    },
+    get riverFrom() {
+      return riverFrom;
+    },
+    get root() {
+      return root;
+    },
+    get saveTpl() {
+      return saveTpl;
+    },
+    get sel() {
+      return sel;
+    },
+    set sel(v) {
+      sel = v;
+    },
+    get selBox() {
+      return selBox;
+    },
+    get setView() {
+      return setView;
+    },
+    get shapeItem() {
+      return shapeItem;
+    },
+    get side() {
+      return side;
+    },
+    get snap() {
+      return snap;
+    },
+    get snapshot() {
+      return snapshot;
+    },
+    get step() {
+      return step;
+    },
+    get store() {
+      return store;
+    },
+    get svgEl() {
+      return svgEl;
+    },
+    get tmp() {
+      return tmp;
+    },
+    get toMap() {
+      return toMap;
+    },
+    get tool() {
+      return tool;
+    },
+    set tool(v) {
+      tool = v;
+    },
+    get tools() {
+      return tools;
+    },
+    get undoStep() {
+      return undoStep;
+    },
+    get view() {
+      return view;
+    },
+    get vsel() {
+      return vsel;
+    },
+    set vsel(v) {
+      vsel = v;
+    },
   };
-  // поворот, размер и отражение вокруг середины предмета
-  function transform(it, k) {
-    if (it.pts) {
-      const xs = it.pts.map(p => p[0]),
-        ys = it.pts.map(p => p[1]),
-        cx = (Math.min(...xs) + Math.max(...xs)) / 2,
-        cy = (Math.min(...ys) + Math.max(...ys)) / 2,
-        a = ((k === 'rl' ? -15 : 15) * Math.PI) / 180,
-        z = k === 'up' ? 1.1 : 1 / 1.1;
-      const f = ([x, y]) => {
-        const dx = x - cx,
-          dy = y - cy;
-        if (k === 'rl' || k === 'rr') return [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)];
-        if (k === 'fh') return [cx - dx, y];
-        if (k === 'fv') return [x, cy - dy];
-        return [cx + dx * z, cy + dy * z];
-      };
-      it.pts = it.pts.map(f);
-      if (it.rings) it.rings = it.rings.map(r => r.map(f));
-      // рычаги — векторы: тот же поворот, отражение, размер без сдвига
-      if (it.hd)
-        for (const [k2, v] of Object.entries(it.hd)) {
-          const g = (x, y) => {
-            const [a2, b2] = f([cx + x, cy + y]);
-            return [a2 - cx, b2 - cy];
-          };
-          it.hd[k2] = [...g(v[0], v[1]), ...g(v[2], v[3])];
-        }
-      return;
-    }
-    if (k === 'rl' || k === 'rr') it.rot = (((it.rot || 0) + (k === 'rl' ? -15 : 15) + 540) % 360) - 180;
-    if (it.t === 'scale' && (k === 'up' || k === 'dn')) {
-      it.k = Math.round(Math.max(0.5, Math.min(10, (Number(it.k) || 1) * (k === 'up' ? 1.25 : 0.8))) * 100) / 100;
-      return;
-    }
-    if (k === 'up' || k === 'dn') {
-      const base = it.size || (it.t === 'label' ? (LABELS[it.kind] || LABELS.place).size : 48);
-      it.size = Math.max(6, Math.round(base * (k === 'up' ? 1.1 : 1 / 1.1)));
-    }
-    if (k === 'fh') it.flip = !it.flip;
-  }
-  function moveItem(it, dx, dy) {
-    if (!it) return;
-    if (it.pts) {
-      it.pts = it.pts.map(p => [p[0] + dx, p[1] + dy]);
-      if (it.rings) it.rings = it.rings.map(r => r.map(p => [p[0] + dx, p[1] + dy]));
-    } else {
-      it.x += dx;
-      it.y += dy;
-    }
-  }
-  function paintAt(p, field, val) {
-    const r = (opt.brush * M.cell) / 2;
-    paintMap(layer(), field, p[0] - r, p[1] - r, p[0] + r, p[1] + r, val, opt.bshape !== 'square');
-  }
-  function brushAt(p, erase) {
-    const r = (opt.brush * M.cell) / 2;
-    paintCells(layer(), p[0] - r, p[1] - r, p[0] + r, p[1] + r, !erase, opt.bshape !== 'square');
-  }
-  // значок: в россыпи — случайный сдвиг и размер (как кисть рассеивания в Dungeondraft и Wonderdraft),
-  // в цепочке — точно по линии и повернут по ее направлению (dir); случайный поворот ± opt.srot
-  function placeSprite(p, jitter, dir) {
-    const path = opt.smode === 'path',
-      v = Math.max(0, Math.min(60, Number(opt.svar ?? 20))) / 100,
-      z = opt.spriteSize * (jitter && !path ? 1 - v + Math.random() * 2 * v : 1),
-      j = jitter && !path ? opt.spriteSize * 0.3 : 0,
-      rr = Number(opt.srot) || 0,
-      rot = Math.round((path && dir !== undefined ? dir : 0) + (rr ? (Math.random() * 2 - 1) * rr : 0));
-    layer().items.push({
-      id: uid(),
-      t: 'sprite',
-      s: opt.sprite,
-      x: p[0] + (Math.random() - 0.5) * j,
-      y: p[1] + (Math.random() - 0.5) * j,
-      size: Math.round(z),
-      ...(rot ? { rot: ((rot + 540) % 360) - 180 } : {}),
-      ...drawCol(),
-    });
-  }
-  // дверь — на ближайшем ребре клеточной сетки (по полной клетке), повторный щелчок убирает
-  function toggleDoor(p) {
-    if (!canEdit()) return;
-    const s = step(),
-      gx = Math.round(p[0] / s) * s,
-      gy = Math.round(p[1] / s) * s,
-      v = Math.abs(p[0] - gx) < Math.abs(p[1] - gy), // ближе к вертикальной линии — дверь в вертикальной стене
-      x = v ? gx : Math.round(p[0] / s) * s,
-      y = v ? Math.round(p[1] / s) * s : gy;
-    snapshot();
-    const L = layer(),
-      had = L.items.find(d => d.t === 'door' && Math.abs(d.x - x) < 1 && Math.abs(d.y - y) < 1);
-    if (had) L.items = L.items.filter(d => d !== had);
-    else L.items.push({ id: uid(), t: 'door', x, y, v });
-    persist();
-    paint();
-    side();
-  }
+  const { bindStage, onKey, setTool, onKeyUp, transform, moveItem } = makeMStage($MStage);
 
   // ---------- генератор подземелья ----------
-  const GEN_SIZE = { s: [26, 18], m: [38, 26], l: [56, 40] }; // размер подземелья, клеток
-  // поля генератора: [подпись, варианты, только для комнат (не для пещеры)]
-  const GEN_OPTS = {
-    kind: ['Вид', { rooms: 'Комнаты и коридоры', cave: 'Пещера', forest: 'Лесная поляна', town: 'Улица города' }],
-    size: ['Размер', { s: 'Малое', m: 'Среднее', l: 'Большое' }],
-    level: ['Тип уровня', { '': 'Свой', ...Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.name])) }, true],
-    rooms: ['Комнат', { few: 'Мало', mid: 'Средне', many: 'Много' }],
-    rsize: ['Комнаты', { tight: 'Тесные', normal: 'Обычные', wide: 'Просторные' }, true],
-    clen: ['Коридоры', { short: 'Короткие', normal: 'Обычные', long: 'Длинные' }, true],
-    cw: ['Ширина коридора', { 1: '1 клетка', 2: '2 клетки' }, true],
-    layout: ['План', { straight: 'Прямо', branch: 'С развилками', winding: 'Извилисто' }, true],
-    doors: ['Двери', { none: 'Нет', few: 'Мало', mid: 'Средне', many: 'Много' }, true],
-    rough: ['Неровность стен', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
-    hub: ['Центральный зал', { '': 'Нет', on: 'Есть' }, true],
-    loops: ['Петли', { '': 'По плану', 0: 'Нет', 0.15: 'Мало', 0.3: 'Средне', 0.5: 'Много' }, true],
-    ruin: ['Заброшенность', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
-    light: ['Свет', { '': 'По уровню', none: 'Нет', few: 'Мало', many: 'Много' }],
+  // Картограф: генератор подземелья и местности, обстановка комнат, номера комнат и ключ, реки и маршруты, печать — в mapmaker-make.js
+  const $MMake = {
+    get HATCH() {
+      return HATCH;
+    },
+    get M() {
+      return M;
+    },
+    set M(v) {
+      M = v;
+    },
+    get SHADOW() {
+      return SHADOW;
+    },
+    get addItem() {
+      return addItem;
+    },
+    get askLorePage() {
+      return askLorePage;
+    },
+    get canEdit() {
+      return canEdit;
+    },
+    get ck() {
+      return ck;
+    },
+    get dimsOf() {
+      return dimsOf;
+    },
+    get findItem() {
+      return findItem;
+    },
+    get fit() {
+      return fit;
+    },
+    get furnish() {
+      return furnish;
+    },
+    get genLast() {
+      return genLast;
+    },
+    set genLast(v) {
+      genLast = v;
+    },
+    get hasElev() {
+      return hasElev;
+    },
+    get hist() {
+      return hist;
+    },
+    get lastFurn() {
+      return lastFurn;
+    },
+    set lastFurn(v) {
+      lastFurn = v;
+    },
+    get layer() {
+      return layer;
+    },
+    get layerFor() {
+      return layerFor;
+    },
+    get lookOf() {
+      return lookOf;
+    },
+    get loreOf() {
+      return loreOf;
+    },
+    get opt() {
+      return opt;
+    },
+    get paint() {
+      return paint;
+    },
+    get persist() {
+      return persist;
+    },
+    get sel() {
+      return sel;
+    },
+    set sel(v) {
+      sel = v;
+    },
+    get setTool() {
+      return setTool;
+    },
+    get side() {
+      return side;
+    },
+    get simplify() {
+      return simplify;
+    },
+    get snapshot() {
+      return snapshot;
+    },
+    get step() {
+      return step;
+    },
+    get store() {
+      return store;
+    },
+    get svgOf() {
+      return svgOf;
+    },
+    get tactical() {
+      return tactical;
+    },
+    get tools() {
+      return tools;
+    },
   };
-  const GEN_SHAPES = {
-    square: 'Квадратные',
-    rough: 'Неровные',
-    round: 'Круглые',
-    cross: 'Крест',
-    ell: 'Г-образные',
-    hall: 'Залы с колоннами',
-  };
-  function genBlock() {
-    if (!tactical(M)) return '';
-    const g = opt.gen,
-      cave = g.kind === 'cave',
-      outdoor = g.kind === 'forest' || g.kind === 'town',
-      head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать карту</h4><button type="button" class="x" data-mmgenfold="1" data-tip="${opt.genOpen ? 'Свернуть' : 'Развернуть'}">${opt.genOpen ? '▲' : '▼'}</button></div>`;
-    if (!opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
-    const field = (k, [label, vals, onlyRooms]) =>
-        (onlyRooms && (cave || outdoor)) || (outdoor && ['rough', 'ruin', 'light', 'level'].includes(k))
-          ? ''
-          : `<label class="f">${k === 'rooms' && cave ? 'Пустот' : k === 'rooms' && outdoor ? 'Густота' : label}<select data-mmg="${k}">${Object.entries(
-              vals
-            )
-              .map(([v, n]) => `<option value="${v}"${String(g[k]) === v ? ' selected' : ''}>${n}</option>`)
-              .join('')}</select></label>`,
-      themes = Object.entries(ROOM_THEMES)
-        .map(([k, v]) => `<option value="${k}"${g.furn === k ? ' selected' : ''}>${v[0]}</option>`)
-        .join('');
-    return `<div class="mm-blk mm-gen">${head}<div class="grid2 small">${Object.entries(GEN_OPTS)
-      .map(([k, v]) => field(k, v))
-      .join('')}</div>${
-      cave || outdoor
-        ? ''
-        : `<div class="mm-gsh"><span class="muted small">Формы комнат</span>${Object.entries(GEN_SHAPES)
-            .map(
-              ([k, n]) =>
-                `<label class="chk"><input type="checkbox" data-mmgs="${k}"${g.shapes.includes(k) ? ' checked' : ''}><span>${n}</span></label>`
-            )
-            .join('')}</div>`
-    }${
-      outdoor
-        ? `<div class="grid2 small"><label class="f">Зерно<input data-mmg="seed" value="${esc(g.seed)}" placeholder="случайное"></label></div>`
-        : ''
-    }<div class="grid2 small"${outdoor ? ' style="display:none"' : ''}><label class="f">Обстановка<select data-mmg="furn"><option value="">Без обстановки</option><option value="purpose"${
-      g.furn === 'purpose' ? ' selected' : ''
-    }>По назначению комнат (картинки)</option><option value="random"${
-      g.furn === 'random' ? ' selected' : ''
-    }>Случайная</option><optgroup label="Картинки, по правилам">${['wood', 'stone', 'scifi', 'orc', 'belf', 'nelf', 'goblin', 'draenei']
-      .map(k => `<option value="art:${k}"${g.furn === 'art:' + k ? ' selected' : ''}>Мебель: ${esc(ASTYLE[k])}</option>`)
-      .join(
-        ''
-      )}</optgroup><optgroup label="Значки">${themes}</optgroup></select></label><label class="f">Зерно<input data-mmg="seed" value="${esc(
-      g.seed
-    )}" placeholder="случайное"></label></div>
-      <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">${icon('u-dungeon-generate')}Создать</button>${
-        genLast ? '<button type="button" class="btn ghost sm" data-mmgen="again">Еще раз</button>' : ''
-      }${genLast ? '<button type="button" class="btn ghost sm" data-mmgen="undo">Отменить</button>' : ''}${genLast ? `<span class="muted small">зерно ${esc(genLast.seed)}</span>` : ''}</div>
-      <p class="muted small">Получатся обычные комнаты, коридоры и двери на слое подземелья: их можно править всеми инструментами. Ctrl+Z убирает все сразу.</p></div>`;
-  }
-  // слой для генерации: текущий, если он подземелья или свой; иначе слой подземелья карты (layerFor); нет — null
-  function genLayer() {
-    layerFor('room');
-    const L = layer();
-    return !L.role || L.role === 'dungeon' ? L : null;
-  }
-  // на боевой карте слоя подземелья нет: новый над землей
-  function addDungeonLayer() {
-    const L = {
-        id: uid(),
-        name: 'Подземелье',
-        role: 'dungeon',
-        visible: true,
-        locked: false,
-        opacity: 1,
-        items: [],
-        cells: [],
-        mat: {},
-        elev: {},
-      },
-      at = M.layers.findIndex(l => l.role === 'terrain');
-    M.layers.splice(at + 1, 0, L);
-    M.active = L.id;
-    return L;
-  }
-  // генерация: клетки, двери и номера комнат на слое подземелья, обстановка — на слое обстановки.
-  // Вся генерация — один шаг отмены; «Еще раз» возвращает карту к снимку до генерации и создает заново с новым зерном.
-  async function generate(again) {
-    const g = opt.gen;
-    if (again && genLast) {
-      M = JSON.parse(genLast.base);
-      store.maps[store.maps.findIndex(m => m.id === M.id)] = M;
-    } else {
-      const L0 = genLayer();
-      if (L0 && !canEdit()) return;
-      if (L0 && (L0.cells || []).length && !(await askOk(`На слое «${L0.name}» уже есть подземелье. Заменить его новым?`))) return;
-      snapshot();
-      genLast = { base: hist[hist.length - 1] };
-    }
-    const [w, h] = GEN_SIZE[g.size] || GEN_SIZE.m,
-      seed = again || !String(g.seed).trim() ? String(Math.floor(Math.random() * 1e6)) : String(g.seed).trim();
-    if (g.kind === 'forest' || g.kind === 'town') return generateOutdoor(g, w, h, seed);
-    const L = genLayer() || addDungeonLayer(),
-      grew = M.w < w * M.cell || M.h < h * M.cell,
-      R = (g.kind === 'cave' ? genCave : genDungeon)({ ...g, w, h, seed }),
-      s = step();
-    M.w = Math.max(M.w, w * M.cell);
-    M.h = Math.max(M.h, h * M.cell);
-    // подземелье посередине карты, со сдвигом на целые клетки (2 полуклетки)
-    const ox = 2 * Math.floor((M.w / M.cell - w) / 2),
-      oy = 2 * Math.floor((M.h / M.cell - h) / 2);
-    L.cells = R.cells.map(([i, j]) => ck(i + ox, j + oy));
-    L.items = L.items.filter(it => it.t !== 'door' && it.t !== 'room');
-    for (const d of R.doors) L.items.push({ id: uid(), t: 'door', x: (d.x + ox) * s, y: (d.y + oy) * s, v: d.v });
-    const rooms = genRooms(R.rooms, g.kind === 'cave', ox, oy),
-      lvl = LEVELS[g.level] ? g.level : g.furn === 'purpose' ? (g.kind === 'cave' ? 'lair' : 'fortress') : '',
-      purposes = g.kind === 'cave' || !lvl ? [] : assignPurposes(R.rooms, lvl, seed);
-    rooms.forEach(r => (r.purpose = purposes[r.meta.i] || ''));
-    M.nums = true;
-    for (const r of rooms) L.items.push({ id: uid(), t: 'room', x: (r.rect[0] + r.rect[2]) / 2, y: (r.rect[1] + r.rect[3]) / 2 });
-    // обстановка генератора — группы «fg:…» (у ручной в номере двоеточия не бывает); закрытые слои не трогаются
-    for (const X of M.layers) if (!X.locked) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg:'));
-    // материалы пола: комнаты по назначению, коридоры — общий для уровня
-    L.mat = {};
-    const floorSet = new Set(L.cells);
-    if (lvl && g.floors !== false) L.mat = floorsOf({ level: lvl, floor: floorSet, rooms, s });
-    if (g.furn === 'purpose') await furnishPurpose(rooms, g, seed, floorSet, lvl, ox, oy, g.kind === 'cave');
-    else if (g.furn) furnishRooms(rooms, g, seed, floorSet);
-    genLast.seed = seed;
-    sel = null;
-    lastFurn = null;
-    persist();
-    paint();
-    if (grew) fit();
-    tools();
-    side();
-    toast(
-      `Готово: ${g.kind === 'cave' ? 'залов' : 'комнат'} ${rooms.length}, дверей ${R.doors.length}${grew ? `. Карта стала ${w}×${h} клеток` : ''}`
-    );
-  }
-  // комнаты генератора → прямоугольники в px по порядку чтения (сверху вниз полосами по 4 клетки, слева направо)
-  function genRooms(list, cave, ox, oy) {
-    const s = step(),
-      out = list.map((r, i) => {
-        if (cave) {
-          const cx = (r.i + ox + 0.5) * s,
-            cy = (r.j + oy + 0.5) * s,
-            d = r.d * s,
-            c = M.cell;
-          // зал пещеры для расстановки: круг как прямоугольник в клетках карты без сдвига
-          return {
-            rect: [cx - d, cy - d, cx + d, cy + d],
-            round: true,
-            meta: {
-              i,
-              x: (cx - d - ox * s) / c,
-              y: (cy - d - oy * s) / c,
-              w: (2 * d) / c,
-              h: (2 * d) / c,
-              shape: 'round',
-              round: true,
-              hub: false,
-              deg: 2,
-              pillars: [],
-            },
-          };
-        }
-        return {
-          rect: [(r.x * 2 + ox) * s, (r.y * 2 + oy) * s, ((r.x + r.w) * 2 + ox) * s, ((r.y + r.h) * 2 + oy) * s],
-          round: r.round,
-          meta: { ...r, i },
-        };
-      });
-    return out.sort(byReading(r => [(r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2]));
-  }
-  const byReading = xy => (a, b) => {
-    const [ax, ay] = xy(a),
-      [bx, by] = xy(b),
-      band = M.cell * 4;
-    return Math.floor(ay / band) - Math.floor(by / band) || ax - bx;
-  };
-  // обстановка комнат генератора: тема одна для всех, случайная или пещерная; значки только на полу
-  // обстановка картинками (ассеты) по правилам генератора помещений (house-gen.js): кровать к стене, стулья вокруг стола,
-  // у дверей проход; тип комнаты — по размеру (большие — залы и казармы, маленькие — кладовые и кельи)
-  const DUNGEON_ROOMS = ['storage', 'barracks', 'library', 'temple', 'smithy', 'kitchen', 'bedroom', 'study', 'throne'];
-  function furnishArt(rooms, g, seed) {
-    const H = G$.HouseGen,
-      P = G$.Props;
-    if (!H || !P) return;
-    const R = rnd(seed + 'a'),
-      style = g.furn.slice(4),
-      L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
-      doors = M.layers.flatMap(X => X.items.filter(x => x.t === 'door')).map(d => ({ x: d.x, y: d.y })),
-      byArea = [...rooms].sort(
-        (a, b) => (b.rect[2] - b.rect[0]) * (b.rect[3] - b.rect[1]) - (a.rect[2] - a.rect[0]) * (a.rect[3] - a.rect[1])
-      );
-    byArea.forEach((r, i) => {
-      const area = ((r.rect[2] - r.rect[0]) * (r.rect[3] - r.rect[1])) / (M.cell * M.cell),
-        type =
-          i === 0 && area > 30
-            ? 'throne'
-            : area < 9
-              ? R() < 0.5
-                ? 'storage'
-                : 'bedroom'
-              : DUNGEON_ROOMS[Math.floor(R() * DUNGEON_ROOMS.length)],
-        gid = 'fg:' + uid(),
-        T = H.furnishRoom(type, r.rect, M.cell, { style, doors, seed: seed + ':' + i });
-      for (const t of T) {
-        const src = P.srcs(t.prop)[0].replace(/^assets\//, ''),
-          z = Math.max(t.prop.w || 1, t.prop.h || 1) * M.cell;
-        L.items.push({
-          id: uid(),
-          t: 'asset',
-          src,
-          x: t.x + (t.size * M.cell) / 2,
-          y: t.y + (t.size * M.cell) / 2,
-          size: Math.round(z),
-          pid: t.prop.id,
-          ...((t.prop.w || 1) !== (t.prop.h || 1) ? { ar: Math.round(((t.prop.w || 1) / (t.prop.h || 1)) * 1000) / 1000 } : {}),
-          ...(t.face ? { rot: ((t.face + 180) % 360) - 180 } : {}),
-          furn: gid,
-        });
-      }
-    });
-  }
-  // обстановка «по назначению»: мебель, колонны, декор, свет и следы разрушения (mapmaker-furnish.js)
-  async function furnishPurpose(rooms, g, seed, floor, lvl, ox, oy, cave) {
-    const H = G$.HouseGen,
-      P = G$.Props;
-    if (!H || !P) return;
-    const L = M.layers.find(l => !l.locked && /Обстановк|Объект|Значк/i.test(l.name)) || layer(),
-      doors = M.layers.flatMap(X => X.items.filter(x => x.t === 'door')).map(d => ({ x: d.x, y: d.y })),
-      style = g.style || 'stone';
-    const items = await furnishLevel({
-      rooms,
-      doors,
-      cell: M.cell,
-      s: step(),
-      floor,
-      ox,
-      oy,
-      seed,
-      level: lvl,
-      ruin: g.ruin,
-      light: g.light,
-      style,
-      Props: P,
-      HouseGen: H,
-      dims: dimsOf,
-      uid,
-      caveDecor: cave,
-    });
-    L.items.push(...items);
-  }
-  // лесная поляна и улица города: земля — материалами текстур на слое земли, деревья, крыши и прочее — предметами слоя объектов
-  async function generateOutdoor(g, w, h, seed) {
-    const c = M.cell,
-      T = M.layers.find(l => l.role === 'terrain') || layer(),
-      O = M.layers.find(l => l.role === 'icons') || layer(),
-      dens = { few: 0.6, mid: 1, many: 1.4 }[g.rooms] || 1;
-    M.w = w * c;
-    M.h = h * c;
-    const roofs = {};
-    if (g.kind === 'town')
-      for (const f of ROOFS) roofs['kits/nature/top/' + f + '.webp'] = (await dimsOf('kits/nature/top/' + f + '.webp')) || [160, 128];
-    const R = g.kind === 'forest' ? genForest({ w, h, seed, density: dens }) : genTown({ w, h, seed, density: dens, roofs });
-    T.mat = R.mats;
-    T.cells = [];
-    const gid = 'fg:' + uid();
-    for (const X of M.layers) if (!X.locked) X.items = X.items.filter(it => !String(it.furn || '').startsWith('fg:'));
-    // сначала земля, крыши и стволы, потом кусты и деревья: порядок слоя — порядок отрисовки
-    const order = { roof: 0, well: 0, log: 0, barrel: 1, plant: 2, tree: 3 };
-    for (const o of [...R.objs].sort((a, b) => (order[a.kind] ?? 1) - (order[b.kind] ?? 1))) {
-      const long = Math.max(o.w, o.h);
-      O.items.push({
-        id: uid(),
-        t: 'asset',
-        src: o.file,
-        x: Math.round(o.x * c),
-        y: Math.round(o.y * c),
-        size: Math.round(long * c),
-        ...(Math.abs(o.w - o.h) > 0.02 ? { ar: Math.round((o.w / o.h) * 1000) / 1000 } : {}),
-        ...(o.rot ? { rot: o.rot } : {}),
-        furn: gid,
-      });
-    }
-    const P = G$.Props;
-    for (const l of R.lamps || []) {
-      const src = P && P.srcs({ id: 'light-lamppost', mat: 'neutral' })[0];
-      if (src)
-        O.items.push({
-          id: uid(),
-          t: 'asset',
-          src: src.replace(/^assets\//, ''),
-          x: Math.round(l.x * c),
-          y: Math.round(l.y * c),
-          size: Math.round(c),
-          pid: 'light-lamppost',
-          furn: gid,
-        });
-    }
-    genLast.seed = seed;
-    sel = null;
-    lastFurn = null;
-    persist();
-    paint();
-    fit();
-    tools();
-    side();
-    toast(g.kind === 'forest' ? `Готово: лесная поляна ${w}×${h} клеток` : `Готово: улица города ${w}×${h} клеток, домов ${R.houses}`);
-  }
-  // «Отменить»: карта до генерации (то же, что «Еще раз» делает перед новой)
-  function undoGen() {
-    if (!genLast) return;
-    M = JSON.parse(genLast.base);
-    store.maps[store.maps.findIndex(m => m.id === M.id)] = M;
-    genLast = null;
-    sel = null;
-    lastFurn = null;
-    persist();
-    paint();
-    tools();
-    side();
-    toast('Карта возвращена к виду до генерации');
-  }
-  function furnishRooms(rooms, g, seed, floor) {
-    if (String(g.furn).startsWith('art:')) return furnishArt(rooms, g, seed);
-    const R = rnd(seed + 'f'),
-      list = Object.keys(ROOM_THEMES).filter(k => k !== 'cave'),
-      s = step();
-    rooms.forEach((r, i) => {
-      const theme = g.furn !== 'random' ? g.furn : g.kind === 'cave' ? 'cave' : list[Math.floor(R() * list.length)];
-      furnish(...r.rect, theme, seed + ':' + i, r.round, 'fg:' + uid());
-    });
-    for (const L of M.layers)
-      L.items = L.items.filter(it => !String(it.furn || '').startsWith('fg:') || floor.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
-  }
-
-  // ---------- вид подземелья ----------
-  function lookBlock() {
-    const L = layer();
-    if (M.kind !== 'dungeon' && !M.layers.some(l => (l.cells || []).length)) return '';
-    const lk = lookOf(L, M),
-      sel = (k, label, obj) =>
-        `<label class="f">${label}<select data-mmdl="${k}">${Object.entries(obj)
-          .map(([v, n]) => `<option value="${v}"${String(lk[k]) === v ? ' selected' : ''}>${n}</option>`)
-          .join('')}</select></label>`;
-    return `<div class="mm-blk mm-look"><h4>Вид подземелья</h4><div class="grid2 small">${sel('hatch', 'Штриховка вокруг', HATCH)}${sel(
-      'shadow',
-      'Тень у стен',
-      SHADOW
-    )}${sel('rough', 'Стены от руки', { 0: 'Нет', 1: 'Слегка', 2: 'Заметно', 3: 'Сильно' })}<label class="chk"><input type="checkbox" data-mmdl="round"${
-      lk.round ? ' checked' : ''
-    }><span>Скруглять углы</span></label></div>${
-      (L.cells || []).length
-        ? `<label class="chk"><input type="checkbox" data-mmdlown="1"${L.dlook ? ' checked' : ''}><span>Свой вид у слоя «${esc(L.name)}»</span></label>`
-        : ''
-    }</div>`;
-  }
-  function onLook(t, ds) {
-    snapshot();
-    const L = layer();
-    if (ds.mmdlown) {
-      if (t.checked) L.dlook = { ...lookOf(L, M) };
-      else delete L.dlook;
-    } else {
-      const to = L.dlook || (M.dlook = M.dlook || {});
-      to[ds.mmdl] = ds.mmdl === 'round' ? t.checked : ds.mmdl === 'rough' ? Number(t.value) : t.value;
-    }
-    persist();
-    paint();
-    side();
-  }
-
-  // ---------- номера комнат и ключ ----------
-  const roomsOf = () => M.layers.flatMap(L => L.items.filter(it => it.t === 'room'));
-  function keyBlock() {
-    const R = roomsOf();
-    if (!tactical(M) && !R.length) return '';
-    return `<div class="mm-blk mm-key"><div class="row between"><h4>Комнаты</h4><label class="chk"><input type="checkbox" data-mmnums="1"${
-      M.nums ? ' checked' : ''
-    }><span>Номера комнат</span></label></div>${
-      R.length
-        ? `<ol class="mm-keyl">${R.map(
-            (it, i) =>
-              `<li${it.id === sel ? ' class="on"' : ''}><button type="button" class="mm-kn" data-mmrsel="${it.id}" data-tip="Выбрать на карте">${i + 1}</button><input data-mmrn="${it.id}" value="${esc(
-                it.note || ''
-              )}" placeholder="Что здесь"><button type="button" class="x" data-mmrlink="${it.id}" data-tip="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}" aria-label="${it.page ? 'Другая страница лора' : 'Связать со страницей лора'}">${icon('u-link')}</button>${
-                it.page
-                  ? `<button type="button" class="mm-klink" data-mmropen="${it.id}" data-tip="Открыть страницу лора">${esc(loreOf(it).title)}</button>`
-                  : ''
-              }</li>`
-          ).join(
-            ''
-          )}</ol><div class="row gap"><button type="button" class="btn ghost sm" data-mmrenum="1">Перенумеровать по порядку</button></div>`
-        : M.nums
-          ? '<p class="muted small">Новые комнаты получат номера сами.</p>'
-          : ''
-    }<p class="muted small">Номера и заметки видит только ведущий: на стол и в печать для игроков они не попадают.</p></div>`;
-  }
-  // номера для уже нарисованного подземелья: по залам (места дальше всего от стен) каждого слоя с клетками
-  function autoRooms() {
-    const s = step(),
-      W = Math.ceil(M.w / s),
-      H = Math.ceil(M.h / s);
-    for (const L of M.layers) {
-      if (!(L.cells || []).length) continue;
-      const F = new Uint8Array(W * H);
-      for (const k of L.cells) {
-        const [i, j] = k.split(',').map(Number);
-        if (i >= 0 && j >= 0 && i < W && j < H) F[j * W + i] = 1;
-      }
-      const list = chambers(F, W, H).map(c => ({ x: (c.i + 0.5) * s, y: (c.j + 0.5) * s }));
-      for (const c of list.sort(byReading(r => [r.x, r.y]))) L.items.push({ id: uid(), t: 'room', ...c });
-    }
-  }
-  // после стирания клеток: номер комнаты, под которым пола не осталось, убирается
-  function dropRooms(L) {
-    const S = new Set(L.cells || []),
-      s = step();
-    L.items = L.items.filter(it => it.t !== 'room' || S.has(ck(Math.floor(it.x / s), Math.floor(it.y / s))));
-  }
-  // кнопки ключа: выбрать номер на карте, связать с лором, открыть страницу лора
-  async function roomAct(ds) {
-    const it = findItem(ds.mmrsel || ds.mmrlink || ds.mmropen);
-    if (!it) return;
-    if (ds.mmropen) return G$.go && G$.go('lore', { loreBook: it.book, lorePage: it.page });
-    if (ds.mmrsel) {
-      sel = it.id;
-      return setTool('select');
-    }
-    const r = await askLorePage();
-    if (!r) return;
-    snapshot();
-    Object.assign(it, r);
-    persist();
-    side();
-  }
-  function renumber() {
-    snapshot();
-    for (const L of M.layers) {
-      const R = L.items.filter(it => it.t === 'room').sort(byReading(r => [r.x, r.y]));
-      L.items = [...L.items.filter(it => it.t !== 'room'), ...R];
-    }
-    persist();
-    paint();
-    side();
-  }
-  const legendOf = () => roomsOf().map((it, i) => [i + 1, [it.note, it.page && loreOf(it).title].filter(Boolean).join(' — ')]);
-
-  // ---------- река по высотам и путь по гексам ----------
-  // уровень полуклетки — наибольший из видимых слоев; исток — щелчок; итог — обычная линия «Река» (исток узкий)
-  function riverFrom(p) {
-    if (!hasElev()) return toast('Сначала подними местность инструментом «Высота»', 'bad');
-    const s = step(),
-      W = Math.ceil(M.w / s),
-      H = Math.ceil(M.h / s),
-      lv = new Map();
-    for (const L of M.layers)
-      if (L.visible !== false)
-        for (const [k, v] of Object.entries(L.elev || {})) lv.set(k, lv.has(k) ? Math.max(lv.get(k), Number(v) || 0) : Number(v) || 0);
-    const start = [Math.max(0, Math.min(W - 1, Math.floor(p[0] / s))), Math.max(0, Math.min(H - 1, Math.floor(p[1] / s)))],
-      { path, end } = riverPath((i, j) => lv.get(ck(i, j)) || 0, W, H, start, uid());
-    if (path.length < 3) return toast('Отсюда реке некуда течь: щелкни выше или дальше от края', 'bad');
-    const P = simplify(
-      path.map(([i, j]) => [(i + 0.5) * s, (j + 0.5) * s]),
-      s * 0.7
-    );
-    // у края карты река доходит до самой кромки
-    if (end === 'edge') {
-      const q = P[P.length - 1],
-        d = [q[0], M.w - q[0], q[1], M.h - q[1]],
-        k = d.indexOf(Math.min(...d));
-      P[P.length - 1] = k === 0 ? [0, q[1]] : k === 1 ? [M.w, q[1]] : k === 2 ? [q[0], 0] : [q[0], M.h];
-    }
-    const it = addItem({ t: 'line', kind: 'river', pts: wobble(P, s * 0.3, M.cell * 1.5, 'r' + uid(), false), smooth: true });
-    if (!it) return;
-    sel = it.id;
-    paint();
-    side();
-    toast(end === 'edge' ? 'Река дошла до края карты' : 'Река закончилась в низине: там может быть озеро');
-  }
-  // гексы рисуемого пути — подсветкой
-  function routeHexes(P, w) {
-    const c = M.cell,
-      r = c / Math.sqrt(3),
-      seen = new Set();
-    let d = '';
-    for (let i = 0; i < P.length; i++) {
-      const H = i ? hexLine(hexAt(...P[i - 1], c), hexAt(...P[i], c)) : [hexAt(...P[0], c)];
-      for (const h of H) {
-        if (seen.has(h.join())) continue;
-        seen.add(h.join());
-        const [x, y] = hexXY(h, c);
-        d +=
-          Array.from(
-            { length: 6 },
-            (_, k) =>
-              `${k ? 'L' : 'M'}${(x + r * Math.sin((k * Math.PI) / 3)).toFixed(1)} ${(y - r * Math.cos((k * Math.PI) / 3)).toFixed(1)}`
-          ).join('') + 'Z';
-      }
-    }
-    return `<path d="${d}" fill="#34d6c8" fill-opacity=".16" stroke="#34d6c8" stroke-width="${w}" pointer-events="none"/>`;
-  }
-
-  // ---------- печать в масштабе ----------
-  // нарисованная часть карты (px) по целым клеткам с полем в клетку: печать без пустых листов по краям; пусто — null
-  function contentBox() {
-    // границы копятся сразу (без массивов и Math.min(...): на большой карте аргументов миллионы — RangeError)
-    const s = step();
-    let x0 = Infinity,
-      y0 = Infinity,
-      x1m = -Infinity,
-      y1m = -Infinity;
-    const add = (x1, y1, x2, y2) => {
-      x0 = Math.min(x0, x1, x2);
-      y0 = Math.min(y0, y1, y2);
-      x1m = Math.max(x1m, x1, x2);
-      y1m = Math.max(y1m, y1, y2);
-    };
-    for (const L of M.layers) {
-      if (L.visible === false) continue;
-      for (const k of [...(L.cells || []), ...Object.keys(L.mat || {}), ...Object.keys(L.elev || {})]) {
-        const [i, j] = k.split(',').map(Number);
-        add(i * s, j * s, (i + 1) * s, (j + 1) * s);
-      }
-      for (const it of L.items) {
-        if (it.pts) for (const [x, y] of [...it.pts, ...(it.rings || []).flat()]) add(x, y, x, y);
-        else if (it.t === 'scale') add(it.x, it.y, it.x + (it.cells || 5) * M.cell, it.y + M.cell * Math.max(1, Number(it.k) || 1));
-        else {
-          const r = (it.size || M.cell) / 2,
-            w = it.t === 'label' ? Math.max(r, (String(it.text).length * (it.size || 20) * 0.6) / 2) : r;
-          add(it.x - w, it.y - r, it.x + w, it.y + r);
-        }
-      }
-    }
-    if (x0 === Infinity) return null;
-    const c = M.cell;
-    return [
-      Math.max(0, Math.floor(x0 / c) - 1) * c,
-      Math.max(0, Math.floor(y0 / c) - 1) * c,
-      Math.min(M.w, (Math.ceil(x1m / c) + 1) * c),
-      Math.min(M.h, (Math.ceil(y1m / c) + 1) * c),
-    ];
-  }
-  // раскладка печати по настройкам окна: вся карта или только нарисованное
-  function planOf(o) {
-    const k = o.mm / M.cell,
-      [x0, y0, x1, y1] = (o.crop && contentBox()) || [0, 0, M.w, M.h];
-    return printPlan({
-      W: (x1 - x0) * k,
-      H: (y1 - y0) * k,
-      ox: x0 * k,
-      oy: y0 * k,
-      MW: M.w * k,
-      MH: M.h * k,
-      paper: o.paper,
-      land: o.land,
-      overlap: o.overlap,
-    });
-  }
-  // окно настроек печати: клетка (дюйм или 25 мм), бумага, положение, нахлест, для игроков; ответ — настройки или null
-  function askPrint() {
-    return new Promise(res => {
-      const o = document.createElement('div'),
-        cols = Math.round(M.w / M.cell),
-        rows = Math.round(M.h / M.cell);
-      o.className = 'mdl ask';
-      o.innerHTML = `<div class="mdl-b mm-tpl mm-print"><h3>Печать в масштабе</h3><p class="muted small">Карта ${cols}×${rows} клеток разложится на листы. Первый лист — как собрать и проверить масштаб.</p>
-        <div class="grid2 small"><label class="f">Клетка<select data-pr="mm"><option value="25.4">1 дюйм (25,4 мм)</option><option value="25">25 мм</option></select></label>
-        <label class="f">Бумага<select data-pr="paper">${Object.entries(PAPER)
-          .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
-          .join('')}</select></label>
-        <label class="f">Положение<select data-pr="land"><option value="">Книжное</option><option value="1">Альбомное</option></select></label>
-        <label class="f">Нахлест, мм<input type="number" data-pr="overlap" min="0" max="40" step="1" value="10"></label></div>
-        <label class="chk"><input type="checkbox" data-pr="crop" checked><span>Только нарисованное: без пустых листов по краям</span></label>
-        <label class="chk"><input type="checkbox" data-pr="players"><span>Для игроков: без номеров комнат и меток лора</span></label>
-        <p class="muted small mm-prn"></p>
-        <div class="row gap"><span class="sp"></span><button type="button" class="btn ghost sm" data-ask="0">Отмена</button><button type="button" class="btn ghost sm" data-ask="paper">На принтер</button><button type="button" class="btn sm" data-ask="pdf">PDF</button></div></div>`;
-      document.body.appendChild(o);
-      // фокус внутрь окна: иначе Esc уходит кнопке «Печать», которая осталась в фокусе за окном
-      (o.querySelector('select, input, button') || o).focus();
-      const val = k => o.querySelector(`[data-pr="${k}"]`),
-        read = () => ({
-          mm: Number(val('mm').value),
-          paper: val('paper').value,
-          land: !!val('land').value,
-          overlap: Math.max(0, Number(val('overlap').value) || 0),
-          crop: val('crop').checked,
-          players: val('players').checked,
-        }),
-        // сколько выйдет листов — сразу при смене настроек
-        count = () => {
-          const P = planOf(read());
-          o.querySelector('.mm-prn').textContent = `Листов с картой: ${P.pages.length} (${P.cols} × ${P.rows}) и лист сборки.`;
-        },
-        done = v => {
-          o.remove();
-          res(v);
-        };
-      count();
-      o.addEventListener('change', count);
-      o.addEventListener('click', e => {
-        const b = e.target.closest('[data-ask]');
-        if (b) return done(b.dataset.ask === '0' ? null : { ...read(), to: b.dataset.ask });
-        if (e.target === o) done(null);
-      });
-      o.addEventListener('keydown', e => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          done(null);
-        }
-      });
-    });
-  }
-  // листы печати во #print (как печать листа персонажа): картинка карты одна на все листы (SVG по ссылке blob:)
-  async function printMap(o) {
-    const url = URL.createObjectURL(new Blob([svgOf(M, { players: o.players })], { type: 'image/svg+xml' })),
-      P = planOf(o),
-      pr = $('#print') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print' })),
-      st = document.createElement('style');
-    pr.innerHTML = printHTML(url, P, { title: M.name, cellMm: o.mm, inch: o.mm === 25.4, legend: o.players ? [] : legendOf() });
-    await Promise.all([...pr.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-    st.id = 'pstyle';
-    st.textContent = `@page { size: ${P.name}${P.land ? ' landscape' : ''}; margin: 0; }`;
-    document.head.appendChild(st);
-    document.body.classList.add('printing', 'mmprint');
-    try {
-      if (o.to === 'paper') await api.printPaper();
-      else if (await api.printPdf({ name: M.name, canvas: true, where: G$.SaveDirs ? G$.SaveDirs.where('map') : null }))
-        toast(`PDF сохранен: листов ${P.pages.length + 1}`);
-    } finally {
-      document.body.classList.remove('printing', 'mmprint');
-      pr.innerHTML = '';
-      st.remove();
-      URL.revokeObjectURL(url);
-    }
-  }
-
+  const {
+    GEN_SHAPES,
+    genBlock,
+    generate,
+    undoGen,
+    lookBlock,
+    onLook,
+    roomsOf,
+    keyBlock,
+    autoRooms,
+    dropRooms,
+    roomAct,
+    renumber,
+    riverFrom,
+    routeHexes,
+    askPrint,
+    printMap,
+  } = makeMMake($MMake);
   // ---------- свои шаблоны: значки и узоры ----------
   const PAT_NAMES = {
     forest: 'Лес',
@@ -4121,482 +2477,154 @@ const Maps = (() => {
     side();
     return true;
   }
-  async function onClick(e) {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const ds = b.dataset;
-    if (ds.mmt) return setTool(ds.mmt);
-    if (ds.mmrefurn) return refurnish();
-    if (ds.mmgenfold) {
-      opt.genOpen = !opt.genOpen;
-      return side();
-    }
-    if (ds.mmgen === 'undo') return undoGen();
-    if (ds.mmgen) return generate(ds.mmgen === 'again');
-    if (ds.mmrenum) return renumber();
-    if (ds.mmrsel || ds.mmrlink || ds.mmropen) return roomAct(ds);
-    if (ds.mmpin && sel) {
-      const it = findItem(sel);
-      if (!it) return;
-      if (ds.mmpin === 'open') return G$.go && G$.go('lore', { loreBook: it.book, lorePage: it.page });
-      const r = await askLorePage();
-      if (!r) return;
-      snapshot();
-      Object.assign(it, r);
-      persist();
-      paint();
-      return side();
-    }
-    if (ds.mmbool && sel) {
-      boolOp = { op: ds.mmbool, id: sel };
-      const ht =
-        ds.mmbool === 'cut'
-          ? 'Щелкни по области, которую нужно вырезать из выбранной'
-          : 'Щелкни по области, которую нужно слить с выбранной';
-      const hb = root.querySelector('.mm-hint');
-      if (hb) hb.textContent = ht;
-      return toast(ht);
-    }
-    if (ds.mmtplit && sel) {
-      const r = selRect();
-      return r && saveTpl(...r, findItem(sel));
-    }
-    // свой узор: выбранной области — заливкой, иначе — материалом пола
-    if (ds.mmupat) {
-      const cur = sel && findItem(sel);
-      if (cur && cur.t === 'area') {
-        const L = layerOf(sel);
-        if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-        snapshot();
-        cur.pat = ds.mmupat;
-        persist();
-        paint();
-        return side();
-      }
-      opt.mat = ds.mmupat;
-      return setTool('floor');
-    }
-    // быстрый цвет: выбранному предмету (инструмент «Выбор») или будущему предмету
-    if (ds.mmsw) {
-      const cur = tool === 'select' && sel && findItem(sel);
-      if (cur) {
-        const L = layerOf(sel);
-        if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-        snapshot();
-        cur[mainOf(cur.t)] = ds.mmsw;
-        persist();
-        paint();
-        return side();
-      }
-      const k = colKey();
-      if (!k) return;
-      opt.col[k] = { ...(opt.col[k] || {}), [mainOf(tool)]: ds.mmsw };
-      return tools();
-    }
-    if (ds.mmcreset) {
-      delete opt.col[colKey()];
-      return tools();
-    }
-    if (ds.mmtf && sel) {
-      const cur = findItem(sel),
-        L = layerOf(sel);
-      if (!cur) return;
-      if (L && L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-      snapshot();
-      transform(cur, ds.mmtf);
-      persist();
-      paint();
-      return side();
-    }
-    if (ds.mmundo) return undoStep(true);
-    if (ds.mmredo) return undoStep(false);
-    if (ds.mmfit) return (fit(), selBox());
-    if (ds.mmback) {
-      M = null;
-      return list();
-    }
-    if (ds.mmspr) {
-      opt.sprite = ds.mmspr;
-      return setTool('sprite');
-    }
-    if (ds.mmcrumb) return gotoMap(ds.mmcrumb);
-    if (ds.mmnestup) return gotoMap(M.parent);
-    if (ds.mmnest && sel) {
-      const it = findItem(sel);
-      if (!it) return;
-      if (ds.mmnest === 'open') return gotoMap(it.child);
-      if (ds.mmnest === 'unlink') {
-        snapshot();
-        MapNest.unlink(store.maps, M.id, it.id);
-        persist();
-        return (side(), paint());
-      }
-      if (ds.mmnest === 'link') {
-        const cid = ($('[data-mmnestmap]', root) || {}).value,
-          r = MapNest.link(store.maps, M.id, it.id, cid);
-        if (!r.ok) return toast(r.why, 'bad');
-        snapshot();
-        persist();
-        toast(`Связано: «${MapNest.byId(store.maps, cid).name}»`);
-        return (side(), paint());
-      }
-      if (ds.mmnest === 'new') {
-        const kind = ($('[data-mmnestkind]', root) || {}).value || 'battle',
-          def = it.name || it.title || itemName(it),
-          n = await askText('Название вложенной карты', String(def || KINDS[kind].name).slice(0, 60));
-        if (n === null || n === undefined) return;
-        const m = newMap(kind, String(n).trim() || KINDS[kind].name);
-        store.maps.push(m);
-        const r = MapNest.link(store.maps, M.id, it.id, m.id);
-        if (!r.ok) {
-          store.maps = store.maps.filter(x => x !== m);
-          return toast(r.why, 'bad');
-        }
-        snapshot();
-        persist();
-        toast(`Создана «${m.name}» и привязана`);
-        return (side(), paint());
-      }
-      return;
-    }
-    if (ds.mmasset) {
-      opt.asset = ds.mmasset;
-      loadDim(opt.asset);
-      return setTool('asset');
-    }
-    // ракурс в панели «Ассеты» и у выбранного предмета
-    if (ds.mmpv) {
-      opt.pview = ds.mmpv;
-      return side();
-    }
-    if (ds.mmiv && sel) {
-      const it = findItem(sel),
-        r = it ? await nearestAlt(it, ds.mmiv) : null;
-      if (!it || !r) return;
-      snapshot();
-      if (!it.pid && propAt(it.src)) it.pid = propAt(it.src)[0];
-      // та же роль: если сейчас картинка набора с тем же номером раздела — берется первая подходящая
-      it.src = r.src;
-      persist();
-      paint();
-      if (!r.exact) toast('Точного варианта нет — подобран ближайший');
-      return side();
-    }
-    if (ds.mmswap && sel) {
-      const it = findItem(sel);
-      if (!it) return;
-      snapshot();
-      it.src = ds.mmswap;
-      persist();
-      paint();
-      return side();
-    }
-    // текстура: кисть пола, узор новых областей или узор выбранной области
-    if (ds.mmtex) {
-      if (ds.mmtexk === 'mat') opt.mat = ds.mmtex;
-      else if (ds.mmtexk === 'apat') opt.apat = ds.mmtex;
-      else if (ds.mmtexk === 'ipat' && sel) {
-        const it = findItem(sel),
-          LL = layerOf(sel);
-        if (!it) return;
-        if (LL && LL.locked) return toast(`Слой «${LL.name}» закрыт от правки`, 'bad');
-        snapshot();
-        it.pat = ds.mmtex;
-        persist();
-        paint();
-      }
-      if (ds.mmtexk !== 'ipat') tools();
-      return side();
-    }
-    if (ds.mmlact) {
-      if (M.active === ds.mmlact && e.detail === 2) {
-        const L = M.layers.find(x => x.id === ds.mmlact),
-          n = await askText('Название слоя', L.name);
-        if (n) {
-          L.name = String(n).trim() || L.name;
-          persist();
-        }
-      }
-      M.active = ds.mmlact;
-      return side();
-    }
-    if (ds.mmlvis) {
-      const L = M.layers.find(x => x.id === ds.mmlvis);
-      L.visible = L.visible === false;
-      persist();
-      paint();
-      return side();
-    }
-    if (ds.mmllock) {
-      const L = M.layers.find(x => x.id === ds.mmllock);
-      L.locked = !L.locked;
-      persist();
-      return side();
-    }
-    if (ds.mmlup || ds.mmldn) {
-      const i = M.layers.findIndex(x => x.id === (ds.mmlup || ds.mmldn)),
-        j = i + (ds.mmlup ? 1 : -1);
-      if (j < 0 || j >= M.layers.length) return;
-      snapshot();
-      [M.layers[i], M.layers[j]] = [M.layers[j], M.layers[i]];
-      persist();
-      paint();
-      return side();
-    }
-    if (ds.mmladd) {
-      const n = await askText('Название слоя', 'Новый слой');
-      if (!n) return;
-      snapshot();
-      const L = {
-        id: uid(),
-        name: String(n).trim() || 'Слой',
-        visible: true,
-        locked: false,
-        opacity: 1,
-        items: [],
-        cells: [],
-        mat: {},
-        elev: {},
-      };
-      M.layers.push(L);
-      M.active = L.id;
-      persist();
-      return side();
-    }
-    if (ds.mmldel) {
-      if (M.layers.length < 2) return toast('Хотя бы один слой должен остаться', 'bad');
-      const L = M.layers.find(x => x.id === ds.mmldel);
-      if (
-        (L.items.length || (L.cells || []).length || Object.keys(L.mat || {}).length || Object.keys(L.elev || {}).length) &&
-        !(await askOk(`Удалить слой «${L.name}» вместе с содержимым?`))
-      )
-        return;
-      snapshot();
-      M.layers = M.layers.filter(x => x !== L);
-      if (M.active === L.id) M.active = M.layers[M.layers.length - 1].id;
-      if (sel && !findItem(sel)) sel = null;
-      persist();
-      paint();
-      return side();
-    }
-    const it = sel && findItem(sel);
-    if (it && (ds.mmdelit || ds.mmdup || ds.mmup || ds.mmdn)) {
-      const L = layerOf(sel);
-      if (L.locked) return toast(`Слой «${L.name}» закрыт от правки`, 'bad');
-      snapshot();
-      if (ds.mmdelit) {
-        L.items = L.items.filter(x => x !== it);
-        sel = null;
-      }
-      if (ds.mmdup) {
-        const c = JSON.parse(JSON.stringify(it));
-        c.id = uid();
-        moveItem(c, M.cell / 2, M.cell / 2);
-        L.items.push(c);
-        sel = c.id;
-      }
-      if (ds.mmup || ds.mmdn) {
-        const i = L.items.indexOf(it),
-          j = i + (ds.mmup ? 1 : -1);
-        if (j >= 0 && j < L.items.length) [L.items[i], L.items[j]] = [L.items[j], L.items[i]];
-      }
-      persist();
-      paint();
-      return side();
-    }
-    if (ds.mmex) return exportMap(ds.mmex);
-  }
-  function onField(e) {
-    const t = e.target,
-      ds = t.dataset || {},
-      num = t.type === 'number' || t.type === 'range';
-    // поиск значка: прячем лишние кнопки и пустые категории, без перерисовки панели
-    if (ds.mmsq) {
-      sprQ = t.value;
-      return sprFilter();
-    }
-    // раздел текстур в выборе материала
-    if (ds.mmtexcat) {
-      opt.texcat = t.value;
-      return side();
-    }
-    // ассеты: группа, стиль, размер при установке
-    if (ds.mmpk) {
-      opt.pkit = t.value;
-      return side();
-    }
-    if (ds.mmag || ds.mmas || ds.mmac || ds.mmak || ds.mmav || ds.mmasec) {
-      if (ds.mmag) opt.agroup = t.value;
-      if (ds.mmas) opt.astyle = t.value;
-      if (ds.mmak) opt.akit = t.value;
-      if (ds.mmav) opt.aview = t.value;
-      if (ds.mmasec) opt.asec = t.value;
-      if (ds.mmac) opt.assetCells = Number(t.value) > 0 ? Math.max(0.25, Number(t.value)) : '';
-      if (e.type === 'change' && !ds.mmac) side();
-      return;
-    }
-    // настройки генератора: только запоминаются; вид (комнаты или пещера) меняет набор полей
-    if (ds.mmg) {
-      opt.gen[ds.mmg] = ds.mmg === 'cw' || ds.mmg === 'rough' || ds.mmg === 'ruin' ? Number(t.value) : t.value;
-      // тип уровня подставляет настройки комнат, формы, свет и заброшенность; дальше их можно менять по одному
-      if (ds.mmg === 'level' && LEVELS[t.value]) {
-        const Lv = LEVELS[t.value],
-          near = (v, list) => String(list.map(Number).reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)));
-        Object.assign(opt.gen, Lv.p, {
-          hub: Lv.p.hub ? 'on' : '',
-          loops: near(Lv.p.loops ?? 0.3, [0, 0.15, 0.3, 0.5]),
-          shapes: [...new Set(Lv.p.shapes)],
-          ruin: Lv.ruin,
-          light: '',
-          furn: 'purpose',
-        });
-        side();
-      }
-      if (ds.mmg === 'kind' && e.type === 'change') side();
-      return;
-    }
-    if (ds.mmgs) {
-      if (e.type !== 'change') return;
-      const S = new Set(opt.gen.shapes);
-      if (t.checked) S.add(ds.mmgs);
-      else if (S.size > 1) S.delete(ds.mmgs);
-      else t.checked = true; // хотя бы одна форма комнат
-      opt.gen.shapes = Object.keys(GEN_SHAPES).filter(k => S.has(k));
-      return;
-    }
-    if (ds.mmdl || ds.mmdlown) return e.type === 'change' && onLook(t, ds);
-    if (ds.mmnums) {
-      if (e.type !== 'change') return;
-      snapshot();
-      M.nums = t.checked;
-      if (M.nums && !roomsOf().length) autoRooms();
-      persist();
-      paint();
-      tools();
-      return side();
-    }
-    // заметка комнаты в ключе: один шаг отмены на всю правку поля
-    if (ds.mmrn) {
-      const it = findItem(ds.mmrn);
-      if (!it) return;
-      if (!t._snap) {
-        snapshot();
-        t._snap = true;
-      }
-      it.note = t.value;
-      return persist();
-    }
-    if (ds.mmo) {
-      const v = t.type === 'checkbox' ? t.checked : num ? Number(t.value) : t.value;
-      if (ds.mmo === 'dstyle') {
-        if (e.type !== 'change') return;
-        snapshot();
-        M.dstyle = v;
-        delete M.dcol; // у нового стиля — его цвета
-        persist();
-        paint();
-        return tools();
-      }
-      opt[ds.mmo] = ds.mmo === 'elev' ? Number(v) : v;
-      // смена вида или формы меняет набор полей и цвета вида
-      if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn', 'rshape', 'deco'].includes(ds.mmo))
-        tools();
-      return;
-    }
-    // цвет и ширина до нанесения: запоминаются для этого вида
-    if (ds.mmc) {
-      const k = colKey();
-      if (!k) return;
-      const c = { ...(opt.col[k] || {}) };
-      if (ds.mmc === 'w') {
-        if (Number(t.value) > 0) c.w = Number(t.value);
-        else delete c.w;
-      } else c[ds.mmc] = t.value;
-      opt.col[k] = c;
-      const rb = $('[data-mmcreset]', root);
-      if (rb) rb.disabled = false;
-      else if (e.type === 'change') tools();
-      return;
-    }
-    // свои цвета подземелья: пол, стены, фон
-    if (ds.mmd) {
-      if (!t._snap) {
-        snapshot();
-        t._snap = true;
-      }
-      M.dcol = { ...(M.dcol || {}), [ds.mmd]: t.value };
-      persist();
-      return paint();
-    }
-    if (ds.mmm) {
-      if (e.type !== 'change' && ds.mmm !== 'name' && ds.mmm !== 'tex') return;
-      if (ds.mmm === 'name') M.name = t.value;
-      else if (ds.mmm === 'tex') {
-        if (!t._snap) {
-          snapshot();
-          t._snap = true;
-        }
-        M.tex = Number(t.value);
-        paint();
-      } else {
-        snapshot();
-        if (ds.mmm === 'cw') M.w = Math.max(4, Math.min(2000, Number(t.value) || 4)) * M.cell;
-        if (ds.mmm === 'ch') M.h = Math.max(4, Math.min(2000, Number(t.value) || 4)) * M.cell;
-        if (ds.mmm === 'patK') {
-          if (Number(t.value) > 0 && Number(t.value) !== 1) M.patK = Number(t.value);
-          else delete M.patK;
-        }
-        if (ds.mmm === 'grid') {
-          M.grid.type = t.value;
-          M.grid.show = t.value !== 'none';
-        }
-        if (ds.mmm === 'bg') M.bg = t.value;
-        // масштаб клетки и темп пути: пустое поле — не задано
-        if (ds.mmm === 'unit' || ds.mmm === 'pace') {
-          if (t.value === '' || !(Number(t.value) > 0)) delete M[ds.mmm];
-          else M[ds.mmm] = Number(t.value);
-        }
-        if (ds.mmm === 'unitName') M.unitName = t.value.trim();
-        // рельеф у сцены и высота уровня (terrain.js): по умолчанию сцена плоская, уровень — 1,5 м
-        if (ds.mmm === 'ter3d') {
-          if (t.checked) M.ter3d = true;
-          else delete M.ter3d;
-          // поле высоты уровня показывается только с флажком
-          setTimeout(side);
-        }
-        if (ds.mmm === 'lvM') {
-          const v = Number(t.value);
-          if (v > 0 && v !== 1.5) M.lvM = Math.min(100, v);
-          else delete M.lvM;
-        }
-        paint();
-        // эти поля есть и справа, и в строке пути по гексам: перерисовывается другая панель, фокус в этой не теряется
-        if (['unit', 'unitName', 'pace'].includes(ds.mmm)) {
-          if (t.closest('.mm-side')) tools();
-          else side();
-        }
-      }
-      return persist();
-    }
-    if (ds.mmp && sel) {
-      const it = findItem(sel);
-      if (!it) return;
-      const LL = layerOf(sel);
-      if (LL && LL.locked) return toast(`Слой «${LL.name}» закрыт от правки`, 'bad');
-      if (e.type === 'change' || t.type === 'color' || t.type === 'text' || t.type === 'range') {
-        if (!t._snap) {
-          snapshot();
-          t._snap = true;
-        }
-        const v = t.type === 'checkbox' ? t.checked : num || ds.mmp === 'rough' ? Number(t.value) : t.value;
-        it[ds.mmp] = v;
-        if (ds.mmp === 'rough' && v && !it.seed) it.seed = uid();
-        persist();
-        paint();
-        if (e.type === 'change' && (t.tagName === 'SELECT' || t.type === 'checkbox')) side();
-      }
-    }
-  }
+  // Картограф: нажатия и поля боковой панели (onClick, onField) — в mapmaker-events.js
+  const $MEvents = {
+    get GEN_SHAPES() {
+      return GEN_SHAPES;
+    },
+    get M() {
+      return M;
+    },
+    set M(v) {
+      M = v;
+    },
+    get askLorePage() {
+      return askLorePage;
+    },
+    get autoRooms() {
+      return autoRooms;
+    },
+    get boolOp() {
+      return boolOp;
+    },
+    set boolOp(v) {
+      boolOp = v;
+    },
+    get colKey() {
+      return colKey;
+    },
+    get exportMap() {
+      return exportMap;
+    },
+    get findItem() {
+      return findItem;
+    },
+    get fit() {
+      return fit;
+    },
+    get generate() {
+      return generate;
+    },
+    get gotoMap() {
+      return gotoMap;
+    },
+    get itemName() {
+      return itemName;
+    },
+    get layerOf() {
+      return layerOf;
+    },
+    get list() {
+      return list;
+    },
+    get loadDim() {
+      return loadDim;
+    },
+    get mainOf() {
+      return mainOf;
+    },
+    get moveItem() {
+      return moveItem;
+    },
+    get nearestAlt() {
+      return nearestAlt;
+    },
+    get newMap() {
+      return newMap;
+    },
+    get onLook() {
+      return onLook;
+    },
+    get opt() {
+      return opt;
+    },
+    get paint() {
+      return paint;
+    },
+    get persist() {
+      return persist;
+    },
+    get propAt() {
+      return propAt;
+    },
+    get refurnish() {
+      return refurnish;
+    },
+    get renumber() {
+      return renumber;
+    },
+    get roomAct() {
+      return roomAct;
+    },
+    get roomsOf() {
+      return roomsOf;
+    },
+    get root() {
+      return root;
+    },
+    get saveTpl() {
+      return saveTpl;
+    },
+    get sel() {
+      return sel;
+    },
+    set sel(v) {
+      sel = v;
+    },
+    get selBox() {
+      return selBox;
+    },
+    get selRect() {
+      return selRect;
+    },
+    get setTool() {
+      return setTool;
+    },
+    get side() {
+      return side;
+    },
+    get snapshot() {
+      return snapshot;
+    },
+    get sprFilter() {
+      return sprFilter;
+    },
+    get sprQ() {
+      return sprQ;
+    },
+    set sprQ(v) {
+      sprQ = v;
+    },
+    get store() {
+      return store;
+    },
+    get tool() {
+      return tool;
+    },
+    get tools() {
+      return tools;
+    },
+    get transform() {
+      return transform;
+    },
+    get undoGen() {
+      return undoGen;
+    },
+    get undoStep() {
+      return undoStep;
+    },
+  };
+  const { onClick, onField } = makeMEvents($MEvents);
   // ---------- выгрузка ----------
   const fileName = ext => (M.name || 'Карта').replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext;
   // картинка карты: SVG → холст → PNG. Шрифт подписей внутри картинки — системный (Roboto, если установлен)

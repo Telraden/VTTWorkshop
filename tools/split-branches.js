@@ -136,7 +136,11 @@ big.forEach((p, i) => {
     `${ind}// часть обработчика ${fname} (tools/split-branches.js): NEXT — ни одна ветка не сработала\n` +
       `${ind}${async ? 'async ' : ''}function ${name}(${args.join(', ')}) {${inner.replace(/^\n?/, '\n')}\n${ind}  return NEXT;\n${ind}}\n`
   );
-  edits.push([prevEnd(first), last.range[1], `\n${ind}  {\n${ind}    const r = ${name}(${args.join(', ')});\n${ind}    if (r !== NEXT) return r;\n${ind}  }`]);
+  edits.push([
+    prevEnd(first),
+    last.range[1],
+    `\n${ind}  {\n${ind}    const r = ${name}(${args.join(', ')});\n${ind}    if (r !== NEXT) return r;\n${ind}  }`,
+  ]);
   console.log(`${name}: строк ${p.lines}, операторов ${p.list.length}, местные: ${used.join(', ') || '—'}`);
 });
 if (DRY) process.exit(0);

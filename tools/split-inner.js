@@ -74,8 +74,9 @@ let out = wrap;
 edits.sort((p, q) => q[0] - p[0]).forEach(([s, e, t]) => (out = out.slice(0, s) + t + out.slice(e)));
 out = out.slice('function __f(X) {\n'.length, -2);
 // что из объявленного в фабрике нужно остальному коду
+// имя после одной точки — свойство другого объекта; после «...» (разворот) — само имя
 const rest = L.slice(0, a).concat(L.slice(b)).join('\n'),
-  need = own.filter(n => new RegExp('(?<![\\w$.])' + n.replace(/\$/g, '\\$') + '(?![\\w$])').test(rest));
+  need = own.filter(n => new RegExp('(?<![\\w$])(?<![^.]\\.)' + n.replace(/\$/g, '\\$') + '(?![\\w$])').test(rest));
 const by = {};
 useImp.forEach(n => (by[imps[n]] = by[imps[n]] || []).push(n));
 const head =
