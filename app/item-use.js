@@ -28,6 +28,13 @@ const isMatl = e => /Сырье и ремесло|Ингредиент|Ресу�
 // яд или масло на оружие: в описании «Наносится на…» или «одно нанесение» (АвПП: флакон одноразовый)
 const COAT = /наносится на|одно нанесение|нанесение на клинок|applied to (?:a |one )?(?:weapon|blade)/i;
 const POISON = /(^|[^а-яё])яд(?![а-яё])|ядовит|poison/i;
+// точило и грузило АвПП: «+1 к режущему и проникающему урону до конца первого боя», «+2 к урону cr до конца первого боя» —
+// прибавка к урону оружия (GURPS4.dmgAdd), стирается после боя вместе с ядами (coat-hit.js, combatEnd)
+const WBUF = /\+(\d+) к (режущему и проникающему урону|урону cr|дробящему урону)\s+до конца (?:первого|ближайшего) боя/i;
+const wbufOf = t => {
+  const m = String(t || '').match(WBUF);
+  return m ? (/режущ/i.test(m[2]) ? { cut: +m[1], imp: +m[1] } : { cr: +m[1] }) : null;
+};
 // вид предмета для CONSUMABLE: название, конец группы и свои метки; общий раздел «Снаряжение и зелья» (кирки, нитки, прицелы) не в счет
 const kindOf = e =>
   [
@@ -148,6 +155,8 @@ function parse(text, name = '') {
 const effectsOf = (S, e) => {
   if (e && e.use && e.use.list) return e.use.list;
   const t = fullText(S, e);
+  const wb = wbufOf(t);
+  if (wb) return [{ k: 'coat', text: gist(t, 160, true), poison: false, rule: t, dmg: wb }];
   // rule — полный текст предмета: по нему удар оружием считает яд (coat-hit.js)
   if (COAT.test(t)) return [{ k: 'coat', text: gist(t, 160, true), poison: POISON.test(`${(e && e.name) || ''} ${t}`), rule: t }];
   const out = parse(t, e && e.name);
@@ -295,8 +304,10 @@ async function pickTarget(ch, tid) {
   return { self: false, tok: other.find(t => t.id === v) };
 }
 // на какое оружие нанести яд или масло: одно надетое оружие ближнего боя — без вопроса, иначе выбор из оружия с собой
-async function pickWeapon(ch, it) {
-  const L = (ch.data.equip || []).filter(w => (w.weapons || []).length && !w.destroyed && w.equipped !== false && !w.stored),
+// dmg — прибавка точила или грузила: только оружие с таким типом урона (точило — режущее и проникающее, грузило — дробящее)
+async function pickWeapon(ch, it, dmg) {
+  const fits = w => !dmg || (w.weapons || []).some(m => Object.keys(dmg).some(k => new RegExp(`\\b${k}\\b`).test(m.damage || ''))),
+    L = (ch.data.equip || []).filter(w => (w.weapons || []).length && !w.destroyed && w.equipped !== false && !w.stored && fits(w)),
     melee = w => (w.weapons || []).some(m => !(m.ranged || (m.range && !m.reach))),
     worn = L.filter(w => w.worn && melee(w)),
     cands = worn.length === 1 ? worn : L;
@@ -398,7 +409,7 @@ async function applyOn(S, ch, tok, ef, it) {
     } else if (x.k === 'eat') lines.push((x.drink ? 'выпито' : 'съедено') + (x.text ? `. ${x.text}` : ''));
     else if (x.k === 'coat') {
       if (!D) continue;
-      const w = await pickWeapon(ch, it);
+      const w = await pickWeapon(ch, it, x.dmg);
       if (!w) return null;
       const was = w.coat && w.coat.name;
       // left — сколько ударов хватит («хватает на 10 ударов», АвПП): coat-hit.js уменьшает при каждом сработавшем ударе
@@ -410,6 +421,7 @@ async function applyOn(S, ch, tok, ef, it) {
         t: Date.now(),
         ...(x.rule ? { rule: x.rule } : {}),
         ...(left ? { left } : {}),
+        ...(x.dmg ? { dmg: x.dmg } : {}),
       };
       lines.push(`на «${w.name}»${was ? ` (прежнее «${was}» стерто)` : ''}${x.text ? `. ${x.text}` : ''}`);
     } else if (x.k === 'text') lines.push(x.text);

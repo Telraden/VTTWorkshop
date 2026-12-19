@@ -201,3 +201,27 @@ GURPS4.sheetBgList = c => {
   return out;
 };
 // фон листа на странице ставит gurps-view.js (sheetBg): движок правил страницы не касается
+// Прибавки к урону строки оружия (GURPS4.weapons): точило или грузило на оружии (АвПП: «+1 к режущему и проникающему урону до конца
+// первого боя» — w.coat.dmg, item-use.js) и Мастер оружия (Basic Set, с. 99): +1 за кубик базового укола или замаха при навыке
+// ЛВ+1, +2 за кубик при ЛВ+2 и выше — только мускульное оружие (урон от thr или sw), специализация называет навык или само оружие
+const DTYPE = /(pi\+\+|pi\+|pi-|pi|cut|imp|burn|cor|tox|fat|cr)(?![a-z])/i;
+GURPS4.dmgAdd = (d, e, w, dmg, C, skn) => {
+  const m = String(dmg || '').match(/^(\d+)d([+-]\d+)?(.*)$/);
+  if (!m || !e || e.trait) return dmg;
+  const ty = ((m[3].match(DTYPE) || [])[1] || '').toLowerCase(),
+    cd = (e.coat && e.coat.dmg) || {};
+  let add = (cd.all || 0) + (cd[ty] || 0);
+  if (/^\s*(thr|sw)\b/i.test(String(w.damage || '')) && skn) {
+    const o = (d.skills || []).find(x => !x.tech && (x.name === skn || x.en === skn)),
+      rel = o ? (GURPS4.skillLevel(d, o, C).lvl || 0) - C.dx : 0,
+      keys = [skn, o && o.ru, e.name, e.ru, e.en].filter(Boolean).map(x => String(x).toLowerCase()),
+      wm = (d.traits || []).find(t => {
+        const sp = (String(t.name || '').match(/^Weapon Master\s*\((.+)\)\s*$/i) || [])[1];
+        return !t.disabled && sp && !/@/.test(sp) && keys.some(k => sp.toLowerCase().includes(k));
+      });
+    if (wm && rel >= 1) add += (rel >= 2 ? 2 : 1) * Number(m[1]);
+  }
+  if (!add) return dmg;
+  const k = (Number(m[2]) || 0) + add;
+  return `${m[1]}d${k ? (k > 0 ? '+' : '') + k : ''}${m[3]}`;
+};

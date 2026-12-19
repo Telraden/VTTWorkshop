@@ -944,7 +944,7 @@ const GURPS4 = (() => {
           item: e.name,
           usage: w.usage || '',
           ranged: !!w.ranged,
-          damage: dice(w.damage, bp ? bp.Cb : C),
+          damage: GURPS4.dmgAdd ? GURPS4.dmgAdd(d, e, w, dice(w.damage, bp ? bp.Cb : C), C, bestName) : dice(w.damage, bp ? bp.Cb : C),
           skill: best,
           skillName: bestName,
           // огнестрел или луч по списку навыков оружия (Guns, Gunner, Beam Weapons) — даже если стрелок без навыка и бьет от ЛВ
