@@ -11,6 +11,11 @@ import { HTM, esc, Inv } from './util.js';
 const TWO = /two[- ]?hand|двуруч|обеими рук/i;
 const BOW = /bow|crossbow|лук|арбалет/i;
 const BUCK = /buckler|баклер/i;
+// «щит» в названии — только с начала слова: «Пулезащитные перчатки», «Защитный шлем» — не щиты (замечание автора 19.12.2026)
+const SHIELD_NAME = /(^|[^а-яёa-z])(щит|баклер|ротунд)|shield|buckler|targe|pavis/i;
+// надетый доспех (одежда, перчатки, обувь, шлем) рук не занимает, если у него нет защиты щита (DB)
+const ARMOR_TAG = /Body Armor|Limb Armor|Headgear|Gloves|Footwear|Clothing/i;
+const isWornArmor = e => (Array.isArray(e.dr) && e.dr.length) || e.kind === 'armor' || (e.tags || []).some(t => ARMOR_TAG.test(t));
 const nm = (G, S, e) => (G.ruName && S ? G.ruName(S, 'e', e) : '') || e.name || 'предмет';
 
 // сколько рук нужно оружию; ready=false — после атаки не готово (одной рукой при СЛ 1,5×)
@@ -38,12 +43,13 @@ function handsOf(D, S) {
       isShield =
         Number(e.db) > 0 ||
         (e.tags || []).some(t => /shield/i.test(t)) ||
-        /щит|shield|баклер|buckler|targe|pavis|ротунд/i.test(e.name || '');
+        (!isWornArmor(e) && SHIELD_NAME.test(`${e.name || ''} ${e.en || ''}`));
     if (isShield && !ws.length) {
       used.push({ name: nm(G, S, e), n: 1, note: BUCK.test(e.name || '') ? 'баклер занимает руку целиком' : 'рука щита' });
       continue;
     }
-    if (!ws.length) continue;
+    // латные рукавицы, перчатки с шипами и т. п.: атака у доспеха есть, но он надет, а не в руке
+    if (!ws.length || isWornArmor(e)) continue;
     // предмет с несколькими режимами (одной или двумя руками): берется меньшее — как удобнее
     const opts = ws.map(w => weaponHands({ ...w, name: e.name }, C.st));
     const best = opts.reduce((a, b) => (b.n < a.n ? b : a), opts[0]);

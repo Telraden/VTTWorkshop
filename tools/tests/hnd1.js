@@ -74,6 +74,29 @@ const { chromium } = require('playwright');
   ok('два меча и щит: 3 руки — не хватает', r.over, JSON.stringify(r));
   r = await run([great, shield], 10, [{ id: 'x', name: 'Дополнительные руки 1', en: 'Extra Arms', levels: 1, tags: ['Advantage'] }]);
   ok('Дополнительные руки 1: рук 3, двуручное и щит помещаются', r.arms === 3 && !r.over, JSON.stringify(r));
+  // надетое на кисти и тело рук не занимает (замечание автора 19.12.2026: «Пулезащитные перчатки» считались щитом по «щит» внутри слова)
+  const gloves = { id: 'g', name: 'Пулезащитные перчатки', qty: 1, equipped: true };
+  const helm = { id: 'h', name: 'Защитный шлем', qty: 1, equipped: true, tags: ['Headgear'], dr: [{ loc: 'skull', v: 4 }] };
+  const gaunt = {
+    id: 'i',
+    name: 'Gauntlets',
+    qty: 1,
+    equipped: true,
+    tags: ['Gloves'],
+    dr: [{ loc: 'hands', v: 4 }],
+    weapons: [{ usage: 'Punch', strength: '', damage: 'thr cr', defaults: [{ type: 'dx' }] }],
+  };
+  const rifle = {
+    id: 'j',
+    name: 'Автомат 7.62мм',
+    qty: 1,
+    equipped: true,
+    weapons: [{ usage: 'Shoot', strength: '10†', damage: '7d pi', defaults: [{ type: 'skill', name: 'Guns' }] }],
+  };
+  r = await run([rifle, gloves, helm, gaunt]);
+  ok('автомат, перчатки, шлем, латные рукавицы: 2 руки из 2', r.total === 2 && !r.over && r.names.length === 1, JSON.stringify(r));
+  r = await run([sword, { id: 'k', name: 'Малый щит', qty: 1, equipped: true }]);
+  ok('«Малый щит» без DB по названию — щит', r.total === 2, JSON.stringify(r));
   // значок в листе
   await p.evaluate(
     async ([g, s]) => {
