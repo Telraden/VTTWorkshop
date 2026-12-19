@@ -1,6 +1,7 @@
 // Урон оружия GURPS и АвПП (замечание автора 19.12.2026 «перепроверь подсчет урона», «Топор»): таблица СЛ (B17), топор sw+2 cut
 // (B271), отличное качество (+1 к режущему, цена ×10 у топора, B274), точило и грузило АвПП на оружии (+1 к режущему и проникающему,
-// +1 к дробящему до конца боя), Мастер оружия (B99: +1 или +2 за кубик), травма режущим (×1,5, конечность, шея).
+// +1 к дробящему до конца боя), Мастер оружия (B99: +1 или +2 за кубик), перевод прибавок в кубики (B269, как в GMentor:
+// 2к+5 → 3к+1; выключатель Qol dieAdds), травма режущим (×1,5, конечность, шея).
 // Запуск (нужен сервер на 8765): node tools/tests/dmg1.js
 const { chromium } = require('playwright');
 (async () => {
@@ -42,6 +43,15 @@ const { chromium } = require('playwright');
     // таблица СЛ: замах при 10, 16, 20, 27
     out.sw = [10, 16, 20, 27].map(st => G.calc(mk(st, [])).sw);
     out.axe16 = dmgOf(mk(16, [wear(axe)]));
+    const Q = VTT.Qol;
+    // отличный топор Виктора из GMentor: sw+3 при СЛ 16 — 2к+5, по B269 — 3к+1
+    const vik = wear(axe);
+    vik.weapons[0].damage = 'sw+3 cut';
+    out.vik = dmgOf(mk(16, [vik]));
+    Q.set('dieAdds', false);
+    out.vikRaw = dmgOf(mk(16, [vik]));
+    out.axe16raw = dmgOf(mk(16, [wear(axe)]));
+    Q.set('dieAdds', true);
     // отличное качество при покупке: цена и урон (B274)
     const Gr = G.Grade,
       fe = Gr && Gr.effect ? Gr.effect(S, axe, 'fine', '') : null;
@@ -78,7 +88,9 @@ const { chromium } = require('playwright');
     return out;
   });
   ok('замах по СЛ (B17): 10 → 1d, 16 → 2d+2, 20 → 3d+2, 27 → 5d+1', r.sw.join(',') === '1d,2d+2,3d+2,5d+1', r.sw.join(','));
-  ok('топор при СЛ 16: sw+2 = 2d+4 cut', r.axe16 === '2d+4 cut', r.axe16);
+  ok('топор при СЛ 16: sw+2 = 2d+4, по B269 — 3d cut', r.axe16 === '3d cut', r.axe16);
+  ok('отличный топор Виктора (sw+3): 3d+1 cut, как в GMentor', r.vik === '3d+1 cut', r.vik);
+  ok('перевод в кубики выключен: 2d+5 и 2d+4', r.vikRaw === '2d+5 cut' && r.axe16raw === '2d+4 cut', r.vikRaw + ' ' + r.axe16raw);
   ok(
     'отличный топор: цена ×10, +1 к режущему (B274)',
     r.fineMult === 10 && r.fineDmg && r.fineDmg.cut === 1,
@@ -89,13 +101,13 @@ const { chromium } = require('playwright');
     r.stone[0] && r.stone[0].k === 'coat' && r.stone[0].dmg.cut === 1 && r.stone[0].dmg.imp === 1
   );
   ok('«Массивное грузило» наносится на оружие: +2 cr', r.weight[0] && r.weight[0].k === 'coat' && r.weight[0].dmg.cr === 2);
-  ok('топор с точилом: 2d+5 cut', r.axeStone === '2d+5 cut', r.axeStone);
-  ok('топор с грузилом: урон прежний (грузило — только дробящему)', r.axeWeight === '2d+4 cut', r.axeWeight);
-  ok('Мастер оружия (Axe/Mace), навык ЛВ+1: +1 за кубик — 2d+6', r.wm1 === '2d+6 cut', r.wm1);
-  ok('Мастер оружия, навык ЛВ+2: +2 за кубик — 2d+8', r.wm2 === '2d+8 cut', r.wm2);
-  ok('Мастер оружия другой специализации — без прибавки', r.wmOther === '2d+4 cut', r.wmOther);
-  ok('Мастер оружия без специализации — без прибавки', r.wmTpl === '2d+4 cut', r.wmTpl);
-  ok('строка атаки на столе: 2d6+4 cut', r.strike && r.strike[0] === '2d6+4' && r.strike[1] === 'cut', JSON.stringify(r.strike));
+  ok('топор с точилом: 2d+5 → 3d+1 cut', r.axeStone === '3d+1 cut', r.axeStone);
+  ok('топор с грузилом: урон прежний (грузило — только дробящему)', r.axeWeight === '3d cut', r.axeWeight);
+  ok('Мастер оружия (Axe/Mace), навык ЛВ+1: +1 за кубик — 2d+6 → 3d+2', r.wm1 === '3d+2 cut', r.wm1);
+  ok('Мастер оружия, навык ЛВ+2: +2 за кубик — 2d+8 → 4d+1', r.wm2 === '4d+1 cut', r.wm2);
+  ok('Мастер оружия другой специализации — без прибавки', r.wmOther === '3d cut', r.wmOther);
+  ok('Мастер оружия без специализации — без прибавки', r.wmTpl === '3d cut', r.wmTpl);
+  ok('строка атаки на столе: 3d6 cut', r.strike && r.strike[0] === '3d6' && r.strike[1] === 'cut', JSON.stringify(r.strike));
   ok('травма режущим: торс ×1,5, рука не больше ЕЖ/2+1, шея ×2, мимо СП — 0', r.inj.join(',') === '18,9,24,0', r.inj.join(','));
   ok('без ошибок на странице', !errs.length, errs.join(' | '));
   await b.close();
