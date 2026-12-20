@@ -29,6 +29,8 @@ export const LAZY = {
   wizPf2: { f: './wizard-pf2.js', wiz: 'pf2e' },
   wizFom2: { f: './wizard-fom2.js', wiz: 'fate-fom2' },
   cheat: { f: './cheat.js', g: ['Cheat'], qol: ['cheat'] },
+  // окно папок файлов при выборе картинки (api.imgPick → main.js lib:pick, 20.12.2026)
+  libwin: { f: './lib-win.js', g: ['LibWin'] },
   bestiary: { f: './bestiary.js', g: ['Bestiary'], on: '[data-bstopen], [data-bstfrom]', quiet: ['redraw'] },
   // книги профессий и заклинаний — на одном каркасе с переключателем книг внизу: грузятся вместе
   books: {
@@ -281,3 +283,6 @@ export function lazyInit() {
 // для проверок: какие ленивые модули уже загружены
 if (typeof window !== 'undefined') window.__vttLazy = { loaded: () => [...done], need, LAZY };
 reg({ Lazy: () => ({ need, isLoaded, LAZY }) });
+// выбор картинки — окном папок программы (lib-win.js, при первом выборе); без него — прежнее окно Windows
+if (typeof window !== 'undefined' && window.api && window.api.onLibPick)
+  window.api.onLibPick(o => need('libwin').then(m => m.LibWin.pick(o)));

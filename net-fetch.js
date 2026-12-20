@@ -98,4 +98,47 @@ function makeFetch({ C, dirs }) {
   }
   return fetchAsset;
 }
-module.exports = { makeFetch };
+// произвольный ответ ведущего (папка «Игроки»: список и файл, net-main.js /plib): Buffer или null; 30 с, до 40 МБ
+function getRaw(C, q) {
+  if (!C.http || !C.ftok) return Promise.resolve(null);
+  const url = `${C.http}${q}${q.includes('?') ? '&' : '?'}k=${C.ftok}`;
+  return new Promise(res => {
+    let done = false,
+      req = null;
+    const end = v => {
+      if (done) return;
+      done = true;
+      clearTimeout(all);
+      try {
+        if (req) req.destroy();
+      } catch (e) {
+        /* уже закрыт */
+      }
+      res(v);
+    };
+    const all = setTimeout(() => end(null), 30000);
+    try {
+      req = (url.startsWith('https') ? https : http).get(url, { headers: { 'bypass-tunnel-reminder': '1' } }, r => {
+        if (r.statusCode !== 200) {
+          r.resume();
+          return end(null);
+        }
+        const bufs = [];
+        let got = 0;
+        r.on('data', d => {
+          got += d.length;
+          if (got > 40 * 1024 * 1024) return end(null);
+          bufs.push(d);
+        });
+        r.on('aborted', () => end(null));
+        r.on('error', () => end(null));
+        r.on('end', () => end(Buffer.concat(bufs)));
+      });
+      req.setTimeout(20000, () => end(null));
+      req.on('error', () => end(null));
+    } catch (e) {
+      end(null);
+    }
+  });
+}
+module.exports = { makeFetch, getRaw };

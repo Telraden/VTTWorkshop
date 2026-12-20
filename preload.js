@@ -169,5 +169,23 @@ contextBridge.exposeInMainWorld('api', {
   openLog: inv('log:open'),
   logRead: inv('log:read'),
   logClear: inv('log:clear'),
+  // папки файлов кампаний (main-lib.js, окно app/lib-win.js): список, взять картинку, новая папка; игрок — папка «Игроки» ведущего
+  libRoots: inv('lib:roots'),
+  libList: inv('lib:list'),
+  libTake: inv('lib:take'),
+  libMkdir: inv('lib:mkdir'),
+  // выбор картинки окном программы вместо окна Windows: главный процесс спрашивает окно (lib:pick), ответ — lib:picked
+  onLibPick: cb => {
+    ipcRenderer.on('lib:pick', async (_, q) => {
+      let r = null;
+      try {
+        r = await cb(q.o || {});
+      } catch (e) {
+        r = { sys: 1 };
+      }
+      ipcRenderer.send('lib:picked', { id: q.id, r });
+    });
+    ipcRenderer.send('lib:ready');
+  },
   desktop: true,
 });

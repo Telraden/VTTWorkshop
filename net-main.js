@@ -38,6 +38,7 @@ const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082b
 const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, ownNick, campOwn } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
 const { makeFetch } = require('./net-fetch');
+const { plibHttp, plibApi } = require('./net-plib');
 const { makeDone } = require('./net-done');
 const { makeClient } = require('./net-client');
 const { makeTable } = require('./net-table');
@@ -472,6 +473,7 @@ module.exports = function initNet(ctx) {
       res.writeHead(404);
       return res.end();
     }
+    if (plibHttp(u, res, ctx.lib, H)) return; // папка «Игроки» кампании игры (net-plib.js)
     // картинки и звуки — тоже только подключенному игроку с ключом соединения (внешний аудит 2, п. 9): прежде их
     // отдавали любому, кто знал адрес сервера и имя файла
     if (m) {
@@ -1482,6 +1484,7 @@ module.exports = function initNet(ctx) {
     staleSave,
     charSaved,
     fetchAsset,
+    ...plibApi(C), // игрок: папка «Игроки» ведущего (список и файл)
     doneOp: d => DONE.op(d),
     playerWinReady,
     clientOn: () => !!C.want,

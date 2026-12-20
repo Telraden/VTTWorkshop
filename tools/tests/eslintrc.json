@@ -84,6 +84,7 @@
     "net-table.js",
     "net-msg.js",
     "net-fetch.js",
+    "net-plib.js",
     "net-done.js",
     "book-text.js",
     "preload.js",

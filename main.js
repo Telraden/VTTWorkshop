@@ -61,6 +61,7 @@ function savePath(name, where) {
 protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: 'vttlib', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 require('./main-guard').init(); // разрешения страниц (только буфер обмена и полный экран) и журнал ошибок logs\errors.log
 const { addFields } = require('./pdfform');
@@ -78,6 +79,9 @@ const { IO, wfile, readJSON, writeJSON, txWrite, txReplay, tmpSweep, kvPath, kvO
 // режим окна (обычное, без рамки, полный экран), место и размер окна между запусками — main-win.js
 const WIN = require('./main-win')({ readJSON, writeJSON, createWindow, collectTabs, askFlush, DATA: () => DATA, appWins: () => appWins });
 app.setName('VTT Workshop');
+const DDIR = require('./main-datadir'); // папка data рядом с программой, перенос из AppData со сверкой
+DDIR.pick();
+const LIB = require('./main-lib').makeLib({ root: () => DDIR.state.lib }); // папки файлов кампаний
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
 if (!SOLO) app.quit();
@@ -832,6 +836,7 @@ app.whenReady().then(() => {
   session.fromPartition('player').protocol.handle('vttimg', imgHandler);
 
   protocol.handle('vttaudio', audioResponse);
+  LIB.mountProto({ protocol, session, net: () => NET });
 
   ipcMain.handle('sys:list', () => listSystems());
   // сеттинг поверх другой системы (поле base): шаблоны и прочее берутся у основы, свои поля замещают
@@ -1092,18 +1097,8 @@ app.whenReady().then(() => {
     return true;
   });
 
-  // o.ref — большая картинка (карта сцены, занавес) сразу файлом: в ответе ссылка vttimg://, а не десятки МБ base64
-  ipcMain.handle('img:pick', async (e, o) => {
-    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
-      filters: [{ name: 'Изображение', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
-      properties: ['openFile'],
-    });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const p = r.filePaths[0],
-      ext = path.extname(p).slice(1).toLowerCase().replace('jpg', 'jpeg');
-    const d = `data:image/${ext};base64,` + fs.readFileSync(p).toString('base64');
-    return o && o.ref ? extImg(d) : d;
-  });
+  // выбор картинки (окно папок программы или окно Windows) и папки файлов кампаний — main-lib.js
+  LIB.mountIpc({ ipcMain, dialog, BrowserWindow, extImg, net: () => NET });
 
   // звук ведущего: файлы копируются в userData/audio под именем-хешем, в данных — ссылка vttaudio://a/<имя>
   ipcMain.handle('audio:pick', async e => {
@@ -1448,6 +1443,7 @@ app.whenReady().then(() => {
     ipcMain,
     BrowserWindow,
     dirs: () => ({ DATA, CHARS, IMGDIR, AUDIODIR, HIST, FILEDIR }),
+    lib: LIB, // папка «Игроки» кампании игры — игрокам (main-lib.js, net-plib.js)
     readJSON,
     writeJSON,
     safeId,
@@ -1457,9 +1453,9 @@ app.whenReady().then(() => {
     getPlayerWin: () => playerWin,
   });
   app.on('before-quit', () => NET && NET.stop());
-  ipcMain.handle('app:dataDir', () => DATA);
+  ipcMain.handle('app:dataDir', () => (DDIR.state.mode === 'portable' ? DDIR.state.base : DATA));
   ipcMain.handle('app:fonts', () => fontFamilies());
-  ipcMain.handle('app:openData', () => shell.openPath(DATA));
+  ipcMain.handle('app:openData', () => shell.openPath(DDIR.state.mode === 'portable' ? DDIR.state.base : DATA));
   // Обновление из приложения: последний выпуск на GitHub, скачивание со сверкой размера и SHA-256, запуск установщика — в main-update.js
   const $Update = {
     get appWins() {
@@ -1507,6 +1503,7 @@ app.whenReady().then(() => {
   makePacks($Packs);
 
   createWindow();
+  DDIR.noteLater({ dialog, BrowserWindow, readJSON, writeJSON, dir: () => DATA });
   // уборка картинок и автокопия — после появления окна: раньше они задерживали запуск
   setTimeout(() => {
     try {

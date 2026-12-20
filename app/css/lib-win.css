@@ -1,0 +1,208 @@
+/* Окно папок файлов (app/lib-win.js, 20.12.2026): папки слева, картинки справа. Подключается при первом открытии. */
+.mdl.lbw-o {
+  z-index: 85; /* над окнами, откуда выбирают картинку; окно ввода названия папки (.mdl.ask, 90) — выше */
+}
+.mdl-b.lbw {
+  width: min(1100px, calc(100vw - 16px));
+  height: min(760px, calc(100vh - 32px));
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: hidden;
+}
+.lbw h2 {
+  margin: 0 2.4rem 0 0;
+}
+.lbw-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lbw-crb {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.lbw-q {
+  flex: 0 1 14rem;
+  min-width: 8rem;
+}
+.lbw-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.lbw-cr {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: var(--pad-box-sm);
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.lbw-cr:hover,
+.lbw-cr:focus-visible {
+  color: var(--ac, var(--c-turquoise));
+}
+.lbw-crumbs .lbw-cr:last-child {
+  font-weight: 600;
+}
+.lbw-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) 1fr;
+  gap: 0.6rem;
+}
+.lbw-side,
+.lbw-grid {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ln, var(--c-line));
+  border-radius: 8px;
+  padding: var(--pad-box-y) var(--pad-box);
+}
+.lbw-tree,
+.lbw-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lbw-root + .lbw-root {
+  margin-top: 0.5rem;
+}
+.lbw-rn,
+.lbw-more > summary {
+  display: block;
+  padding: var(--pad-box-y) 0;
+  color: var(--mu, var(--c-text-2));
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.lbw-more > summary {
+  cursor: pointer;
+}
+.lbw-more .lbw-root {
+  margin-top: 0.4rem;
+  padding-left: 0.5rem;
+}
+.lbw-dir {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: var(--pad-box-sm) var(--pad-box);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.lbw-dir:hover,
+.lbw-dir:focus-visible {
+  background: var(--pan2, var(--c-panel-2));
+}
+.lbw-dir.on {
+  background: var(--pan2, var(--c-panel-2));
+  box-shadow: inset 3px 0 0 var(--ac, var(--c-turquoise));
+  font-weight: 600;
+}
+.lbw-all {
+  color: var(--mu, var(--c-text-2));
+}
+.lbw-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.5rem;
+  padding: var(--pad-box-y) 0;
+}
+.lbw-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: var(--pad-box-sm);
+  border: 1px solid var(--ln, var(--c-line));
+  border-radius: 7px;
+  background: var(--pan2, var(--c-panel-2));
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.lbw-cell:hover,
+.lbw-cell:focus-visible {
+  border-color: var(--ac, var(--c-turquoise));
+}
+.lbw-cell.on {
+  border-color: var(--ac, var(--c-turquoise));
+  box-shadow: 0 0 0 2px var(--ac, var(--c-turquoise));
+}
+.lbw-cell img,
+.lbw-ic {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 5px;
+  background: var(--pan1, var(--c-panel-1));
+}
+.lbw-ic {
+  display: grid;
+  place-items: center;
+  color: var(--mu, var(--c-text-2));
+}
+.lbw-ic .i {
+  width: 45%;
+  height: 45%;
+}
+.lbw-nm {
+  width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.lbw-sz {
+  font-size: 0.75rem;
+}
+.lbw-empty {
+  margin: 1rem 0;
+}
+.lbw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.lbw-where {
+  flex: 1 1 20rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.lbw-act {
+  display: flex;
+  gap: 0.4rem;
+}
+@media (max-width: 700px) {
+  .mdl-b.lbw {
+    height: calc(100vh - 16px);
+    padding: 0.7rem 0.8rem;
+  }
+  .lbw-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(6rem, 30%) 1fr;
+  }
+  .lbw-cells {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  }
+}

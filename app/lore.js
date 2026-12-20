@@ -584,6 +584,8 @@ const Lore = (() => {
     calKey,
     relink,
     byName: n => db.books.find(b => b.kind === 'campaign' && b.name === n),
+    // все кампании (окно папок файлов, lib-win.js): id и имя
+    campaigns: () => db.books.filter(b => b.kind === 'campaign' && !b.net).map(b => ({ id: b.id, name: b.name })),
     // где сейчас открыт лор (для вкладок): книга и страница, или библиотека
     where: () => (st.home ? { book: null, page: null } : { book: st.book, page: st.page }),
     save: () => persist(),

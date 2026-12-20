@@ -85,8 +85,18 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM "${EXE}"'
   Delete "$DESKTOP\${APP}.lnk"
   RMDir /r "$SMPROGRAMS\${APP}"
-  RMDir /r "$INSTDIR"
+  ; папка data (персонажи, столы, кампании, файлы) остается, если не попросить удалить ее явно;
+  ; при тихом удалении — всегда остается
+  RMDir /r "$INSTDIR\resources"
+  RMDir /r "$INSTDIR\locales"
+  Delete "$INSTDIR\*.*"
+  IfFileExists "$INSTDIR\data\*.*" 0 un_nodata
+  IfSilent un_nodata
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Удалить и данные программы (персонажи, столы, кампании, файлы) из папки$\r$\n$INSTDIR\data ?$\r$\n$\r$\nНет — данные останутся, после новой установки в эту папку программа их увидит." IDYES 0 IDNO un_nodata
+  RMDir /r "$INSTDIR\data"
+  un_nodata:
+  RMDir "$INSTDIR"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
   DeleteRegKey HKCU "Software\${APP}"
-  ; персонажи и шаблоны в AppData\Roaming\VTT Workshop не удаляются
+  ; прежняя папка данных AppData\Roaming\VTT Workshop не удаляется
 SectionEnd

@@ -47,6 +47,8 @@ run(process.execPath, ['tools/ascii-names.js']);
 if (!process.argv.includes('--no-pack')) run('npm run pack:win', [], { shell: true });
 const src = path.join('dist', 'VTT-Workshop-win32-x64');
 if (!fs.existsSync(path.join(ROOT, src, 'VTT-Workshop.exe'))) die('нет сборки ' + src);
+// папка data рядом с exe — данные запуска сборки (main-datadir.js): в установщик не должна попасть
+if (fs.existsSync(path.join(ROOT, src, 'data'))) die('в сборке есть папка data (данные запуска) — удалить ' + path.join(src, 'data'));
 const out = path.join('dist', `VTT-Workshop-Setup-${disp}.exe`);
 // makensis считает относительные пути от папки скрипта (installer), поэтому пути полные
 const abs = p => path.join(ROOT, p);
