@@ -83,6 +83,8 @@ export const LAZY = {
   // окна правки записей GURPS и АвПП (gurps-edit.js, gurps-edit-full.js, gurps-edit-fields.js): грузятся вместе с листом,
   // мастером и компендиумом; до того в SysUi — заглушки, вызов загружает модуль (результат — обещание)
   gurpsEdit: { f: './gurps-edit.js', ui: { gurps4: ['recEdit', 'recMenu', 'afterTake', 'modLib', 'recRename'] } },
+  // визуальный редактор шаблона листа («Макет», пустой бланк): sheet-layout.js собирает его при первом открытии
+  layoutEditor: { f: './sheet-layout-editor.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },

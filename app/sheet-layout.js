@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, esc, icon, sign, uid } from './util.js';
-import { makeEditor } from './sheet-layout-editor.js';
+import { need } from './lazy.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ edZoom: () => edZoom, Tpl: () => Tpl });
 // Шаблоны листа: модель, общие виджеты, отрисовка (сетка и холст A4), визуальный редактор
@@ -674,7 +674,13 @@ const Tpl = (() => {
       return toGrid;
     },
   };
-  const { editor } = makeEditor($Editor);
+  // редактор — ленивый модуль (lazy.js, запись layoutEditor): собирается при первом открытии «Макета» или пустого бланка
+  let ED = null;
+  const editor = (...a) =>
+    (ED || (ED = need('layoutEditor').then(m => m.makeEditor($Editor).editor))).then(
+      f => f(...a),
+      e => ((ED = null), console.error(e))
+    );
   return { markOver, W, reg, formula, blank, render, rail, editor, toGrid, toCanvas, settle, pageHTML };
 })();
 
