@@ -213,8 +213,9 @@ function makeSide(T) {
                 `<li><span>${esc(c.name || 'Без имени')}</span><button type="button" class="btn ghost sm" data-tactup="${esc(c.id)}" data-tip="Отдать ведущему: персонаж ляжет в кампанию игры и станет твоим">Принести в игру</button></li>`
             )
             .join('')}</ul>`
-        : '<p class="small muted">В этом приложении своих персонажей нет — создай на главной или импортируй файл.</p>'
-    }`;
+        : '<p class="small muted">В этом приложении своих персонажей нет — создай нового или импортируй файл.</p>'
+    }<div class="row gap tb-pimp"><button type="button" class="btn ghost sm" data-tactimp="1" data-tip="Файл персонажа: GCS, GMentor, Pathbuilder, VTT Workshop">${icon('u-import')}Импорт</button>\
+      <button type="button" class="btn ghost sm" data-tactnew="1">${icon('plus')}Новый персонаж</button></div>`;
   }
   const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
     HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" data-tip="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
@@ -398,6 +399,27 @@ function makeSide(T) {
       await Net.send('pick', d.tactpick);
       netSt = null;
       setTimeout(() => render('actors'), 600);
+      return true;
+    }
+    // игрок без своих персонажей: импорт из файла и создание — сразу отсюда (замечание автора 20.12.2026)
+    if (d.tactimp) {
+      const f = await api.openText(['json', 'gcs', 'xml']);
+      if (f && G$.importChar && (await G$.importChar(f))) toast('Персонаж загружен: «Принести в игру» — отдать его ведущему');
+      netSt = null;
+      render('actors');
+      return true;
+    }
+    if (d.tactnew) {
+      await G$.go('home');
+      const b = await new Promise(r => {
+        const t0 = Date.now(),
+          f = () =>
+            document.querySelector('[data-pick="new"]') || Date.now() - t0 > 3000
+              ? r(document.querySelector('[data-pick="new"]'))
+              : setTimeout(f, 100);
+        f();
+      });
+      if (b) b.click();
       return true;
     }
     if (d.tactup) {

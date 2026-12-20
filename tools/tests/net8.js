@@ -213,6 +213,28 @@ const PORT = 30995;
       'ведущий запустил игру — игрок в ней',
       await wait(async () => (await p.evaluate(() => api.netStatus())).client.state === 'в игре', 15000)
     );
+    // стол игрока: в панели «Персонажи» — «Принести в игру», «Импорт» и «Новый персонаж»
+    await h.evaluate(() => VTT.go('table'));
+    await p.evaluate(() => VTT.go('table'));
+    const side = await wait(async () => {
+      await p.evaluate(() => {
+        const t = document.querySelector('.tb-tab[data-ttab="actors"]');
+        if (t && !t.classList.contains('on')) t.click();
+      });
+      return p.evaluate(() => !!document.querySelector('[data-tactimp]') && !!document.querySelector('[data-tactnew]'));
+    }, 25000);
+    ok(
+      'на столе игрока — «Импорт» и «Новый персонаж»',
+      side,
+      side
+        ? ''
+        : await p.evaluate(() =>
+            (
+              (document.querySelector('.tb-side') || {}).innerText ||
+              'нет панели: ' + (document.querySelector('main') || document.body).innerText
+            ).slice(0, 300)
+          )
+    );
     // «Отключиться» — после перезапуска в игру не возвращается
     await p.evaluate(() => api.netLeave());
     ok('«Отключиться» забывает игру', await wait(() => !fs.existsSync(lastF)));

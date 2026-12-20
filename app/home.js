@@ -1659,11 +1659,23 @@ async function home(v) {
           )
           .join('')}\
           </div>\
-          <p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
+          ${
+            kind === 'new'
+              ? HTM`<div class="row gap sys-imp"><span class="muted">Персонаж уже есть в файле (GCS, GMentor, Pathbuilder, VTT Workshop)?</span>                <button type="button" class="btn ghost sm" data-sysimp="imp">${icon('import')}Импорт из файла</button>                <button type="button" class="btn ghost sm" data-sysimp="impMany">${icon('import')}Загрузить несколько</button></div>`
+              : ''
+          }<p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
         'wide syspick'
       );
       state.pickOnly = '';
       box.onclick = ev => {
+        // импорт сразу при создании (замечание автора 20.12.2026): те же «Импорт» и «Загрузить несколько», что на главной
+        const im = ev.target.closest('[data-sysimp]');
+        if (im) {
+          $('#mdl').remove();
+          state.newCamp = null;
+          const ib = document.getElementById(im.dataset.sysimp);
+          return ib && ib.click();
+        }
         const t = ev.target.closest('[data-sysgo]');
         if (!t) return;
         $('#mdl').remove();

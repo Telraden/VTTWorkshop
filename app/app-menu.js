@@ -716,17 +716,20 @@ function tabBlocked() {
   const a = document.activeElement;
   if (editable(a)) return true;
   if (document.querySelector('[aria-modal="true"], .mdl, .modal, #jump, #findBar, dialog[open]')) return true;
-  if (a && a.closest && a.closest('[role="dialog"], .qwin, .bf-win, .tb-side, .h-menu, [role="menu"]')) return true;
+  // боковая панель стола — не окно: после щелчка по ее кнопке Tab открывает меню, а не ходит по кнопкам панели
+  // (замечание автора 20.12.2026: «у игрока таб поломался и начал вкладки мотать»); обход с клавиатуры — правило ниже
+  if (a && a.closest && a.closest('[role="dialog"], .qwin, .bf-win, .h-menu, [role="menu"]')) return true;
   // фокус поставлен на экран после выбора подраздела: Tab — к первой кнопке экрана
   if (a && a === M.main) return true;
-  // обход кнопок с клавиатуры (видимый фокус): Tab идет к следующей кнопке, как обычно
-  try {
-    if (a && a !== document.body && a.matches(':focus-visible')) return true;
-  } catch (e) {
-    /* старый движок без :focus-visible */
-  }
+  // обход кнопок с клавиатуры: Tab идет к следующей кнопке, как обычно. Прежде признаком был :focus-visible, но Chrome
+  // ставит его при любом нажатии клавиши: после щелчка мышью по кнопке Tab навсегда переставал открывать меню и ходил
+  // по кнопкам (замечание автора 20.12.2026). Теперь — только если до этого Tab уже ходил по кнопкам, а не мышь
+  if (a && a !== document.body && kbNav) return true;
   return false;
 }
+// фокус пришел обходом с клавиатуры (Tab прошел к кнопке), а не щелчком мыши или касанием
+let kbNav = false;
+addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener(
   'keydown',
   e => {
@@ -752,7 +755,7 @@ addEventListener(
     }
     if (e.key !== 'Tab' || mod || e.shiftKey || e.defaultPrevented) return;
     // на главной меню уже открыто на месте: Tab ходит по странице как обычно (первой — «Перейти к содержимому»)
-    if (oldUi() || (st() && st().view === 'home') || tabBlocked()) return;
+    if (oldUi() || (st() && st().view === 'home') || tabBlocked()) return void (kbNav = true);
     e.preventDefault();
     e.stopImmediatePropagation();
     open();

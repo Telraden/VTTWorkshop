@@ -58,7 +58,7 @@ function makeEvents(T) {
   // нажатия кнопок в панелях и на полотне стола
   // стол игрока в сетевой игре: разрешенные кнопки (как права игрока в Foundry); остальное делает ведущий
   const NETP_OK =
-    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tcsk|hslot|hset|thbsk|tactpick|tactup|tactplace|tactme|topen|tquick|tmini|tcfg|tptake|tpput|tpopen|ttokpick)$/;
+    /^(ttab|tui|tfit|thot|ttool|tsubm|tatk|ttgt|tman|tdef|tloc|tcov|tshots|tcroll|tcnext|tcnext2|tcgo|tcping|tcsk|hslot|hset|thbsk|tactpick|tactup|tactimp|tactnew|tactplace|tactme|topen|tquick|tmini|tcfg|tptake|tpput|tpopen|ttokpick)$/;
   // панель «Добавить на сцену» слева: закрывается щелчком по карте, сменой инструмента и щелчком мимо нее
   function closeLeft() {
     if (!ui.left) return;
