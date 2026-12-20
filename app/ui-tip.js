@@ -53,7 +53,9 @@ function adopt(root) {
 }
 let tip = null,
   timer = 0,
-  cur = null;
+  cur = null,
+  px = null,
+  py = null;
 function hide() {
   clearTimeout(timer);
   timer = 0;
@@ -84,6 +86,8 @@ const tipOf = t => {
 };
 if (typeof document !== 'undefined') {
   document.addEventListener('mouseover', e => {
+    px = e.clientX;
+    py = e.clientY;
     const el = tipOf(e.target);
     if (el === cur) return;
     hide();
@@ -92,6 +96,7 @@ if (typeof document !== 'undefined') {
     timer = setTimeout(() => cur === el && show(el), DELAY);
   });
   document.addEventListener('mouseout', e => {
+    if (!e.relatedTarget) px = py = null; // мышь ушла из окна
     const el = tipOf(e.target);
     if (el && el === cur && !(e.relatedTarget && el.contains(e.relatedTarget))) hide();
   });
@@ -112,7 +117,15 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusout', e => tipOf(e.target) === cur && hide());
   document.addEventListener('pointerdown', hide, true);
   document.addEventListener('keydown', e => e.key === 'Escape' && tip && hide(), true);
-  addEventListener('scroll', hide, true);
+  // прокрутка уводит подсказку, только если прокрутилось то, в чем стоит кнопка (прокрутка списка рядом — нет)
+  addEventListener(
+    'scroll',
+    e => {
+      const t = e.target;
+      if (cur && (t === document || t === document.documentElement || (t && t.contains && t.contains(cur)))) hide();
+    },
+    true
+  );
   const start = () => {
     adopt(document.body);
     rowTitles(document.body);
@@ -124,8 +137,18 @@ if (typeof document !== 'undefined') {
         adopt(document.body);
         rowTitles(document.body);
       }, 80);
-      // узел подсказки убрали вместе с кнопкой — подсказка тоже уходит
-      if (cur && !cur.isConnected) hide();
+      // узел подсказки убрали вместе с кнопкой — подсказка уходит; кнопку под мышью построили заново (шапка после
+      // перерисовки) — подсказка переходит на новую: мышь не двигалась, своего mouseover у новой кнопки не будет
+      if (cur && !cur.isConnected) {
+        const was = !!tip;
+        hide();
+        const el = px === null ? null : tipOf(document.elementFromPoint(px, py));
+        if (el) {
+          cur = el;
+          if (was) show(el);
+          else timer = setTimeout(() => cur === el && show(el), DELAY);
+        }
+      }
       void R;
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
   };
