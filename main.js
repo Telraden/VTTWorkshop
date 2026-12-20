@@ -690,6 +690,17 @@ function stdKeys(win, { tabs = true } = {}) {
       e.preventDefault();
       return wc.toggleDevTools();
     }
+    // F5 — обновить окно (Ctrl+F5 — и без кэша): сначала страница дописывает несохраненное и запоминает вкладки
+    // (как перед закрытием), потом перезагрузка; вкладки и место на экране возвращаются (решение автора 20.12.2026)
+    if (i.key === 'F5' && !i.alt && !i.shift && !i.meta) {
+      e.preventDefault();
+      const hard = i.control;
+      return void askFlush(win, 3000, 'close').then(() => {
+        if (win.isDestroyed()) return;
+        if (hard) wc.reloadIgnoringCache();
+        else wc.reload();
+      });
+    }
     if (!i.control && !i.meta && !i.shift && (i.key === 'F11' || i.key === 'F12' || (i.alt && i.key === 'Enter'))) {
       e.preventDefault();
       win.setFullScreen(!win.isFullScreen());
