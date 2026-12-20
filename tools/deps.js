@@ -127,7 +127,11 @@ for (const f of order) {
 }
 // список обратных ссылок ядра: --write записывает нынешний (только сокращение — новых без --write не пустит проверка выше)
 {
-  const now = Object.fromEntries(Object.entries(back1).filter(([, l]) => l.length).sort());
+  const now = Object.fromEntries(
+    Object.entries(back1)
+      .filter(([, l]) => l.length)
+      .sort()
+  );
   if (WRITE) fs.writeFileSync(BACK, JSON.stringify(now, null, 1) + '\n');
   else if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(Object.entries(back0).sort()))) {
     const less = Object.keys(back0).some(f => (back0[f] || []).some(n => !(now[f] || []).includes(n)));

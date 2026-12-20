@@ -59,6 +59,8 @@ export const LAZY = {
     ],
     n: ['Table', 'TableFloat', 'TurnAct', 'SpellFx', 'TableRef', 'PartyMoney', 'TravelSupply', 'Turn', 'ScenePresets'],
   },
+  // экран «Лор» (библиотека, книга, правка, граф связей); данные лора — lore.js, при запуске (кампании, ссылки, справочники)
+  loreScreen: { f: './lore-screen.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
