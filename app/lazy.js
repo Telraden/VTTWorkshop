@@ -11,6 +11,7 @@
 // бросков и чата должны видеть «нет стола», а не обещание). Открыть — await need(k) или later(k, имя);
 // with — файлы, которые грузятся вместе с f (модуль из f — первый);
 // on — кнопки, которые обрабатывает сам модуль (щелчок по ним загружает модуль и повторяется);
+// key — клавиша с Ctrl (e.code), которую ловит сам модуль: первое нажатие загружает модуль и повторяется;
 // qol — действия Qol.act (кнопки data-qol="имя"); wiz — движок системы, чей мастер «Создания» в модуле (SysUi);
 // sheet — движок системы, чей лист в модуле (SysUi.of(S).sheet появляется после needSheet(S));
 // ui — { движок: [имена] }: части SysUi из модуля (заглушка до загрузки, как у мастера).
@@ -58,6 +59,8 @@ export const LAZY = {
       './table-roll.js',
       './map-nest-table.js',
       './map-3d-table.js',
+      // часы-счетчики хроники на панели стола (G$.Chron.clocks)
+      './chron.js',
     ],
     n: ['Table', 'TableFloat', 'TurnAct', 'SpellFx', 'TableRef', 'PartyMoney', 'TravelSupply', 'Turn', 'ScenePresets'],
   },
@@ -93,8 +96,12 @@ export const LAZY = {
   gcs: { f: './gurps-gcs.js', with: ['./gurps-gmx.js', './import-avpp.js', './import-warn.js'], n: ['ImportWarn'] },
   // вкладка «Экспорт» листа, «Макет» → «Оформление» и печать в PDF (export-tab.js — экран, sheet-export.js — разметка печати)
   exportSheet: { f: './export-tab.js', with: ['./sheet-export.js'] },
+  // экран ведущего (кнопка в шапке и Ctrl+G): панели и сетка карточек; хроника (книга кампании, вкладка листа,
+  // часы-счетчики на столе) — экран, виды, события, улики, сцены игры; звук и случайные таблицы — при запуске (их зовут сеть и стол)
+  gmscreen: { f: './gmscreen.js', g: ['GmScreen'], on: '#gmsBtn', key: 'KeyG', quiet: ['flush', 'close'] },
+  chron: { f: './chron.js', n: ['Chron'] },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
-  recap: { f: './recap.js', g: ['Recap'] },
+  recap: { f: './recap.js', g: ['Recap'], qol: ['recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },
 };
@@ -207,6 +214,24 @@ if (typeof document !== 'undefined')
         e.preventDefault();
         e.stopImmediatePropagation();
         need(k).then(() => b.isConnected && b.click());
+        return;
+      }
+    },
+    true
+  );
+
+// клавиши с Ctrl, которые ловит сам ленивый модуль (поле key): первое нажатие загружает модуль и повторяется
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || /[?&]player=/.test(location.search)) return;
+      for (const [k, L] of Object.entries(LAZY)) {
+        if (L.key !== e.code || done.has(k)) continue;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const o = { code: e.code, key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, bubbles: true };
+        need(k).then(() => document.dispatchEvent(new KeyboardEvent('keydown', o)));
         return;
       }
     },

@@ -33,7 +33,9 @@ import { Sys } from './systems.js';
 import { Rules } from './rules.js';
 import { Quick } from './quick.js';
 import { Lore } from './lore.js';
-import { Chron } from './chron.js';
+// звук и случайные таблицы — при запуске: их зовут сеть, стол и команды чата (экран ведущего, где они собраны, — ленивый)
+import './sound.js';
+import './rtables.js';
 import { Net } from './net.js';
 import { about, helpHTML, hotkeysHTML } from './settings.js';
 import { initUi } from './ui-common.js';
@@ -367,7 +369,7 @@ async function render() {
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cur = state.chronCur;
     state.chronCur = null;
-    return Chron.open($('#cv'), state.chronBook, state.chronSec, cur);
+    return needIn($('#cv'), 'chron', ({ Chron }) => Chron.open($('#cv'), state.chronBook, state.chronSec, cur));
   }
   if (state.view === 'net') {
     setTheme(null);
@@ -1255,10 +1257,12 @@ async function charView0(v) {
     }
   }
   if (state.tab === 'chron')
-    return Chron.charTab(root, c, () => {
-      snap(c);
-      persist();
-    });
+    return needIn(root, 'chron', ({ Chron }) =>
+      Chron.charTab(root, c, () => {
+        snap(c);
+        persist();
+      })
+    );
   if (state.tab === 'wizard') {
     root.dataset.step = state.step || 'name';
     SysUi.of(S).wizard(
@@ -1879,7 +1883,15 @@ if (new URLSearchParams(location.search).get('player')) {
     .finally(async () => {
       await go('home');
       // вкладки: восстановить прошлые или открыть место, с которым пришло вынесенное окно
-      await Tabs.initTabs({ state, NAV, navSnap, navTo, loreWhere: Lore.where, chronWhere: Chron.where, book: id => Lore.book(id) });
+      await Tabs.initTabs({
+        state,
+        NAV,
+        navSnap,
+        navTo,
+        loreWhere: Lore.where,
+        chronWhere: () => (G$.Chron ? G$.Chron.where() : {}),
+        book: id => Lore.book(id),
+      });
       // приложение готово: тур, «Что нового» и другие удобства показываются после первого экрана
       document.dispatchEvent(new CustomEvent('vtt-ready'));
     });
@@ -1940,6 +1952,8 @@ if (
 }
 window.VTT = G$;
 lazyInit();
+// окно игроков: экрана ведущего нет (gmscreen.js ленивый и в этом окне не грузится)
+if (/[?&]player=/.test(location.search)) $('#gmsBtn') && $('#gmsBtn').remove();
 
 // шапка стола: название открытой кампании и «Подготовка» (столы у кампаний свои: сцены хранят s.camp)
 function tableCrumbs() {
