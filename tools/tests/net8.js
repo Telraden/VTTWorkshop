@@ -6,7 +6,9 @@
 //   персонаж узнан, снова за игроком, у ведущего без копий;
 // - персонаж, принесенный с прежним ключом на один запуск (до исправления): узнан по нику хозяина, ключ заменен
 //   постоянным, копии нет; чужой такой же (другой ник) — только портрет и внешность;
-// - «Принести в игру» снова предлагает своего персонажа, которого ведущий сейчас не показывает.
+// - «Принести в игру» снова предлагает своего персонажа, которого ведущий сейчас не показывает;
+// - после перезапуска приложения игрок сам возвращается в последнюю игру (и ждет, если ведущий еще не запустил ее),
+//   экрана входа нет; пароль хранится не открытым текстом; «Отключиться» игру забывает.
 // Запуск: node tools/tests/net8.js [папка сборки]
 const { _electron } = require('playwright');
 const fs = require('fs');
@@ -171,6 +173,55 @@ const PORT = 30995;
     const up = await p.evaluate(() => api.netUpload('p-own'));
     const again = await wait(() => hostChars().some(c => c.id === 'p-own' && c.netByKey === k1));
     ok('принесен снова тем же номером', up && again);
+    // возврат в игру после перезапуска приложения игрока, без экрана входа (замечание автора 20.12.2026)
+    await p.evaluate(() => api.netLeave());
+    await new Promise(r => setTimeout(r, 300));
+    await h.evaluate(() => api.netHostStop());
+    await h.evaluate(p => api.netHostStart({ port: p, pw: 'тайна', name: 'Мастер' }), PORT + 3);
+    await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'тайна', name: 'Вася' }), PORT + 3);
+    await wait(async () => (await p.evaluate(() => api.netStatus())).client.state === 'в игре');
+    const lastF = path.join(udP, 'net-last.json'),
+      last = fs.existsSync(lastF) ? fs.readFileSync(lastF, 'utf8') : '';
+    ok('последняя игра запомнена, пароль не открытым текстом', /127\.0\.0\.1/.test(last) && !last.includes('тайна'), last.slice(0, 200));
+    const was = (await p.evaluate(() => api.netStatus())).client.charId;
+    await pl.close();
+    pl = await launch(udP);
+    p = await pl.firstWindow();
+    await p.waitForSelector('.home', { timeout: 30000 });
+    const rs = await wait(async () => (await p.evaluate(() => api.netStatus())).client.state === 'в игре', 15000);
+    const st5 = (await p.evaluate(() => api.netStatus())).client;
+    ok('после перезапуска игрок сам вернулся в игру', rs, JSON.stringify({ state: st5.state, url: st5.url }));
+    ok('и тем же персонажем', await wait(async () => (await p.evaluate(() => api.netStatus())).client.charId === was), was);
+    // ведущий еще не запустил игру: игрок ждет и возвращается, экрана входа нет
+    await pl.close();
+    await h.evaluate(() => api.netHostStop());
+    // «Закончить игру» без подключенного игрока: запись у игрока осталась
+    pl = await launch(udP);
+    p = await pl.firstWindow();
+    await p.waitForSelector('.home', { timeout: 30000 });
+    await new Promise(r => setTimeout(r, 4000));
+    await p.evaluate(() => VTT.go('net'));
+    await new Promise(r => setTimeout(r, 800));
+    const wt = await p.evaluate(async () => ({ st: (await api.netStatus()).client, form: !!document.querySelector('[data-net="join"]') }));
+    ok(
+      'пока ведущего нет — «возвращаюсь в игру», без экрана входа',
+      wt.st.on && !wt.form,
+      JSON.stringify({ on: wt.st.on, state: wt.st.state, form: wt.form })
+    );
+    await h.evaluate(p => api.netHostStart({ port: p, pw: 'тайна', name: 'Мастер' }), PORT + 3);
+    ok(
+      'ведущий запустил игру — игрок в ней',
+      await wait(async () => (await p.evaluate(() => api.netStatus())).client.state === 'в игре', 15000)
+    );
+    // «Отключиться» — после перезапуска в игру не возвращается
+    await p.evaluate(() => api.netLeave());
+    ok('«Отключиться» забывает игру', await wait(() => !fs.existsSync(lastF)));
+    await pl.close();
+    pl = await launch(udP);
+    p = await pl.firstWindow();
+    await p.waitForFunction(() => typeof api !== 'undefined' && !!window.VTT, null, { timeout: 30000 });
+    await new Promise(r => setTimeout(r, 2500));
+    ok('после «Отключиться» и перезапуска — не подключается сам', !(await p.evaluate(() => api.netStatus())).client.on);
   } catch (e) {
     ok('без сбоя', false, e.message.slice(0, 300));
   }

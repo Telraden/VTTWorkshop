@@ -178,8 +178,8 @@ function makeClient(X) {
   }
   function onClientMsg(m, ws, settle) {
     if (m.t === 'err') {
-      // отказ до входа в игру (пароль, версия): переподключаться незачем
-      if (C.state !== 'в игре') C.want = false;
+      // отказ до входа в игру (пароль, версия): переподключаться незачем, и после перезапуска — тоже
+      if (C.state !== 'в игре') ((C.want = false), lastDel());
       // повторный выбор того же персонажа не прошел (его взял другой, ведущий убрал из игры): персонаж больше не свой
       if (m.pick && m.pick === C.charId) {
         const lost = !!(C.pending || C.sent);
@@ -190,7 +190,8 @@ function makeClient(X) {
         if (lost) X.ev('err', { text: 'Правки листа без связи не дошли до ведущего: персонаж больше не за тобой' });
       }
       X.ev('err', { text: m.text });
-      return settle(new Error(m.text));
+      // ответ самого ведущего (не обрыв): возврат в игру после перезапуска его не повторяет
+      return settle(Object.assign(new Error(m.text), { host: true }));
     }
     if (m.t === 'welcome') {
       // ведущий принимает и шлет сжатые кадры
@@ -212,6 +213,8 @@ function makeClient(X) {
       C.party = m.party || null;
       C.retry = 0;
       C.inflight = false;
+      C.resume = false;
+      lastSave();
       settle(null);
       // после обрыва связи — тот же персонаж снова
       // свой персонаж, принесенный в эту игру раньше: при каждом подключении ведущему уходит версия игрока (она главнее);
@@ -542,8 +545,9 @@ function makeClient(X) {
       return X.ev('notes', { list: m.d, gm: String(m.gm || C.gm || '') });
     }
     if (m.t === 'bye') {
-      // ведущий закончил игру или отключил: без переподключения
+      // ведущий закончил игру или отключил: без переподключения, и после перезапуска приложения в нее не возвращаться
       C.want = false;
+      lastDel();
       return X.ev('bye', { text: m.text });
     }
   }
@@ -618,7 +622,11 @@ function makeClient(X) {
           settle(er);
         }
         // первое подключение не удалось — само не переподключается (повторы первого подключения — openRetry)
-        if (first && failed) C.want = false;
+        // при возврате в игру после перезапуска повторяет openRetry, экран входа между попытками не мелькает
+        if (first && failed) {
+          if (C.resume && C.want) return;
+          C.want = false;
+        }
         if (!C.want) {
           C.state = '';
           return X.ev('client', { status: clientStatus() });
@@ -682,6 +690,7 @@ function makeClient(X) {
     // игрока и того, кого отключил). Прежде ключ был новым на каждый запуск: после перезапуска приложения ведущий
     // не узнавал принесенных персонажей, и их приходилось переносить заново (замечание автора 20.12.2026)
     C.key = C.key || appKey();
+    C.resume = o.resume ? Date.now() : false;
     C.autoWin = true;
     // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
     clearInterval(C.beat);
@@ -709,16 +718,71 @@ function makeClient(X) {
       try {
         return await open(true);
       } catch (e) {
-        if (i >= 2 || C.gen !== gen || !TRANSIENT.test(e.raw || '')) throw e;
-        C.state = `подключение, попытка ${i + 2} из 3`;
+        // возврат в игру после перезапуска (clientResume): ведущий мог еще не запустить игру — повторы до 2 минут
+        // на любой обрыв, кроме ответа ведущего (пароль, версия, отключил); дальше — экран входа с тем же адресом
+        const back = C.resume && !e.host && Date.now() - C.resume < 120000;
+        if (C.gen !== gen || (!back && (i >= 2 || !TRANSIENT.test(e.raw || '')))) throw e;
+        C.state = back ? 'возвращаюсь в игру' : `подключение, попытка ${i + 2} из 3`;
         X.ev('client', { status: clientStatus() });
-        await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+        await new Promise(r => setTimeout(r, back ? 3000 : 2000 * (i + 1)));
         if (C.gen !== gen) throw e;
       }
     }
   }
+  // последняя игра игрока (DATA/net-last.json): после перезапуска приложения игрок возвращается в нее сам, без экрана
+  // входа (замечание автора 20.12.2026). Пароль — через защищенное хранилище Windows (safeStorage), если оно есть.
+  // Забывается по «Отключиться», «Закончить игру» ведущего, отключению ведущим и отказу ведущего (пароль, версия)
+  const lastFile = () => (X.dirs && X.dirs().DATA ? path.join(X.dirs().DATA, 'net-last.json') : '');
+  const safe = () => {
+    try {
+      const { safeStorage } = require('electron');
+      return safeStorage && safeStorage.isEncryptionAvailable() ? safeStorage : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  function lastSave() {
+    const f = lastFile(),
+      S = safe();
+    if (!f) return;
+    const pw = !C.pw ? { pw: '' } : S ? { pwe: S.encryptString(C.pw).toString('base64') } : { pw: C.pw };
+    X.writeJSON(f, { url: C.http, name: C.name, color: C.color || '', ...pw, t: Date.now() });
+  }
+  function lastDel() {
+    const f = lastFile();
+    if (f) fs.rm(f, { force: true }, () => {});
+  }
+  // при запуске приложения: была игра (не дольше 3 суток назад) и игрок из нее не выходил — подключиться снова
+  function clientResume() {
+    if (C.want || C.resumed) return null;
+    C.resumed = true;
+    const f = lastFile(),
+      L = f ? X.readJSON(f) : null;
+    if (!L || !L.url || Date.now() - (Number(L.t) || 0) > 3 * 86400000) return null;
+    let pw = String(L.pw || '');
+    try {
+      if (L.pwe) pw = safe() ? safe().decryptString(Buffer.from(String(L.pwe), 'base64')) : '';
+    } catch (e) {
+      pw = '';
+    }
+    X.ev('toast', { text: 'Возвращаюсь в сетевую игру: ' + L.url });
+    const p = clientConnect({ url: L.url, name: L.name, color: L.color, pw, resume: true }),
+      gen = C.gen;
+    p.catch(e => {
+      // за это время игрок мог подключиться сам — его подключение не трогается
+      if (C.gen !== gen) return;
+      C.resume = false;
+      C.want = false;
+      C.state = '';
+      X.ev('client', { status: clientStatus() });
+      X.ev('err', { text: 'Не удалось вернуться в игру. ' + e.message + '. Если ведущий дал новую ссылку — подключись по ней' });
+    });
+    return true;
+  }
   function clientLeave(quiet) {
     C.want = false;
+    // «Отключиться» по кнопке: после перезапуска в эту игру не возвращаться
+    if (!quiet) lastDel();
     C.gen = (C.gen || 0) + 1;
     // штатный выход: ведущий узнает, что игрок ушел сам, а не потерял связь
     if (C.ws && C.state === 'в игре') X.send(C.ws, { t: 'leave' });
@@ -748,6 +812,6 @@ function makeClient(X) {
   function playerWinReady(pw) {
     if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
   }
-  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, imgsOut, prepOut, staleSave };
+  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, clientResume, playerWinReady, imgsOut, prepOut, staleSave };
 }
 module.exports = { makeClient };

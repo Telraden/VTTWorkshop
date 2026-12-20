@@ -939,7 +939,12 @@ module.exports = function initNet(ctx) {
       return withPets;
     },
   };
-  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, playerWinReady, prepOut, staleSave } = makeClient($Client);
+  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, clientResume, playerWinReady, prepOut, staleSave } =
+    makeClient($Client);
+  // игрок после перезапуска приложения возвращается в свою игру сам (net-client.js clientResume): первое окно загрузилось
+  require('electron').app.once('browser-window-created', (_, w) =>
+    w.webContents.once('did-finish-load', () => setTimeout(clientResume, 800))
+  );
 
   // ---------- связь с остальным приложением ----------
   // стол ведущего (то же, что уходит окну игроков): запомнить и разослать
