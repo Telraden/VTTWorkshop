@@ -206,6 +206,8 @@ const OUT = path.resolve('dist/gmentor-avpp');
       token: {},
       ...g,
       id: 'imp1-mage',
+      // лист с вкладками («Старый» вид): вкладка «Магия»; «Новый» вид по умолчанию открывается на «Инвентаре»
+      view: 'tabs',
       name: 'Импорт Маг',
     };
     window.__imp = c;

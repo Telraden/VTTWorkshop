@@ -216,9 +216,12 @@ const gcs = v2 => ({
     !(await p.$('.imo')) && /нельзя|не удалось/.test(await p.textContent('#toast')),
     await p.textContent('#toast')
   );
-  // игрок в сетевой игре: значок только у своего персонажа
+  // игрок в сетевой игре: значка нет у чужого персонажа ведущего (файл с netHost), есть у своего персонажа игры;
+  // свой файл вне игры (без netHost) — тоже свой (замечание автора 20.12.2026, charOwn в table-state.js)
   const netv = await p.evaluate(async id => {
     const { TS } = await import('./table-state.js');
+    const c0 = await api.charLoad(id);
+    await api.charSave({ ...c0, netHost: 'http://127.0.0.1:1' });
     TS.netp = true;
     TS.netChar = 'someone-else';
     await VTT.go('char', { charId: id, tab: 'sheet', char: null });
@@ -230,6 +233,7 @@ const gcs = v2 => ({
     const own = !!document.querySelector('#topAct [data-act="charimp"]');
     TS.netp = false;
     TS.netChar = '';
+    await api.charSave(c0);
     return { other, own };
   }, aid);
   ok('сетевой игрок: значка «Импорт» нет у чужого персонажа, есть у своего', !netv.other && netv.own, netv);

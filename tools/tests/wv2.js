@@ -282,8 +282,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(400);
   const dd = await p.$eval('.wv-lpop', x => x.textContent);
   ok(
-    'окно «Торс»: СП торса и органов, что дает СП (доспех)',
-    /Торс/.test(dd) && /Органы/.test(dd) && /Дает:.*Гибельный/.test(dd),
+    'окно «Торс»: СП торса, что дает СП (доспех)',
+    // органы (ЖВО) — своя плитка после торса с 16.12.2026 (Limbs.drTiles), в окне торса их нет
+    /Торс/.test(dd) && /Дает:.*Гибельный/.test(dd),
     dd.slice(0, 200)
   );
   await p.click('[data-wvlclose]');
@@ -447,12 +448,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
       oneRow: F.every(x => Math.abs(x.top - F[0].top) < 2) && F.every(x => x.height <= 30),
       perRow: getComputedStyle(g).gridTemplateColumns.split(' ').length,
       rows: L.length === R.length && L.every((y, k) => Math.abs(y - R[k]) <= 2),
-      bot: bot.left >= d.left - 30 && bot.right <= d.right + 30 && bot.top >= d.bottom - 2,
+      // пояс и сумки — под фигурой и колонками слотов на всю ширину (16.12.2026: прежде наезжали на столбцы)
+      bot: bot.top >= d.bottom - 2 && bot.left <= d.left + 2 && bot.right >= d.right - 2,
     };
   });
-  ok('1440: колонка вещей 500–560 px, полка 62 px', lay.inv >= 500 && lay.inv <= 560 && lay.rail === 62, JSON.stringify(lay));
+  // 16.12.2026 (замечание автора «плитки меньше, фигура крупнее»): колонка фигуры до 480 px — колонка вещей уже, 6–8 в ряд
+  ok('1440: колонка вещей 440–560 px, полка 62 px', lay.inv >= 440 && lay.inv <= 560 && lay.rail === 62, JSON.stringify(lay));
   ok('1440: фильтры по виду — одной строкой мелких чипов', lay.oneRow, JSON.stringify(lay));
-  ok('1440: сетка 7–8 ячеек в ряд', lay.perRow >= 7 && lay.perRow <= 8, JSON.stringify(lay));
+  ok('1440: сетка 6–8 ячеек в ряд', lay.perRow >= 6 && lay.perRow <= 8, JSON.stringify(lay));
   ok('1440: слоты фигуры слева и справа ряд в ряд', lay.rows, JSON.stringify(lay));
   ok('1440: пояс и сумки под фигурой', lay.bot, JSON.stringify(lay));
   await p.evaluate(async () => {

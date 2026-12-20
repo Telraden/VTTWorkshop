@@ -113,6 +113,12 @@ const SAMPLE = n => `<character version="2"><profile><name>${n}</name><tech_leve
         d.set.call(this, x);
       },
     });
+    // перерисовка сверкой Morph.html(#view, …) собирает новую разметку в пустой копии узла (cloneNode(false)) — тоже перестройка
+    const cn = v.cloneNode;
+    v.cloneNode = function (deep) {
+      if (!deep) window.__rb++;
+      return cn.call(this, deep);
+    };
     window.__fr = 0;
     const t = () => {
       window.__fr++;

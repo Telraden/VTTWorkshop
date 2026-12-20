@@ -21,6 +21,8 @@ const safe = s =>
   await p.reload();
   await p.waitForTimeout(1500);
   const R = await p.evaluate(async () => {
+    // обмен с GCS и GMentor (GURPS4.toGMX) — ленивый модуль gcs (lazy.js, аудит 7)
+    await VTT.Lazy.need('gcs');
     const S = await VTT.Sys.get('avpp');
     S.lib = null;
     await GURPS4.lib(S);
