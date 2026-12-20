@@ -113,7 +113,6 @@ const persist = () => {
   // у ведущего в игре: игрокам — сразу (иначе через 5 секунд)
   if (PNotes.push) PNotes.push();
 };
-
 // уязвимости из черт GURPS и АвПП: Vulnerability (Свет ×2, Нечастая) → «Свет ×2»
 const VULN = /^(?:School Vulnerability|Vulnerability|Уязвимость(?: к школе)?)\s*\(([^)]*)\)/i;
 function traitsVuln(c) {
@@ -156,7 +155,6 @@ const campSys = () => {
   const { B } = st.mode === 'gm' ? gmBooks() : { B: netBook() };
   return (B && B.sys) || '';
 };
-
 // ---------- окно ----------
 function close() {
   const w = W();
@@ -354,7 +352,6 @@ const draftForm = () => {
   const d = st.draft;
   return `<div class="bst-draft"><label class="f">Название<input data-bstd="title" value="${esc(d.title)}"></label><label class="f">Группа<input data-bstd="grp" value="${esc(d.grp)}" placeholder="${esc(Bst.PLAYER_GRP)}"></label><label class="f">Уязвим к (через запятую)<input data-bstd="vuln" value="${esc(d.vuln)}"></label><label class="f">Описание<textarea data-bstd="text" rows="6">${esc(d.text)}</textarea></label><div class="row gap"><button type="button" class="btn sm" data-bstdsave="1">Сохранить</button><button type="button" class="btn ghost sm" data-bstdx="1">Отмена</button></div></div>`;
 };
-
 // ---------- действия ведущего ----------
 function newEntry(kind, title, init = {}) {
   const { B } = gmBooks();
