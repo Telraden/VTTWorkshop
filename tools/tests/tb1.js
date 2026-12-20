@@ -32,7 +32,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await p.screenshot({ path: O + 't1.png' });
   await step('addc', () => p.click('[data-taddc] >> nth=0'));
   await step('left', () => p.click('[data-tui="left"]'));
-  for (const t of ['measure', 'walls', 'draw', 'light', 'ping']) {
+  for (const t of ['measure', 'walls', 'draw', 'light']) {
     await step(t, () => p.click(`[data-ttool="${t}"]`));
     await p.waitForTimeout(200);
     if (t === 'measure') {

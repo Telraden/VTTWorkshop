@@ -1,55 +1,131 @@
 /* ux-table — ревизия интерфейса 0.037d (см. ROADMAP). */
 
-/* ---------- подсказка внизу карты: короткая строка и «?», полный текст — по наведению ---------- */
-.tb.fv.tb2 .tb-hint {
+/* ---------- часы календаря внизу слева (table-clock.js, 20.12.2026) ---------- */
+.tb-clock {
+  position: absolute;
+  left: 46px;
+  bottom: var(--tclk-b, 8px);
+  z-index: 6;
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: auto;
-  right: auto;
+  gap: 4px;
   max-width: calc(100% - 60px);
-  padding: 0;
-  overflow: visible;
-  background: none;
-  pointer-events: none;
-  z-index: 6;
-}
-.tb-hint .tb-hq {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  padding: 0;
+  padding: var(--pad-box-sm, 4px);
   border: 1px solid var(--c-line-strong);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--c-panel-1) 88%, transparent);
-  color: var(--c-text-2);
-  font: 600 12px/1 var(--font-ui);
-  cursor: help;
-  pointer-events: auto;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-panel-1) 92%, transparent);
+  box-shadow: var(--shadow-2);
 }
-.tb-hint .tb-hq:hover,
-.tb-hint .tb-hq:focus-visible {
-  color: var(--c-turquoise);
+.tb-clock[hidden] {
+  display: none;
+}
+.tclk-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--c-text);
+  text-align: left;
+  cursor: pointer;
+}
+.tclk-main:hover,
+.tclk-main:focus-visible {
   border-color: var(--c-turquoise);
   outline: none;
 }
-.tb-hint .tb-hs {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--c-panel-1) 90%, transparent);
-  color: var(--c-text-2);
+.tclk-t {
+  font: 600 20px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-accent, var(--c-turquoise));
 }
-.tb-hint .tb-hf {
-  display: none;
+.tclk-d {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.tclk-day {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tclk-d small {
+  font-size: 11px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.tclk-m {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.tclk-q {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding-left: 4px;
+  border-left: 1px solid var(--ln);
+}
+.tclk-b {
+  height: 26px;
+  padding: 0 var(--pad-box-sm, 4px);
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--c-panel-2);
+  color: var(--c-text-2);
+  font: 500 12px/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tclk-b:hover,
+.tclk-b:focus-visible {
+  color: var(--c-text);
+  border-color: var(--c-turquoise);
+  outline: none;
+}
+.tclk-sun {
+  width: 28px;
+  display: grid;
+  place-items: center;
+}
+.tclk-sun svg {
+  width: 16px;
+  height: 16px;
+}
+.tclk-sun.on {
+  color: var(--c-turquoise);
+  border-color: var(--c-turquoise);
+}
+/* узкий экран: только время, дата и луны (кнопки времени — в окне календаря); правее колонки инструментов,
+   над нижней шторкой (ее высота — --tbs-h из table-side.js) */
+@media (max-width: 760px) {
+  .tb.fv.tb2 .tb-clock {
+    left: 50px;
+    max-width: calc(100% - 58px);
+  }
+  .tb.fv.tb2:not(.no-r):not(.l-open) .tb-clock {
+    bottom: calc(var(--tbs-h, 40%) + 8px);
+  }
+  .tclk-q,
+  .tclk-d small {
+    display: none;
+  }
+  .tclk-t {
+    font-size: 17px;
+  }
+}
+
+/* ---------- окно «?» полосы инструментов: мышь, клавиши и текущий инструмент (table-help.js), по нажатию ---------- */
+.tb-hf {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
+  z-index: 45;
   width: min(430px, calc(100vw - 80px));
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--c-line-strong);
@@ -61,24 +137,24 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.tb-hint .tb-hf ul {
+.tb-hf[hidden],
+.tb2.no-hint :is(.tb-hbtn, .tb-hsep, .tb-hf) {
+  display: none;
+}
+.tb-hf ul {
   margin: 0.3rem 0 0;
   padding-left: 1.1rem;
 }
-.tb-hint .tb-hf li + li {
+.tb-hf li + li {
   margin-top: 0.2rem;
 }
-.tb-hint.f-hq .tb-hf {
-  display: block;
+.tb-hf-tool {
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--ln);
 }
-/* выключена в настройках стола или узкий экран — подсказки нет (как раньше) */
-.tb.fv.tb2.no-hint .tb-hint {
-  display: none;
-}
-@media (max-width: 720px) {
-  .tb.fv.tb2 .tb-hint {
-    display: none;
-  }
+.tb-hf-tool p {
+  margin: 0.2rem 0 0;
 }
 
 /* ---------- пустая сцена: карточка «С чего начать» по центру ---------- */
@@ -144,7 +220,7 @@
 }
 
 /* ---------- светлая тема: кнопки и панели на карте — светлые, само полотно остается темным ---------- */
-[data-theme='light'] .tb-c :is(.tb-top, .tb-rail, .tb-sub, .tb-l, .tb-hot, .tb-hint, .tb-first) {
+[data-theme='light'] .tb-c :is(.tb-top, .tb-rail, .tb-sub, .tb-l, .tb-hot, .tb-clock, .tb-first) {
   color-scheme: light;
   --c-bg: #ffffff;
   --c-panel-1: #f5f7f8;
@@ -240,28 +316,6 @@
     transition: none;
   }
 }
-/* 0.039d: короткая подсказка стола видна пару секунд после открытия и гаснет; снова — при наведении на «?» */
-.tb-hint .tb-hs {
-  animation: tbHsOut 0.5s ease 2.5s forwards;
-}
-.tb-hint:hover .tb-hs,
-.tb-hint:focus-within .tb-hs {
-  animation: none;
-  opacity: 1;
-  visibility: visible;
-}
-@keyframes tbHsOut {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tb-hint .tb-hs {
-    animation-duration: 0.01s;
-  }
-}
-
 /* окно «Настройки токена» (tok-cfg.js): плавающее, тянется за угол, вкладки сверху, кнопки внизу */
 .tkc {
   position: fixed;
@@ -655,15 +709,38 @@
 .tcal-mlt {
   fill: #dbe8f6;
 }
+/* пропуск времени: шаги сеткой, рядом столбец «к времени суток»; ниже — поле числа и единица (20.12.2026) */
 .tcal-skip {
   display: flex;
-  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: flex-start;
+}
+.tcal-sk {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
 }
+.tcal-to {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding-left: 0.4rem;
+  border-left: 1px solid var(--ln);
+}
+.tcal-sk .btn,
+.tcal-to .btn {
+  justify-content: center;
+  white-space: nowrap;
+}
 .tcal-cus {
-  display: inline-flex;
-  gap: 0.2rem;
+  display: flex;
+  gap: 0.25rem;
   align-items: center;
+}
+.tcal-cus input {
+  width: 6rem;
+  height: var(--ctl-h-sm);
 }
 .tcal-cus select {
   width: auto;
@@ -942,8 +1019,6 @@
 .qm-sk, .qm-res, .qm-eq { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--c-line); }
 .qm-sk[hidden] { display: none; }
 /* подсказка «Мышь и клавиши» поверх плашек стола (окно «В игре», панели) */
-.tb-hint.f-hq { z-index: 45; }
-.tb-hint .tb-hf { z-index: 45; }
 /* окно персонажа на столе: просторнее (заклинания, техники, навыки, ресурсы) */
 .qwin { width: min(460px, 96vw); height: min(720px, 86vh); }
 .qwin .qw-b { padding-bottom: 12px; }

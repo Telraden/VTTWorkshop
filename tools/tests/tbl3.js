@@ -229,8 +229,8 @@ const FIX = __dirname + '/fixtures/beep.wav';
     );
     ok('после движения карты меню токена не открылось', !(await p.$('.tb-hud')));
     ok(
-      'подсказка внизу говорит про рамку и правую кнопку',
-      /рамка выбора/.test(await p.textContent('.tb-hint')) && /Правая кнопка/.test(await p.textContent('.tb-hint'))
+      'подсказка «?» на полосе говорит про рамку и правую кнопку',
+      /рамка выбора/.test(await p.textContent('#tbHintFull')) && /Правая кнопка/.test(await p.textContent('#tbHintFull'))
     );
 
     // ---------- круговое меню токена ----------

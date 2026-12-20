@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
-import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can, keysText } from './table-state.js';
+import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can } from './table-state.js';
 import { pubOf } from './table-pub.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
@@ -27,6 +27,8 @@ import { makeAmb } from './table-amb.js';
 import { makeMenus } from './table-menus.js';
 import { makeTokCfg } from './token-cfg.js';
 import { makeTableCal } from './table-cal.js';
+import { helpBtn, helpBox } from './table-help.js';
+import { makeHoldPing } from './table-hold-ping.js';
 import { makeMini } from './mini-sheet.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { Enc } from './table-enc.js';
@@ -998,6 +1000,7 @@ const Table = (() => {
   T.inTpl = inTpl;
   const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
   T.moveLimit = moveLimit;
+  makeHoldPing(T);
   T.stepTo = stepTo;
   function setTool(t) {
     const was = TS.tool;
@@ -1024,7 +1027,8 @@ const Table = (() => {
         .map(([id, n]) => `<option value="${id}"${cur === id ? ' selected' : ''}>${n}</option>`)
         .join('')}</select>\
         </label>`;
-    const tip = t => `<button type="button" class="tb-ib" data-ttip="1" data-tip="${esc(t)}" aria-label="Подсказка: ${esc(t)}">?</button>`;
+    // пояснение инструмента — не кнопкой «?» в подпанели, а в окне «?» полосы инструментов (table-help.js)
+    const tip = t => `<span class="tb-ttxt" data-ttxt="1" hidden>${esc(t)}</span>`;
     if (TS.tool === 'walls')
       return (
         sel(
@@ -1335,7 +1339,6 @@ const Table = (() => {
       ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
       ['ter', 'Рельеф: высота земли сцены', 'u-elevation', 'H'],
       ['note', 'Заметки на карте', 'u-pin', 'N'],
-      ['ping', 'Метка для игроков', 'u-ping', 'G'],
       ['vfx', 'Эффекты: взрыв, волна, луч, струя, брызги', 'u-magic', 'X'],
       ['break', 'Разрушение: пробить стену, разбить объект карты', 'u-damage', 'B'],
     ];
@@ -1387,18 +1390,12 @@ const Table = (() => {
           ([id, n, ic]) =>
             `<button type="button" class="tb-ib tb-lay${(TS.layer || 'tok') === id ? ' on' : ''}" data-tlayer="${id}" data-tip="${n}" aria-label="${n}" aria-pressed="${(TS.layer || 'tok') === id}">${uiIcon(ic)}</button>`
         )
-        .join('')}\
+        .join('')}${helpBtn()}\
       </div>
       <div class="tb-sub"></div>
       <aside class="tb-l"${TS.ui.left ? '' : ' hidden'}${TS.ui.lpos ? ` style="left:${TS.ui.lpos[0]}px;top:${TS.ui.lpos[1]}px"` : ''}></aside>
       <div class="tb-hot" role="toolbar" aria-label="Панель быстрых действий"></div>
-      <div class="tb-hint"><button type="button" class="tb-hq" aria-describedby="tbHintFull" data-tip="Подсказка по мыши и клавишам" aria-label="Подсказка по мыши и клавишам">?</button><span class="tb-hs muted">${
-        GM ? 'Колесо — масштаб, правая кнопка — карта и меню токена' : 'Колесо — масштаб, правая кнопка — карта и меню своего токена'
-      }</span>\
-      <div class="tb-hf" id="tbHintFull" role="tooltip"><b>Мышь и клавиши</b><ul>\
-      <li>${GM ? 'Левая кнопка по пустому месту — рамка выбора (с Shift — добавить).' : 'Левая кнопка по своему токену — выбрать и вести, по чужому — посмотреть.'}</li>\
-      <li>Правая кнопка с движением или пробел + мышь — двигать карту, правый щелчок по ${GM ? 'токену' : 'своему токену'} — его меню.</li>\
-      <li>Колесо — масштаб. ${keysText()}</li></ul></div></div>\
+      <div class="tb-clock" data-mkeep="1" hidden></div>${helpBox(GM)}\
       <div class="tb-first" hidden><b>Пустая сцена</b><p class="muted">С чего начать:</p><div class="tb-first-b">\
       <button type="button" class="btn sm" data-tmap="1">${icon('map')}Загрузить карту</button>\
       <button type="button" class="btn ghost sm" data-tfirst="add">${icon('u-add')}Добавить токены</button>\
@@ -1407,6 +1404,7 @@ const Table = (() => {
     TS.cv = $('.tb-cv', TS.root);
     TS.ctx = TS.cv.getContext('2d');
     panel();
+    tcal.mount();
     side.sync();
     Hotbar.mount($('.tb-hot', TS.root));
     // панель игроков внизу слева (в сетевой игре)
@@ -1556,6 +1554,7 @@ const Table = (() => {
     const top = tb.getBoundingClientRect().top;
     tb.style.setProperty('--tb-h', Math.max(320, Math.round(innerHeight - top)) + 'px');
     tb.classList.toggle('no-hint', TS.ui.hint === false);
+    tcal.mount();
     tb.classList.toggle('no-hot', TS.ui.hot === false);
     // интерфейс гаснет без наведения (настройка стола, по умолчанию выключено)
     tb.classList.toggle('ui-fade', TS.ui.fade === true);

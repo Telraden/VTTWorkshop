@@ -140,7 +140,7 @@ const ok = (name, c, info) => {
     w && /Ярмарка в Вайтране/.test(w.up[0]) && /Засада у моста/.test(w.up[1]) && /скрыто/.test(w.up[1]),
     w && w.up
   );
-  ok('окно: кнопки пропуска у ведущего', w && w.skips.join() === '+1 мин,+10 мин,+1 ч,+8 ч,До утра,+1 день,+7 дней', w && w.skips);
+  ok('окно: кнопки пропуска у ведущего', w && w.skips.join() === '+1 мин,+10 мин,+1 ч,+8 ч,+12 ч,+1 сутки', w && w.skips);
   // ---------- игрокам: календарь без скрытых событий ----------
   const pub = await h.evaluate(async () => (await import('./table-state.js')).TS.calPub);
   ok(
@@ -169,30 +169,31 @@ const ok = (name, c, info) => {
   await skip('+1 ч');
   k = await kv();
   ok('+1 мин и +1 ч: 09:11', k.h === 9 && k.min === 11 && (await win()).clock === '09:11', [k.h, k.min]);
-  await skip('До утра');
+  await h.click('.tcal [data-tcalto="7"]');
+  await W(700);
   k = await kv();
   w = await win();
   ok(
-    '«До утра»: 18-е, 07:00, «Наступило: Ярмарка»',
+    '«Утро»: 18-е, 07:00, «Наступило: Ярмарка»',
     k.d === 18 && k.h === 7 && !k.min && w.today === '18' && /Наступило: Ярмарка в Вайтране/.test(await h.textContent('#toast')),
     [k.d, k.h, k.min, await h.textContent('#toast')]
   );
   const tp = await h.evaluate(() => window.__tp);
   ok('каждый пропуск — событие timePass с минутами (сроки состояний)', tp.join() === '10,1,60,1309', tp);
   // свое время: 90 минут
-  await h.selectOption('.tcal [data-tcalu]', '1');
-  await h.click('.tcal [data-tcalask]');
-  await W(200);
-  await h.keyboard.press('Control+a');
-  await h.keyboard.type('90');
-  await h.keyboard.press('Enter');
-  await W(800);
+  const shift = async (n, u) => {
+    await h.selectOption('.tcal [data-tcalu]', u);
+    await h.fill('.tcal [data-tcaln]', n);
+    await h.press('.tcal [data-tcaln]', 'Enter');
+    await W(800);
+  };
+  await shift('90', 'min');
   k = await kv();
-  ok('«Другое…» 90 мин: 08:30', k.h === 8 && k.min === 30, [k.h, k.min]);
-  await skip('+7 дней');
+  ok('поле числа 90 мин (Enter): 08:30', k.h === 8 && k.min === 30, [k.h, k.min]);
+  await shift('7', 'd');
   k = await kv();
   w = await win();
-  ok('+7 дней: 25-е, окно идет за датой', k.d === 25 && k.m === 7 && w.today === '25', [k.d, k.m, w.today]);
+  ok('7 дн.: 25-е, окно идет за датой', k.d === 25 && k.m === 7 && w.today === '25', [k.d, k.m, w.today]);
   // темнота сцены по часам кампании: строка с минутами
   const sky = await h.evaluate(async () => {
     const { TS } = await import('./table-state.js');
@@ -265,6 +266,80 @@ const ok = (name, c, info) => {
     k.d === 18 && k.h === 8 && k.min === 30 && !(k.events || []).some(e => /Пир|Тайный/.test(e.text)),
     [k.d, k.h, k.min, (k.events || []).map(e => e.text)]
   );
+  // назад и месяцы с годами (20.12.2026)
+  await shift('−2', 'h');
+  k = await kv();
+  ok('−2 ч: 06:30 того же дня', k.d === 18 && k.h === 6 && k.min === 30, [k.d, k.h, k.min]);
+  await shift('2', 'mo');
+  k = await kv();
+  ok('2 мес.: 18-е через два месяца', k.d === 18 && k.m === 9 && k.y === 201 && k.h === 6, [k.y, k.m, k.d, k.h]);
+  await shift('-1', 'y');
+  k = await kv();
+  ok('−1 г.: тот же день год назад', k.d === 18 && k.m === 9 && k.y === 200, [k.y, k.m, k.d]);
+  await shift('1', 'y');
+  await shift('-2', 'mo');
+  k = await kv();
+  ok('обратно: 18 Последнего зерна 201, 06:30', k.d === 18 && k.m === 7 && k.y === 201 && k.h === 6 && k.min === 30, [
+    k.y,
+    k.m,
+    k.d,
+    k.h,
+    k.min,
+  ]);
+  const tp2 = await h.evaluate(() => window.__tp.slice(-5));
+  ok(
+    'назад время не «проходит»: без timePass',
+    tp2.every(m => m > 0),
+    tp2
+  );
+  await shift('2', 'h');
+  // ---------- часы внизу карты ----------
+  const clk = () =>
+    h.evaluate(() => {
+      const el = document.querySelector('.tb-clock');
+      return (
+        el && {
+          hidden: el.hidden,
+          t: (el.querySelector('.tclk-t') || {}).textContent,
+          day: (el.querySelector('.tclk-day') || {}).textContent,
+          moons: el.querySelectorAll('.tclk-m svg').length,
+          quick: [...el.querySelectorAll('[data-tclkh]')].map(b => b.textContent),
+          sun: !!el.querySelector('[data-tclksun]'),
+        }
+      );
+    });
+  let c = await clk();
+  ok(
+    'часы: время, дата, две луны, кнопки ведущего',
+    c &&
+      !c.hidden &&
+      c.t === '08:30' &&
+      /18 Последнего зерна 201/.test(c.day) &&
+      c.moons === 2 &&
+      c.quick.join() === '+10 мин,+1 ч,+1 сут.' &&
+      c.sun,
+    c
+  );
+  await h.click('.tb-clock [data-tclkh="1"]');
+  await W(800);
+  c = await clk();
+  ok('часы: +1 ч — 09:30 и в окне тоже', c.t === '09:30' && (await win()).clock === '09:30', [c.t]);
+  await h.click('.tb-clock [data-tclkh="1"]');
+  await W(800);
+  await shift('-2', 'h');
+  k = await kv();
+  ok('часы: снова 08:30', k.d === 18 && k.h === 8 && k.min === 30, [k.d, k.h, k.min]);
+  // «?» на полосе инструментов: окно по нажатию, Esc закрывает
+  await h.click('.tb-rail [data-thelp]');
+  await W(200);
+  const hb = await h.evaluate(() => {
+    const x = document.querySelector('#tbHintFull');
+    return x && !x.hidden && /Мышь и клавиши/.test(x.textContent);
+  });
+  await h.keyboard.press('Escape');
+  await W(200);
+  ok('«?»: окно по нажатию, Esc закрывает', hb && (await h.evaluate(() => document.querySelector('#tbHintFull').hidden)));
+
   // листание месяцев
   await h.click('.tcal [data-tcalm="1"]');
   await W(300);
@@ -321,6 +396,17 @@ const ok = (name, c, info) => {
     pw && [pw.clock, pw.moons]
   );
   ok('игрок: без кнопок пропуска и «Вернуть»', pw && pw.skips === 0, pw && pw.skips);
+  const pc = await np.evaluate(() => {
+    const el = document.querySelector('.tb-clock');
+    return (
+      el && {
+        on: !el.hidden,
+        t: (el.querySelector('.tclk-t') || {}).textContent,
+        q: el.querySelectorAll('[data-tclkh], [data-tclksun]').length,
+      }
+    );
+  });
+  ok('игрок: часы внизу — то же время, без кнопок', pc && pc.on && pc.t === '08:30' && pc.q === 0, pc);
   ok(
     'игрок: скрытых событий нет',
     pw && !/Засада|Тайный сбор/.test(pw.text) && /Ярмарка в Вайтране/.test(pw.text) && !pw.evDays.includes('20'),

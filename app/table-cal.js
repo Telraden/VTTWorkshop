@@ -1,7 +1,8 @@
 import { TS } from './table-state.js';
 import { bus, reg } from './reg.js';
-import { HTM, esc, icon, toast, numAsk, escLayer } from './util.js';
+import { HTM, esc, icon, toast, escLayer } from './util.js';
 import { mdays, dayIndex, fest, weekIndex, wdOf, hm, PH, phaseIx, evOn, evNext, moonsOf } from './cal-calc.js';
+import { makeTableClock } from './table-clock.js';
 // Стол: окно «Календарь» (кнопка на полосе инструментов, рядом с «Музыкой»). Плавающее, двигается за шапку и тянется за угол,
 // место помнится. Показывает календарь кампании стола: название и эру, сетку месяца (сегодня и дни событий), фазы лун,
 // ближайшие события, часы и дату. Ведущий пропускает время (через путешествие стола: календарь, «timePass», свет сцены),
@@ -9,14 +10,29 @@ import { mdays, dayIndex, fest, weekIndex, wdOf, hm, PH, phaseIx, evOn, evNext, 
 // Игроки получают то же без скрытых событий вместе со сценой (push в table.js, поле cal) и видят окно только для чтения.
 // T — доступ к состоянию и функциям стола. VTT Workshop © Sardor Isakhodjaev
 const KEY = 'vtt:tcalWin';
+// пропуск времени (решение автора 20.12.2026: минута, 10 мин, час, 8 ч, 12 ч, сутки; рядом столбец «к времени суток»)
 const SKIPS = [
   [1 / 60, '+1 мин'],
   [1 / 6, '+10 мин'],
   [1, '+1 ч'],
   [8, '+8 ч'],
-  ['morning', 'До утра'],
-  [24, '+1 день'],
-  [168, '+7 дней'],
+  [12, '+12 ч'],
+  [24, '+1 сутки'],
+];
+// к ближайшему такому часу вперед (сейчас ровно он — к нему же через сутки)
+const TO = [
+  [7, 'Утро', 'до утра'],
+  [12, 'Полдень', 'до полудня'],
+  [17, 'Вечер', 'до вечера'],
+  [0, 'Полночь', 'до полуночи'],
+];
+// единицы поля «на сколько»: месяцы и годы — по календарю кампании
+const UNITS = [
+  ['min', 'мин'],
+  ['h', 'ч'],
+  ['d', 'дн.'],
+  ['mo', 'мес.'],
+  ['y', 'г.'],
 ];
 const PARTS = [
   [0, 'ночь'],
@@ -114,6 +130,7 @@ function makeTableCal(T) {
       if (JSON.stringify(pub) !== was && T.push) T.push();
     }
     render();
+    clock.draw();
   }
   // игрок: календарь пришел со сценой
   function recv(pub) {
@@ -121,6 +138,7 @@ function makeTableCal(T) {
     const was = JSON.stringify(data ? pubOf(data.K, data.t) : null);
     data = pub && pub.K && pub.t ? { K: pub.K, t: pub.t } : null;
     if (W && JSON.stringify(pub || null) !== was) render();
+    clock.draw();
   }
   // ---------- правки ведущего ----------
   // запомнить прежнее для «Вернуть», поменять и записать (очередь записей путешествия стола)
@@ -137,13 +155,14 @@ function makeTableCal(T) {
   // пропуск времени: как кнопки «Время кампании» стола — календарь для всех, сроки состояний, свет и погода сцены
   async function skip(h, why) {
     const tr = T.travel;
-    if (!GM() || !tr || !tr.addHours || !data || !(h > 0)) return;
+    if (!GM() || !tr || !tr.addHours || !data || !h || !isFinite(h)) return;
     const { K } = data,
       t0 = clone(data.t);
     undo.push({ t: t0, note: why, min: Math.round(h * 60) });
     if (undo.length > 20) undo.shift();
     await tr.addHours(h);
-    bus.emit('timePass', { min: Math.round(h * 60), src: 'skip' });
+    // назад время не «проходит»: сроки состояний и наступившие события — только вперед
+    if (h > 0) bus.emit('timePass', { min: Math.round(h * 60), src: 'skip' });
     if (T.syncSun) await T.syncSun();
     await sync();
     // наступившие события (включая ежегодные)
@@ -153,6 +172,7 @@ function makeTableCal(T) {
         const n = evNext(K, t0, ev);
         return n > 0 && d0 + n <= d1;
       });
+    if (h < 0) return toast(`Время назад: ${why}`);
     toast(`Прошло: ${why}${hit.length ? '. Наступило: ' + hit.map(ev => ev.text).join('; ') : ''}`);
   }
   async function back() {
@@ -167,6 +187,43 @@ function makeTableCal(T) {
     await sync();
     toast(`Отменено: ${u.note}${u.min ? '. Снятые по времени состояния не вернулись' : ''}`);
   }
+  // часов до ближайшего часа h вперед
+  function toHour(h) {
+    const t = data.t,
+      now = (Number(t.h) || 0) * 60 + (Number(t.min) || 0),
+      need = (((h * 60 - now) % 1440) + 1440) % 1440 || 1440;
+    return need / 60;
+  }
+  // сдвиг на n единиц (n может быть меньше нуля); месяцы и годы — та же дата в другом месяце или году
+  // (день — не больше длины того месяца), разница в часах идет через общий пропуск времени
+  function hoursOf(n, u) {
+    if (u === 'min') return n / 60;
+    if (u === 'h') return n;
+    if (u === 'd') return n * 24;
+    const { K, t } = data,
+      L = K.months.length;
+    let y = t.y,
+      m = t.m;
+    if (u === 'y') y += n;
+    else {
+      const k = t.m + n;
+      y += Math.floor(k / L);
+      m = ((k % L) + L) % L;
+    }
+    const d = Math.min(t.d, mdays(K, m, y));
+    return (dayIndex(K, { y, m, d }) - dayIndex(K, t)) * 24;
+  }
+  const unitName = u => (UNITS.find(x => x[0] === u) || UNITS[1])[1];
+  function shiftBy(n, u = 'h') {
+    n = Math.trunc(Number(n) * 1000) / 1000;
+    if (!data || !n || !isFinite(n)) return;
+    if ((u === 'mo' || u === 'y') && n !== Math.trunc(n)) return toast('Месяцы и годы — целым числом');
+    return skip(hoursOf(n, u), `${n > 0 ? '' : '−'}${Math.abs(n)} ${unitName(u)}`);
+  }
+  const toPart = h => {
+    const x = TO.find(p => p[0] === h);
+    return data && x ? skip(toHour(h), x[2]) : undefined;
+  };
   // ---------- содержимое ----------
   function grid(K, t) {
     const vy = W.vy,
@@ -242,7 +299,7 @@ function makeTableCal(T) {
         : ''
     }${
       GM()
-        ? `<div class="tcal-skip">${SKIPS.map(([h, n]) => `<button type="button" class="btn ghost sm" data-tcalskip="${h}">${n}</button>`).join('')}<span class="tcal-cus"><button type="button" class="btn ghost sm" data-tcalask="1">Другое…</button><select data-tcalu="1" aria-label="Единица времени"><option value="1">мин</option><option value="60" selected>ч</option><option value="1440">дн.</option></select></span></div>`
+        ? `<div class="tcal-skip"><div class="tcal-sk">${SKIPS.map(([h, n]) => `<button type="button" class="btn ghost sm" data-tcalskip="${h}">${n}</button>`).join('')}</div><div class="tcal-to" role="group" aria-label="К времени суток">${TO.map(([h, n]) => `<button type="button" class="btn ghost sm" data-tcalto="${h}" data-tip="К ближайшему ${String(h).padStart(2, '0')}:00">${n}</button>`).join('')}</div></div><div class="tcal-cus"><input data-tcaln="1" type="text" inputmode="decimal" placeholder="±число" aria-label="На сколько сдвинуть время (минус — назад)"><select data-tcalu="1" aria-label="Единица времени">${UNITS.map(([u, n]) => `<option value="${u}"${u === (W.unit || 'h') ? ' selected' : ''}>${n}</option>`).join('')}</select><button type="button" class="btn ghost sm" data-tcalgo="1" data-tip="Минус — назад. Enter в поле — то же">Сдвинуть</button></div>`
         : ''
     }${grid(K, t)}${dayBox(K, t)}<h4>Ближайшие события</h4>${
       E.length
@@ -307,20 +364,22 @@ function makeTableCal(T) {
       return;
     }
     if (d.tcalskip) {
-      if (d.tcalskip === 'morning') {
-        const t = data.t,
-          now = (Number(t.h) || 0) * 60 + (Number(t.min) || 0),
-          need = now < 420 ? 420 - now : 1440 - now + 420;
-        return skip(need / 60, 'до утра');
-      }
       const h = Number(d.tcalskip);
       return skip(h, SKIPS.find(x => String(x[0]) === d.tcalskip)[1].replace('+', ''));
     }
-    if (d.tcalask) {
-      const u = Number(W.el.querySelector('[data-tcalu]').value) || 60;
-      return numAsk(b, 1, n => {
-        if (n > 0) skip((n * u) / 60, `${n} ${u === 1 ? 'мин' : u === 60 ? 'ч' : 'дн.'}`);
-      });
+    if (d.tcalto !== undefined) return toPart(Number(d.tcalto));
+    if (d.tcalgo) {
+      const i = W.el.querySelector('[data-tcaln]'),
+        n = Number(
+          String((i && i.value) || '')
+            .trim()
+            .replace(/[−–]/g, '-')
+            .replace(',', '.')
+        );
+      if (!n || !isFinite(n)) return toast('Впиши число: 3 — вперед, −3 — назад');
+      i.value = '';
+      i.blur();
+      return shiftBy(n, W.el.querySelector('[data-tcalu]').value);
     }
     if (d.tcalundo) return back();
     if (d.tcalevadd) {
@@ -344,6 +403,7 @@ function makeTableCal(T) {
   function change(e) {
     const el = e.target,
       d = el.dataset;
+    if (d.tcalu) W.unit = el.value;
     if (!GM() || !data) return;
     const ix = Number(d.tcalevt ?? d.tcalevy ?? d.tcalevh);
     if (!Number.isInteger(ix)) return;
@@ -378,6 +438,10 @@ function makeTableCal(T) {
       if (e.key === 'Enter' && e.target.dataset.tcalnew) {
         e.preventDefault();
         el.querySelector('[data-tcalevadd]').click();
+      }
+      if (e.key === 'Enter' && e.target.dataset.tcaln) {
+        e.preventDefault();
+        el.querySelector('[data-tcalgo]').click();
       }
       // Ctrl+Z в окне — отменить правку календаря (а не правку сцены)
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !(e.target.tagName === 'INPUT' && e.target.type !== 'checkbox')) {
@@ -460,7 +524,15 @@ function makeTableCal(T) {
       return data;
     },
     moonSvg,
+    partOf,
+    skip,
+    shiftBy,
+    toPart,
+    TO,
+    // часы внизу карты (table-clock.js): найти место в собранном столе и нарисовать
+    mount: () => clock.mount(),
   };
+  const clock = makeTableClock(T, Cal);
   reg({ TableCal: () => Cal });
   return Cal;
 }

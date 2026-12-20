@@ -176,7 +176,6 @@ function makeTClick(X) {
       toast('Окно игроков следует за ведущим');
       return X.panel();
     }
-    if (b.dataset.ttip) return toast(b.title);
     if (b.dataset.twm) {
       TS.wallMode = b.dataset.twm;
       TS.wallStart = null;
