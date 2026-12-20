@@ -147,7 +147,7 @@ function hostHtml() {
           <button type="button" class="btn sm" data-nettun="cloudflare"${busy ? ' disabled' : ''}>Cloudflare (рекомендую)</button>\
           <button type="button" class="btn ghost sm" data-nettun="localtunnel"${busy ? ' disabled' : ''}>localtunnel (запасной)</button>\
           <button type="button" class="btn ghost sm" data-nettun="ngrok"${busy ? ' disabled' : ''}>ngrok</button></div>\
-          ${busy ? `<p class="muted small">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает за любым роутером: игроки подключаются по ссылке.</p>'}`
+          ${busy ? `<p class="muted small net-busy" role="status">${esc(busy)}${cfPct ? ` ${cfPct}%` : ''}</p>` : '<p class="muted small">Работает за любым роутером: игроки подключаются по ссылке.</p>'}`
     }
     <h3>Способ 2. Напрямую — локальная сеть, VPN или белый IP</h3>
     ${(H.lan || []).map(ip => `<div class="net-addr"><code>${esc(ip)}:${H.port}</code>${copyBtn(ip + ':' + H.port)}${invBtn(ip + ':' + H.port)}</div>`).join('') || '<p class="muted small">Сетевых адресов не найдено.</p>'}
@@ -650,12 +650,12 @@ async function onClick(e) {
         draw();
         await api.netCfGet();
       }
-      busy = 'Открываю доступ через интернет…';
+      busy = 'Открываю доступ через ' + TUN_NAME[ds.nettun] + '… Обычно это 5–15 секунд.';
       cfPct = 0;
       draw();
-      await api.netTunnel(ds.nettun);
+      const r = await api.netTunnel(ds.nettun);
       busy = '';
-      toast('Ссылка для игроков готова');
+      toast(r.tunFall || 'Ссылка для игроков готова', r.tunFall ? 'bad' : '');
       return refresh();
     }
     if (ds.net === 'tunoff') return (await api.netTunnelStop(), refresh());
@@ -744,6 +744,7 @@ async function onClick(e) {
     refresh();
   }
 }
+const TUN_NAME = { cloudflare: 'Cloudflare', localtunnel: 'localtunnel', ngrok: 'ngrok' };
 const val2 = sel => Number(($(sel, scope()) || {}).value) || 1;
 // галочки разрешений у ведущего
 async function onChange(e) {
@@ -1260,9 +1261,11 @@ if (has())
       toast('Доступ через интернет снова открыт, но ссылка поменялась: прежняя занята. Дай игрокам новое приглашение', 'bad');
     else if (e.type === 'tunback') toast('Доступ через интернет снова открыт, ссылка прежняя');
     if (e.type === 'perms' && st.client.on && st.client.perms) toast('Ведущий поменял твои разрешения');
+    // выбранный способ туннеля не сработал: net-tunnel.js пробует запасной
+    if (e.type === 'tuntry' && busy) return ((busy = e.why + ' Пробую ' + TUN_NAME[e.kind] + '…'), draw());
     if (e.type === 'cfdl') {
       cfPct = e.pct;
-      const p = root && $('.net-card.on .muted.small', root);
+      const p = root && $('.net-busy', root);
       if (p && busy) p.textContent = busy + ' ' + cfPct + '%';
       return;
     }
