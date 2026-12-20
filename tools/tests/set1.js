@@ -61,11 +61,11 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   );
   const lookT = await p.$$eval('[data-setp="look"] .set-d > summary', l => l.map(x => x.textContent));
   ok(
-    'в «Виде» — оформление, тема, масштаб, шрифты, раскраска',
-    ['Вид меню и оформление', 'Тема', 'Масштаб и размер текста', 'Шрифты', 'Раскраска интерфейса'].every(x => lookT.includes(x)),
+    'в «Виде» — оформление, светлая или темная, масштаб, шрифты, тема интерфейса',
+    ['Вид меню и оформление', 'Светлая или темная', 'Масштаб и размер текста', 'Шрифты', 'Тема интерфейса'].every(x => lookT.includes(x)),
     lookT.join(',')
   );
-  ok('редкие блоки свернуты: «Свои цвета»', await p.$('[data-setk="Свои цвета (поверх раскраски)"]:not([open])'));
+  ok('редкие блоки свернуты: «Своя тема интерфейса»', await p.$('[data-setk="Своя тема интерфейса"]:not([open])'));
   await p.click('[data-setg="about"]');
   const ab = await p.textContent('[data-setp="about"]');
   ok(

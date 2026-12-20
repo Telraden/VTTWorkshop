@@ -11,7 +11,7 @@ import {
   uiPreset,
   appTheme,
   applyUiColors,
-  askText,
+  askOk,
   esc,
   fontChoices,
   fontName,
@@ -38,7 +38,7 @@ function about(v) {
     cur = uiColors() || {},
     vals = uiVars();
   v.innerHTML = HTM`<section class="blk"><h2>Интерфейс</h2>
-    <div class="row gap"><span>Тема приложения:</span><button type="button" class="btn${dark ? '' : ' ghost'} \
+    <div class="row gap"><span>Приложение:</span><button type="button" class="btn${dark ? '' : ' ghost'} \
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
     <h3>Шрифты приложения</h3>\
@@ -63,20 +63,25 @@ function about(v) {
           .map(([k, n]) => `<label class="f">${n}<select data-uif="${k}">${opts(F[k])}</select></label>`)
           .join('')}</div></details>`;
     })()}
-    <h3>Раскраска интерфейса</h3>${(() => {
-      // карточки с превью, как схемы листа в «Оформлении листа» (themeCard): щелчок по карточке ставит раскраску
+    <h3>Тема интерфейса</h3>${(() => {
+      // карточки с превью, как схемы листа в «Оформлении листа» (themeCard): щелчок по карточке ставит тему;
+      // свои темы — в той же сетке после готовых, отмечена та, чьи цвета сейчас стоят
       const P = uiPreset(),
-        mine = UI_THEMES.map(t =>
-          themeCard({
-            name: t.name,
-            attrs: `data-uiload="${esc(t.id)}" title="${esc(t.name)}${t.mode ? (t.mode === 'light' ? ' (светлая тема)' : ' (темная тема)') : ''}"`,
-            vars: uiCardVars(t.colors, t.mode),
-            extra: `<span class="x" data-uidel="${esc(t.id)}" data-tip="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
-          })
-        ).join('');
+        on = ownOn(),
+        mine = ownList()
+          .map(t =>
+            themeCard({
+              name: t.name,
+              on: on === t,
+              attrs: `data-uiload="${esc(t.id)}" title="Своя тема${t.mode ? (t.mode === 'light' ? ', светлая' : ', темная') : ''}"`,
+              vars: uiCardVars(t.colors, t.mode),
+              extra: `<span class="x" data-uidel="${esc(t.id)}" data-tip="Удалить" aria-label="Удалить тему ${esc(t.name)}">×</span>`,
+            })
+          )
+          .join('');
       // основные первыми: по умолчанию и АвПП, потом остальные встроенные (решение автора 14.12.2026)
       const order = ['base', 'avpp', ...Object.keys(UI_PRESETS).filter(k => k !== 'base' && k !== 'avpp')];
-      return HTM`${P ? '' : '<p class="muted small">Сейчас свои цвета: они заданы ниже.</p>'}<div class="chs-cards ui-cards" role="group" aria-label="Готовые раскраски">${order
+      return HTM`<div class="chs-cards ui-cards" role="group" aria-label="Темы интерфейса">${order
         .map(k =>
           themeCard({
             name: UI_PRESETS[k].name,
@@ -85,25 +90,24 @@ function about(v) {
             vars: uiCardVars(k === 'fav' ? null : presetCols(k)),
           })
         )
-        .join('')}</div>${
-        mine
-          ? `<h4 class="ui-cards-h">Мои темы интерфейса</h4><div class="chs-cards ui-cards" role="group" aria-label="Мои темы интерфейса">${mine}</div>`
-          : ''
-      }`;
+        .join('')}${mine}</div>`;
     })()}
-    <h3>Свои цвета (поверх раскраски)</h3>\
-    <p class="muted">Свой цвет заменяет цвет выбранной раскраски, остальные цвета остаются ее. Меняют цвета всего приложения для ${dark ? 'темной' : 'светлой'} темы. Оттенки подбираются сами. Цвета листа задаются у персонажа: «Макет» → «Оформление».</p>
+    <h3>Своя тема интерфейса</h3>${(() => {
+      // одно место для своей темы: цвета поверх выбранной, название, «Сохранить» (новая или правка выбранной своей),
+      // «Сохранить как новую»; удалить — крестик на карточке выше. Хранение прежнее: ui-themes, vtt:uiColors:<тема>
+      const T = ownCur(),
+        same = T && ownOn() === T;
+      return HTM`<p class="muted small">Свой цвет заменяет цвет выбранной темы (для ${dark ? 'темной' : 'светлой'}). Цвета листа — у персонажа: «Макет» → «Оформление».</p>
     <div class="colgrid">${UI_KEYS.map(
       ([k, n]) =>
         HTM`<label class="colf${cur[k] ? ' set' : ''}"><input type="color" data-uic="${k}" value="${cur[k] || vals[k] || '#000000'}">\
           <span>${n}</span>${cur[k] ? `<button type="button" class="x" data-uicx="${k}" data-tip="Как было" aria-label="Как было">×</button>` : ''}</label>`
-    ).join('')}\
-    </div>
-    \
-    <div class="row gap">\
-    <button type="button" class="btn ghost sm" data-uireset="1">Сбросить</button><button type="button" class="btn ghost sm" data-uisave="1">Сохранить как \
-    тему</button>\
-    </div>
+    ).join('')}</div>
+    <div class="row gap ui-own"><label class="f">Название<input type="text" data-uiname="1" maxlength="60" value="${esc(T ? T.name : '')}" placeholder="Моя тема"></label>\
+        <button type="button" class="btn sm" data-uisave="1">${T ? (same ? 'Сохранить' : 'Сохранить изменения') : 'Сохранить тему'}</button>${
+          T ? '<button type="button" class="btn ghost sm" data-uisavenew="1">Сохранить как новую</button>' : ''
+        }<button type="button" class="btn ghost sm" data-uireset="1" data-tip="Тема «Черно-белая» без своих цветов">Сбросить</button></div>`;
+    })()}
     </section>
     \
     <section class="blk">\
@@ -241,6 +245,12 @@ function about(v) {
       about(v);
     }
   };
+  v.onkeydown = e => {
+    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.uiname) {
+      e.preventDefault();
+      ownSave(v, false);
+    }
+  };
   v.onclick = async e => {
     if (e.target.closest('[data-sdpick]') && api.savePick) {
       const d = await api.savePick();
@@ -256,8 +266,12 @@ function about(v) {
     const del = e.target.closest('[data-uidel]');
     if (del) {
       e.stopPropagation();
-      UI_THEMES = UI_THEMES.filter(t => t.id !== del.dataset.uidel);
+      const t = UI_THEMES.find(x => x.id === del.dataset.uidel);
+      if (!t || !(await askOk(`Удалить тему «${t.name}»?`))) return;
+      UI_THEMES = UI_THEMES.filter(x => x !== t);
+      if (ownId() === t.id) ownId(null);
       await api.kvSet('ui-themes', UI_THEMES);
+      toast('Тема удалена: ' + t.name);
       return about(v);
     }
     const b = e.target.closest('button');
@@ -281,25 +295,22 @@ function about(v) {
     if (b.dataset.uipreset) {
       const k = b.dataset.uipreset;
       uiColors(k === 'base' ? null : k === 'fav' ? {} : { ...presetCols(k) });
-      toast('Раскраска: ' + UI_PRESETS[k].name);
+      ownId(null);
+      toast('Тема интерфейса: ' + UI_PRESETS[k].name);
       return about(v);
     }
     if (b.dataset.uireset) {
       uiColors(null);
+      ownId(null);
       return about(v);
     }
-    if (b.dataset.uisave) {
-      const name = await askText('Название темы интерфейса', 'Моя тема');
-      if (!name) return;
-      UI_THEMES.push({ id: uid(), name, mode: document.documentElement.dataset.theme, colors: uiVars() });
-      await api.kvSet('ui-themes', UI_THEMES);
-      toast('Тема сохранена');
-      return about(v);
-    }
+    if (b.dataset.uisave || b.dataset.uisavenew) return ownSave(v, !!b.dataset.uisavenew);
     if (b.dataset.uiload) {
       const t = UI_THEMES.find(x => x.id === b.dataset.uiload);
+      if (!t) return;
       if (t.mode) appTheme(t.mode);
       uiColors(t.colors);
+      ownId(t.id);
       return about(v);
     }
     if (b.dataset.icolib) return Icons.pick(null, { manage: true });
@@ -314,6 +325,54 @@ function about(v) {
   SetUi.layout(v);
 }
 let UI_THEMES = [];
+// своя тема интерфейса, которую сейчас правят: id в localStorage (новый ключ, данные тем прежние — ui-themes)
+const OWN_KEY = 'vtt:uiThemeCur';
+function ownId(id) {
+  try {
+    if (id === undefined) return localStorage.getItem(OWN_KEY) || '';
+    if (id) localStorage.setItem(OWN_KEY, id);
+    else localStorage.removeItem(OWN_KEY);
+  } catch (e) {
+    /* без хранилища — до перезапуска без отметки */
+  }
+  return id || '';
+}
+const curMode = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+// свои темы этой темы приложения (светлой или темной) и без пометки
+const ownList = () => UI_THEMES.filter(t => !t.mode || t.mode === curMode());
+// своя тема, которую правят: выбрана карточкой или только что сохранена
+const ownCur = () => ownList().find(t => t.id === ownId()) || null;
+// своя тема, чьи цвета стоят сейчас
+const ownOn = () => {
+  const c = uiColors();
+  if (!c || !Object.keys(c).length) return null;
+  const same = t =>
+    Object.keys(t.colors || {}).length === Object.keys(c).length &&
+    Object.keys(c).every(k => String((t.colors || {})[k]).toLowerCase() === String(c[k]).toLowerCase());
+  const T = ownCur();
+  return T && same(T) ? T : ownList().find(same) || null;
+};
+// «Сохранить»: правка выбранной своей темы (цвета и название) или новая; asNew — всегда новая
+async function ownSave(v, asNew) {
+  const box = $('[data-uiname]', v),
+    T = asNew ? null : ownCur(),
+    taken = n => UI_THEMES.some(t => t !== T && t.name.toLowerCase() === n.toLowerCase());
+  // название занято другой темой — с номером: «Моя тема 2»
+  let name = ((box && box.value) || '').trim() || 'Моя тема';
+  for (let i = 2, n0 = name; taken(name); i++) name = n0 + ' ' + i;
+  // свои цвета как стоят (готовая тема + правки); «Бирюзовая (прежняя)» и «Черно-белая» без правок — цвета с экрана
+  const c0 = uiColors(),
+    colors = c0 && Object.keys(c0).length ? { ...c0 } : uiVars();
+  if (T) Object.assign(T, { name, mode: curMode(), colors });
+  else UI_THEMES.push({ id: uid(), name, mode: curMode(), colors });
+  const t = T || UI_THEMES[UI_THEMES.length - 1];
+  // цвета темы ставятся как есть: карточка сразу отмечена, правки дальше идут от нее
+  if (!(c0 && Object.keys(c0).length)) uiColors(colors);
+  ownId(t.id);
+  await api.kvSet('ui-themes', UI_THEMES);
+  toast((T ? 'Тема изменена: ' : 'Тема сохранена: ') + name);
+  return about(v);
+}
 const HOTKEYS = [
   [
     'Везде',

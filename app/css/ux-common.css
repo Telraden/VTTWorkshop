@@ -679,7 +679,7 @@ html:not(.h-tb) {
 .chs-card .tn {
   line-height: 1.25;
 }
-/* раскраска интерфейса в настройках — те же карточки (themeCard); крестик своей темы в углу карточки */
+/* тема интерфейса в настройках — те же карточки (themeCard); крестик своей темы в углу карточки */
 .ui-cards {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   max-width: 980px;
@@ -701,10 +701,13 @@ html:not(.h-tb) {
   color: var(--bad, #f27f8d);
   background: var(--pan2, transparent);
 }
-.ui-cards-h {
-  margin: 0.4rem 0 0.35rem;
-  font-size: 0.85rem;
-  color: var(--mu, #8aa);
+/* своя тема интерфейса: название и кнопки одной строкой, кнопки по нижнему краю поля */
+.ui-own {
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.ui-own .f input {
+  min-width: 12rem;
 }
 /* шпаргалка: разделы раскрываются по заголовку (свернутые — только заголовок); при поиске и выбранном разделе раскрыто все */
 .cs-win .cs-s > h3.cs-hd {
