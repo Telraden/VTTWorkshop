@@ -42,7 +42,7 @@ function about(v) {
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
     <h3>Шрифты приложения</h3>\
-    <p class="muted">Шрифт интерфейса: встроенный или любой установленный на компьютере. С отметкой «И в листах персонажей» он заменяет и шрифты листов.</p>
+    <p class="muted">Встроенный или любой установленный на компьютере.</p>
     ${(() => {
       const F = uiFonts(),
         same = F.ui === F.head && F.head === F.body ? F.ui : '',
@@ -97,7 +97,7 @@ function about(v) {
       // «Сохранить как новую»; удалить — крестик на карточке выше. Хранение прежнее: ui-themes, vtt:uiColors:<тема>
       const T = ownCur(),
         same = T && ownOn() === T;
-      return HTM`<p class="muted small">Свой цвет заменяет цвет выбранной темы (для ${dark ? 'темной' : 'светлой'}). Цвета листа — у персонажа: «Макет» → «Оформление».</p>
+      return HTM`<p class="muted small">Поверх ${dark ? 'темной' : 'светлой'} темы. Цвета листа — у персонажа: «Макет» → «Оформление».</p>
     <div class="colgrid">${UI_KEYS.map(
       ([k, n]) =>
         HTM`<label class="colf${cur[k] ? ' set' : ''}"><input type="color" data-uic="${k}" value="${cur[k] || vals[k] || '#000000'}">\
@@ -111,7 +111,7 @@ function about(v) {
     </section>
     \
     <section class="blk">\
-    <h2>Иконки</h2><p class="muted">Иконки для листов. Чтобы сменить иконку, в режиме «Редактировать» нажми на нее и выбери новую. Сейчас иконок: ${ICO_LIB.icons.length}, разделов: ${Icons.cats().length}.</p>
+    <h2>Иконки</h2><p class="muted">Иконка на листе меняется щелчком по ней в режиме правки. Иконок: ${ICO_LIB.icons.length}, разделов: ${Icons.cats().length}.</p>
       <div class="row gap">\
     <button type="button" class="btn" data-icolib="1">${icon('search')}Открыть библиотеку</button><button type="button" class="btn ghost" data-icoimp="file">${icon('import')}\
     Добавить \
@@ -126,21 +126,21 @@ function about(v) {
     })()}><span>Одноцветные значки рас, классов и фракций АвПП (без цветов WoW)</span></label></section>
     <section class="blk"><h2>Вид и вкладки</h2>\
     <label class="chk"><input type="checkbox" id="uiDense"${UI.dense ? ' checked' : ''}><span>Компактный вид: меньше отступы и шрифт, на главной — плитки без пояснений.</span></label>
-    <p class="muted small" style="margin:.6rem 0 .3rem">Вкладки персонажа в верхней строке. «Лист» и «Создание» показаны всегда.</p>
+    <p class="muted small" style="margin:.6rem 0 .3rem">«Лист» и «Создание» показаны всегда.</p>
     <div class="row gap wrap">${TABS.slice(2)
       .map(
         ([id, t]) =>
           `<label class="chk"><input type="checkbox" data-uitab="${id}"${UI.hideTabs.includes(id) ? '' : ' checked'}><span>${t}</span></label>`
       )
       .join('')}</div>
-    <p class="muted small" style="margin:.6rem 0 0">Вкладки листа скрываются кнопкой «⋯», блоки сворачиваются щелчком по заголовку. Это запоминается для каждого персонажа.</p></section>
+    </section>
     <section class="blk">\
     <h2>Броски</h2><label class="chk"><input type="checkbox" id="rcOn"${G$.ROLL_CONFIRM ? ' checked' : ''}><span>Подтверждать бросок: перед броском с листа \
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
     </label>${G$.RollPop ? G$.RollPop.html() : ''}</section>
     <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
     ${Books.settingsHtml()}
-    <section class="blk" id="sndSet"><h2>Звук</h2><p class="muted small">Громкость та же, что в окне «Звук» и во вкладке «Музыка» на столе. Щелчок по числу — ввести значение: 45, +10 или −10.</p><div class="snd" id="sndApp"></div>${
+    <section class="blk" id="sndSet"><h2>Звук</h2><div class="snd" id="sndApp"></div>${
       G$.Qol ? `<h3>Какие звуки приложения играют</h3>${G$.Qol.sndChecksHtml()}` : ''
     }</section>
     ${G$.Qol ? G$.Qol.settingsHtml() : ''}

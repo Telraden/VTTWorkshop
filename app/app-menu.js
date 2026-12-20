@@ -143,12 +143,6 @@ function pickDlg(L) {
 async function charTab(c, tab) {
   if (st().view !== 'char' || st().tab !== tab || st().char !== c) await go('char', { charId: c.id, tab });
 }
-async function tableTab(k) {
-  if (st().view !== 'table') await go('table');
-  const b = await waitEl(`[data-ttab="${k}"]`);
-  if (!b) return;
-  if (!(b.classList.contains('on') && !document.querySelector('.tb.no-r'))) b.click();
-}
 async function toHome() {
   if (st().view !== 'home') await go('home');
   else await G$.render();
@@ -214,8 +208,7 @@ function subsOf(sec) {
           if (id) await go('char', { charId: id, tab: k });
         },
       }));
-    const nm = c.name || 'без имени',
-      g = gurpsy(c.system),
+    const g = gurpsy(c.system),
       T = id => (G$.TABS || []).some(t => t[0] === id);
     return [
       { k: 'sheet', n: 'Лист', tab: 'sheet', run: () => charTab(c, 'sheet') },

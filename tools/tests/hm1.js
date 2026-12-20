@@ -47,7 +47,8 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('tab', () => p.click('[data-ctab="Тест"]'));
   await p.waitForTimeout(300);
   await p.screenshot({ path: O + 'h2.png' });
-  await step('hnew', () => p.click('[data-hnew]'));
+  // «Новый персонаж» на вкладке кампании — кнопка строки «Персонажи» (берет кампанию вкладки)
+  await step('hnew', async () => p.click((await p.$('[data-hnew]')) ? '[data-hnew]' : '#hRoster .h-newb'));
   await p.waitForTimeout(1500);
   console.log('new char:', await p.evaluate(() => state.char && [state.char.system, state.char.campaign].join()));
   // правка в «Создании» (возраст): нетронутый пустой черновик главная удаляет сама (отметка Fresh в util-base.js, вне файла персонажа), а этот должен остаться

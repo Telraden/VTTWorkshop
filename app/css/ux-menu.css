@@ -942,8 +942,9 @@ body.ui-bar .top > .brand {
 .net[data-part='players'] > .net-help {
   display: none;
 }
-/* главная нового интерфейса: «Резервная копия» и «Восстановить из копии» — в меню «⋯» (home.js, .h-menu);
-   в строке остаются «Новый персонаж», «Импорт», «Загрузить несколько» и «⋯» (на узком экране в «⋯» уходят и импорты) */
+/* главная нового интерфейса: «Загрузить несколько», «Резервная копия» и «Восстановить из копии» — в меню «⋯» (home.js, .h-menu);
+   в строке остаются «Новый персонаж», «Импорт» и «⋯» (на узком экране в «⋯» уходит и «Импорт»; 20.12.2026 — меньше кнопок в ряд) */
+.home.mnuh .h-acts > #impMany,
 .home.mnuh .h-acts > #bkMake,
 .home.mnuh .h-acts > #bkLoad {
   display: none;
@@ -952,8 +953,7 @@ body.ui-bar .top > .brand {
   display: inline-block;
 }
 @media (min-width: 701px) {
-  .home.mnuh .h-menu > [data-hproxy='imp'],
-  .home.mnuh .h-menu > [data-hproxy='impMany'] {
+  .home.mnuh .h-menu > [data-hproxy='imp'] {
     display: none;
   }
 }

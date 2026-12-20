@@ -928,18 +928,10 @@ const Maps = (() => {
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
     root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Картограф <span class="badge">${L.length}</span></h2></div>
-      <p class="muted">Карты мира, регионов, боевые карты и подземелья. Готовую карту можно сохранить картинкой или перенести на стол.</p>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
           ([k, K]) =>
-            `<button type="button" class="sys" data-mmnew="${k}">${icon(k === 'dungeon' ? 'template' : k === 'battle' ? 'u-table' : 'map')}<b>${K.name}</b><small>${
-              {
-                world: 'Материки, моря, горы, страны и границы',
-                region: 'Край, королевство или остров; сетка шестиугольников',
-                battle: 'Поле боя по клеткам: местность, объекты, стены',
-                dungeon: 'Комнаты и коридоры по сетке, двери; стены уходят на стол',
-              }[k]
-            }</small></button>`
+            `<button type="button" class="sys" data-mmnew="${k}">${icon(k === 'dungeon' ? 'template' : k === 'battle' ? 'u-table' : 'map')}<b>${K.name}</b></button>`
         )
         .join('')}</div>
       ${

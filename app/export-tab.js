@@ -32,29 +32,26 @@ function exportTab(root, c, S, E, save, mode = 'export') {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { sheetPdf, snap } = G$;
   root.classList.add('ex-tab');
-  root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печатного листа настраивается во вкладке «Макет» → «Печать».</p>\
+  root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печати — «Макет» → «Печать».</p>\
     <div class="sgrid">
-    <div class="sys"><b>PDF листа</b><small>Все вкладки листа подряд, ничего не обрезается. Так же, как кнопка PDF в шапке.</small>\
+    <div class="sys"><b>PDF листа</b>\
     <label class="chk"><input type="radio" name="pcol" data-pcol="sheet"${c.printColor !== 'light' ? ' checked' : ''}>\
     <span>В цветах листа</span></label><label class="chk"><input type="radio" name="pcol" data-pcol="light"${c.printColor === 'light' ? ' checked' : ''}>\
     <span>Светлый, для принтера</span></label><button type="button" class="btn sm" data-ex="sheetpdf">Сохранить PDF</button>\
     </div>
-    <div class="sys"><b>PDF альбомный</b><small>Лист A4 в альбомной ориентации: блоки идут в три колонки, \
-    таблицы — во всю ширину, высота блоков по содержимому, ничего не обрезается. Цвета — как выбрано для «PDF листа».</small>\
+    <div class="sys"><b>PDF альбомный</b>\
     <label class="chk"><input type="checkbox" data-popen="1"${c.printOpen !== false ? ' checked' : ''}>\
-    <span>Раскрывать все описания (навыки, карточки, тексты) — для альбомного PDF. В HTML описания закрыты и раскрываются щелчком</span></label>\
+    <span>Раскрыть все описания</span></label>\
     <button type="button" class="btn ghost sm" data-ex="landpdf">Сохранить альбомный PDF</button></div>
-    <button type="button" class="sys" data-ex="html"><b>HTML-файл листа</b><small>Один файл со всеми вкладками, стилями и картинками внутри. \
-    Открывается в любом браузере, подстраивается под ширину окна, печатается альбомно.</small>\
+    <button type="button" class="sys" data-ex="html"><b>HTML-файл листа</b>\
     <span class="btn ghost sm">Сохранить HTML</span></button>
-    <button type="button" class="sys" data-ex="pdf"><b>PDF с полями (A4)</b><small>По макету печати. Стресс, мана, последствия, жетоны и заметки \
-    остаются заполняемыми. Длинные тексты ужимаются под лист.</small>\
+    <button type="button" class="sys" data-ex="pdf"><b>PDF с полями (A4)</b><small>Поля можно заполнять.</small>\
     <span class="btn ghost sm">Сохранить PDF с полями</span></button>
     <button type="button" class="sys" data-ex="paper">\
-    <b>Печать</b><small>Сразу на принтер: весь лист, светлый.</small><span class="btn ghost sm">Печатать</span></button>
+    <b>Печать</b><span class="btn ghost sm">Печатать</span></button>
     ${
       S.engine === 'fate-fom2'
-        ? HTM`    <div class="sys cards-ex"><b>Карточки (PDF)</b><small>По 9 на лист A4, размер игральной карты. Режь и держи под рукой.</small>\
+        ? HTM`    <div class="sys cards-ex"><b>Карточки (PDF)</b><small>9 на лист A4.</small>\
           <span class="row gap"><label class="chk"><input type="checkbox" value="spells" checked><span>Заклинания</span>\
           </label><label class="chk"><input type="checkbox" value="weapons" checked><span>Оружие</span></label><label class="chk">\
           <input type="checkbox" value="items"><span>Предметы</span></label><label class="chk"><input type="checkbox" value="stunts" checked>\
@@ -66,18 +63,16 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     </div>\
     </section><section class="blk"><h2>Файлы и другие программы</h2><div class="sgrid">
     <div class="sys"><b>Backstory</b>\
-    <small>Биография, история и все разделы одним файлом.</small><span class="row gap"><button type="button" class="btn ghost sm" data-ex="md">Markdown (.md)</button>\
+    <span class="row gap"><button type="button" class="btn ghost sm" data-ex="md">Markdown (.md)</button>\
     <button type="button" class="btn ghost sm" data-ex="doc">Word (.doc)</button></span></div>
     <button type="button" class="sys" data-ex="json">\
-    <b>Файл персонажа (.json)</b><small>Полная копия для VTT Workshop: перенос, резерв, обмен.</small><span class="btn ghost sm">Сохранить .json</span>\
+    <b>Файл VTT Workshop (.json)</b><span class="btn ghost sm">Сохранить .json</span>\
     </button>
     ${
       S.engine === 'gurps4'
-        ? HTM`<div class="sys"><b>GCS (.gcs)</b><small>Персонаж GURPS в формате GCS 5: атрибуты, черты с модификаторами, навыки, техники, заклинания, снаряжение \
-          с оружием и контейнерами.</small>\
+        ? HTM`<div class="sys"><b>GCS 5 (.gcs)</b>\
           <button type="button" class="btn sm" data-ex="gcs">Сохранить .gcs</button></div>\
-          <div class="sys"><b>GMentor (.xml)</b><small>Файл для GMentor: загружается поверх персонажа командой «Загрузить файл поверх текущего \
-          персонажа».</small>\
+          <div class="sys"><b>GMentor (.xml)</b><small>В GMentor: «Загрузить файл поверх текущего персонажа».</small>\
           <button type="button" class="btn sm" data-ex="gmx">Сохранить .xml</button></div>`
         : ''
     }\
@@ -85,26 +80,13 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     \
     ${
       S.engine === 'fate-fom2'
-        ? HTM`<div class="sys"><b>Foundry VTT</b><small>Персонаж для системы Fate Core Official. Чтобы загрузить, \
-          создай персонажа в Foundry, щелкни по нему правой кнопкой → «Импорт данных» и выбери файл.</small>\
+        ? HTM`<div class="sys"><b>Foundry VTT</b><small>Fate Core Official. В Foundry: правой кнопкой по персонажу → «Импорт данных».</small>\
           <button type="button" class="btn sm" data-ex="foundry">Сохранить для Foundry</button></div>`
         : ''
     }\
     ${
-      S.engine === 'gurps4'
-        ? HTM`<div class="sys"><b>Foundry VTT</b><small>Для GURPS и АвПП выгрузки в Foundry пока нет. Перенеси персонажа файлом GCS (.gcs) выше.</small></div>`
-        : ''
-    }\
-    ${
       ['dnd2024', 'pf2e'].includes(S.engine)
-        ? HTM`<div class="sys"><b>Foundry VTT (пробный)</b><small>Актер для системы ${
-            S.engine === 'pf2e'
-              ? 'pf2e: уровень, характеристики, ранги навыков, ОЗ, черты и предметы по названиям, сводка и тексты в биографии'
-              : 'dnd5e: характеристики, навыки, хиты, КД, монеты, классы с уровнями, заклинания, предметы и черты по названиям, тексты в биографии'
-          }\
-          . \
-          После импорта проверь числа. Чтобы загрузить, создай персонажа, \
-          щелкни по нему правой кнопкой → «Импорт данных».</small>\
+        ? HTM`<div class="sys"><b>Foundry VTT (пробный)</b><small>${S.engine === 'pf2e' ? 'pf2e' : 'dnd5e'}. В Foundry: правой кнопкой по персонажу → «Импорт данных». После импорта проверь числа.</small>\
           <button type="button" class="btn sm" data-ex="foundry">Сохранить для Foundry</button></div>`
         : ''
     }\
@@ -114,7 +96,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     <section class="blk"><h2>Оформление</h2><h3>Тема листа</h3>${sheetThemeMenu(c.theme, 'theme-pick', true)}
     \
     <h3>Свои цвета</h3>\
-    <p class="muted">Эти цвета меняются только у этого персонажа, поверх темы. Пустое поле — цвет из темы.</p>
+    <p class="muted">Только у этого персонажа. Пустое поле — цвет темы.</p>
     <div class="colgrid">${SH_KEYS.map(([k, n]) => {
       const v = (c.colors || {})[k];
       return HTM`<label class="colf${v ? ' set' : ''}"><input type="color" data-col="${k}" value="${v || shVars(c.theme, c.colors)[k] || '#000000'}">\
@@ -126,7 +108,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     <button type="button" class="btn ghost sm" data-colreset="1">Сбросить свои цвета</button><button type="button" class="btn ghost sm" data-colsave="1">Сохранить \
     как новую тему</button>\
     </div>
-    <h3>Шрифты и кегли</h3><p class="muted">Шрифты этого персонажа на экране, в PDF и при печати. Шрифт отдельного блока задается в редакторе шаблона.</p>
+    <h3>Шрифты и кегли</h3><p class="muted">Шрифт отдельного блока — в редакторе шаблона.</p>
     <div class="fontgrid">${[
       ['head', 'Заголовки'],
       ['body', 'Текст и описания'],
@@ -165,8 +147,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     </div>
     <p class="muted">Где хранятся персонажи: <span id="dd"></span> <button type="button" class="btn ghost sm" data-ex="open">Открыть папку</button>\
     </p></section>
-    <section class="blk"><h2>Токен на столе</h2><p class="muted">Как персонаж выглядит и видит на столе. Размер и дальность — в клетках, \
-    0 — нет.</p>
+    <section class="blk"><h2>Токен на столе</h2><p class="muted">В клетках, 0 — нет.</p>
       <div class="grid3">\
     <label class="f">Размер<input type="number" min="1" max="4" data-tk="size" value="${c.token.size}"></label><label class="f">Зрение: ясно видит<input \
     type="number" min="0" data-tv="bright" value="${c.token.vision.bright}">\

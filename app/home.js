@@ -719,49 +719,34 @@ async function home(v) {
     const n = (H.players || []).length;
     return HTM`<p class="small net-live">Сетевая игра идет · игроков: ${n}${n ? ' (' + esc(H.players.map(p => p.name).join(', ')) + ')' : ''}</p>`;
   };
-  // вкладка кампании: система, персонажи, свой стол, хроника и лор
+  // вкладка кампании: свой стол, сеть, хроника и лор; система и дата; редкое (переименовать, удалить) — в «⋯».
+  // Имя кампании и число персонажей — на вкладке над блоком, «Новый персонаж» — в строке «Персонажи» (берет кампанию вкладки):
+  // здесь не повторяются (замечание автора 20.12.2026 «эта менюшка вся ну очень перегружена»)
   const hub = () => {
     const k = homeState.camp;
     if (!k || k === '-') return '';
     const b = Lore.byName(k),
-      B = b && Lore.book(b.id),
-      n = list.filter(c => c.campaign === k).length;
-    return HTM`<div class="camp-hub"><div class="row gap between"><span><b>${esc(k)}</b> <span class="muted">· персонажей: ${n}${B && B.sys ? ' · система: ' + esc(sysName(B.sys)) : ''}\
-      </span>\
-      </span>
-      ${
-        B
-          ? HTM`<label class="row gap small">Система<select data-hsys="${B.id}"><option value="">не задана</option>${sys
-              .map(x => `<option value="${x.id}"${B.sys === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
-              .join('')}\
-            </select>\
-            </label>`
-          : ''
-      }\
-      </div>
-      ${
-        B
-          ? HTM`<div class="row gap small"><span>Дата в игре: <b>${
-              CAMP_CAL[B.id] ? esc(Campaign.dateText(calK(B), CAMP_CAL[B.id])) : 'не задана'
-            }</b></span><button type="button" class="btn ghost sm" data-hdate="${B.id}">Задать дату</button></div>`
-          : ''
-      }\
-      ${netLine(B)}\
-      <div class="row gap">${
-        B
-          ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost sm" data-htable="${B.id}\
-            ">${icon('map')}Стол \
-            кампании</button>\
-            <button type="button" class="btn ghost sm" data-hnet="${B.id}" data-tip="Провести кампанию по сети: игроки подключаются из своего приложения">${icon('u-party')}По сети</button>\
-            <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}\
-            ">${icon('spellbook')}Лор</button><span class="sp"></span>\
-            <button type="button" class="btn ghost sm" data-hren="${B.id}">${icon('wizard')}Переименовать</button>\
-            <button type="button" class="btn ghost sm danger-t" data-hdel="${B.id}" data-tip="Удалить кампанию: книгу лора и хронику; персонажи останутся без кампании">${icon('delete')}Удалить кампанию</button>`
-          : HTM`<button type="button" class="btn sm" data-hmk="${esc(k)}">${icon('plus')}Завести книгу кампании</button><span class="muted small">Книга дает кампании \
-            систему, свой стол, хронику и лор.</span>`
-      }\
-      </div>\
-      </div>`;
+      B = b && Lore.book(b.id);
+    if (!B)
+      return HTM`<div class="camp-hub"><div class="row gap"><button type="button" class="btn sm" data-hmk="${esc(k)}">${icon('plus')}Завести книгу кампании</button><span class="muted small">Книга дает кампании \
+        систему, свой стол, хронику и лор.</span></div></div>`;
+    return HTM`<div class="camp-hub">${netLine(B)}<div class="row gap camp-acts">${
+      // в «Старом интерфейсе» у строки «Персонажи» на широком экране нет «Нового персонажа» — кнопка остается здесь
+      G$.Qol && G$.Qol.get('oldUi')
+        ? HTM`<button type="button" class="btn sm" data-hnew="${B.id}">${icon('plus')}Новый персонаж</button>`
+        : ''
+    }<button type="button" class="btn ghost sm" data-htable="${B.id}">${icon('map')}Стол кампании</button>\
+      <button type="button" class="btn ghost sm" data-hnet="${B.id}" data-tip="Игроки подключаются из своего приложения">${icon('u-party')}Провести по сети</button>\
+      <button type="button" class="btn ghost sm" data-hchron="${B.id}">${icon('journal')}Хроника</button><button type="button" class="btn ghost sm" data-hlore="${B.id}">${icon('spellbook')}Лор</button>\
+      <span class="sp"></span><select data-hsys="${B.id}" aria-label="Система кампании"><option value="">Система не задана</option>${sys
+        .map(x => `<option value="${x.id}"${B.sys === x.id ? ' selected' : ''}>${esc(x.name)}</option>`)
+        .join('')}</select>\
+      <button type="button" class="btn ghost sm" data-hdate="${B.id}" data-tip="Общая дата для всех персонажей кампании">Дата в игре: ${
+        CAMP_CAL[B.id] ? esc(Campaign.dateText(calK(B), CAMP_CAL[B.id])) : 'не задана'
+      }</button>\
+      <span class="h-morew"><button type="button" class="btn ghost sm h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще: кампания">⋯</button><span class="h-menu" role="menu" hidden>\
+      <button type="button" role="menuitem" data-hren="${B.id}">${icon('wizard')}Переименовать кампанию</button>\
+      <button type="button" role="menuitem" class="danger-t" data-hdel="${B.id}" data-tip="Книга лора и хроника; персонажи останутся без кампании">${icon('delete')}Удалить кампанию</button></span></span></div></div>`;
   };
   const sysName = id => (sys.find(s => s.id === id) || {}).name || id;
   const ini = n =>
@@ -1463,9 +1448,9 @@ async function home(v) {
     return render();
   };
   // меню «⋯» (узкий экран): импорт, загрузка нескольких, резервная копия — те же кнопки строки «Персонажи»
-  const hMenu = open => {
-    const m = $('.h-menu', v),
-      mb = $('[data-hmore]', v);
+  // у каждой «⋯» свое меню (строка «Персонажи», блок кампании): меню — соседнее с кнопкой
+  const hMenu = (open, mb = $('[data-hmore]', v)) => {
+    const m = mb && mb.parentElement.querySelector('.h-menu');
     if (!m || !mb) return;
     m.hidden = !open;
     mb.setAttribute('aria-expanded', String(open));
@@ -1505,9 +1490,11 @@ async function home(v) {
   v.onclick = async e => {
     let b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.hmore) return hMenu($('.h-menu', v).hidden);
+    if (b.dataset.hmore) return hMenu(b.parentElement.querySelector('.h-menu').hidden, b);
+    // пункт меню «⋯» с действием — меню закрывается, действие идет дальше
+    if (b.getAttribute('role') === 'menuitem' && !b.dataset.hproxy) hMenu(false, b.closest('.h-morew').querySelector('[data-hmore]'));
     if (b.dataset.hproxy) {
-      hMenu(false);
+      hMenu(false, b.closest('.h-morew').querySelector('[data-hmore]'));
       const t = $('#' + b.dataset.hproxy, v);
       return t && t.click();
     }
@@ -1630,8 +1617,12 @@ async function home(v) {
       toast('Кампания удалена. Вернуть можно из автокопии');
       return render();
     }
-    if (b.dataset.hnew) {
-      const B = Lore.book(b.dataset.hnew);
+    // «Новый персонаж» строки «Персонажи» на вкладке кампании — сразу в эту кампанию (своей кнопки в блоке кампании нет)
+    const campNew =
+      b.dataset.hnew ||
+      (b.classList.contains('h-newb') && homeState.camp && homeState.camp !== '-' && (Lore.byName(homeState.camp) || {}).id);
+    if (campNew && Lore.book(campNew)) {
+      const B = Lore.book(campNew);
       // у системы кампании есть сеттинги (GURPS → АвПП с расами и классами): выбор между ней и ее сеттингами
       if (B.sys && !sys.some(y => y.base === B.sys)) return newChar(B.sys, B, markFresh);
       state.newCamp = B.id;

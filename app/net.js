@@ -119,17 +119,16 @@ function hostHtml() {
     P = pref();
   if (!H.on)
     return HTM`<section class="blk net-card" data-netpart="host"><h2>${icon('u-table')}Провести игру</h2>
-      <p class="muted small">Игроки подключаются к тебе. Персонажи и кампания хранятся у тебя.</p>
       <label class="f">Кампания<select data-netf="campId"><option value="">Все персонажи</option>${camps()
         .map(b => `<option value="${esc(b.id)}"${P.campId === b.id ? ' selected' : ''}>${esc(b.name)}</option>`)
         .join('')}</select></label>
       <div class="grid2"><label class="f">Имя ведущего<input data-netf="gmName" value="${esc(P.gmName || 'Ведущий')}"></label>\
       <label class="f">Пароль игры<input data-netf="pw" type="text" value="${esc(P.pw || '')}" placeholder="без пароля — не советую"></label></div>
-      <div class="f"><span>Твой цвет — подпись в чате, метки на карте. Выбери любой в палитре</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
+      <div class="f"><span>Твой цвет</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
       <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
       <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
       <div class="row gap"><button type="button" class="btn" data-net="host"${busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button>\
-      <button type="button" class="btn ghost" data-net="prep">Подготовка</button></div></section>`;
+      ${G$.Qol && G$.Qol.get('oldUi') ? '<button type="button" class="btn ghost" data-net="prep">Подготовка</button>' : ''}</div></section>`;
   const t = H.tunnel,
     camp = H.campId && camps().find(b => b.id === H.campId),
     def = (H.perms && H.perms.def) || {},
@@ -449,11 +448,10 @@ function clientHtml() {
     P = pref();
   if (!C.on)
     return HTM`<section class="blk net-card" data-netpart="join"><h2>${icon('u-party')}Подключиться к игре</h2>
-      <p class="muted small">Ты игрок: введи ссылку или адрес, который дал ведущий, и пароль игры.</p>
       <label class="f">Ссылка или адрес ведущего<input data-netf="url" value="${esc(P.url || '')}" placeholder="https://….trycloudflare.com или 192.168.1.5:30777"></label>
       <div class="grid2"><label class="f">Твое имя<input data-netf="name" value="${esc(P.name || '')}" placeholder="как тебя зовут за столом"></label>\
       <label class="f">Пароль игры<input data-netf="cpw" type="password" value=""></label></div>
-      <div class="f"><span>Твой цвет — подпись в чате, метки на карте, кольцо у токена. Выбери любой в палитре</span>${colorPick('color', okCol(P.color) || COLORS[1][0])}</div>
+      <div class="f"><span>Твой цвет</span>${colorPick('color', okCol(P.color) || COLORS[1][0])}</div>
       <div class="row gap"><button type="button" class="btn" data-net="join"${busy ? ' disabled' : ''}>${icon('u-play')}Подключиться</button></div></section>`;
   const me = C.charId && (C.chars || []).find(x => x.id === C.charId),
     live = C.live,
@@ -538,14 +536,14 @@ function draw() {
   Morph.html(
     root,
     HTM`${tabs}<div class="net"${part ? ` data-part="${part}"` : ''}>${cards}${miss}
-    <section class="blk net-help"><h3>Как это работает</h3><ul class="small">
+    <details class="blk net-help"><summary>Как это работает</summary><ul class="small">
       <li>Ведущий выбирает кампанию и запускает игру. Персонажи кампании и партия хранятся у него.</li>
       <li>Игрок подключается по ссылке, выбирает своего персонажа и играет в своем приложении: лист, броски, чат — все как обычно.</li>
       <li>Правки персонажа расходятся в обе стороны сразу. Если обе стороны поменяли лист одновременно, остается версия ведущего — у игрока ничего не раздваивается.</li>
       <li>Связь пропала — приложение переподключается само, правки игрока уходят после восстановления.</li>
       <li>Партия: игроки сами вступают в нее, кладут и берут общий лут, передают вещи друг другу. Что можно — решает ведущий галочками у игрока.</li>
       <li>Без белого IP — «Cloudflare» или «localtunnel». Программа Cloudflare (cloudflared) скачивается один раз с официальной страницы Cloudflare на GitHub по кнопке.</li>
-    </ul></section></div>`
+    </ul></details></div>`
   );
   for (const d of root.querySelectorAll('details')) if (open.has((d.querySelector(':scope > summary') || {}).textContent)) d.open = true;
 }

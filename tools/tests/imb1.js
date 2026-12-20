@@ -278,7 +278,11 @@ const SAMPLE = n => `<character version="2"><profile><name>${n}</name><tech_leve
   fs.writeFileSync(path.join(tmp, 'вложенная', 'Второй.json'), gj('Папка Второй'));
   fs.writeFileSync(path.join(tmp, 'портрет.png'), 'x');
   fs.writeFileSync(path.join(tmp, 'вложенная', 'заметки.txt'), 'x');
-  await p.click('#impMany');
+  // «Загрузить несколько» в новом интерфейсе — в меню «⋯» строки «Персонажи»
+  if (!(await p.isVisible('#impMany'))) {
+    await p.click('#hRoster [data-hmore]');
+    await p.click('#hRoster [data-hproxy="impMany"]');
+  } else await p.click('#impMany');
   await W(200);
   const fcP = p.waitForEvent('filechooser');
   await press('Выбрать папку');
