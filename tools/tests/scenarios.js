@@ -29,7 +29,7 @@ const runOnce = name => {
   const r = spawnSync(process.execPath, ['-r', path.join(__dirname, 'nodbg.js'), path.join(__dirname, name + '.js')], {
     encoding: 'utf8',
     timeout: 240000,
-    env: process.env,
+    env: { ...process.env, VTT_SCN_OLDVIEW: '1' }, // сценарии — в прежнем виде листа (nodbg.js)
   });
   return { out: (r.stdout || '') + (r.stderr || ''), error: r.error };
 };

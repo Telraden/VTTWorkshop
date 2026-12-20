@@ -43,6 +43,13 @@ const { chromium } = require('playwright');
   };
   const avp = await mk('avpp', 'Ремесленник');
   const gid = await mk('gurps4', 'Боец');
+  // Боец — в прежнем виде листа (с 20.12.2026 по умолчанию «Новый»): I показывает «Инвентарь», повторное I возвращает прежний
+  await p.evaluate(async id => {
+    const c = await api.charLoad(id);
+    c.view = 'tabs';
+    await api.charSave(c);
+    if (VTT.state.char && VTT.state.char.id === id) VTT.state.char.view = 'tabs';
+  }, gid);
   await p.evaluate(() => VTT.go('home'));
   await W(800);
   // I на главной: последний открытый (Боец) в виде «Инвентарь»; еще раз — обратно на главную, вид листа прежний
@@ -55,12 +62,12 @@ const { chromium } = require('playwright');
   }));
   ok(
     'I на главной — лист последнего персонажа в виде «Инвентарь»',
-    inv.v === 'char' && inv.id === gid && inv.w === 'witcher',
+    inv.v === 'char' && inv.id === gid && inv.w !== 'tabs' && !!inv.cur,
     JSON.stringify(inv)
   );
   await key('KeyI', 1500);
   const bk = await p.evaluate(async id => ({ v: VTT.state.view, w: (await api.charLoad(id)).view || '' }), gid);
-  ok('I еще раз — обратно на главную, вид листа прежний', bk.v === 'home' && bk.w !== 'witcher', JSON.stringify(bk));
+  ok('I еще раз — обратно на главную, вид листа прежний', bk.v === 'home' && bk.w === 'tabs', JSON.stringify(bk));
   // Y — «Навыки»
   await key('KeyY', 1800);
   const sk = await p.evaluate(() => [VTT.state.view, (document.querySelector('.stab.on[data-ptab], .wv-tab.on') || {}).textContent]);
