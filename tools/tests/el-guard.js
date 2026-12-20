@@ -79,20 +79,58 @@ const ok = (name, cond, info = '') => {
     (t.match(/el-guard-reject/g) || []).length
   );
   ok('журнал: отказ промиса в главном процессе', /main: необработанный отказ промиса: .*el-guard-main/.test(t));
-  // «О программе» → «Открыть журнал ошибок»: открывается файл журнала (окно Блокнота в проверке не открывается)
+  // «О программе» → «Журнал ошибок»: окно в программе с записями, «Открыть файл» (Блокнот в проверке не открывается),
+  // «Очистить» после вопроса, Esc закрывает
   await app.evaluate(({ shell }) => {
     shell.openPath = q => ((global.__opened = q), Promise.resolve(''));
   });
-  await p.evaluate(() => VTT.go('about'));
+  // свои окна подтверждения вместо confirm() под автоматикой (askOk)
+  await p.evaluate(() => ((window.__ownDialogs = true), VTT.go('about')));
   await p.waitForTimeout(1200);
-  await p.evaluate(() => window.SetUi && SetUi.revealAll && SetUi.revealAll());
   const btn = await p.$('[data-openlog]');
-  ok('«Открыть журнал ошибок» в настройках', !!btn);
+  ok('«Журнал ошибок» в «О программе»', !!btn && (await btn.textContent()) === 'Журнал ошибок');
   // группа «О программе» может быть свернута: нажатие — как с клавиатуры, без прокрутки к кнопке
   if (btn) await p.evaluate(() => document.querySelector('[data-openlog]').click());
-  await p.waitForTimeout(500);
+  await p.waitForTimeout(600);
+  const w = await p.evaluate(() => {
+    const o = document.querySelector('.lgw');
+    return (
+      o && {
+        role: o.getAttribute('role'),
+        h: o.querySelector('h2').textContent,
+        st: o.querySelector('.lgw-st').textContent,
+        t: o.querySelector('.lgw-t').textContent,
+      }
+    );
+  });
+  ok('окно журнала: заголовок и роль', w && w.h === 'Журнал ошибок' && w.role === 'dialog', JSON.stringify(w && { h: w.h, role: w.role }));
+  ok(
+    'окно журнала: записи из файла',
+    w && /el-guard-throw/.test(w.t) && /el-guard-main/.test(w.t) && /^Записей: \d+/.test(w.st),
+    w && w.st
+  );
+  await p.click('.lgw [data-lg="file"]');
+  await p.waitForTimeout(400);
   const opened = await app.evaluate(() => global.__opened || '');
-  ok('кнопка открывает файл журнала', opened === f, opened);
+  ok('«Открыть файл» — файл журнала', opened === f, opened);
+  await p.click('.lgw [data-lg="clear"]');
+  await p.waitForTimeout(400);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  ok(
+    'Esc в вопросе «Очистить» — окно журнала остается, записи на месте',
+    await p.evaluate(() => !!document.querySelector('.lgw') && !!document.querySelector('.lgw-t').textContent)
+  );
+  await p.click('.lgw [data-lg="clear"]');
+  await p.waitForTimeout(400);
+  // опасное действие: фокус на «Отмена», подтверждение — кнопкой «Очистить»
+  await p.click('.ask-ok [data-ask="1"]');
+  await p.waitForTimeout(600);
+  const cl = await p.evaluate(() => document.querySelector('.lgw-st').textContent);
+  ok('«Очистить» — журнал пуст', cl === 'Ошибок не было.' && !fs.existsSync(f), cl);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  ok('Esc закрывает окно журнала', await p.evaluate(() => !document.querySelector('.lgw')));
   await app.close();
   const bad = res.filter(x => !x).length;
   console.log(bad ? `el-guard: ${bad} из ${res.length} не прошли` : `el-guard: все ${res.length} прошли`);

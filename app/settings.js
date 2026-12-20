@@ -26,8 +26,66 @@ import {
 import { ICO_LIB, Icons } from './icons.js';
 import { Books } from './books.js';
 import { SetUi } from './settings-ui.js';
+import { dlgOpen, dlgClose, h } from './util-base.js';
 // Экран «Настройки»: тема и цвета интерфейса, шрифты, вид (плотность, вкладки), значки, броски, горячие клавиши, папка данных.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
+// Журнал ошибок в программе (main-guard.js, 20.12.2026): последние записи файла logs\errors.log, свежие внизу.
+// «Скопировать» — весь показанный текст (прислать разработчику), «Открыть файл» — в Блокноте, «Очистить» — после вопроса.
+async function logWin() {
+  const o = h(
+    HTM`<div class="mdl"><div class="mdl-b wide lgw"><button type="button" class="btn ghost sm mdl-x" data-lg="x">✕</button><h2>Журнал ошибок</h2><p class="muted lgw-st"></p><pre class="lgw-t" tabindex="0" style="max-height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.8rem;margin:0 0 .8rem;padding:4px 8px;border:1px solid var(--c-line);border-radius:6px"></pre><div class="row gap"><button type="button" class="btn ghost sm" data-lg="re">Обновить</button><button type="button" class="btn ghost sm" data-lg="copy">Скопировать</button><button type="button" class="btn ghost sm" data-lg="file">Открыть файл</button><span class="sp"></span><button type="button" class="btn ghost sm" data-lg="clear">Очистить</button></div></div></div>`
+  );
+  document.body.appendChild(o);
+  dlgOpen(o, o.firstElementChild);
+  let text = '';
+  const fill = async () => {
+    const r = (await api.logRead().catch(() => null)) || { text: '', size: 0 };
+    text = r.text || '';
+    const n = (text.match(/^\[\d{4}-/gm) || []).length;
+    $('.lgw-st', o).textContent = !text
+      ? 'Ошибок не было.'
+      : `Записей: ${n}${r.cut ? ' (показан конец журнала)' : ''}. Файл: ${Math.ceil(r.size / 1024)} КБ.`;
+    const pre = $('.lgw-t', o);
+    pre.textContent = text;
+    pre.hidden = !text;
+    pre.scrollTop = pre.scrollHeight;
+  };
+  const close = () => {
+    document.removeEventListener('keydown', key, true);
+    dlgClose(o);
+    o.remove();
+  };
+  const key = e => {
+    if (e.key !== 'Escape' || document.querySelector('.mdl.ask')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    close();
+  };
+  document.addEventListener('keydown', key, true);
+  o.addEventListener('click', async e => {
+    if (e.target === o) return close();
+    const b = e.target.closest('[data-lg]');
+    if (!b) return;
+    const a = b.dataset.lg;
+    if (a === 'x') return close();
+    if (a === 're') return fill();
+    if (a === 'file') return api.openLog();
+    if (a === 'copy') {
+      if (!text) return toast('Журнал пуст');
+      await navigator.clipboard.writeText(text).then(
+        () => toast('Журнал скопирован'),
+        () => toast('Не удалось скопировать', 'bad')
+      );
+      return;
+    }
+    if (a === 'clear') {
+      if (!text || !(await askOk('Очистить журнал ошибок? Записи удалятся без возврата.'))) return;
+      await api.logClear();
+      return fill();
+    }
+  });
+  await fill();
+}
 function about(v) {
   // имена приложения приходят через реестр: настройки подключены раньше app.js
   const { APP, TABS, UI, crumbs, topAct, uiApply, uiSave } = G$;
@@ -166,7 +224,7 @@ function about(v) {
     <p class="muted">Туннель сетевой игры через интернет — программа cloudflared (Cloudflare, Inc.) под лицензией Apache 2.0; \
     скачивается по кнопке с официальной страницы Cloudflare на GitHub и в приложение не входит. Запасной туннель — localtunnel (MIT).</p>
     <p class="muted">Где хранятся данные: <span id="dd">\
-    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p>${api.openLog ? '<p><button type="button" class="btn ghost sm" data-openlog="1">Открыть журнал ошибок</button></p>' : ''}</section>${G$.Updates ? G$.Updates.html() : ''}`;
+    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p>${api.openLog ? '<p><button type="button" class="btn ghost sm" data-openlog="1">Журнал ошибок</button></p>' : ''}</section>${G$.Updates ? G$.Updates.html() : ''}`;
   if (G$.Qol) G$.Qol.settingsMount(v);
   // громкость: панель из sound.js (те же значения и сохранение, что у окна «Звук»)
   if (G$.Sound && $('#sndApp', v)) G$.Sound.mount($('#sndApp', v), 'app');
@@ -320,7 +378,7 @@ function about(v) {
       return about(v);
     }
     if (b.dataset.opendata) api.openData();
-    if (b.dataset.openlog && api.openLog) api.openLog();
+    if (b.dataset.openlog && api.logRead) logWin();
     if (b.dataset.upd && G$.Updates && G$.Updates.onClick(b)) return;
   };
   // новый интерфейс: группы слева, сворачиваемые блоки, поиск (settings-ui.js); «Старый интерфейс» — прежняя лента

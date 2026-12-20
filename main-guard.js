@@ -85,7 +85,34 @@ function init() {
     log('служебный процесс упал', { type: d && d.type, reason: d && d.reason, code: d && d.exitCode, name: d && d.name })
   );
   ipcMain.on('log:err', (e, m) => log('окно', String(m == null ? '' : m)));
-  // «О программе» → «Открыть журнал ошибок»: файл, а пока ошибок не было — папка журнала
+  // окно журнала в программе («О программе» → «Журнал ошибок»): конец файла до 256 КБ, свежие записи внизу
+  ipcMain.handle('log:read', async () => {
+    await busy;
+    const f = path.join(logDir(), 'errors.log');
+    const st = await fs.promises.stat(f).catch(() => null);
+    if (!st) return { text: '', size: 0, cut: false };
+    const from = Math.max(0, st.size - 256 * 1024),
+      h = await fs.promises.open(f, 'r');
+    try {
+      const b = Buffer.alloc(st.size - from);
+      await h.read(b, 0, b.length, from);
+      let text = b.toString('utf8');
+      if (from) text = text.slice(text.indexOf('\n[') + 1);
+      return { text, size: st.size, cut: from > 0 };
+    } finally {
+      await h.close();
+    }
+  });
+  // «Очистить» (после подтверждения в окне): оба файла журнала, счетчик повторов — заново
+  ipcMain.handle('log:clear', async () => {
+    await busy;
+    const d = logDir();
+    for (const f of ['errors.log', 'errors.1.log']) await fs.promises.rm(path.join(d, f), { force: true }).catch(() => {});
+    last.clear();
+    n = 0;
+    return true;
+  });
+  // «Открыть файл»: файл в программе по умолчанию (Блокнот), а пока ошибок не было — папка журнала
   ipcMain.handle('log:open', async () => {
     const d = logDir(),
       f = path.join(d, 'errors.log');
