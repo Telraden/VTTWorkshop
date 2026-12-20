@@ -764,6 +764,8 @@ b`,
       eq('D&D: черта боевого стиля без особенности Fighting Style недоступна', ok('Archery', 5), false);
     }
     // ---------- экспорт листа: колонки ----------
+    // экспорт и печать — ленивый модуль (app/lazy.js, exportSheet)
+    const { flowCols } = await window.__vttLazy.need('exportSheet');
     const fr = document.createElement('div');
     fr.style.cssText = 'position:absolute;left:0;top:0;width:900px;visibility:hidden';
     fr.innerHTML =

@@ -91,6 +91,8 @@ export const LAZY = {
   // Модули дописывают методы движку GURPS4 (fromGCS, toGCS, fromGMX, toGMX, avppDetect…): до загрузки их нет —
   // импорт на главной, выгрузка в «Экспорте», шаблоны GCS и мастерская GURPS сначала ждут need('gcs')
   gcs: { f: './gurps-gcs.js', with: ['./gurps-gmx.js', './import-avpp.js', './import-warn.js'], n: ['ImportWarn'] },
+  // вкладка «Экспорт» листа, «Макет» → «Оформление» и печать в PDF (export-tab.js — экран, sheet-export.js — разметка печати)
+  exportSheet: { f: './export-tab.js', with: ['./sheet-export.js'] },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },

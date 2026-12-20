@@ -35,11 +35,9 @@ import { Quick } from './quick.js';
 import { Lore } from './lore.js';
 import { Chron } from './chron.js';
 import { Net } from './net.js';
-import { flowCols, printSheet } from './sheet-export.js';
 import { about, helpHTML, hotkeysHTML } from './settings.js';
 import { initUi } from './ui-common.js';
 import { initSide } from './side-panel.js';
-import { exportTab, htmlToMd, exportTexts } from './export-tab.js';
 import { home } from './home.js';
 import './jump.js';
 import './keys.js';
@@ -54,7 +52,6 @@ import './win-float-adapters.js';
 import { Pets } from './pets.js';
 import { need, needIn, needSheet, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
-G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
 const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, pins: {}, cid: null };
@@ -106,8 +103,6 @@ reg(
     charView: () => charView,
     layoutTab: () => layoutTab,
     exportTab: () => exportTab,
-    htmlToMd: () => htmlToMd,
-    exportTexts: () => exportTexts,
     blankChar: () => blankChar,
     openBuilder: () => openBuilder,
     builder: () => builder,
@@ -1370,7 +1365,7 @@ async function charView0(v) {
     if (state.layPart === 'look') lookPart(root, c, S, E, save, v);
     else layoutTab(root, c, S, persist, v);
   }
-  if (state.tab === 'export') exportTab(root, c, S, E, save, 'export');
+  if (state.tab === 'export') await needIn(root, 'exportSheet', m => m.exportTab(root, c, S, E, save, 'export'));
 }
 // переключатель частей «Макета»: Экран, Печать, Оформление (общий с редактором, sheet-layout-editor.js .ted-seg)
 function layoutSwitch(k, v) {
@@ -1389,7 +1384,8 @@ function lookPart(root, c, S, E, save, v) {
     const b = e.target.closest('[data-kind]');
     if (b && b.dataset.kind !== 'look') layoutSwitch(b.dataset.kind, v);
   };
-  exportTab(root.querySelector('.ted-look-c'), c, S, E, save, 'look');
+  const box = root.querySelector('.ted-look-c');
+  needIn(box, 'exportSheet', m => m.exportTab(box, c, S, E, save, 'look'));
 }
 const HTML_LOOK = `<div class="ted ted-look"><aside class="ted-l"><div class="ted-seg" role="group" aria-label="Часть макета">\
 <button type="button" data-kind="screen">Экран</button><button type="button" data-kind="print">Печать</button>\
@@ -1622,6 +1618,9 @@ async function builder(v) {
 }
 
 // ---------- печать и PDF с полями ----------
+// печать и вкладка «Экспорт» — ленивый модуль exportSheet (export-tab.js и sheet-export.js, app/lazy.js)
+const printSheet = o => need('exportSheet').then(m => m.printSheet(o));
+const exportTab = (...a) => need('exportSheet').then(m => m.exportTab(...a));
 // PDF листа: все вкладки экранного шаблона подряд, в цветах листа или светлый для принтера
 function sheetPdf(c, S, paper = false, land = false) {
   return printSheet({
