@@ -47,6 +47,12 @@ const DEF = {
   afterBattle: true,
   // цветные исходы бросков: успех зеленым, провал красным, критические — отдельно; над токеном на столе всплывает итог цветом исхода
   rollColors: true,
+  // 3D-кубы поверх экрана при броске (dice3d.js): у каждого игрока свои — вкл/выкл, скорость, цвет, материал, вид
+  dice3d: true,
+  d3speed: 'normal',
+  d3color: '#1f6fb2',
+  d3mat: 'plastic',
+  d3mode: 'auto',
   // вкладки, которые открывает приложение (лист со стола, лор, хроника…), не перехватывают экран: остаются на панели, «Перейти» — в сообщении
   bgTabs: true,
   // ресурсы классов АвПП (Ярость, Концентрация, Кураж, Осколки души) копятся сами по правилам класса (avpp-res.js)
@@ -247,6 +253,66 @@ function winHtml() {
     '<p class="muted small">Alt+Enter или F12 — полный экран и обратно. Место и размер окна запоминаются. Смена рамки открывает окно заново: вкладки остаются.</p>'
   );
 }
+// 3D-кубы (dice3d.js): настройка только у этого игрока, на других за столом не действует
+const D3_COLORS = [
+  ['#1f6fb2', 'Синий'],
+  ['#16857e', 'Бирюзовый'],
+  ['#e8eef2', 'Белый'],
+  ['#22272b', 'Черный'],
+  ['#8a1c2b', 'Красный'],
+  ['#c9a227', 'Золотой'],
+  ['#5b3d8f', 'Фиолетовый'],
+];
+function dice3dHtml() {
+  const col = /^#[0-9a-f]{6}$/i.test(Q.d3color || '') ? Q.d3color : '#1f6fb2';
+  return (
+    chk(
+      'dice3d',
+      '3D-кубы на экране',
+      'При броске кубы катятся поверх экрана и ложатся выпавшими числами: твои броски и открытые броски других за столом. Щелчок или Esc — сразу итог. Настройка только у тебя'
+    ) +
+    `<div class="qol-d3"${Q.dice3d === false ? ' hidden' : ''}>` +
+    choice(
+      'data-qset="d3speed"',
+      'Скорость кубов',
+      [
+        ['slow', 'Медленно', 'Кубы катятся дольше: удобно смотреть'],
+        ['normal', 'Обычно', 'Около двух секунд'],
+        ['fast', 'Быстро', 'Примерно в полтора раза быстрее'],
+        ['turbo', 'Очень быстро', 'Короткий бросок, почти сразу итог'],
+      ],
+      Q.d3speed || 'normal'
+    ) +
+    choice(
+      'data-qset="d3mat"',
+      'Материал кубов',
+      [
+        ['plastic', 'Пластик', 'Гладкий блеск'],
+        ['metal', 'Металл', 'Яркие блики, переливы цвета'],
+        ['glass', 'Стекло', 'Полупрозрачные'],
+        ['stone', 'Камень', 'Матовые, с крапинами'],
+      ],
+      Q.d3mat || 'plastic'
+    ) +
+    `<div class="f qol-d3c"><span class="qch-l">Цвет кубов</span><div class="row gap wrap">${D3_COLORS.map(
+      ([v, n]) =>
+        `<button type="button" class="qol-d3sw${v === col ? ' on' : ''}" data-d3col="${v}" style="background:${v}" aria-label="${n}" aria-pressed="${v === col}" data-tip="${n}"></button>`
+    ).join(
+      ''
+    )}<label class="qol-d3own" data-tip="Свой цвет"><input type="color" data-qset="d3color" value="${col}" aria-label="Свой цвет кубов"></label></div></div>` +
+    choice(
+      'data-qset="d3mode"',
+      'Как рисовать',
+      [
+        ['auto', 'Сам', 'Объемно через видеокарту; без аппаратного ускорения или на медленном компьютере — плоско'],
+        ['3d', 'Всегда объемно', 'Через видеокарту, даже программную: на слабом компьютере может подтормаживать'],
+        ['2d', 'Плоско', 'Без видеокарты: легко для любого компьютера'],
+      ],
+      Q.d3mode || 'auto'
+    ) +
+    `<button type="button" class="btn ghost sm" data-qol="dice3dTry">${icon('dice')}Бросить для пробы</button></div>`
+  );
+}
 const chk = (k, text, tip = '') =>
   `<label class="chk"${tip ? ` data-tip="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
@@ -400,6 +466,7 @@ function settingsHtml() {
       'Цветные броски',
       'Успех зеленым, провал красным, критические — золотым и малиновым, со значком и словом; на столе над токеном всплывает итог цветом исхода'
     ) +
+    dice3dHtml() +
     '<h3>Правила</h3>' +
     // по soft-rules.js: «Мягко» делает и сообщает, «Строго» спрашивает «Продолжить?», «Выкл» молчит; запретов нет ни в одном
     choice(
@@ -548,6 +615,34 @@ if (typeof window !== 'undefined' && window.api && window.api.onWinState)
 // акцент сменили не из настроек (модуль оформления шлет событие ui-look) — меню и полоса берут новый цвет
 document.addEventListener('ui-look', () => apply());
 document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));
+// 3D-кубы: готовый цвет — щелчком; выключили кубы — их настройки прячутся; «Бросить для пробы» — модуль кубов
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-d3col]');
+  if (!b) return;
+  set('d3color', b.dataset.d3col);
+  const box = b.closest('.qol-d3c');
+  for (const x of box.querySelectorAll('[data-d3col]')) {
+    x.classList.toggle('on', x === b);
+    x.setAttribute('aria-pressed', String(x === b));
+  }
+  const inp = box.querySelector('input[type="color"]');
+  if (inp) inp.value = b.dataset.d3col;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.qset === 'dice3d') $$('.qol-d3').forEach(x => (x.hidden = !t.checked));
+  if (t.dataset && t.dataset.qset === 'd3color')
+    $$('[data-d3col]').forEach(
+      x => (x.classList.toggle('on', x.dataset.d3col === t.value), x.setAttribute('aria-pressed', String(x.dataset.d3col === t.value)))
+    );
+});
+acts.dice3dTry = () =>
+  G$.Lazy &&
+  G$.Lazy.need('dice3d').then(m =>
+    m.Dice3D.test().then(ok => {
+      if (!ok) toast('Кубы не показать: экран свернут', 'bad');
+    })
+  );
 document.addEventListener(
   'click',
   e => {

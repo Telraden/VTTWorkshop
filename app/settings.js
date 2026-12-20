@@ -161,7 +161,8 @@ function about(v) {
     <p class="muted">Значки систем и символы Картографа — game-icons.net (Lorc, Delapouite и другие авторы) \
     под лицензией Creative Commons Attribution 3.0, перекрашены в стиль приложения; список авторов — assets/CREDITS-game-icons.txt.</p>
     <p class="muted">Заметки по расам: Wowpedia (CC BY-SA).</p>
-    <p class="muted">3D-вид карты — библиотека three.js (авторы three.js) под лицензией MIT; текст лицензии лежит в vendor/three.</p>
+    <p class="muted">3D-вид карты и 3D-кубы — библиотека three.js (авторы three.js) под лицензией MIT; текст лицензии лежит в vendor/three. \
+    Кубы, их полет и числа на гранях нарисованы для приложения.</p>
     <p class="muted">Туннель сетевой игры через интернет — программа cloudflared (Cloudflare, Inc.) под лицензией Apache 2.0; \
     скачивается по кнопке с официальной страницы Cloudflare на GitHub и в приложение не входит. Запасной туннель — localtunnel (MIT).</p>
     <p class="muted">Где хранятся данные: <span id="dd">\

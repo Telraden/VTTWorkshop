@@ -71,6 +71,39 @@ document.addEventListener('vtt-roll', e => {
   G$.TableFloat.float(t, `${o.ic} ${r.total}`, o.col);
 });
 
-const RollFx = { outcome, cls, badge, on, OUT };
+// 3D-кубы (dice3d.js, ленивый модуль; у каждого игрока своя настройка «3D-кубы»): свой бросок — по событию броска,
+// чужой по сети — по записи чата; скрытые броски приходят без граней (hidden) и не показываются.
+// В окне игроков (?player=1) — открытые броски ведущего через table-player.js (dice3d). Под автопроверками — выключены
+// (иначе слой кубов мешал бы снимкам), включает localStorage «vtt:d3test» = 1
+const d3On = () => {
+  const Q = G$.Qol;
+  if (!Q || !Q.get || Q.get('dice3d') === false || (Q.still && Q.still())) return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.webdriver && localStorage.getItem('vtt:d3test') !== '1') return false;
+  } catch (e) {
+    return false;
+  }
+  return true;
+};
+const dice3d = x =>
+  d3On() && G$.Lazy
+    ? G$.Lazy.need('dice3d')
+        .then(m => m.Dice3D.play(x))
+        .catch(e => console.warn('3D-кубы', e))
+    : null;
+document.addEventListener('vtt-roll', e => {
+  const r = e.detail || {};
+  if (Array.isArray(r.parts) && r.parts.length)
+    dice3d({ parts: r.parts, who: r.who || r.title, total: r.total, verdict: r.verdict, crit: r.crit });
+});
+if (typeof window !== 'undefined' && window.api && window.api.onNet)
+  window.api.onNet(e => {
+    const m = e && e.type === 'chat' && e.m;
+    if (!m || m.kind !== 'roll' || m.hidden || !m.parts) return;
+    // несколько окон приложения: кубы — в окне, где работают сейчас, или где открыт стол
+    if (!(document.hasFocus() || (TS.root && TS.root.isConnected))) return;
+    dice3d({ html: m.parts, expr: m.expr, who: m.who, total: m.total, verdict: m.verdict, crit: m.crit });
+  });
+const RollFx = { outcome, cls, badge, on, OUT, dice3d };
 reg({ RollFx: () => RollFx });
 export { RollFx, outcome, cls, badge };

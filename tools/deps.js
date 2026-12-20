@@ -32,8 +32,8 @@ const walk = (n, f) => {
 };
 const info = {},
   reg = {};
-// где можно import(): загрузчик ленивых модулей и 3D-вид (three.js из vendor)
-const DYN_OK = new Set(['lazy.js', 'map-3d.js']);
+// где можно import(): загрузчик ленивых модулей, 3D-вид и 3D-кубы (three.js из vendor)
+const DYN_OK = new Set(['lazy.js', 'map-3d.js', 'dice3d-gl.js']);
 // ядро: обратные ссылки отсюда тянут верхние слои при запуске и мешают ленивой подгрузке
 const CORE = f => /^(util-|engine-)/.test(f) || f === 'gurps-core.js';
 const BACK = path.join(__dirname, 'deps-back.json'),

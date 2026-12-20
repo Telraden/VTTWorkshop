@@ -1,0 +1,45 @@
+/* 3D-кубы поверх экрана (app/dice3d.js, теневой DOM узла .d3-host): холст во весь экран мимо щелчков и подпись итога.
+   VTT Workshop © Sardor Isakhodjaev */
+.d3-box {
+  position: fixed;
+  inset: 0;
+  z-index: 8500;
+  pointer-events: none;
+  contain: strict;
+}
+.d3-box[hidden],
+.d3-cv[hidden],
+.d3-cap[hidden] {
+  display: none;
+}
+.d3-cv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.d3-cap {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  gap: var(--pad-box, 8px);
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--c-line-strong, rgba(120, 150, 170, 0.5));
+  border-radius: var(--r-md, 8px);
+  background: var(--c-panel-1, rgba(18, 27, 34, 0.92));
+  color: var(--c-text, rgba(230, 240, 246, 1));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.d3-cap b {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.d3-cap span,
+.d3-cap small {
+  opacity: 0.9;
+}

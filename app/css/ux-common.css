@@ -1171,3 +1171,47 @@ body.f-pgwide .side-art {
 .ask-form .ask-hint { font-size: 0.78rem; line-height: 1.3; }
 .ask-form .ask-err { color: var(--bad); font-size: 0.8rem; line-height: 1.3; }
 .ask-form [aria-invalid='true'] { border-color: var(--bad); }
+
+/* 3D-кубы в настройках (qol.js dice3dHtml): образцы цвета кругами, свой цвет — последним */
+.qol-d3[hidden] {
+  display: none;
+}
+.qol-d3 {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.qol-d3c .row {
+  align-items: center;
+  margin-top: 0.25rem;
+}
+.qol-d3sw,
+.qol-d3own {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--c-line-strong);
+  cursor: pointer;
+  overflow: hidden;
+  flex: none;
+}
+.qol-d3sw.on,
+.qol-d3sw:focus-visible {
+  outline: 2px solid var(--ac, var(--c-turquoise));
+  outline-offset: 2px;
+}
+.qol-d3own {
+  display: inline-grid;
+  place-items: center;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+.qol-d3own input {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}

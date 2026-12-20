@@ -85,6 +85,8 @@ export const LAZY = {
   gurpsEdit: { f: './gurps-edit.js', ui: { gurps4: ['recEdit', 'recMenu', 'afterTake', 'modLib', 'recRename'] } },
   // визуальный редактор шаблона листа («Макет», пустой бланк): sheet-layout.js собирает его при первом открытии
   layoutEditor: { f: './sheet-layout-editor.js' },
+  // 3D-кубы поверх экрана при броске (у игрока включены в настройках): полет, отрисовка three.js или Canvas 2D
+  dice3d: { f: './dice3d.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
