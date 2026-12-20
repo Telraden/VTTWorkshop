@@ -12,7 +12,8 @@
 // with — файлы, которые грузятся вместе с f (модуль из f — первый);
 // on — кнопки, которые обрабатывает сам модуль (щелчок по ним загружает модуль и повторяется);
 // qol — действия Qol.act (кнопки data-qol="имя"); wiz — движок системы, чей мастер «Создания» в модуле (SysUi);
-// sheet — движок системы, чей лист в модуле (SysUi.of(S).sheet появляется после needSheet(S)).
+// sheet — движок системы, чей лист в модуле (SysUi.of(S).sheet появляется после needSheet(S));
+// ui — { движок: [имена] }: части SysUi из модуля (заглушка до загрузки, как у мастера).
 // Из кода: const { Maps } = await need('maps'). Список модулей index.html (tools/modules.js) ленивые не включает;
 // npm run deps не пускает обычный import ленивого модуля из модуля запуска. Проверка — tools/tests/lz1.js.
 // VTT Workshop © Sardor Isakhodjaev
@@ -22,7 +23,7 @@ import { SysUi } from './sys-ui.js';
 export const LAZY = {
   maps: { f: './mapmaker.js', g: ['Maps'], quiet: ['flush'] },
   mass: { f: './mass.js', g: ['Mass', 'MassCamp', 'MassCmd'], quiet: ['flush'] },
-  wizGurps: { f: './wizard-gurps.js', wiz: 'gurps4' },
+  wizGurps: { f: './wizard-gurps.js', with: ['./gurps-edit.js'], wiz: 'gurps4' },
   wizDnd: { f: './wizard-dnd.js', wiz: 'dnd2024' },
   wizPf2: { f: './wizard-pf2.js', wiz: 'pf2e' },
   wizFom2: { f: './wizard-fom2.js', wiz: 'fate-fom2' },
@@ -73,9 +74,15 @@ export const LAZY = {
   backups: { f: './backups.js', g: ['Backups'] },
   // листы систем: при первом листе персонажа этой системы (app.js charView0 и пустой бланк — needSheet(S)).
   // sheet — движок, чей лист в модуле; лист FoM2 (sheet.js) — общий каркас листов, он при запуске
-  sheetGurps: { f: './sheet-gurps.js', sheet: 'gurps4', n: ['GSheet'] },
+  sheetGurps: { f: './sheet-gurps.js', with: ['./gurps-edit.js'], sheet: 'gurps4', n: ['GSheet'] },
   sheetDnd: { f: './sheet-dnd.js', sheet: 'dnd2024', n: ['DSheet'] },
   sheetPf2: { f: './sheet-pf2.js', sheet: 'pf2e', n: ['PSheet'] },
+  // компендиум (Ctrl+Q, лупа в шапке, «+» на листе): rules.js собирает его при первом открытии; вместе — окна правки
+  // записей GURPS (gurps-edit.js и части): «взять персонажу» черту с вариантами открывает их окно
+  compendium: { f: './rules-compendium.js', with: ['./gurps-edit.js'] },
+  // окна правки записей GURPS и АвПП (gurps-edit.js, gurps-edit-full.js, gurps-edit-fields.js): грузятся вместе с листом,
+  // мастером и компендиумом; до того в SysUi — заглушки, вызов загружает модуль (результат — обещание)
+  gurpsEdit: { f: './gurps-edit.js', ui: { gurps4: ['recEdit', 'recMenu', 'afterTake', 'modLib', 'recRename'] } },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
@@ -164,6 +171,19 @@ for (const [k, L] of Object.entries(LAZY))
         }),
     }),
       (SysUi.get(L.wiz).wizard.__lazy = k));
+
+// части интерфейса системы в SysUi (поле ui: { движок: [имена] }): заглушка до загрузки, модуль регистрирует настоящие
+for (const [k, L] of Object.entries(LAZY))
+  for (const [eng, fns] of Object.entries(L.ui || {}))
+    for (const fn of fns) {
+      const f = (...a) =>
+        need(k).then(() => {
+          const r = SysUi.get(eng)[fn];
+          if (r && r !== f) return r(...a);
+        });
+      f.__lazy = k;
+      if (!SysUi.get(eng)[fn]) SysUi.register(eng, { [fn]: f });
+    }
 
 // кнопки, которые обрабатывает сам ленивый модуль: первый щелчок загружает модуль и повторяется
 if (typeof document !== 'undefined')

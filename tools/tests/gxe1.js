@@ -14,6 +14,8 @@ const { chromium } = require('playwright');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1200);
+  // окна правки записей GURPS — ленивый модуль (app/lazy.js, gurpsEdit): проверка зовет их напрямую, без листа
+  await p.evaluate(() => VTT.Lazy.need('gurpsEdit'));
   // персонаж GURPS с регенерацией, природной атакой и навыками
   const id = await p.evaluate(async () => {
     const S = await Sys.get('gurps4'),

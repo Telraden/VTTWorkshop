@@ -10,6 +10,8 @@ const { chromium } = require('playwright');
   const eq = (name, got, want) => out.push({ name, ok: JSON.stringify(got) === JSON.stringify(want), got, want });
   await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
   await p.waitForTimeout(2500);
+  // окна правки записей GURPS — ленивый модуль (app/lazy.js, gurpsEdit): проверка зовет их напрямую, без листа
+  await p.evaluate(() => VTT.Lazy.need('gurpsEdit'));
   const r = await p.evaluate(async () => {
     const S = await Sys.get('gurps4'),
       G = Sys.eng(S);
