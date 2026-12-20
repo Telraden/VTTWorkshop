@@ -734,7 +734,7 @@ function makePanels(T) {
         <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
     }
     if (!TS.sel)
-      return `<p class="muted tb-empty">Щелкни по токену, свету, стене или рисунку, чтобы увидеть свойства. Shift+щелчок или рамка — выбрать несколько.</p>${tokListHTML()}`;
+      return `<p class="muted tb-empty">Выбери токен, свет, стену или рисунок. Несколько — Shift+щелчок или рамка.</p>${tokListHTML()}`;
     const t = TS.sel,
       ch = t.charId && chars[t.charId];
     if (t.party) return partyHTML(t);
@@ -784,7 +784,7 @@ function makePanels(T) {
     const C = TS.sc.combat;
     // игрок сетевой игры: бой начинает и ведет ведущий — у игрока только шпаргалка
     if (!C.on && TS.netp)
-      return HTM`<h3>Бой</h3><p class="muted small tb-empty">Бой еще не начат: его начинает ведущий. Когда начнется, здесь будет очередь хода и кнопка «Закончить ход».</p>        <div class="row gap"><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
+      return HTM`<h3>Бой</h3><p class="muted small tb-empty">Бой еще не начат: его начинает ведущий.</p>        <div class="row gap"><button type="button" class="btn ghost sm" data-qol="cheat">${icon('shield')}Шпаргалка боя</button></div>`;
     if (!C.on)
       return HTM`${Enc.barHTML()}<h3>Бой</h3><p class="muted small tb-empty">Начни бой, и все токены сцены встанут в очередь. Добавить один токен: правый щелчок по нему → «В бой».</p>\
         <div class="row gap"><button type="button" class="btn" data-tcstart="1">${tbIcon('u-initiative', 'initiative')}Начать бой</button>\
@@ -1237,8 +1237,7 @@ function makePanels(T) {
       }\
       ${G$.PartyMoney ? G$.PartyMoney.html() : ''}${G$.TravelSupply ? G$.TravelSupply.html() : ''}\
       ${T.travel.html(t)}\
-      <div class="row gap"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать токен</button></div>\
-      <p class="muted small">Убрать токен можно спокойно: инвентарь останется у кампании.</p>`;
+      <div class="row gap"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать токен</button></div>`;
   }
   // опыт за противника (D&D: класс опасности, PF2e: уровень существа): по таблице бюджета встречи, нужен для «Опыт за побежденных» в «После боя»
   function xpField(t, ch) {
@@ -1380,8 +1379,7 @@ function makePanels(T) {
           <label class="f">Прозрачность<input type="range" min="0.05" max="0.8" step="0.05" data-tau="${i}|op" value="${a.op ?? 0.25}"></label>\
           <label class="f">Видна<select data-tau="${i}|who"><option value="">всем</option><option value="gm"${a.who === 'gm' ? ' selected' : ''}>только ведущему</option></select></label></div>\
           <label class="chk small"><input type="checkbox" data-tau="${i}|sq"${a.sq ? ' checked' : ''}><span>Квадратом (по клеткам)</span></label></div>`;
-    return HTM`<details class="tb-menu tb-fold" data-fold="aura"${A.some(a => a.r) || (TS.ui.fold || {}).aura ? ' open' : ''}><summary>Ауры</summary><div>${[0, 1].map(i => row(A[i] || {}, i)).join('')}\
-      <p class="muted small">Например, радиус заклинания, зона страха или свет факела для глаз ведущего.</p></div></details>`;
+    return HTM`<details class="tb-menu tb-fold" data-fold="aura"${A.some(a => a.r) || (TS.ui.fold || {}).aura ? ' open' : ''}><summary>Ауры</summary><div>${[0, 1].map(i => row(A[i] || {}, i)).join('')}</div></details>`;
   }
   // хиты токена: статисту — число в его хитах, персонажу — урон через движок системы (лечение — на листе)
   // n > 0 — лечение (у персонажа — через тот же расчет урона с обратным знаком; FoM2 лечится на листе). quiet — без сообщения

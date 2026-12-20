@@ -31,9 +31,7 @@ function wizard(root, sys, c, save, rerender) {
     body = HTM`<h2>Имя и концепция</h2><label class="f">Имя персонажа<input data-c="name" value="${esc(c.name)}"></label>
     <div class="grid2">${(c.facts || [])
       .map((f, i) => `<label class="f">${esc(f.k)}<input data-fact="${i}" value="${esc(f.v)}"></label>`)
-      .join('')}</div>
-    \
-      <p class="muted">Поля шапки листа (возраст, рост, родина и т. п.) можно поменять во вкладке «Макет».</p>${hint('name')}`;
+      .join('')}</div>${hint('name')}`;
   if (step === 'aspects')
     body = HTM`<h2>Аспекты</h2><p class="muted">Сначала «Мое занятие» — концепция героя, затем «Маленький секрет» — то, что ему мешает. Народ указывается в одном из аспектов.</p>
     \

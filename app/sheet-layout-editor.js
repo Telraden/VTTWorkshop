@@ -145,8 +145,7 @@ function makeEditor(X) {
       }
       const pg = page();
       return HTM`<h3>Вкладка</h3><label class="f">Название<input data-pgk="title" value="${esc(pg.title)}"></label>
-        <label class="chk"><input type="checkbox" data-pgk="wide"${pg.wide ? ' checked' : ''}><span>На всю ширину</span></label>
-        <p class="muted small">Вкладка листа займет всю ширину окна, без полей по бокам.</p>
+        <label class="chk"><input type="checkbox" data-pgk="wide"${pg.wide ? ' checked' : ''}><span>На всю ширину окна</span></label>
         ${field({ k: 'bg', l: 'Цвет фона', t: 'color' }, pg.bg, 'data-pgk="bg"')}
         <label class="f">Фоновая картинка<span class="row gap">\
         <button type="button" class="btn ghost" data-pgimg="1">Выбрать…</button>${

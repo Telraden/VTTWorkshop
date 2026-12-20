@@ -720,7 +720,7 @@ const Gurps = (() => {
       <aside class="gu-r blk"><h3>Экспорт</h3>\
       <p class="muted">Выбрано: <b>${nsel}</b>. Без выбора выгружается весь раздел.</p>${
         PACK.has(kind)
-          ? '<p class="muted small">Расы, классы и шаблоны пока не выгружаются в файл: это следующий этап.</p>'
+          ? '<p class="muted small">Расы, классы и шаблоны в файл не выгружаются.</p>'
           : HTM`<button type="button" class="btn" data-gex="gct">${icon('export')}Шаблон GCS (.gct)</button>\
             <p class="muted small">В GMentor открой его через «Загрузить файл поверх текущего персонажа», в GCS — как шаблон.</p>
         <button type="button" class="btn ghost" data-gex="merge">${icon('character')}Добавить в персонажа (.gcs)</button>\
