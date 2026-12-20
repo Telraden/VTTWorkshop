@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
     'Шрифт приложения по умолчанию — Inter (вид «Кованый»)',
     /^"?Inter/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily))
   );
-  const bad = async () => /Что-то пошло не так/.test((await p.textContent('#toast').catch(() => '')) || '');
+  const bad = async () => /Ошибка в приложении|Что-то пошло не так/.test((await p.textContent('#toast').catch(() => '')) || '');
   const SYS = ['fom2', 'gurps4', 'avpp', 'dnd2024', 'pf2e'];
   for (const sys of SYS) {
     await p.click('#goHome');

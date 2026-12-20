@@ -1,5 +1,5 @@
 // Прогон всех сценариев с утверждениями. Каждый сценарий печатает ход работы; здесь его вывод сверяется с ожиданиями (expect.json):
-//  — нет ошибок страницы, сорванных шагов и сообщения «Что-то пошло не так»;
+//  — нет ошибок страницы, сорванных шагов и сообщения «Ошибка в приложении»;
 //  — expect: строки, которые обязаны появиться (regexp);
 //  — exact: точные строки. Случайные числа в проверках идут с постоянным зерном (nodbg.js), поэтому вывод повторяется дословно;
 //    время и даты заменены метками.
@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const FILE = path.join(__dirname, 'expect.json');
 const EXP = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-const BAD = [/(^|\n)PE /, /(^|\n)STEP /, /Что-то пошло не так/, /TypeError|ReferenceError|SyntaxError/, /page\.\w+: /];
+const BAD = [/(^|\n)PE /, /(^|\n)STEP /, /Ошибка в приложении|Что-то пошло не так/, /TypeError|ReferenceError|SyntaxError/, /page\.\w+: /];
 const UPDATE = process.argv.includes('--update');
 const only = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const norm = l =>
