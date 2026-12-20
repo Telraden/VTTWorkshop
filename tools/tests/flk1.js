@@ -15,9 +15,10 @@ const MEASURE = process.argv.includes('--measure');
   await p.evaluate(() => localStorage.clear());
   await p.reload();
   await p.waitForTimeout(1500);
+  // flk-g и flk-a — прежний вид листа с вкладками (view = 'tabs'): по умолчанию с 20.12.2026 «Новый»
   const CH = [
-    ['flk-g', 'gurps4', ''],
-    ['flk-a', 'avpp', ''],
+    ['flk-g', 'gurps4', 'tabs'],
+    ['flk-a', 'avpp', 'tabs'],
     ['flk-aw', 'avpp', 'witcher'],
     ['flk-gw', 'gurps4', 'witcher'],
     ['flk-d', 'dnd2024', ''],
