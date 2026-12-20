@@ -28,15 +28,11 @@ import { Tpl } from './sheet-layout.js';
 import { Sheet } from './sheet.js';
 import { headFoldWatch, headFoldOpen, foldSync } from './sheet-head-fold.js'; // сжатие шапки листа при прокрутке (телефон)
 import './engine-gurps.js';
-import { Texts } from './texts.js';
-import { Gurps } from './gurps.js';
 import { charOwn } from './table-state.js';
 import { Sys } from './systems.js';
 import { Rules } from './rules.js';
 import { Quick } from './quick.js';
-import { Grow } from './fom2-grow.js';
 import { Lore } from './lore.js';
-import { Tokens } from './tokens.js';
 import { Chron } from './chron.js';
 import { Net } from './net.js';
 import { flowCols, printSheet } from './sheet-export.js';
@@ -56,7 +52,7 @@ import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
-import { needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
+import { need, needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -401,7 +397,8 @@ async function render() {
     const tf = state.tokFor;
     state.tokFor = null;
     state.tokChar = tf || null; // для кнопок «назад» и «вверх»
-    return Tokens.open($('#cv'), { charId: tf });
+    const cv = $('#cv');
+    return needIn(cv, 'tokens', ({ Tokens }) => Tokens.open(cv, { charId: tf }));
   }
   if (state.view === 'maps') {
     setTheme(null);
@@ -416,7 +413,8 @@ async function render() {
     crumbs(['Мастерская GURPS']);
     topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
-    return Gurps.open($('#cv'));
+    const cv = $('#cv');
+    return needIn(cv, 'gurpsShop', ({ Gurps }) => Gurps.open(cv));
   }
 }
 
@@ -1365,7 +1363,7 @@ async function charView0(v) {
       v.style.minHeight = '';
     });
   } else v.style.minHeight = '';
-  if (state.tab === 'texts') await Texts.render(root, c, () => save(false));
+  if (state.tab === 'texts') await needIn(root, 'texts', ({ Texts }) => Texts.render(root, c, () => save(false)));
   if (state.tab === 'layout') {
     if (state.layPart === 'look') lookPart(root, c, S, E, save, v);
     else layoutTab(root, c, S, persist, v);
@@ -1758,11 +1756,13 @@ document.addEventListener('click', async e => {
         render();
       });
     if (b.dataset.act === 'grow')
-      return Grow.open(state.char, state.sys, () => {
-        snap(state.char);
-        Chars.save(state.char);
-        render();
-      });
+      return need('fom2Grow').then(({ Grow }) =>
+        Grow.open(state.char, state.sys, () => {
+          snap(state.char);
+          Chars.save(state.char);
+          render();
+        })
+      );
     // этап персонажа: пояснение и переключение «Создание ↔ Игра» (с подтверждением)
     if (b.dataset.act === 'phase') {
       const ch = state.char,

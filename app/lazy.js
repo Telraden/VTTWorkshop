@@ -61,6 +61,11 @@ export const LAZY = {
   },
   // экран «Лор» (библиотека, книга, правка, граф связей); данные лора — lore.js, при запуске (кампании, ссылки, справочники)
   loreScreen: { f: './lore-screen.js' },
+  // мастерская токенов, мастерская GURPS, вкладка «Тексты» листа, рост персонажа FoM2 — экраны по первому открытию
+  tokens: { f: './tokens.js' },
+  gurpsShop: { f: './gurps.js', n: ['Gurps'] },
+  texts: { f: './texts.js' },
+  fom2Grow: { f: './fom2-grow.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
