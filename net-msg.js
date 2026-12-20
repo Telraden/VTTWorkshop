@@ -128,7 +128,7 @@ function makeNetMsg(X) {
       const no = text => X.send(X.ws, { t: 'err', text, pick: id });
       // только персонажи этой игры: номер чужого (другой кампании) игрок мог бы подобрать или подсмотреть
       if (!X.listChars(X.H.campId, X.H.campName).some(x => x.id === id)) return no('Персонаж не найден в этой игре');
-      if (!X.charsFor(X.c).some(x => x.id === id && !x.limited)) return no('Ведущий не выдал вам этого персонажа');
+      if (!X.charsFor(X.c).some(x => x.id === id && !x.limited)) return no('Ведущий не выдал тебе этого персонажа');
       const other = X.takenBy(id, X.c.id, X.c.key);
       if (other) return no('Этого персонажа уже взял ' + other);
       const ch = X.readJSON(X.charPath(id));

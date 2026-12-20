@@ -161,7 +161,7 @@ const PORT = 30997;
     ok('правка легла у ведущего', hp2.title === 'Кикимора болотная' && hp2.bst.vuln.length === 2, JSON.stringify(hp2.bst));
     // ведущий видит запись игрока в бестиарии
     const gmE = await h.evaluate(
-      c => (VTT.Bestiary.open({ camp: c }), VTT.Bestiary.entries().map(e => e.title + ':' + (e.by || ''))),
+      async c => (await VTT.Bestiary.open({ camp: c }), (await VTT.Bestiary.entries()).map(e => e.title + ':' + (e.by || ''))),
       camp
     );
     ok('ведущий видит запись игрока в бестиарии', gmE.includes('Кикимора болотная:Вася'), gmE.join());
@@ -172,10 +172,10 @@ const PORT = 30997;
     await p.waitForTimeout(800);
     const pv = await p.evaluate(async () => {
       await VTT.PNotes.whoAmI(true);
-      VTT.Bestiary.open({ mode: 'net' });
+      await VTT.Bestiary.open({ mode: 'net' });
       await new Promise(r => setTimeout(r, 600));
       return {
-        E: VTT.Bestiary.entries().map(e => e.title),
+        E: (await VTT.Bestiary.entries()).map(e => e.title),
         gm: !!document.querySelector('.bst-win [data-bstspawn], .bst-win [data-bstexp], .bst-win [data-bstf]'),
         add: !!document.querySelector('.bst-win [data-bstnew]'),
       };

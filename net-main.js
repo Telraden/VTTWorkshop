@@ -1195,7 +1195,7 @@ module.exports = function initNet(ctx) {
       // Ctrl+Z — правкой игрока не считается)
       if (H.server && cur && Number.isFinite(Number(c.rev)) && Number(c.rev) < rev && (H.byPlayer || new Map()).get(c.id) > Number(c.rev)) {
         histAdd(cur, 'Правка игрока до записи ведущего');
-        ev('toast', { text: `«${cur.name || 'Персонаж'}»: записана ваша правка поверх правки игрока — прежняя версия в истории листа` });
+        ev('toast', { text: `«${cur.name || 'Персонаж'}»: записана твоя правка поверх правки игрока — прежняя версия в истории листа` });
       }
       c.rev = rev + 1;
     }
