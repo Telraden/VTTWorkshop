@@ -61,6 +61,18 @@ export const chGurps = ch => !!(ch && gurpsy(ch.system));
 // вид листа GURPS и АвПП «Новый» (манекен, слоты, сетка вещей) — по умолчанию у всех (решение автора 20.12.2026);
 // «Старый» (лист с вкладками) — только выбранный явно: C.view = 'tabs'. Прежнее C.view = 'witcher' — тоже «Новый»
 export const sheetNew = c => !!c && c.view !== 'tabs';
+// выбрать вид листа GURPS и АвПП в данных персонажа: v — «Новый» (вкладка «Инвентарь» первой), пусто — «Старый».
+// Без загруженного листа (sheet-gurps.js грузится при первом открытии листа GURPS): меню, сумки и клавиши меняют вид сами
+export function sheetView(c, v) {
+  if (!c) return;
+  if (v) {
+    delete c.view;
+    c.lastTab = '__inv'; // WV_INV в sheet-gurps-inv.js
+  } else {
+    c.view = 'tabs';
+    if (c.lastTab === '__inv') delete c.lastTab;
+  }
+}
 export const chCap = (ch, k) => !!(ch && capOf(ch.system, k));
 // система стандартной книги лора (wow → avpp)
 export const sysOfLore = std => (SysMeta.list().find(m => m.lore.includes(std)) || {}).id || '';

@@ -14,7 +14,7 @@ import { Sel } from './ui-select.js';
 import { WinFloat } from './win-float.js';
 import { icoSrc } from './icons.js';
 import { Chars } from './data-io.js';
-import { gurpsy, sheetNew } from './sys-ui.js';
+import { gurpsy, sheetNew, sheetView } from './sys-ui.js';
 import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 import './wv-icons.js';
 
@@ -576,9 +576,8 @@ async function menuAct(k, a, v) {
   }
   if (a === 'sheet') {
     closeAll();
-    const G = G$.GSheet;
-    if (G && !sheetNew(c)) {
-      G.setView(c, 'witcher');
+    if (!sheetNew(c)) {
+      (G$.GSheet ? G$.GSheet.setView : sheetView)(c, 'witcher');
       await Chars.save(c, 'bags');
     }
     return G$.go('char', { charId: c.id, tab: 'sheet' });

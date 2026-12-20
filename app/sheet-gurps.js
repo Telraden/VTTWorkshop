@@ -8,7 +8,7 @@ import { Sheet } from './sheet.js';
 import { GURPS4 } from './engine-gurps.js';
 import { sheetBg, coinsRead } from './gurps-view.js';
 
-import { SysUi } from './sys-ui.js';
+import { SysUi, sheetView } from './sys-ui.js';
 import { makeGEquip } from './sheet-gurps-equip.js';
 import { makeGDefense } from './sheet-gurps-defense.js';
 import { makeGMagic } from './sheet-gurps-magic.js';
@@ -1442,13 +1442,7 @@ const GSheet = (() => {
   // «Вид листа» над «Готовыми макетами») и из меню («Персонаж» → «Инвентарь»); на листе переключателя нет. «Старый» — c.view = 'tabs'
   function setView(c, v) {
     if (!c) return;
-    if (v) {
-      delete c.view;
-      c.lastTab = WInv.INV;
-    } else {
-      c.view = 'tabs';
-      if (c.lastTab === WInv.INV) delete c.lastTab;
-    }
+    sheetView(c, v);
     if (curFor === c.id) curTab = c.lastTab || null;
   }
   return { render, bind, ctx, B, ptsHead, forTpl, setView, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };

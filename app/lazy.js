@@ -11,7 +11,8 @@
 // бросков и чата должны видеть «нет стола», а не обещание). Открыть — await need(k) или later(k, имя);
 // with — файлы, которые грузятся вместе с f (модуль из f — первый);
 // on — кнопки, которые обрабатывает сам модуль (щелчок по ним загружает модуль и повторяется);
-// qol — действия Qol.act (кнопки data-qol="имя"); wiz — движок системы, чей мастер «Создания» в модуле (SysUi).
+// qol — действия Qol.act (кнопки data-qol="имя"); wiz — движок системы, чей мастер «Создания» в модуле (SysUi);
+// sheet — движок системы, чей лист в модуле (SysUi.of(S).sheet появляется после needSheet(S)).
 // Из кода: const { Maps } = await need('maps'). Список модулей index.html (tools/modules.js) ленивые не включает;
 // npm run deps не пускает обычный import ленивого модуля из модуля запуска. Проверка — tools/tests/lz1.js.
 // VTT Workshop © Sardor Isakhodjaev
@@ -70,6 +71,11 @@ export const LAZY = {
   spellPick: { f: './spell-browse.js', g: ['SpellBrowse'] },
   spellPick5: { f: './spell-browse-d20.js', g: ['SpellBrowse5'] },
   backups: { f: './backups.js', g: ['Backups'] },
+  // листы систем: при первом листе персонажа этой системы (app.js charView0 и пустой бланк — needSheet(S)).
+  // sheet — движок, чей лист в модуле; лист FoM2 (sheet.js) — общий каркас листов, он при запуске
+  sheetGurps: { f: './sheet-gurps.js', sheet: 'gurps4', n: ['GSheet'] },
+  sheetDnd: { f: './sheet-dnd.js', sheet: 'dnd2024', n: ['DSheet'] },
+  sheetPf2: { f: './sheet-pf2.js', sheet: 'pf2e', n: ['PSheet'] },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
@@ -101,6 +107,13 @@ export function need(k) {
   );
 }
 export const isLoaded = k => done.has(k);
+// лист системы S загружен (или у системы нет своего ленивого листа)
+export const needSheet = S =>
+  Promise.all(
+    Object.entries(LAZY)
+      .filter(([, L]) => S && L.sheet === S.engine)
+      .map(([k]) => need(k))
+  );
 // экран из ленивого модуля: сбой загрузки — сообщение и кнопка «Повторить» на месте экрана, а не пустой экран, похожий
 // на вечную загрузку (аудит «с пристрастием», п. 16). open(m) — открыть экран модуля
 export function needIn(cv, k, open) {

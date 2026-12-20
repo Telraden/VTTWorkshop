@@ -15,7 +15,7 @@
 import { G$, reg } from './reg.js';
 import { toast, waitEl } from './util.js';
 import { Chars } from './data-io.js';
-import { gurpsy, SysMeta, sheetNew } from './sys-ui.js';
+import { gurpsy, SysMeta, sheetNew, sheetView } from './sys-ui.js';
 
 const KEYS = { KeyI: 'inv', KeyK: 'craft', KeyJ: 'journal', KeyY: 'skills', KeyP: 'spells', KeyB: 'bags' };
 const SKIP_VIEWS = ['maps', 'tokens'];
@@ -56,8 +56,8 @@ const where = () => {
 async function goBack() {
   const b = back;
   back = null;
-  if (b.cView !== undefined && G$.GSheet && st().char) {
-    G$.GSheet.setView(st().char, b.cView);
+  if (b.cView !== undefined && st().char) {
+    (G$.GSheet ? G$.GSheet.setView : sheetView)(st().char, b.cView);
     await Chars.save(st().char);
   }
   if (b.view === 'char' && b.charId) return G$.go('char', { charId: b.charId, tab: b.tab || 'sheet' });
@@ -90,10 +90,10 @@ const ACT = {
     const from = { ...where(), inv: id };
     const c = await loadC(id);
     if (!c) return;
-    if (gurpsy(c.system) && G$.GSheet) {
+    if (gurpsy(c.system)) {
       if (!sheetNew(c)) {
         from.cView = '';
-        G$.GSheet.setView(c, 'witcher');
+        (G$.GSheet ? G$.GSheet.setView : sheetView)(c, 'witcher');
         await Chars.save(c);
       }
       await G$.go('char', { charId: id, tab: 'sheet' });

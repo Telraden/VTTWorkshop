@@ -45,14 +45,14 @@ import './jump.js';
 import './keys.js';
 import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
-import { SysUi, gurpsy, sheetNew } from './sys-ui.js';
+import { SysUi, gurpsy, sheetNew, sheetView } from './sys-ui.js';
 import './ui-tip.js';
 import './prep.js';
 import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
-import { need, needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
+import { need, needIn, needSheet, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -972,6 +972,8 @@ async function charView0(v) {
     S = state.sys,
     E = ENGINES[S.engine];
   if (E && typeof E.lib === 'function' && !S.lib) await E.lib(S);
+  // лист системы — ленивый модуль (lazy.js, поле sheet): грузится при первом листе этой системы
+  await needSheet(S);
   // токен, поставленный из мастерской, может быть только с картинкой: недостающие зрение и свет — по умолчанию
   {
     const B = blankToken(),
@@ -1508,11 +1510,11 @@ function layoutTab(root, c, S, persist, v) {
         : {}),
       // вид листа GURPS и АвПП «Старый / Новый» — в «Готовых макетах» (решение автора 14.12.2026): переключает лист целиком
       view:
-        kind === 'screen' && gurpsy(c.system) && G$.GSheet
+        kind === 'screen' && gurpsy(c.system)
           ? {
               get: () => (sheetNew(c) ? 'witcher' : ''),
               set: w => {
-                G$.GSheet.setView(c, w);
+                (G$.GSheet ? G$.GSheet.setView : sheetView)(c, w);
                 persist();
               },
             }
@@ -1565,6 +1567,7 @@ async function builder(v) {
   v.innerHTML = `<div class="cv wide" id="cv"></div>`;
   const root = $('#cv'),
     c = state.bchar;
+  await needSheet(S);
   SH(S).bind(
     S,
     c,
