@@ -433,6 +433,10 @@ body.bb-on main {
   font-size: 0.75rem;
   color: var(--bb-text-2);
 }
+/* строки меню не сжимаются по высоте: при нехватке места меню прокручивается, а не наслаивает пункты */
+.bgw-menu > * {
+  flex-shrink: 0;
+}
 .bgw-menu hr {
   width: 100%;
   margin: 3px 0;

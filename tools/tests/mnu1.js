@@ -303,12 +303,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
   ok('Esc закрывает выбор, стол не открыт', !(await p.$('.prep-pick')) && (await view()) !== 'table');
-  await p.click('[data-mnusub="play|open"]').catch(async () => {
-    await p.keyboard.press('Tab');
-    await p.waitForSelector('#mainMenu');
-    await p.click('[data-mnusec="play"]');
-    await p.click('[data-mnusub="play|open"]');
-  });
+  // тот же выбор — с главной (плитка «Играть» → «Стол», data-go2) и из Ctrl+K: в 0.050b плитка главной шла на стол мимо выбора
+  await p.evaluate(() => VTT.go('home'));
+  await p.waitForSelector('.mnu-h');
+  await p.click('[data-mnuhsec="play"]');
+  await p.click('#mmhPane [data-go2="table"]');
+  const hp = await p.waitForSelector('.prep-pick', { timeout: 3000 }).then(() => 1, () => 0);
+  ok('главная: плитка «Стол» при кампаниях спрашивает кампанию', hp && (await view()) === 'home', await view());
+  ok('надпись плитки по центру', await p.$eval('#mmhPane [data-go2="table"]', b => getComputedStyle(b).textAlign === 'center' && getComputedStyle(b).alignItems === 'center'));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
+  ok('Esc на главной: стол не открыт', !(await p.$('.prep-pick')) && (await view()) === 'home');
+  await p.click('#mmhPane [data-go2="table"]');
   await p.waitForSelector('.prep-pick', { timeout: 3000 });
   await p.click('.prep-pick [data-prep]');
   await p.waitForTimeout(1500);
@@ -494,6 +500,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForTimeout(1000);
   ok('полоса: «Играть» — главная с плитками выбора', (await view()) === 'home' && (await p.$('#mmhPane [data-mnusub="play|prep"]')));
   await p.click('#mmhPane [data-go2="table"]');
+  // кампании есть: сначала выбор кампании
+  await p.waitForSelector('.prep-pick', { timeout: 3000 });
+  await p.click('.prep-pick [data-prep]');
   await p.waitForTimeout(1500);
   ok('полоса: «Стол» открывает стол', (await view()) === 'table' && (await p.$('#mnuBar .mnu-bsec.on[data-mnuhsec="play"]')));
   ok(

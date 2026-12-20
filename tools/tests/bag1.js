@@ -337,6 +337,22 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await W(500);
   await p.click('.bgw[data-bag="all"] [data-bgset]');
   await W(300);
+  // меню настроек: строки не наезжают друг на друга, подпись — во второй колонке (замечание автора 20.12.2026, снимок с наложением)
+  const mg = await p.evaluate(() => {
+    const w = document.querySelector('.bgw[data-bag="all"]');
+    // окно пониже: меню не помещается целиком и прокручивается, строки при этом не сжимаются
+    w.style.height = '260px';
+    const m = w.querySelector('.bgw-menu'),
+      R = [...m.children].map(x => x.getBoundingClientRect()),
+      over = R.slice(1).filter((r, i) => r.top < R[i].bottom - 0.5).length,
+      bad = [...m.querySelectorAll('.bgw-mi')].filter(b => {
+        const sp = b.lastElementChild.getBoundingClientRect();
+        return sp.left < b.getBoundingClientRect().left + 20 || sp.height > 24;
+      }).length;
+    w.style.height = '';
+    return { over, bad, n: R.length };
+  });
+  ok('меню сумок: строки не наезжают, подписи в одну строку', mg.n > 8 && !mg.over && !mg.bad, JSON.stringify(mg));
   await p.click('.bgw[data-bag="all"] [data-bgm="key"][data-v="all"]');
   await W(300);
   await p.click('.bgw[data-bag="all"] [data-bgx]');

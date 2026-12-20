@@ -364,7 +364,8 @@ body[data-mnuc='gold'] {
 .mnu-tile {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  /* надписи по центру плитки (решение автора 20.12.2026) */
+  align-items: center;
   justify-content: center;
   gap: 4px;
   /* плитка — одно название (подпись — только где названия мало): невысокая, без пустого места */
@@ -374,7 +375,7 @@ body[data-mnuc='gold'] {
   border: 1px solid var(--ln);
   background: color-mix(in srgb, var(--pan) 85%, transparent);
   color: var(--tx);
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 }
 .mnu-tile:hover {

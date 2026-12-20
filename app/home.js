@@ -960,6 +960,8 @@ async function home(v) {
     if (b.dataset.new) return newChar(b.dataset.new, null, markFresh);
     if (b.dataset.builder) return openBuilder(b.dataset.builder);
     if (b.dataset.foe) return G$.FoeMaker && G$.FoeMaker.open();
+    // «Стол» с главной (плитка «Играть» и прежняя плитка) — через выбор кампании, как из меню (prep.js)
+    if (b.dataset.go2 === 'table' && G$.Prep && G$.Prep.table) return G$.Prep.table();
     if (b.dataset.go2) return go(b.dataset.go2);
     if (b.id === 'hComp') return Rules.compendium();
     if (b.dataset.del) {

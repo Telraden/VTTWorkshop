@@ -172,11 +172,11 @@ function gridHtml(M, k, items, cols) {
   return `<div class="bgw-grid" role="listbox" aria-label="Вещи" data-bgdrop="${esc(k)}">${h}</div>`;
 }
 const chk = (on, k, v, t) =>
-  `<button type="button" class="bgw-mi" role="menuitemcheckbox" aria-checked="${on}" data-bgm="${k}"${v != null ? ` data-v="${esc(v)}"` : ''}>${
+  `<button type="button" class="bgw-mi" role="menuitemcheckbox" aria-checked="${on}" data-bgm="${k}"${v != null ? ` data-v="${esc(v)}"` : ''}><span aria-hidden="true">${
     on ? '✓' : ''
-  }<span>${esc(t)}</span></button>`;
+  }</span><span>${esc(t)}</span></button>`;
 const rad = (on, k, v, t) =>
-  `<button type="button" class="bgw-mi" role="menuitemradio" aria-checked="${on}" data-bgm="${k}" data-v="${esc(v)}">${on ? '●' : ''}<span>${esc(
+  `<button type="button" class="bgw-mi" role="menuitemradio" aria-checked="${on}" data-bgm="${k}" data-v="${esc(v)}"><span aria-hidden="true">${on ? '●' : ''}</span><span>${esc(
     t
   )}</span></button>`;
 const act = (k, t) => `<button type="button" class="bgw-mi" role="menuitem" data-bgm="${k}"><span></span><span>${esc(t)}</span></button>`;

@@ -68,7 +68,14 @@ function actions() {
   return out;
 }
 async function collect() {
-  const out = [...actions(), ...SCREENS.map(([name, view]) => ({ name, kind: 'Экран', go: () => G$.go(view) }))];
+  const out = [
+    ...actions(),
+    ...SCREENS.map(([name, view]) => ({
+      name,
+      kind: 'Экран',
+      go: () => (view === 'table' && G$.Prep && G$.Prep.table ? G$.Prep.table() : G$.go(view)),
+    })),
+  ];
   const chars = (await api.charList().catch(() => [])) || [];
   for (const c of chars)
     out.push({
