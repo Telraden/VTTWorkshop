@@ -223,7 +223,14 @@ function paint(I) {
     g.fillStyle = col('--c-text-2');
     g.font = `500 13px ${F}`;
     g.textAlign = 'center';
-    g.fillText('На доске пока никого. Поставь узлы списком «Поставить на доску» или кнопкой «Новый».', I.W / 2, I.H / 2);
+    // строки по ширине холста: на узком экране текст не уходит за края доски
+    const L = [];
+    for (const w of 'На доске пока никого. Поставь узлы списком «Поставить на доску» или кнопкой «Новый».'.split(' ')) {
+      const t = L.length ? L[L.length - 1] + ' ' + w : w;
+      if (L.length && g.measureText(t).width <= Math.max(120, I.W - 32)) L[L.length - 1] = t;
+      else L.push(w);
+    }
+    L.forEach((t, i) => g.fillText(t, I.W / 2, I.H / 2 + (i - (L.length - 1) / 2) * 18));
   }
 }
 
