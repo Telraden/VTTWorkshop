@@ -1,0 +1,610 @@
+{
+ "runs": 5,
+ "homeMs": 273,
+ "dclMs": 137,
+ "modules": 142,
+ "jsKb": 2668,
+ "all": [
+  {
+   "ms": 279,
+   "dcl": 140,
+   "n": 142,
+   "kb": 2668
+  },
+  {
+   "ms": 254,
+   "dcl": 137,
+   "n": 142,
+   "kb": 2668
+  },
+  {
+   "ms": 273,
+   "dcl": 131,
+   "n": 142,
+   "kb": 2668
+  },
+  {
+   "ms": 271,
+   "dcl": 134,
+   "n": 142,
+   "kb": 2668
+  },
+  {
+   "ms": 281,
+   "dcl": 147,
+   "n": 142,
+   "kb": 2668
+  }
+ ],
+ "errors": [],
+ "mods": [
+  {
+   "f": "/localhost:8765/theme-boot.js",
+   "kb": 1
+  },
+  {
+   "f": "/localhost:8765/ui-look.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/win-frame.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/api.js",
+   "kb": 21
+  },
+  {
+   "f": "/localhost:8765/data-io.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/pick-win.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/util-base.js",
+   "kb": 82
+  },
+  {
+   "f": "/localhost:8765/gurps-throw.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/util-inv.js",
+   "kb": 10
+  },
+  {
+   "f": "/localhost:8765/util-themes.js",
+   "kb": 52
+  },
+  {
+   "f": "/localhost:8765/util-dice.js",
+   "kb": 69
+  },
+  {
+   "f": "/localhost:8765/util-ammo.js",
+   "kb": 25
+  },
+  {
+   "f": "/localhost:8765/sys-ui.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/books.js",
+   "kb": 16
+  },
+  {
+   "f": "/localhost:8765/tr-view.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/util.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/spell-cols.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/book-view.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/gurps-gear-kind.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/ui-select.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/ui-flags.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/icons.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/engine-fom2.js",
+   "kb": 15
+  },
+  {
+   "f": "/localhost:8765/lore-secrets.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/cal-calc.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/rich-edit.js",
+   "kb": 45
+  },
+  {
+   "f": "/localhost:8765/gurps-bs.js",
+   "kb": 25
+  },
+  {
+   "f": "/localhost:8765/gurps-names.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/gurps-art.js",
+   "kb": 70
+  },
+  {
+   "f": "/localhost:8765/gurps-lib.js",
+   "kb": 16
+  },
+  {
+   "f": "/localhost:8765/gurps-limbs.js",
+   "kb": 17
+  },
+  {
+   "f": "/localhost:8765/gurps-core.js",
+   "kb": 68
+  },
+  {
+   "f": "/localhost:8765/gurps-items.js",
+   "kb": 15
+  },
+  {
+   "f": "/localhost:8765/gurps-sys.js",
+   "kb": 14
+  },
+  {
+   "f": "/localhost:8765/engine-gurps.js",
+   "kb": 1
+  },
+  {
+   "f": "/localhost:8765/gurps-rules.js",
+   "kb": 46
+  },
+  {
+   "f": "/localhost:8765/gurps-combat.js",
+   "kb": 45
+  },
+  {
+   "f": "/localhost:8765/gurps-book.js",
+   "kb": 15
+  },
+  {
+   "f": "/localhost:8765/gurps-units.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/gurps-armor-parts.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/gurps-grade.js",
+   "kb": 19
+  },
+  {
+   "f": "/localhost:8765/gurps-purse.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/avpp-craft.js",
+   "kb": 27
+  },
+  {
+   "f": "/localhost:8765/wv-icons.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/gurps-influence.js",
+   "kb": 14
+  },
+  {
+   "f": "/localhost:8765/gurps-wv-sum.js",
+   "kb": 2
+  },
+  {
+   "f": "/localhost:8765/ui-keep.js",
+   "kb": 12
+  },
+  {
+   "f": "/localhost:8765/conds.js",
+   "kb": 64
+  },
+  {
+   "f": "/localhost:8765/dnd-extra.js",
+   "kb": 17
+  },
+  {
+   "f": "/localhost:8765/xp-level.js",
+   "kb": 2
+  },
+  {
+   "f": "/localhost:8765/craft-d20.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/combat.js",
+   "kb": 12
+  },
+  {
+   "f": "/localhost:8765/table-state.js",
+   "kb": 14
+  },
+  {
+   "f": "/localhost:8765/craft-dnd.js",
+   "kb": 23
+  },
+  {
+   "f": "/localhost:8765/craft-pf2.js",
+   "kb": 17
+  },
+  {
+   "f": "/localhost:8765/engine-dnd.js",
+   "kb": 66
+  },
+  {
+   "f": "/localhost:8765/engine-pf2.js",
+   "kb": 69
+  },
+  {
+   "f": "/localhost:8765/camp-log.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/gurps-man-pick.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/item-light.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/gurps-light.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/avpp-schools.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/save-dirs.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/roll-fx.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/gurps-fright.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/commands.js",
+   "kb": 25
+  },
+  {
+   "f": "/localhost:8765/avpp-pick.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/spell-dmg.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/gurps-def.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/inv-move.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/quick-more.js",
+   "kb": 11
+  },
+  {
+   "f": "/localhost:8765/table-facing.js",
+   "kb": 18
+  },
+  {
+   "f": "/localhost:8765/party.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/bestiary-net.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/lore-hist.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/attack-util.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/party-notes.js",
+   "kb": 41
+  },
+  {
+   "f": "/localhost:8765/dmg-apply.js",
+   "kb": 13
+  },
+  {
+   "f": "/localhost:8765/spell-cast.js",
+   "kb": 34
+  },
+  {
+   "f": "/localhost:8765/item-use.js",
+   "kb": 33
+  },
+  {
+   "f": "/localhost:8765/item-give.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/spell-cast-d20.js",
+   "kb": 12
+  },
+  {
+   "f": "/localhost:8765/lore-names.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/lore-win.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/quick-side.js",
+   "kb": 21
+  },
+  {
+   "f": "/localhost:8765/lore-pretty.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/settings.js",
+   "kb": 33
+  },
+  {
+   "f": "/localhost:8765/settings-ui.js",
+   "kb": 13
+  },
+  {
+   "f": "/localhost:8765/updates.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/side-panel.js",
+   "kb": 16
+  },
+  {
+   "f": "/localhost:8765/win-dock-adapters.js",
+   "kb": 1
+  },
+  {
+   "f": "/localhost:8765/win-dock.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/qol.js",
+   "kb": 41
+  },
+  {
+   "f": "/localhost:8765/soft-rules.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/avpp-res.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/fav.js",
+   "kb": 11
+  },
+  {
+   "f": "/localhost:8765/versions.js",
+   "kb": 13
+  },
+  {
+   "f": "/localhost:8765/gurps-hands.js",
+   "kb": 6
+  },
+  {
+   "f": "/localhost:8765/rest.js",
+   "kb": 14
+  },
+  {
+   "f": "/localhost:8765/gurps-living.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/improve.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/menu-row1.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/namegen.js",
+   "kb": 10
+  },
+  {
+   "f": "/localhost:8765/rtables.js",
+   "kb": 15
+  },
+  {
+   "f": "/localhost:8765/net-lore.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/ui-morph.js",
+   "kb": 18
+  },
+  {
+   "f": "/localhost:8765/lazy.js",
+   "kb": 18
+  },
+  {
+   "f": "/localhost:8765/app-menu.js",
+   "kb": 59
+  },
+  {
+   "f": "/localhost:8765/gurps-templates.js",
+   "kb": 24
+  },
+  {
+   "f": "/localhost:8765/systems.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/shop.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/sheet-layout.js",
+   "kb": 28
+  },
+  {
+   "f": "/localhost:8765/quick.js",
+   "kb": 35
+  },
+  {
+   "f": "/localhost:8765/sheet-widgets.js",
+   "kb": 28
+  },
+  {
+   "f": "/localhost:8765/campaign.js",
+   "kb": 40
+  },
+  {
+   "f": "/localhost:8765/sheet.js",
+   "kb": 13
+  },
+  {
+   "f": "/localhost:8765/sheet-cards.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/sound.js",
+   "kb": 55
+  },
+  {
+   "f": "/localhost:8765/rules.js",
+   "kb": 49
+  },
+  {
+   "f": "/localhost:8765/ui-common.js",
+   "kb": 37
+  },
+  {
+   "f": "/localhost:8765/welcome.js",
+   "kb": 15
+  },
+  {
+   "f": "/localhost:8765/jump.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/keys.js",
+   "kb": 10
+  },
+  {
+   "f": "/localhost:8765/cart.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/table-store.js",
+   "kb": 13
+  },
+  {
+   "f": "/localhost:8765/tabs.js",
+   "kb": 35
+  },
+  {
+   "f": "/localhost:8765/lore.js",
+   "kb": 30
+  },
+  {
+   "f": "/localhost:8765/prep.js",
+   "kb": 4
+  },
+  {
+   "f": "/localhost:8765/home.js",
+   "kb": 63
+  },
+  {
+   "f": "/localhost:8765/ui-tip.js",
+   "kb": 7
+  },
+  {
+   "f": "/localhost:8765/net.js",
+   "kb": 58
+  },
+  {
+   "f": "/localhost:8765/table-copy.js",
+   "kb": 8
+  },
+  {
+   "f": "/localhost:8765/hotkeys.js",
+   "kb": 9
+  },
+  {
+   "f": "/localhost:8765/win-float-adapters.js",
+   "kb": 3
+  },
+  {
+   "f": "/localhost:8765/sheet-head-fold.js",
+   "kb": 5
+  },
+  {
+   "f": "/localhost:8765/win-float.js",
+   "kb": 20
+  },
+  {
+   "f": "/localhost:8765/pets.js",
+   "kb": 24
+  },
+  {
+   "f": "/localhost:8765/chat.js",
+   "kb": 56
+  },
+  {
+   "f": "/localhost:8765/bag-bar.js",
+   "kb": 34
+  },
+  {
+   "f": "/localhost:8765/pets-add.js",
+   "kb": 17
+  },
+  {
+   "f": "/localhost:8765/app.js",
+   "kb": 94
+  },
+  {
+   "f": "/localhost:8765/reg.js",
+   "kb": 2
+  }
+ ]
+}
