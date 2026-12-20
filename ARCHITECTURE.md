@@ -190,7 +190,7 @@
 | `lore-win.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `lore-hist.js` | `tabs.js`, `lore.js`, `app.js` |
 | `lore-pretty.js` | — | — |
 | `settings-ui.js` | `util.js` | `qol.js`, `app-menu.js` |
-| `settings.js` | `util.js`, `books.js`, `icons.js`, `settings-ui.js` | `util-dice.js`, `updates.js`, `qol.js`, `sound.js`, `app.js` |
+| `settings.js` | `util-base.js`, `util.js`, `books.js`, `icons.js`, `settings-ui.js` | `util-dice.js`, `updates.js`, `qol.js`, `sound.js`, `app.js` |
 | `updates.js` | `util.js` | `app.js` |
 | `side-panel.js` | `data-io.js`, `util.js` | `ui-common.js` |
 | `win-dock.js` | `util.js` | `tabs.js`, `app.js` |

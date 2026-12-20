@@ -59,7 +59,8 @@ require('fs').mkdirSync(O, { recursive: true });
     });
   await touch();
   await step('home', () => p.click('#goHome'));
-  // чужая система
+  // чужая система: «Новый персонаж» на вкладке кампании сразу берет систему кампании — выбор системы со вкладки «Все»
+  await step('all0', () => p.click('[data-ctab=""]'));
   await step('new', () => p.click('[data-pick="new"]'));
   await step('g', () => p.click('[data-sysgo="pf2e"]'));
   await p.waitForTimeout(1500);
