@@ -507,18 +507,18 @@ function draw() {
   const C = st.client,
     H = st.host,
     cards = H.on ? hostHtml() : C.on ? clientHtml() : hostHtml() + clientHtml();
-  // часть экрана из общего меню (app-menu.js, подразделы «Сети»): «Провести игру», «Подключиться», «Игроки» —
+  // часть экрана из общего меню (app-menu.js, подразделы «Играть»): «Провести игру» (с игроками за столом), «Подключиться» —
   // показывается только она (решение автора 13.12.2026); без части и в «Старом интерфейсе» — весь экран, как раньше
   const S = G$.state,
     part = S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') ? S.netPart || '' : '',
     // у выбранной части нет своей панели в нынешнем положении игры — пояснение, что делать
     miss =
       part === 'players' && !H.on
-        ? HTM`<section class="blk net-card" data-netpart="players"><h2>${icon('u-party')}Игроки</h2>          <p class="muted small">Здесь будут игроки за столом и их разрешения, когда ты запустишь игру: «Сеть» → «Провести игру».</p></section>`
+        ? HTM`<section class="blk net-card" data-netpart="players"><h2>${icon('u-party')}Игроки</h2>          <p class="muted small">Здесь будут игроки за столом и их разрешения, когда ты запустишь игру: «Играть» → «Провести игру».</p></section>`
         : part === 'join' && H.on
-          ? HTM`<section class="blk net-card" data-netpart="join"><h2>${icon('u-party')}Подключиться к игре</h2>            <p class="muted small">Ты сейчас ведешь свою игру. Чтобы подключиться к игре другого ведущего, сначала закончи свою: «Сеть» → «Провести игру» → «Закончить игру».</p></section>`
+          ? HTM`<section class="blk net-card" data-netpart="join"><h2>${icon('u-party')}Подключиться к игре</h2>            <p class="muted small">Ты сейчас ведешь свою игру. Чтобы подключиться к игре другого ведущего, сначала закончи свою: «Играть» → «Провести игру» → «Закончить игру».</p></section>`
           : part === 'host' && C.on && !H.on
-            ? HTM`<section class="blk net-card" data-netpart="host"><h2>${icon('u-table')}Провести игру</h2>              <p class="muted small">Ты подключен к игре другого ведущего. Чтобы провести свою, сначала отключись: «Сеть» → «Подключиться» → «Отключиться».</p></section>`
+            ? HTM`<section class="blk net-card" data-netpart="host"><h2>${icon('u-table')}Провести игру</h2>              <p class="muted small">Ты подключен к игре другого ведущего. Чтобы провести свою, сначала отключись: «Играть» → «Подключиться» → «Отключиться».</p></section>`
             : '';
   // раскрытые разделы остаются раскрытыми после перерисовки (события сети перерисовывают экран)
   const open = new Set([...root.querySelectorAll('details[open] > summary')].map(x => x.textContent));
@@ -527,7 +527,6 @@ function draw() {
       ['', 'Все'],
       ['host', 'Провести игру'],
       ['join', 'Подключиться'],
-      ['players', 'Игроки'],
     ],
     tabs =
       S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') && !(C.on && !H.on && !part)
