@@ -33,6 +33,8 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.goto(URL0);
     await p.evaluate(() => localStorage.clear());
     await p.reload();
+    // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+    await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
     await p.waitForTimeout(900);
     await p.evaluate(() => (window.askText = async (t, d) => d || 'Тест'));
     // ---------- 1. расовый шаблон из персонажа ----------

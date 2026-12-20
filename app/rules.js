@@ -2,9 +2,8 @@ import { G$, reg } from './reg.js';
 import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid, askOk } from './util.js';
 import { dlgOpen, dlgClose, dlgBack } from './util-base.js';
 import { Sys } from './systems.js';
-
 import { Net } from './data-io.js';
-import { need } from './lazy.js';
+import { lazyMake } from './lazy.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Rules: () => Rules });
 // Движок элементов, пакеты контента, компендиум (Ctrl+Q), выборы и опции персонажа.
@@ -609,16 +608,8 @@ const Rules = (() => {
       return sysNow;
     },
   };
-  // компендиум — ленивый модуль (lazy.js, запись compendium): собирается при первом открытии (Ctrl+Q, лупа, «+» листа)
-  let CP = null;
-  const comp = () => CP || (CP = need('compendium').then(m => m.makeCompendium($Compendium)));
-  const compendium = (...a) =>
-    comp().then(
-      c => c.compendium(...a),
-      e => ((CP = null), console.error(e))
-    );
-  const take = (...a) => comp().then(c => c.take(...a));
-  const afterChar = (...a) => comp().then(c => c.afterChar(...a));
+  // компендиум — ленивый модуль (lazy.js, compendium): собирается при первом открытии (Ctrl+Q, лупа, «+» листа)
+  const [compendium, take, afterChar] = ['compendium', 'take', 'afterChar'].map(lazyMake('compendium', m => m.makeCompendium($Compendium)));
   // ---------- редактор элемента хоумбрю ----------
   function editElement(S, packId, elId, back) {
     const p = all().find(x => x.id === packId);

@@ -229,7 +229,7 @@
 | `cart.js` | `util.js`, `ui-morph.js`, `shop.js` | `gurps-core.js`, `app.js` |
 | `table-store.js` | `util-base.js` | `util.js`, `lore.js`, `table.js` |
 | `lore.js` | `data-io.js`, `sys-ui.js`, `util.js`, `lore-secrets.js`, `rich-edit.js`, `lore-names.js`, `lore-pretty.js`, `lazy.js` | `lore-win.js`, `app.js` |
-| `home.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `engine-gurps.js`, `ui-morph.js`, `lazy.js`, `campaign.js`, `rules.js`, `lore.js` | `save-dirs.js`, `qol.js`, `versions.js`, `app-menu.js`, `tabs.js`, `net.js`, `pets.js`, `app.js`, `foe-maker.js`, `import-warn.js` |
+| `home.js` | `data-io.js`, `util-base.js`, `util.js`, `ui-select.js`, `engine-gurps.js`, `ui-morph.js`, `lazy.js`, `campaign.js`, `rules.js`, `lore.js` | `save-dirs.js`, `qol.js`, `app-menu.js`, `tabs.js`, `net.js`, `pets.js`, `foe-maker.js` |
 | `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js`, `ui-morph.js` | `util.js`, `gurps-core.js`, `qol.js`, `systems.js`, `sheet.js`, `sound.js`, `lore.js`, `prep.js`, `chat.js`, `pets.js`, `app.js`, `table-pop.js`, `recap.js`, `table-items.js`, `table.js` |
 | `prep.js` | `util-base.js`, `util.js` | `lore.js`, `net.js`, `app.js` |
 | `ui-tip.js` | — | — |
@@ -242,7 +242,7 @@
 | `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `app.js`, `sheet-gurps.js`, `table.js` |
 | `pets-add.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `ui-morph.js`, `lazy.js`, `pets.js` | `gurps-core.js`, `systems.js`, `lore.js`, `pets.js`, `app.js`, `foe-maker.js` |
 | `sheet-head-fold.js` | — | — |
-| `app.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-flags.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `rtables.js`, `ui-morph.js`, `lazy.js`, `systems.js`, `quick.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js` | `util-themes.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `qol.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `app-menu.js`, `sound.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps.js`, `table-cal.js`, `mini-sheet.js`, `sheet-gurps.js`, `chron.js`, `gmscreen.js`, `token-cfg.js`, `mapmaker.js`, `table.js` |
+| `app.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-flags.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `rtables.js`, `ui-morph.js`, `lazy.js`, `systems.js`, `quick.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js` | `util-themes.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `qol.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `app-menu.js`, `sound.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps.js`, `table-cal.js`, `mini-sheet.js`, `chron.js`, `gmscreen.js`, `token-cfg.js`, `mapmaker.js`, `table.js` |
 | `mass-data.js` | — | — |
 | `mass-cmd.js` | `sys-ui.js` | `gurps-core.js`, `systems.js` |
 | `token-side.js` | — | — |
@@ -350,6 +350,7 @@
 | `chron-graph.js` | `util.js`, `lazy.js`, `graph-core.js` | `app.js` |
 | `chron-play.js` | `util.js`, `lazy.js` | — |
 | `rules-compendium.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `books.js`, `tr-view.js`, `spell-cols.js`, `gurps-gear-kind.js`, `book-view.js`, `systems.js`, `shop.js` | `gurps-core.js`, `tabs.js`, `cart.js`, `lore.js`, `app.js` |
+| `layout-tab.js` | `sys-ui.js`, `util.js`, `lazy.js`, `sheet-layout.js` | `sheet-gurps.js` |
 | `sheet-gurps-traits.js` | `util.js`, `book-view.js`, `engine-gurps.js`, `sheet-layout.js` | `app.js` |
 | `travel-rules.js` | — | — |
 | `cal-edit.js` | `util.js`, `campaign.js` | `rules.js`, `lore.js` |
@@ -364,6 +365,7 @@
 | `sheet-pf2.js` | `sys-ui.js`, `util.js`, `tr-view.js`, `conds.js`, `engine-pf2.js`, `sheet-layout.js`, `campaign.js`, `sheet.js` | `gurps-core.js`, `craft-pf2.js`, `item-use.js`, `item-give.js`, `soft-rules.js`, `rules.js`, `spell-browse-d20.js` |
 | `lore-pv.js` | `util.js` | `lore.js` |
 | `lore-io.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `rules.js` | — |
+| `char-import.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `engine-gurps.js`, `lazy.js`, `rules.js` | `versions.js`, `home.js`, `app.js`, `import-warn.js` |
 | `fom2-grow.js` | `util.js`, `engine-fom2.js`, `campaign.js`, `rules.js` | — |
 | `lore-events.js` | `util.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `lore-names.js`, `lazy.js`, `rules.js`, `lore-pv.js`, `lore-io.js` | `save-dirs.js`, `party-notes.js`, `app.js` |
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |

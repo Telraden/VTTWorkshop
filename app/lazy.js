@@ -100,6 +100,10 @@ export const LAZY = {
   // часы-счетчики на столе) — экран, виды, события, улики, сцены игры; звук и случайные таблицы — при запуске (их зовут сеть и стол)
   gmscreen: { f: './gmscreen.js', g: ['GmScreen'], on: '#gmsBtn', key: 'KeyG', quiet: ['flush', 'close'] },
   chron: { f: './chron.js', n: ['Chron'] },
+  // вкладка «Макет» листа и «Пустой бланк» (app.js собирает модуль своими функциями: lazyMake)
+  layoutTab: { f: './layout-tab.js' },
+  // импорт персонажей из файлов (главная, мини-лист, шапка листа; home.js собирает модуль: lazyMake)
+  charImport: { f: './char-import.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'], qol: ['recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
@@ -131,6 +135,20 @@ export function need(k) {
   );
 }
 export const isLoaded = k => done.has(k);
+// модуль-фабрика: make(m) собирает объект модуля k при первом вызове, один раз (сбой — следующий вызов пробует снова);
+// fn('имя') — функция, которая ждет сборку и зовет этот метод (результат — обещание)
+export function lazyMake(k, make) {
+  let P = null;
+  const get = () =>
+    (P =
+      P ||
+      need(k)
+        .then(make)
+        .catch(e => ((P = null), Promise.reject(e))));
+  return name =>
+    (...a) =>
+      get().then(o => o[name](...a));
+}
 // лист системы S загружен (или у системы нет своего ленивого листа)
 export const needSheet = S =>
   Promise.all(
