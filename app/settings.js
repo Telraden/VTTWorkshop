@@ -166,7 +166,7 @@ function about(v) {
     <p class="muted">Туннель сетевой игры через интернет — программа cloudflared (Cloudflare, Inc.) под лицензией Apache 2.0; \
     скачивается по кнопке с официальной страницы Cloudflare на GitHub и в приложение не входит. Запасной туннель — localtunnel (MIT).</p>
     <p class="muted">Где хранятся данные: <span id="dd">\
-    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p></section>${G$.Updates ? G$.Updates.html() : ''}`;
+    </span> <button type="button" class="btn ghost sm" data-opendata="1">Открыть папку</button></p>${api.openLog ? '<p><button type="button" class="btn ghost sm" data-openlog="1">Открыть журнал ошибок</button></p>' : ''}</section>${G$.Updates ? G$.Updates.html() : ''}`;
   if (G$.Qol) G$.Qol.settingsMount(v);
   // громкость: панель из sound.js (те же значения и сохранение, что у окна «Звук»)
   if (G$.Sound && $('#sndApp', v)) G$.Sound.mount($('#sndApp', v), 'app');
@@ -320,6 +320,7 @@ function about(v) {
       return about(v);
     }
     if (b.dataset.opendata) api.openData();
+    if (b.dataset.openlog && api.openLog) api.openLog();
     if (b.dataset.upd && G$.Updates && G$.Updates.onClick(b)) return;
   };
   // новый интерфейс: группы слева, сворачиваемые блоки, поиск (settings-ui.js); «Старый интерфейс» — прежняя лента

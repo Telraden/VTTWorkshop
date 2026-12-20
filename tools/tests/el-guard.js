@@ -79,6 +79,20 @@ const ok = (name, cond, info = '') => {
     (t.match(/el-guard-reject/g) || []).length
   );
   ok('журнал: отказ промиса в главном процессе', /main: необработанный отказ промиса: .*el-guard-main/.test(t));
+  // «О программе» → «Открыть журнал ошибок»: открывается файл журнала (окно Блокнота в проверке не открывается)
+  await app.evaluate(({ shell }) => {
+    shell.openPath = q => ((global.__opened = q), Promise.resolve(''));
+  });
+  await p.evaluate(() => VTT.go('about'));
+  await p.waitForTimeout(1200);
+  await p.evaluate(() => window.SetUi && SetUi.revealAll && SetUi.revealAll());
+  const btn = await p.$('[data-openlog]');
+  ok('«Открыть журнал ошибок» в настройках', !!btn);
+  // группа «О программе» может быть свернута: нажатие — как с клавиатуры, без прокрутки к кнопке
+  if (btn) await p.evaluate(() => document.querySelector('[data-openlog]').click());
+  await p.waitForTimeout(500);
+  const opened = await app.evaluate(() => global.__opened || '');
+  ok('кнопка открывает файл журнала', opened === f, opened);
   await app.close();
   const bad = res.filter(x => !x).length;
   console.log(bad ? `el-guard: ${bad} из ${res.length} не прошли` : `el-guard: все ${res.length} прошли`);

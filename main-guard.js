@@ -10,7 +10,7 @@
 //    Поведение не меняется: исключение главного процесса только записывается (uncaughtExceptionMonitor), окно Electron
 //    о нем показывается как прежде. Запись — без ожидания, повтор одного и того же — не чаще раза в 10 с, не больше
 //    300 записей за запуск; файл больше 512 КБ уходит в errors.1.log.
-const { app, session, ipcMain } = require('electron');
+const { app, session, ipcMain, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -85,6 +85,18 @@ function init() {
     log('служебный процесс упал', { type: d && d.type, reason: d && d.reason, code: d && d.exitCode, name: d && d.name })
   );
   ipcMain.on('log:err', (e, m) => log('окно', String(m == null ? '' : m)));
+  // «О программе» → «Открыть журнал ошибок»: файл, а пока ошибок не было — папка журнала
+  ipcMain.handle('log:open', async () => {
+    const d = logDir(),
+      f = path.join(d, 'errors.log');
+    await busy;
+    await fs.promises.mkdir(d, { recursive: true }).catch(() => {});
+    const has = await fs.promises.stat(f).then(
+      () => true,
+      () => false
+    );
+    return shell.openPath(has ? f : d);
+  });
   app.whenReady().then(() => {
     guardSession(session.defaultSession);
     guardSession(session.fromPartition('player'));
