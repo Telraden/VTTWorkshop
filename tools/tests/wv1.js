@@ -114,13 +114,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.waitForTimeout(800);
   };
   await open();
-  ok('обычный вид по умолчанию: вкладки листа, без .wv', (await p.$('.sheet nav.stabs')) && !(await p.$('.sheet.wv')));
+  // с 20.12.2026 «Новый» вид — по умолчанию у всех (sheetNew в sys-ui.js); «Обычный» — только выбранный явно
+  ok('вид «Инвентарь» по умолчанию', !!(await p.$('.sheet.wv')));
   // вид листа выбирается только в «Оформлении листа» (решение автора 14.12.2026, аудит 5): на листе переключателя нет
   ok('на листе нет переключателя вида', !(await p.$('.wv-sw, [data-wview]')));
   await lookView('witcher');
   ok('на листе «Инвентарь» тоже нет переключателя вида', !(await p.$('.wv-sw, [data-wview]')));
   ok('вид «Инвентарь»: страница с сеткой, манекеном и подсказкой', await p.$('.sheet.wv.wv-page .wv-inv .wv-grid'));
-  ok('выбор вида хранится у персонажа (C.view)', (await load()).view === 'witcher');
+  ok('вид по умолчанию: у персонажа нет пометки «Обычный»', (await load()).view !== 'tabs');
   const pic = await p.$eval('.wv-pic', x => x.getAttribute('src'));
   ok('манекен по расе и полу: орк, женщина', /assets\/doll\/orc-f\.webp$/.test(pic), pic);
   ok(
@@ -765,7 +766,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await lookView('');
   ok('обычный вид: прежние вкладки, без .wv', (await p.$('.sheet nav.stabs')) && !(await p.$('.sheet.wv')));
   c = await load();
-  ok('выбор «Обычный» снят у персонажа', !c.view && c.lastTab !== '__inv');
+  ok('выбор «Обычный» хранится у персонажа (C.view)', c.view === 'tabs' && c.lastTab !== '__inv');
   ok(
     'надетое из вида «Инвентарь» видно в обычном листе (кукла брони)',
     c.data.equip[iArm].worn === true && c.data.equip[iSw].worn === true

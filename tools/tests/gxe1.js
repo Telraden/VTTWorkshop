@@ -19,7 +19,19 @@ const { chromium } = require('playwright');
     const S = await Sys.get('gurps4'),
       L = S.lib,
       d = GURPS4.blank(S),
-      c = { id: 'gx-e', system: 'gurps4', name: 'Правка', data: d, texts: [], facts: [], items: [], attacks: [], journal: [], fields: {} };
+      c = {
+        id: 'gx-e',
+        system: 'gurps4',
+        name: 'Правка',
+        data: d,
+        texts: [],
+        facts: [],
+        items: [],
+        attacks: [],
+        journal: [],
+        fields: {},
+        view: 'tabs',
+      }; // прежний вид листа: по умолчанию с 20.12.2026 «Новый»
     for (const n of ['Acrobatics', 'Diplomacy', 'Broadsword', 'First Aid']) {
       GURPS4.take(S, c, { raw: L.skills.find(x => x.name === n), type: 'skill' });
     }

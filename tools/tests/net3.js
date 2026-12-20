@@ -40,7 +40,14 @@ const PORT = 30993;
     await h.waitForSelector('.home', { timeout: 30000 });
     await p.waitForSelector('.home', { timeout: 30000 });
     await h.evaluate(async () => {
-      await api.charSave({ id: 'a-open', name: 'Общий', system: 'gurps4', data: { total: 150 }, fields: {} });
+      await api.charSave({
+        id: 'a-open',
+        name: 'Общий',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        netAccess: { mode: 'all', who: [] },
+      });
       await api.charSave({
         id: 'a-vasya',
         name: 'Для Васи',

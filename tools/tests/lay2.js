@@ -47,6 +47,7 @@ const ok = (name, v, x = '') => {
   const id = await p.evaluate(async () => {
     const c = state.char;
     c.name = 'Макетов';
+    c.view = 'tabs'; // прежний вид листа: по умолчанию с 20.12.2026 «Новый»
     GURPS4.setPhase(c.data, 'play');
     delete c.wiz;
     await api.charSave(c);
@@ -226,6 +227,7 @@ const ok = (name, v, x = '') => {
   const aid = await p.evaluate(async () => {
     const c = state.char;
     c.name = 'Эмблемов';
+    c.view = 'tabs'; // прежний вид листа: по умолчанию с 20.12.2026 «Новый»
     c.data.origin = { race: 'человек', cls: 'воин' };
     GURPS4.applyOrigin(state.sys, c.data);
     GURPS4.setPhase(c.data, 'play');

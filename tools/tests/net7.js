@@ -47,7 +47,9 @@ const PORT = 30981;
       p = await pl.firstWindow();
     await h.waitForSelector('.home', { timeout: 30000 });
     await p.waitForSelector('.home', { timeout: 30000 });
-    await h.evaluate(() => api.charSave({ id: 'n7', name: 'Герой', system: 'gurps4', data: { total: 150 }, fields: {} }));
+    await h.evaluate(() =>
+      api.charSave({ id: 'n7', name: 'Герой', system: 'gurps4', data: { total: 150 }, fields: {}, netAccess: { mode: 'all', who: [] } })
+    );
     await h.evaluate(p => api.netHostStart({ port: p, pw: 'п', name: 'Мастер' }), PORT);
     await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: 'п', name: 'Вася' }), PORT);
     // ведущий выдает персонажа всем (как в net1: доступ по умолчанию) — игрок берет его

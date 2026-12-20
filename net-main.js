@@ -35,7 +35,7 @@ const CF_VER = '2026.12.0';
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/download/' + CF_VER + '/cloudflared-windows-amd64.exe';
 const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba';
 
-const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, ownNick } = require('./net-wire');
+const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, ownNick, campOwn } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
 const { makeFetch } = require('./net-fetch');
 const { makeDone } = require('./net-done');
@@ -121,12 +121,14 @@ module.exports = function initNet(ctx) {
     }
     return withPets(x);
   };
-  // персонажи, которых этот игрок видит и может взять: «всем» (по умолчанию), «выбранным» (по нику), «скрыт»
+  // персонажи, которых этот игрок видит и может взять: «всем» (только явно), «выбранным» (по нику), «скрыт».
+  // Без пометки — НИП ведущего: игрокам не виден и не берется (замечание автора 20.12.2026: «игроки моего непися видели
+  // и один его даже взять смог» — прежде без пометки значило «всем»). Проверка здесь, у ведущего: pick в net-msg.js
   // свой принесенный персонаж узнается и по постоянному ключу приложения игрока (ник мог смениться или получить «(2)»)
   const accOk = (x, name, key) => {
     const A = x.acc;
-    if (!A || !A.mode || A.mode === 'all') return true;
-    if (A.mode === 'hidden') return false;
+    if (!A || !A.mode || A.mode === 'hidden') return false;
+    if (A.mode === 'all') return true;
     if (key && x.byKey && x.byKey === key) return true;
     // прежний ключ (до 20.12.2026 он был новым на каждый запуск игрока): по нему хозяин себя не узнает — свой персонаж
     // узнается по нику хозяина, а при входе ключ меняется на постоянный (oldKey, upload и pick в net-msg.js)
@@ -144,11 +146,11 @@ module.exports = function initNet(ctx) {
     if (x.byKey && own.includes(n)) return false;
     return (A.who || []).some(w => String(w).trim().toLowerCase() === n);
   };
-  // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые — не видны
+  // свои и общие — целиком; закрепленные за другими — только портрет и внешность (взять нельзя); скрытые и НИП — не видны
   const charsFor = c =>
     listChars(H.campId, H.campName)
       // спутник берется вместе с хозяином, отдельно его не выбрать
-      .filter(x => !x.petOf && (!x.acc || x.acc.mode !== 'hidden'))
+      .filter(x => !x.petOf && x.acc && x.acc.mode && x.acc.mode !== 'hidden')
       .map(({ acc, byKey, by, look, pic, ...x }) =>
         accOk({ acc, byKey, by }, c.name, c.key)
           ? { ...x, taken: takenBy(x.id, c.id, c.key), own: !!(acc && acc.mode === 'owners') }
@@ -747,6 +749,7 @@ module.exports = function initNet(ctx) {
     H.campId = String(o.campId || '');
     H.campName = String(o.campName || '');
     H.run = runOf(H.campId, !!o.newRun);
+    campOwn(H.campId, { dirs, readJSON, writeJSON, histAdd, charPath });
     H.last = null;
     H.playersSent = null;
     H.partySent = null;
@@ -845,8 +848,10 @@ module.exports = function initNet(ctx) {
     clearInterval(H.lag);
     clearTimeout(H.tTimer);
     H.tTimer = null;
+    // «Закончить игру» — игрокам «Ведущий закончил игру» (без переподключения); закрытие приложения ведущего — как обрыв:
+    // игроки переподключаются сами и возвращаются, когда он снова запустит игру
     for (const c of H.clients.values()) {
-      send(c.ws, { t: 'bye', text: 'Ведущий закончил игру' });
+      if (end) send(c.ws, { t: 'bye', text: 'Ведущий закончил игру' });
       try {
         c.ws.close();
       } catch (e) {

@@ -42,8 +42,22 @@ const PORT = 30991;
     fs.mkdirSync(path.join(udH, 'images'), { recursive: true });
     fs.writeFileSync(path.join(udH, 'images', img), imgB);
     await h.evaluate(async () => {
-      await api.charSave({ id: 'n-hero', name: 'Герой', system: 'gurps4', data: { total: 150 }, fields: {} });
-      await api.charSave({ id: 'n-mage', name: 'Маг', system: 'gurps4', data: { total: 150 }, fields: {} });
+      await api.charSave({
+        id: 'n-hero',
+        name: 'Герой',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        netAccess: { mode: 'all', who: [] },
+      });
+      await api.charSave({
+        id: 'n-mage',
+        name: 'Маг',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        netAccess: { mode: 'all', who: [] },
+      });
     });
     const st = await h.evaluate(p => api.netHostStart({ port: p, pw: 'секрет', name: 'Мастер' }), PORT);
     ok('ведущий: сервер запущен, адреса локальной сети есть', st.on && st.port === PORT && Array.isArray(st.lan), JSON.stringify(st.lan));
