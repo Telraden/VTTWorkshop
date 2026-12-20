@@ -1,5 +1,6 @@
 import { G$, reg } from './reg.js';
 import { $, Dice, esc, icon, rollExpr, toast, toastUndo, uid } from './util.js';
+import { need } from './lazy.js';
 // «Таблицы»: случайные таблицы ведущего. Хранятся в kv «rtables»: { tables: [{ id, name, mode, dice, rows }] }.
 // rows — текст, по строке на вариант: «3 | Волки» (вес 3) или, в режиме диапазонов, «1-3 | Волки» (выпало на кубах 1–3).
 // В тексте строки: [[Название]] — бросок по другой таблице (до 5 вложений), [2d6+1] — бросок кубов.
@@ -122,6 +123,19 @@ async function roll(idOrName, n = 1) {
   last = { id: tb.id, out };
   return out;
 }
+// новая таблица по весам из готовых строк (генераторы rgen.js: «В мои таблицы»)
+async function add(base, rows) {
+  await load();
+  let name = base;
+  for (let n = 2; byName(name); n++) name = `${base} ${n}`;
+  const t = { id: uid(), name, mode: 'weight', dice: '1d100', rows };
+  D.tables.push(t);
+  sel = t.id;
+  save();
+  // открытое окно «Таблицы» показывает новую таблицу
+  document.dispatchEvent(new CustomEvent('rtables-add'));
+  return t;
+}
 // ---------- обмен ----------
 const toCsv = tb =>
   parse(tb)
@@ -205,8 +219,20 @@ async function fromChron() {
 }
 // ---------- окно ----------
 function html() {
-  const tb = D.tables.find(x => x.id === sel) || D.tables[0] || null;
+  const gen = sel.startsWith('gen:') ? sel.slice(4) : '';
+  const tb = gen ? null : D.tables.find(x => x.id === sel) || D.tables[0] || null;
   if (tb) sel = tb.id;
+  // готовые генераторы (rgen.js): слева — список, справа — генератор вместо таблицы
+  const GEN = [
+    ['eff', 'Эффект'],
+    ['loot', 'Добыча'],
+    ['foe', 'Враг'],
+    ['npc', 'НИП'],
+    ['name', 'Имя'],
+  ];
+  const gens = `<p class="rt-gh"><b>Генераторы</b></p><ul class="rt-l rt-gl">${GEN.map(
+    ([k, n]) => `<li class="${gen === k ? 'on' : ''}"><button type="button" class="rt-n" data-rt="gen" data-g="${k}">${n}</button></li>`
+  ).join('')}</ul>`;
   const P = tb ? parse(tb) : null;
   const list = D.tables.length
     ? `<ul class="rt-l">${D.tables
@@ -225,29 +251,31 @@ function html() {
     `<p class="muted small">Заготовки (пустые, со строками-примерами): ${STARTERS.map(
       n => `<button type="button" class="btn ghost sm" data-rt="starter" data-n="${n}">${n}</button>`
     ).join(' ')}</p>`;
-  const ed = tb
-    ? '<div class="rt-ed">' +
-      `<div class="row gap wrap"><label class="f grow">Название<input data-rtf="name" value="${esc(tb.name)}"></label>` +
-      `<label class="f">Как выбирать<select data-rtf="mode"><option value="weight"${tb.mode !== 'range' ? ' selected' : ''}>по весам</option><option value="range"${
-        tb.mode === 'range' ? ' selected' : ''
-      }>по диапазонам кубов</option></select></label>` +
-      (tb.mode === 'range'
-        ? `<label class="f" data-tip="Например, 1d100, 2d6 или 1d20">Кубы<input data-rtf="dice" value="${esc(tb.dice || '1d100')}" size="6"></label>`
-        : '') +
-      '</div>' +
-      `<label class="f">Строки: по одной на вариант<textarea rows="9" data-rtf="rows" spellcheck="false" placeholder="${
-        tb.mode === 'range' ? '1-3 | Первый вариант&#10;4-6 | Второй вариант' : '3 | Частый вариант&#10;1 | Редкий вариант'
-      }">${esc(tb.rows || '')}</textarea></label>` +
-      `<p class="muted small" data-rtinfo="1">${info(tb, P)}</p>` +
-      `<div class="row gap wrap"><button type="button" class="btn" data-rt="roll" data-id="${tb.id}">${icon('dice')}Бросить</button>` +
-      `<button type="button" class="btn ghost sm" data-rt="roll3" data-id="${tb.id}" data-tip="Три броска подряд" aria-label="Три броска подряд">×3</button><span class="sp"></span>` +
-      `<button type="button" class="btn ghost sm" data-rt="expjson">${icon('export')}JSON</button><button type="button" class="btn ghost sm" data-rt="expcsv">${icon('export')}CSV</button>` +
-      `<button type="button" class="btn ghost sm danger" data-rt="del">${icon('delete')}Удалить</button></div>` +
-      `<div class="rt-res" aria-live="polite">${
-        last && last.id === tb.id ? last.out.map(esc).join('<br>') + ' <small class="muted">— отправлено в чат</small>' : ''
-      }</div></div>`
-    : '<div class="rt-ed"><p class="muted">Выбери таблицу слева или создай новую.</p></div>';
-  return `<h2>Таблицы</h2><div class="rt${tb ? '' : ' one'}"><div class="rt-side">${list}${tools}</div>${ed}</div>`;
+  const ed = gen
+    ? '<div class="rt-ed rt-gen" data-mkeep></div>'
+    : tb
+      ? '<div class="rt-ed">' +
+        `<div class="row gap wrap"><label class="f grow">Название<input data-rtf="name" value="${esc(tb.name)}"></label>` +
+        `<label class="f">Как выбирать<select data-rtf="mode"><option value="weight"${tb.mode !== 'range' ? ' selected' : ''}>по весам</option><option value="range"${
+          tb.mode === 'range' ? ' selected' : ''
+        }>по диапазонам кубов</option></select></label>` +
+        (tb.mode === 'range'
+          ? `<label class="f" data-tip="Например, 1d100, 2d6 или 1d20">Кубы<input data-rtf="dice" value="${esc(tb.dice || '1d100')}" size="6"></label>`
+          : '') +
+        '</div>' +
+        `<label class="f">Строки: по одной на вариант<textarea rows="9" data-rtf="rows" spellcheck="false" placeholder="${
+          tb.mode === 'range' ? '1-3 | Первый вариант&#10;4-6 | Второй вариант' : '3 | Частый вариант&#10;1 | Редкий вариант'
+        }">${esc(tb.rows || '')}</textarea></label>` +
+        `<p class="muted small" data-rtinfo="1">${info(tb, P)}</p>` +
+        `<div class="row gap wrap"><button type="button" class="btn" data-rt="roll" data-id="${tb.id}">${icon('dice')}Бросить</button>` +
+        `<button type="button" class="btn ghost sm" data-rt="roll3" data-id="${tb.id}" data-tip="Три броска подряд" aria-label="Три броска подряд">×3</button><span class="sp"></span>` +
+        `<button type="button" class="btn ghost sm" data-rt="expjson">${icon('export')}JSON</button><button type="button" class="btn ghost sm" data-rt="expcsv">${icon('export')}CSV</button>` +
+        `<button type="button" class="btn ghost sm danger" data-rt="del">${icon('delete')}Удалить</button></div>` +
+        `<div class="rt-res" aria-live="polite">${
+          last && last.id === tb.id ? last.out.map(esc).join('<br>') + ' <small class="muted">— отправлено в чат</small>' : ''
+        }</div></div>`
+      : '<div class="rt-ed"><p class="muted">Выбери таблицу слева или создай новую.</p></div>';
+  return `<h2>Таблицы</h2><div class="rt${tb || gen ? '' : ' one'}"><div class="rt-side">${list}${tools}${gens}</div>${ed}</div>`;
 }
 const info = (tb, P) =>
   (tb.mode === 'range'
@@ -263,6 +291,11 @@ async function open() {
     box.innerHTML = '';
     if (x) box.appendChild(x);
     box.insertAdjacentHTML('beforeend', html());
+    genMount();
+  };
+  const genMount = () => {
+    const g = box.querySelector('.rt-gen');
+    if (g) need('rgen').then(({ RGen }) => g.isConnected && RGen.mount(g, { g: sel.slice(4), noTabs: true }));
   };
   const tbNow = () => D.tables.find(x => x.id === sel);
   box.oninput = e => {
@@ -289,6 +322,7 @@ async function open() {
     const k = b.dataset.rt,
       tb = tbNow();
     if (k === 'sel') sel = b.dataset.id;
+    else if (k === 'gen') sel = 'gen:' + b.dataset.g;
     else if (k === 'new' || k === 'starter') {
       const base = k === 'new' ? 'Новая таблица' : b.dataset.n;
       let name = base;
@@ -325,12 +359,19 @@ async function open() {
 
     redraw();
   };
+  genMount();
+  const onAdd = () => (box.isConnected ? redraw() : document.removeEventListener('rtables-add', onAdd));
+  document.addEventListener('rtables-add', onAdd);
   const f = $('[data-rtf="rows"]', box);
   if (f && !f.value) f.focus();
 }
+// окно на нужном генераторе (карточка экрана ведущего, меню)
+const openGen = g => ((sel = 'gen:' + (g || 'eff')), open());
 G$.Qol.act('tables', open);
 const RTables = {
   open,
+  openGen,
+  add,
   flush,
   reload,
   roll,

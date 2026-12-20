@@ -2897,6 +2897,9 @@ body.big-conds .cnd-ic { width: 1.5em; height: 1.5em; } body.big-conds .cnd-c, b
 .rt-n { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0.35rem 0.2rem; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-ed textarea { font-family: var(--font-ui); min-height: 9rem; } .rt-res { margin-top: 0.5rem; min-height: 1.4rem; padding: 0.35rem 0.55rem; border-left: 3px solid var(--ac); background: var(--pan); } .rt-res:empty { display: none; } .rt-bad { color: var(--bad); }
 @media (max-width: 700px) { .rt { grid-template-columns: 1fr; } .rt-l { max-height: 24vh; } }
+/* генераторы ведущего (rgen.js): окно «Таблицы» и карточка экрана ведущего */
+.rt-gh { margin: 0.6rem 0 0.2rem; } .rgen { display: flex; flex-direction: column; gap: 0.5rem; } .rgen-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; } .rgen-tabs .on { border-color: var(--ac); color: var(--ac); }
+.rgen-o .f input[type=number] { width: 5rem; } .rgen-res:empty { display: none; } .rgen-res { padding: 0.35rem 0.55rem; border-left: 3px solid var(--ac); background: var(--pan); } .rgen-t { margin: 0 0 0.35rem; }
 /* случайное имя: кнопка внутри поля */
 .ng-host { position: relative; } .ng-host > input[data-ng] { padding-right: 2rem; }
 .ng-b { position: absolute; right: 3px; bottom: 3px; width: 1.7rem; height: 1.7rem; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--mu); } .ng-b:hover, .ng-b:focus-visible { color: var(--ac); background: var(--pan3); } .ng-b .i { width: 16px; height: 16px; }

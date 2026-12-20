@@ -575,23 +575,7 @@ async function open() {
       toast(`${r.ally ? 'Союзник' : 'Враг'} «${r.name}» создан`);
       await redraw();
     } else {
-      const G = G$.GURPS4,
-        K = G.calc(r.d),
-        D = G.defOf ? G.defOf(r.S, r.d) : {};
-      const tok = {
-        hp: { v: K.hp, max: K.hp },
-        def: K.dodge,
-        side: r.ally ? 'ally' : 'enemy',
-        st: K.st,
-        ht: K.ht,
-        dxv: K.dx,
-        dr: K.dr || 0,
-        ...(D.parry != null ? { par: D.parry } : {}),
-        ...(D.block != null ? { blk: D.block } : {}),
-        ...(r.d.sm ? { sm: r.d.sm } : {}),
-        // метки для правил школ АвПП (нежить, демон…: слабость к Свету и т.д. — rules.weak): без них статист «не знает», кто он
-        tags: [...new Set([...(r.ally ? r.ally.A.tags : [r.T.tag]), ...(st.race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
-      };
+      const tok = tokOf(r, st.race);
       // заготовки — свои у кампании открытого стола (table-store.js)
       const TSt = G$.TableStore,
         camp = await TSt.curCamp(),
@@ -606,6 +590,26 @@ async function open() {
   });
 }
 // сборка без окна конструктора (окно «Добавить спутника», pets-add.js): o — те же поля, что у окна (sys, tpl, pow, name, race)
+// токен статиста по собранному врагу (заготовка статиста здесь, случайный враг генераторов rgen.js)
+function tokOf(r, race = '') {
+  const G = G$.GURPS4,
+    K = G.calc(r.d),
+    D = G.defOf ? G.defOf(r.S, r.d) : {};
+  return {
+    hp: { v: K.hp, max: K.hp },
+    def: K.dodge,
+    side: r.ally ? 'ally' : 'enemy',
+    st: K.st,
+    ht: K.ht,
+    dxv: K.dx,
+    dr: K.dr || 0,
+    ...(D.parry != null ? { par: D.parry } : {}),
+    ...(D.block != null ? { blk: D.block } : {}),
+    ...(r.d.sm ? { sm: r.d.sm } : {}),
+    // метки для правил школ АвПП (нежить, демон…: слабость к Свету и т.д. — rules.weak): без них статист «не знает», кто он
+    tags: [...new Set([...(r.ally ? r.ally.A.tags : [r.T.tag]), ...(race === 'отрекшийся' ? ['нежить'] : [])].filter(Boolean))],
+  };
+}
 async function buildWith(o) {
   const keep = { ...st, cr: { ...st.cr } };
   Object.assign(st, { race: '', name: '' }, o);
@@ -615,6 +619,6 @@ async function buildWith(o) {
     Object.assign(st, keep);
   }
 }
-const FoeMaker = { open, build, buildWith, block, TPL, POWER };
+const FoeMaker = { open, build, buildWith, tokOf, block, TPL, POWER };
 reg({ FoeMaker: () => FoeMaker });
 export { FoeMaker };

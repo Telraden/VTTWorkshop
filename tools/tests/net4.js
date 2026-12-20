@@ -36,8 +36,22 @@ const PORT = 30994;
     await h.waitForSelector('.home', { timeout: 30000 });
     await p.waitForSelector('.home', { timeout: 30000 });
     await h.evaluate(async () => {
-      await api.charSave({ id: 'n4-a', name: 'Общий А', system: 'gurps4', data: { total: 150 }, fields: {}, netAccess: { mode: 'all', who: [] } });
-      await api.charSave({ id: 'n4-b', name: 'Общий Б', system: 'gurps4', data: { total: 150 }, fields: {}, netAccess: { mode: 'all', who: [] } });
+      await api.charSave({
+        id: 'n4-a',
+        name: 'Общий А',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        netAccess: { mode: 'all', who: [] },
+      });
+      await api.charSave({
+        id: 'n4-b',
+        name: 'Общий Б',
+        system: 'gurps4',
+        data: { total: 150 },
+        fields: {},
+        netAccess: { mode: 'all', who: [] },
+      });
     });
     await h.evaluate(p => api.netHostStart({ port: p, pw: '', name: 'Мастер' }), PORT);
     await p.evaluate(p => api.netConnect({ url: '127.0.0.1:' + p, pw: '', name: 'Вася' }), PORT);

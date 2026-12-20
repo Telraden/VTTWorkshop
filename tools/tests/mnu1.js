@@ -308,9 +308,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForSelector('.mnu-h');
   await p.click('[data-mnuhsec="play"]');
   await p.click('#mmhPane [data-go2="table"]');
-  const hp = await p.waitForSelector('.prep-pick', { timeout: 3000 }).then(() => 1, () => 0);
+  const hp = await p.waitForSelector('.prep-pick', { timeout: 3000 }).then(
+    () => 1,
+    () => 0
+  );
   ok('главная: плитка «Стол» при кампаниях спрашивает кампанию', hp && (await view()) === 'home', await view());
-  ok('надпись плитки по центру', await p.$eval('#mmhPane [data-go2="table"]', b => getComputedStyle(b).textAlign === 'center' && getComputedStyle(b).alignItems === 'center'));
+  ok(
+    'надпись плитки по центру',
+    await p.$eval(
+      '#mmhPane [data-go2="table"]',
+      b => getComputedStyle(b).textAlign === 'center' && getComputedStyle(b).alignItems === 'center'
+    )
+  );
   await p.keyboard.press('Escape');
   await p.waitForTimeout(200);
   ok('Esc на главной: стол не открыт', !(await p.$('.prep-pick')) && (await view()) === 'home');

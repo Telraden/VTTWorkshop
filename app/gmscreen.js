@@ -64,6 +64,7 @@ const GmScreen = (() => {
     cheat: ['Шпаргалки', 'shield', 'ref'],
     lore: ['Страница лора', 'u-lore', 'ref'],
     prep: ['Заготовки', 'package', 'prep'],
+    rgen: ['Генераторы', 'dice', 'prep'],
   };
   const DEF = {
     sess: ['snote', 'own', 'gen'],
@@ -72,7 +73,7 @@ const GmScreen = (() => {
     fight: ['tenc', 'enc'],
     sound: ['sound'],
     ref: ['cheat', 'lore'],
-    prep: ['prep'],
+    prep: ['prep', 'rgen'],
   };
   const NOTE_KIND = { snote: 'sess', own: 'own', cheat: 'cheat' };
   // случайная строка таблицы генератора — та же функция, что в хронике; книга кампании не меняется
@@ -89,7 +90,7 @@ const GmScreen = (() => {
   const book = () => (camp ? Lore.book(camp) : null);
   // доска связей — на всю ширину панели и выше обычной карточки
   const mk = kind => ({ id: uid(), kind, panel: KINDS[kind][2], ...(kind === 'rels' ? { w: 9, h: 640 } : {}) });
-  const blank = () => ({ v: 3, tab: 'sess', cards: PANELS.flatMap(([p]) => DEF[p].map(mk)) });
+  const blank = () => ({ v: 4, tab: 'sess', cards: PANELS.flatMap(([p]) => DEF[p].map(mk)) });
   const save = () => {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
@@ -98,13 +99,19 @@ const GmScreen = (() => {
     }, 250);
   };
   // раскладка 1 (до 14.12.2026): карточки без панелей, «notes» — заметки сессии; данные карточек не теряются.
-  // Раскладка 2 (до 20.12.2026): без панели «Связи» — ее карточка добавляется, остальное как было
+  // Раскладка 2 (до 20.12.2026): без панели «Связи» — ее карточка добавляется, остальное как было.
+  // Раскладка 3 (до 21.12.2026): без карточки «Генераторы» в «Заготовках» — она добавляется
   function upgrade(x) {
     x = x || blank();
-    if (x.v === 3) return x;
+    if (x.v === 4) return x;
+    if (x.v === 3) {
+      if (!x.cards.some(c => c.kind === 'rgen')) x.cards.push(mk('rgen'));
+      x.v = 4;
+      return x;
+    }
     if (x.v === 2) {
-      if (!x.cards.some(c => c.kind === 'rels')) x.cards.push(mk('rels'));
-      x.v = 3;
+      for (const k of ['rels', 'rgen']) if (!x.cards.some(c => c.kind === k)) x.cards.push(mk(k));
+      x.v = 4;
       return x;
     }
     x.cards = (x.cards || [])
@@ -113,7 +120,7 @@ const GmScreen = (() => {
       .map(c => ({ ...c, panel: KINDS[c.kind][2] }));
     // новые карточки по умолчанию — тех видов, которых у ведущего еще нет
     for (const [p] of PANELS) x.cards.push(...DEF[p].filter(k => !x.cards.some(c => c.kind === k)).map(mk));
-    x.v = 3;
+    x.v = 4;
     x.tab = 'sess';
     return x;
   }
@@ -513,6 +520,7 @@ const GmScreen = (() => {
     tenc: tencBody,
     sound: () => '',
     rels: () => '<p class="muted small">Загрузка…</p>',
+    rgen: () => '<p class="muted small">Загрузка…</p>',
   };
   const ASYNC = { party: partyRows, enc: encBody, cheat: cheatBody, prep: prepBody };
   const cardHtml = c => {
@@ -534,6 +542,11 @@ const GmScreen = (() => {
     if (c.kind === 'rels')
       need('gmrels')
         .then(({ GmRels }) => b.isConnected && GmRels.mount(b, { camp, card: c, save }))
+        .catch(e => b.isConnected && (b.innerHTML = `<p class="muted small">Не получилось: ${esc(e.message || e)}</p>`));
+    // генераторы ведущего — ленивый модуль (rgen.js), те же, что в окне «Таблицы»
+    if (c.kind === 'rgen')
+      need('rgen')
+        .then(({ RGen }) => b.isConnected && RGen.mount(b, { camp }))
         .catch(e => b.isConnected && (b.innerHTML = `<p class="muted small">Не получилось: ${esc(e.message || e)}</p>`));
     if (ASYNC[c.kind])
       ASYNC[c.kind](c)
@@ -731,7 +744,7 @@ const GmScreen = (() => {
     if (!c) return;
     const g = t.dataset.gc;
     // поля доски связей обрабатывает она сама
-    if (g === 'text' || c.kind === 'rels') return;
+    if (g === 'text' || c.kind === 'rels' || c.kind === 'rgen') return;
     if (g === 'page') c.page = t.value;
     if (g === 'gen') c.gen = Number(t.value) || 0;
     if (g === 'eng') c.eng = t.value;
