@@ -2,7 +2,7 @@
 // Срабатывает сам: бросок заклинания из листа или окна персонажа (успех) и атака заклинанием со стола.
 // Вид и стихия — по классу заклинания (Missile), названию, школе и типу урона; не направленное — без эффекта.
 // VTT Workshop © Sardor Isakhodjaev
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 
 // стихия по словам названия, школы и описания (рус. и англ.)
 const ELW = [
@@ -65,5 +65,9 @@ function fromRoll(spec, ok) {
   return play(spec.fx, from, to);
 }
 const SpellFx = { spellFx, play, fromRoll };
+// направленное заклинание: снаряд, луч или струя от заклинателя к цели на столе (успешный бросок; util-dice.js — событие roll)
+bus.on('roll', ({ spec, v }) => {
+  if (spec.fx) fromRoll(spec, !/провал/i.test(v));
+});
 reg({ SpellFx: () => SpellFx });
 export { SpellFx };

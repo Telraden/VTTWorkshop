@@ -4,7 +4,7 @@
 // при критическом провале — полная цена; защитные заклинания (Blocking) цену не снижают. Ресурс — ЕУ или любой свой
 // счетчик персонажа (`d.res`, например Мана или Ярость АвПП); выбор запоминается у заклинания: `s.spend = { res, n }`.
 // VTT Workshop © Sardor Isakhodjaev
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { HTM, askOk, askText, esc, rollExpr, sign, toast, uid } from './util.js';
 import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
 import { applyHurt, hurtTargets } from './dmg-apply.js';
@@ -286,7 +286,10 @@ document.addEventListener(
   },
   true
 );
-// ---------- после броска: списание ресурса ----------
+// ---------- после броска: списание ресурса (util-dice.js — событие roll) ----------
+bus.on('roll', ({ spec, v }) => {
+  after(spec, v);
+});
 function after(spec, verdict) {
   if (!spec || !spec.pay || !spec.spell) return;
   const v = String(verdict || ''),

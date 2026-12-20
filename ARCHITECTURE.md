@@ -113,7 +113,7 @@
 | `util-inv.js` | `util-base.js` | — |
 | `gurps-throw.js` | — | — |
 | `util-ammo.js` | `util-base.js`, `gurps-throw.js` | — |
-| `util-dice.js` | `data-io.js`, `util-base.js`, `util-ammo.js` | `sys-ui.js`, `gurps-core.js`, `gurps-influence.js`, `avpp-schools.js`, `roll-fx.js`, `spell-cast.js`, `systems.js`, `net.js`, `app.js`, `gurps-tech-auto.js`, `spell-fx.js`, `table.js` |
+| `util-dice.js` | `data-io.js`, `util-base.js`, `util-ammo.js` | `sys-ui.js`, `gurps-core.js`, `gurps-influence.js`, `avpp-schools.js`, `roll-fx.js`, `spell-cast.js`, `systems.js`, `net.js`, `app.js`, `gurps-tech-auto.js`, `table.js` |
 | `sys-ui.js` | — | `systems.js` |
 | `util.js` | `util-base.js`, `util-themes.js`, `util-inv.js`, `util-ammo.js`, `util-dice.js` | — |
 | `books.js` | `util.js` | — |

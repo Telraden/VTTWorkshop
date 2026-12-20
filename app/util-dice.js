@@ -305,10 +305,8 @@ function rollAny(spec) {
       },
     })
   );
-  // направленное заклинание: снаряд, луч или струя от заклинателя к цели на столе (успешный бросок)
-  if (spec.fx && G$.SpellFx) G$.SpellFx.fromRoll(spec, !/провал/i.test(r.log.v || ''));
-  // цена заклинания или техники — с выбранного ресурса (ЕУ или свой счетчик)
-  if (spec.pay && spec.spell && G$.SpellCast) G$.SpellCast.after(spec, r.log.v || '');
+  // после броска — событие шины: снаряд заклинания на столе (spell-fx.js), цена заклинания или техники (spell-cast.js)
+  bus.emit('roll', { spec, v: r.log.v || '' });
   return r.log.total;
 }
 // «Всплывающий результат броска» в настройках: auto — только когда чата не видно (по умолчанию), always — всегда, never — никогда

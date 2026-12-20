@@ -3,7 +3,7 @@
 export const G$ = {};
 // Общая шина событий (как хуки Foundry): on(событие, обработчик) → отписка; emit(событие, данные).
 // Обработчик «pre…» может вернуть false — действие отменяется. События: preDamage, damage, condAdd, condRemove,
-// turnStart, turnEnd, roundStart, roundEnd, combatEnd, roll.
+// turnStart, turnEnd, roundStart, roundEnd, combatEnd, roll ({ spec, v } — после броска из util-dice.js, v — итог словами).
 const SUBS = {};
 export const bus = {
   on(ev, fn) {
