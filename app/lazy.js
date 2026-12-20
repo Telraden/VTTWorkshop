@@ -104,6 +104,8 @@ export const LAZY = {
   layoutTab: { f: './layout-tab.js' },
   // импорт персонажей из файлов (главная, мини-лист, шапка листа; home.js собирает модуль: lazyMake)
   charImport: { f: './char-import.js' },
+  // экран «Сетевая игра» (net.js собирает модуль своим состоянием; прием сообщений сети — в net.js, при запуске)
+  netScreen: { f: './net-screen.js' },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'], qol: ['recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },

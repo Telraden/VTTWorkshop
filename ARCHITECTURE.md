@@ -230,7 +230,7 @@
 | `table-store.js` | `util-base.js` | `util.js`, `lore.js`, `table.js` |
 | `lore.js` | `data-io.js`, `sys-ui.js`, `util.js`, `lore-secrets.js`, `rich-edit.js`, `lore-names.js`, `lore-pretty.js`, `lazy.js` | `lore-win.js`, `app.js` |
 | `home.js` | `data-io.js`, `util-base.js`, `util.js`, `ui-select.js`, `engine-gurps.js`, `ui-morph.js`, `lazy.js`, `campaign.js`, `rules.js`, `lore.js` | `save-dirs.js`, `qol.js`, `app-menu.js`, `tabs.js`, `net.js`, `pets.js`, `foe-maker.js` |
-| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js`, `ui-morph.js` | `util.js`, `gurps-core.js`, `qol.js`, `systems.js`, `sheet.js`, `sound.js`, `lore.js`, `prep.js`, `chat.js`, `pets.js`, `app.js`, `table-pop.js`, `recap.js`, `table-items.js`, `table.js` |
+| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js`, `lazy.js` | `util.js`, `systems.js`, `sheet.js`, `sound.js`, `lore.js`, `chat.js`, `pets.js`, `app.js`, `table-pop.js`, `recap.js`, `table-items.js`, `table.js` |
 | `prep.js` | `util-base.js`, `util.js` | `lore.js`, `net.js`, `app.js` |
 | `ui-tip.js` | — | — |
 | `table-copy.js` | `util-base.js`, `util.js`, `table-store.js` | `lore.js`, `table.js` |
@@ -342,6 +342,7 @@
 | `bestiary.js` | `data-io.js`, `util.js`, `lore-secrets.js`, `table-state.js`, `bestiary-net.js`, `party-notes.js`, `ui-morph.js` | `save-dirs.js`, `rules.js`, `lore.js`, `table.js` |
 | `book-frame.js` | `util.js`, `ui-morph.js` | `util.js`, `quick.js`, `app.js` |
 | `mini-sheet.js` | `util.js`, `table-state.js`, `ui-morph.js` | `gurps-core.js`, `quick.js`, `tabs.js`, `lore.js`, `home.js`, `app.js` |
+| `net-screen.js` | `util.js`, `net-lore.js`, `ui-morph.js` | `gurps-core.js`, `qol.js`, `prep.js`, `app.js` |
 | `sheet-layout-editor.js` | `util.js`, `ui-select.js`, `ui-morph.js` | — |
 | `spell-browse-d20.js` | `util.js`, `tr-view.js`, `ui-morph.js` | `engine-dnd.js`, `engine-pf2.js`, `rules.js` |
 | `spell-browse.js` | `util.js`, `spell-cols.js`, `book-view.js`, `ui-morph.js` | `gurps-core.js`, `rules.js` |
