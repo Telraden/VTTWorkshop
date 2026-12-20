@@ -1,0 +1,55 @@
+/* Окно без рамки (app/win-frame.js, main-win.js): шапка приложения — заголовок окна. Пустое место шапки тянет окно
+   (двойной щелчок — развернуть), кнопки и поля шапки работают как обычно; справа — место под кнопки Windows
+   «Свернуть», «Развернуть», «Закрыть» (--wco-r). Пока шапку закрывает меню или окно — перетаскивания нет (wf-nodrag).
+   VTT Workshop © Sardor Isakhodjaev */
+html.wf-hidden .top {
+  -webkit-app-region: drag;
+  app-region: drag;
+  padding-right: calc(var(--wco-r, 138px) + var(--pad-box, 8px));
+  min-height: var(--wco-h, auto);
+}
+html.wf-hidden
+  .top
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    label,
+    summary,
+    details,
+    output,
+    [role],
+    [tabindex],
+    [draggable='true'],
+    [contenteditable],
+    .tabs > *,
+    img
+  ) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+html.wf-hidden.wf-nodrag .top {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/* у неразвернутого окна верхний край — ухватить для размера, а не тянуть окно */
+html.wf-hidden:not(.wf-max) body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 4px;
+  z-index: 2147483647;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  pointer-events: none;
+}
+/* окно не в фокусе — шапка чуть тише, как заголовок Windows */
+html.wf-hidden.wf-blur .top > * {
+  opacity: 0.82;
+}
+/* вкладки вторым рядом шапки: под кнопками Windows их нет — ряд и его линия до правого края окна */
+html.wf-hidden.wf-tabs2 .top > .tabs {
+  margin-right: calc(-1 * (var(--wco-r, 138px) + var(--pad-box, 8px)));
+}

@@ -74,6 +74,8 @@ const { fontFamilies } = require('./main-fonts');
 // файлы данных: запись, чтение, журнал связанных записей, хранилище ключ-значение (main-files.js)
 const FILES = require('./main-files').makeFiles({ BrowserWindow });
 const { IO, wfile, readJSON, writeJSON, txWrite, txReplay, tmpSweep, kvPath, kvOld, kvRead, touch } = FILES;
+// режим окна (обычное, без рамки, полный экран), место и размер окна между запусками — main-win.js
+const WIN = require('./main-win')({ readJSON, writeJSON, createWindow, collectTabs, askFlush, DATA: () => DATA, appWins: () => appWins });
 app.setName('VTT Workshop');
 // одна копия программы: вторая писала бы те же файлы без общего счетчика записей (data:stale) — отдает фокус первой и выходит
 const SOLO = app.requestSingleInstanceLock();
@@ -461,7 +463,7 @@ function openPlayerWindow(net) {
     playerWin.focus();
     return;
   }
-  playerWin = new BrowserWindow({
+  playerWin = WIN.make('player', {
     width: 1280,
     height: 800,
     backgroundColor: '#05080a',
@@ -653,7 +655,7 @@ function audioResponse(req) {
   }
 }
 // масштаб окна как в браузере: Ctrl+= / Ctrl+плюс — крупнее, Ctrl+минус — мельче, Ctrl+0 — как было;
-// по физической клавише, поэтому работает и на русской раскладке; F11 — во весь экран
+// по физической клавише, поэтому работает и на русской раскладке; Alt+Enter, F12 и F11 — полный экран (решение автора 20.12.2026)
 // tabs: false — окно без вкладок (окно игроков): там Ctrl+W закрывает само окно, как обычно
 function stdKeys(win, { tabs = true } = {}) {
   // Ctrl+колесико — тот же масштаб окна (на карте и столе колесико забирает сама страница: там масштаб карты)
@@ -682,12 +684,12 @@ function stdKeys(win, { tabs = true } = {}) {
       e.preventDefault();
       return win.close();
     }
-    // инструменты разработчика: F12 и Ctrl+Shift+I (стандартного меню больше нет)
-    if (i.key === 'F12' || ((i.control || i.meta) && i.shift && !i.alt && i.code === 'KeyI')) {
+    // инструменты разработчика: Ctrl+Shift+I (стандартного меню больше нет; F12 — полный экран)
+    if ((i.control || i.meta) && i.shift && !i.alt && i.code === 'KeyI') {
       e.preventDefault();
       return wc.toggleDevTools();
     }
-    if (i.key === 'F11' && !i.control && !i.alt) {
+    if (!i.control && !i.meta && !i.shift && (i.key === 'F11' || i.key === 'F12' || (i.alt && i.key === 'Enter'))) {
       e.preventDefault();
       win.setFullScreen(!win.isFullScreen());
     }
@@ -695,7 +697,7 @@ function stdKeys(win, { tabs = true } = {}) {
 }
 // q — что открыть в окне (вкладка, вынесенная из другого окна), pos — где поставить окно
 function createWindow(q = {}, pos = null) {
-  const win = new BrowserWindow({
+  const win = WIN.make(q.tab ? 'child' : 'main', {
     width: 1320,
     height: 900,
     ...(pos ? { x: Math.round(pos.x), y: Math.round(pos.y) } : {}),

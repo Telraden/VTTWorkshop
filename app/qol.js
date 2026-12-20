@@ -232,6 +232,21 @@ function lookHtml() {
     }><span>Детали оформления (уголки, царапины, чернила)</span></label>`
   );
 }
+// «Окно» — только в приложении (app/win-frame.js, window.vttWin): обычное, без рамки, полный экран; хранит оболочка
+function winHtml() {
+  const W = window.vttWin;
+  if (!W || !Array.isArray(W.MODES)) return '';
+  return (
+    '<h3>Окно</h3>' +
+    choice(
+      'data-qwin="1"',
+      'Окно приложения',
+      W.MODES.map(m => [m.id, m.label, m.hint]),
+      W.mode()
+    ) +
+    '<p class="muted small">Alt+Enter или F12 — полный экран и обратно. Место и размер окна запоминаются. Смена рамки открывает окно заново: вкладки остаются.</p>'
+  );
+}
 const chk = (k, text, tip = '') =>
   `<label class="chk"${tip ? ` data-tip="${esc(tip)}"` : ''}><input type="checkbox" data-qset="${k}"${(k === 'noAnim' ? still() : Q[k]) ? ' checked' : ''}><span>${text}</span></label>`;
 const rng = (k, text, tip = '') =>
@@ -428,6 +443,7 @@ function settingsHtml() {
       'Прибавки к урону — в кубики',
       'GURPS и АвПП, необязательное правило Basic Set (с. 269), как в GMentor: +4 к урону становится +1к, +7 — +2к; 2к+5 считается как 3к+1'
     ) +
+    winHtml() +
     '<h3>Доступность</h3>' +
     chk('noAnim', 'Без анимаций', 'Плавные переходы, мерцание света и погода на столе отключаются') +
     `<p class="muted small">По умолчанию — как задано в системе${sysStill() ? ' (сейчас система просит меньше движения)' : ''}.</p>` +
@@ -513,6 +529,22 @@ document.addEventListener('change', e => {
     apply();
   }
 });
+// режим окна: оболочка меняет сама; Alt+Enter, F12 или кнопка Windows поменяли режим — ряд показывает новый
+document.addEventListener('change', e => {
+  const t = e.target,
+    W = window.vttWin;
+  if (!W || !t.dataset || !t.dataset.qwin) return;
+  const was = W.mode();
+  if (t.value === was) return;
+  if ((t.value === 'frameless') !== (was === 'frameless') && t.value !== 'full') toast('Окно откроется заново…');
+  W.set(t.value);
+});
+if (typeof window !== 'undefined' && window.api && window.api.onWinState)
+  window.api.onWinState(s => {
+    const sel = document.querySelector('select[data-qwin]'),
+      o = sel && s && sel.closest('.qch').querySelector(`.qch-o[data-qch="${s.mode}"]`);
+    if (o && sel.value !== s.mode) qchPick(o);
+  });
 // акцент сменили не из настроек (модуль оформления шлет событие ui-look) — меню и полоса берут новый цвет
 document.addEventListener('ui-look', () => apply());
 document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));

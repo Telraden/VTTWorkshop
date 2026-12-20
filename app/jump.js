@@ -49,6 +49,17 @@ function actions() {
     ])
       out.push({ name: 'Фактура под стеклом: ' + n, kind: 'Оформление', go: () => Q.set('tex', t) });
   }
+  // окно приложения (app/win-frame.js): только в приложении, текущий режим не предлагается
+  const W = window.vttWin;
+  if (W && Array.isArray(W.MODES))
+    for (const m of W.MODES)
+      if (m.id !== W.mode())
+        out.push({
+          name: 'Окно: ' + m.label.toLowerCase(),
+          kind: 'Окно',
+          ...(m.id === 'full' ? { key: 'Alt+Enter' } : {}),
+          go: () => W.set(m.id),
+        });
   if (v === 'char')
     out.unshift(
       { name: 'Добавить в лист из компендиума', kind: 'Персонаж', go: () => G$.Rules && G$.Rules.compendium('', '', { side: true }) },

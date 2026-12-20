@@ -139,6 +139,18 @@ contextBridge.exposeInMainWorld('api', {
   onTabsDock: cb => ipcRenderer.on('tabs:dock', (_, list) => cb(list)),
   onTabsCollect: cb => ipcRenderer.on('tabs:collect', (_, t) => ipcRenderer.send('tabs:collected', t, cb())),
   winDbg: o => ipcRenderer.invoke('win:dbg', o),
+  // режим окна (main-win.js, app/win-frame.js): состояние при загрузке — сразу, до первой отрисовки
+  winInit: () => {
+    try {
+      return ipcRenderer.sendSync('win:init');
+    } catch (e) {
+      return null;
+    }
+  },
+  winSet: inv('win:set'),
+  winFull: inv('win:full'),
+  winOverlay: o => ipcRenderer.send('win:overlay', o),
+  onWinState: cb => ipcRenderer.on('win:state', (_, s) => cb(s)),
   dataStale: inv('data:stale'),
   onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),
   // оболочка просит дописать отложенные сохранения (перед закрытием окна, перед проверкой свежести в другом окне);
