@@ -1,6 +1,8 @@
 import { G$ } from './reg.js';
 import { $, askText, esc, toast, uid, askOk } from './util.js';
-import { Table } from './table.js';
+import { later } from './lazy.js';
+// стол — ленивый модуль: вызов метода загружает его (lazy.js)
+const Table = later('table', 'Table');
 import { Campaign } from './campaign.js';
 // Хроника: обработчики — перетаскивание нитей, нажатия, ввод и изменения полей во всех разделах
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.

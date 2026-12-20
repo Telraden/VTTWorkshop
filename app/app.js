@@ -56,7 +56,7 @@ import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
-import { need, needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
+import { needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -2008,7 +2008,7 @@ async function flushAll({ final = false } = {}) {
     saveT = null;
     jobs.push(Chars.save(state.char));
   }
-  for (const m of [Table, G$.Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
+  for (const m of [G$.Table, G$.Maps, Lore, G$.Sound, G$.GmScreen, G$.Gurps, G$.RTables, G$.Chat])
     try {
       if (m && m.flush) jobs.push(m.flush());
     } catch (e) {

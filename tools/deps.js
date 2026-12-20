@@ -1,7 +1,11 @@
 // Зависимости модулей интерфейса (ES-модули).
 // Проверяет: 1) import идет только в модули, подключенные раньше (значит, циклов нет и порядок <script> верен);
 //            2) каждое имя, взятое через реестр G$ (обратная ссылка на более поздний модуль), кем-то объявлено;
-//            3) таблица «кто от кого зависит» в ARCHITECTURE.md актуальна.
+//            3) таблица «кто от кого зависит» в ARCHITECTURE.md актуальна;
+//            4) import() — только в lazy.js (ленивые модули) и map-3d.js (three.js): иначе модуль грузится мимо записи LAZY
+//               (аудит 7, п. 4);
+//            5) ядро (util-*, engine-*, gurps-core.js) не берет через G$ новых имен верхних слоев: прежние — в tools/deps-back.json,
+//               список может только сокращаться (аудит 7, п. 2). Ядро сообщает о событии через шину bus, верхний слой дополняет.
 // Список модулей в index.html пишет tools/modules.js (здесь — проверка, что он не устарел).
 // Запуск: node tools/deps.js — проверка (код 1 при расхождении); node tools/deps.js --write — обновить таблицу.
 const fs = require('fs'),
@@ -28,6 +32,13 @@ const walk = (n, f) => {
 };
 const info = {},
   reg = {};
+// где можно import(): загрузчик ленивых модулей и 3D-вид (three.js из vendor)
+const DYN_OK = new Set(['lazy.js', 'map-3d.js']);
+// ядро: обратные ссылки отсюда тянут верхние слои при запуске и мешают ленивой подгрузке
+const CORE = f => /^(util-|engine-)/.test(f) || f === 'gurps-core.js';
+const BACK = path.join(__dirname, 'deps-back.json'),
+  back0 = fs.existsSync(BACK) ? JSON.parse(fs.readFileSync(BACK, 'utf8')) : {},
+  back1 = {};
 let bad = 0;
 // список тегов в index.html пишет tools/modules.js (аудит 4, п. 23): здесь — что он не устарел
 {
@@ -45,6 +56,10 @@ for (const f of order) {
     uses = new Set();
   walk(ast, n => {
     if (n.type === 'ImportDeclaration') imports.push(n.source.value.replace('./', ''));
+    if (n.type === 'ImportExpression' && !DYN_OK.has(f)) {
+      bad++;
+      console.log(`IMPORT(): ${f} грузит модуль через import() — ленивый модуль только записью в LAZY (lazy.js) и need(…)`);
+    }
     if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && n.object.name === 'G$') uses.add(n.property.name);
     // объявление своих имен: Object.defineProperties(G$, { … }) и присваивание G$.X = …
     if (
@@ -88,6 +103,15 @@ for (const f of order) {
           : `ПОРЯДОК: ${f} импортирует ${m}, который подключен не раньше него`
       );
     }
+  if (CORE(f)) {
+    const got = [...I.uses].filter(n => reg[n] && reg[n] !== f && !CORE(reg[n]) && n !== 'bus').sort();
+    back1[f] = got;
+    for (const n of got)
+      if (!(back0[f] || []).includes(n) && !WRITE) {
+        bad++;
+        console.log(`ЯДРО: ${f} берет G$.${n} из ${reg[n]} — новая обратная ссылка ядра; сообщи через bus (см. preRoll в table-roll.js)`);
+      }
+  }
   for (const n of I.uses) {
     if (!reg[n]) {
       bad++;
@@ -100,6 +124,15 @@ for (const f of order) {
       .map(m => '`' + m + '`')
       .join(', ') || '—';
   table.push(`| \`${f}\` | ${fmt(I.imports)} | ${fmt(back)} |`);
+}
+// список обратных ссылок ядра: --write записывает нынешний (только сокращение — новых без --write не пустит проверка выше)
+{
+  const now = Object.fromEntries(Object.entries(back1).filter(([, l]) => l.length).sort());
+  if (WRITE) fs.writeFileSync(BACK, JSON.stringify(now, null, 1) + '\n');
+  else if (JSON.stringify(now) !== JSON.stringify(Object.fromEntries(Object.entries(back0).sort()))) {
+    const less = Object.keys(back0).some(f => (back0[f] || []).some(n => !(now[f] || []).includes(n)));
+    if (less) console.log('deps: обратных ссылок ядра стало меньше — node tools/deps.js --write, чтобы закрепить');
+  }
 }
 const A = path.join(ROOT, 'ARCHITECTURE.md'),
   md = fs.readFileSync(A, 'utf8'),

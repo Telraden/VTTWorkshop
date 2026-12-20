@@ -1,0 +1,44 @@
+{
+ "engine-dnd.js": [
+  "Rules",
+  "Shop"
+ ],
+ "engine-fom2.js": [
+  "Rules"
+ ],
+ "engine-pf2.js": [
+  "Rules",
+  "Shop",
+  "XpLevel",
+  "state"
+ ],
+ "gurps-core.js": [
+  "Rules"
+ ],
+ "util-base.js": [
+  "Qol",
+  "Sound",
+  "Table",
+  "render",
+  "state"
+ ],
+ "util-dice.js": [
+  "AvSchools",
+  "Influence",
+  "Net",
+  "RollFx",
+  "SpellCast",
+  "SpellFx",
+  "Sys",
+  "Table",
+  "TechAuto",
+  "capOf",
+  "chCap",
+  "gurpsy",
+  "state"
+ ],
+ "util-themes.js": [
+  "render",
+  "state"
+ ]
+}

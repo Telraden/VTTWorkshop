@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { $, askOk, esc, icon, toast, uid } from './util.js';
 import { Chars } from './data-io.js';
+import { need } from './lazy.js';
 // Знакомство: короткий тур по главной (7 шагов, подсвечивает настоящие кнопки), пробная кампания и карточка «Что нового».
 // Тур показывается сам один раз — на пустой программе (нет персонажей и книг лора); после «Готово» или «Пропустить»
 // больше не появляется (kv «qol»: tourDone), повтор — кнопкой «Показать тур» в справке и настройках.
@@ -259,7 +260,8 @@ async function sampleDrop() {
   if (!s) return false;
   if (!(await askOk('Удалить пробную кампанию: кампанию «Пример», ее сцену и персонажей-примеры?', 'Удалить'))) return false;
   for (const id of s.chars || []) await api.charDelete(id);
-  if (s.scene) await G$.Table.sceneDrop(s.scene);
+  // стол — ленивый модуль: загрузить, чтобы убрать сцену примера
+  if (s.scene) await (await need('table')).Table.sceneDrop(s.scene);
   await G$.Lore.ensure();
   if (s.book) G$.Lore.dropBook(s.book);
   await G$.Lore.flush();

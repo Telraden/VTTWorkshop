@@ -9,7 +9,7 @@
 import { G$, reg } from './reg.js';
 import { esc, icon } from './util.js';
 import { sysCap, gurpsy } from './sys-ui.js';
-import { wvMoney, wvLoad } from './sheet-gurps-inv.js';
+import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 
 const KEY = 'vtt:qside';
 // порядок по умолчанию: то, что нужно каждый ход, — сверху

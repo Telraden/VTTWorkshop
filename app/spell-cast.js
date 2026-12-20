@@ -7,6 +7,7 @@
 import { G$, reg } from './reg.js';
 import { HTM, askOk, askText, esc, rollExpr, sign, toast, uid } from './util.js';
 import { spellDmg, dmgFor, costCut } from './spell-dmg.js';
+import { applyHurt, hurtTargets } from './dmg-apply.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Chars } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
@@ -331,7 +332,6 @@ function after(spec, verdict) {
 // взрывные заклинания бьют без отдельного броска попадания: после успешного сотворения предлагается нанести урон отмеченным целям
 // (полный — для цели в центре; для остальных он делится по расстоянию, как в описании заклинания)
 async function offerBlast(spec, s, ok) {
-  const { applyHurt, hurtTargets } = await import('./dmg-apply.js');
   if (!ok || !spec.sd || !spec.dmg) return;
   const info = spellDmg(s);
   if (!info || !info.boom) return;

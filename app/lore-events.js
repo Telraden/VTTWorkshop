@@ -1,7 +1,9 @@
 import { Icons } from './icons.js';
 import { Rules } from './rules.js';
 import { $, $$, HTM, askText, clone, esc, icon, toast, uid, askOk } from './util.js';
-import { Table } from './table.js';
+import { later } from './lazy.js';
+// стол — ленивый модуль: вызов метода загружает его (lazy.js)
+const Table = later('table', 'Table');
 import { G$ } from './reg.js';
 import { Secrets } from './lore-secrets.js';
 import { Names } from './lore-names.js';

@@ -13,6 +13,7 @@ import { Tpl } from './sheet-layout.js';
 import { Chars, Net } from './data-io.js';
 import { TS } from './table-state.js';
 import { Morph } from './ui-morph.js';
+import { need } from './lazy.js';
 
 // виды — только подпись, без механики (решение автора, п. 7)
 const KINDS = [
@@ -270,11 +271,13 @@ async function toTable(c) {
     Net.send('zone', { id: 'pplace:' + c.id, sid: (TS.sc && TS.sc.id) || '' });
     return toast(`«${c.name}»: просьба поставить токен ушла ведущему`);
   }
-  if (!G$.Table || !G$.Table.addExternal) return toast('Стол недоступен', 'bad');
+  // стол — ленивый модуль (lazy.js): «На стол» загружает его, если он еще не открывался
+  const { Table } = await need('table').catch(() => ({}));
+  if (!Table || !Table.addExternal) return toast('Стол недоступен', 'bad');
   if (G$.flushAll) await G$.flushAll({ final: false });
   const near = TS.sc && (TS.sc.tokens || []).find(t => t.charId === c.pet.owner),
     at = near ? { x: near.x + (near.size || 1) * ((TS.sc.grid || {}).size || 70), y: near.y } : {};
-  const sc = await G$.Table.addExternal({ name: c.name, charId: c.id, size: 1, img: (c.token || {}).img || c.portrait || '', ...at });
+  const sc = await Table.addExternal({ name: c.name, charId: c.id, size: 1, img: (c.token || {}).img || c.portrait || '', ...at });
   toast(`«${c.name}» на столе${sc ? ': сцена «' + sc + '»' : ''}`);
 }
 // убрать спутника: файл спутника — в корзину главной нельзя (он не виден там), поэтому спрашиваем и удаляем; черта «Союзник» — отдельно

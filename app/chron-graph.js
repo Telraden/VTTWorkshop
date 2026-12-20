@@ -1,6 +1,7 @@
 import { cvFont } from './util.js';
 import { Graph } from './graph-core.js';
 import { G$ } from './reg.js';
+import { later } from './lazy.js';
 // Хроника: карта связей (перетаскивание узлов, масштаб, фильтр, выгрузка PNG)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из chron.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
 function makeGraph(X) {
@@ -185,8 +186,9 @@ function makeGraph(X) {
     const cv = graph(box, { players: true }),
       url = cv && cv.toDataURL('image/png');
     box.remove();
-    if (!url || !G$.Table || !G$.Table.handout) return false;
-    G$.Table.handout({ title: 'Карта связей', html: `<img src="${url}" alt="Карта связей" style="max-width:100%">` });
+    if (!url) return false;
+    // стол — ленивый модуль: показ игрокам загружает его (lazy.js)
+    later('table', 'Table').handout({ title: 'Карта связей', html: `<img src="${url}" alt="Карта связей" style="max-width:100%">` });
     return true;
   }
   return { graph, share };

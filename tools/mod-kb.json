@@ -1,0 +1,13 @@
+{
+ "app/mapmaker.js": 138,
+ "app/table-panels.js": 135,
+ "app/sheet-gurps-inv.js": 115,
+ "app/table.js": 103,
+ "app/app.js": 100,
+ "app/home.js": 97,
+ "app/cheat.js": 87,
+ "app/net.js": 83,
+ "app/table-vision.js": 82,
+ "app/util-base.js": 82,
+ "app/wizard-gurps.js": 82
+}
