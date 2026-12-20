@@ -66,6 +66,10 @@ export const LAZY = {
   gurpsShop: { f: './gurps.js', n: ['Gurps'] },
   texts: { f: './texts.js' },
   fom2Grow: { f: './fom2-grow.js' },
+  // окна подбора заклинаний (GURPS и АвПП; D&D и PF2e) и список автокопий в настройках: только вызовы open и mount
+  spellPick: { f: './spell-browse.js', g: ['SpellBrowse'] },
+  spellPick5: { f: './spell-browse-d20.js', g: ['SpellBrowse5'] },
+  backups: { f: './backups.js', g: ['Backups'] },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
