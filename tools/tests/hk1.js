@@ -13,6 +13,8 @@ const { chromium } = require('playwright');
   };
   p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1200);
   const R = await p.evaluate(async () => {
     const S = await Sys.get('gurps4'),

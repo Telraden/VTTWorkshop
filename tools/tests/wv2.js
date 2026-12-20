@@ -22,8 +22,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
   const p = await (await b.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
   p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1200);
   const id = await p.evaluate(async () => {
     const S = await Sys.get('avpp'),

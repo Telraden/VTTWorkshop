@@ -5,8 +5,12 @@ const fs = require('fs');
   const p = await b.newPage();
   p.on('pageerror', e => console.log('PE', e.message));
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1200);
   const out = await p.evaluate(async () => {
     const S = await Sys.get('gurps4'),

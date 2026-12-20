@@ -2,6 +2,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { G$ } from './reg.js';
 import { HTM, clone, esc, toast, uid, askOk } from './util.js';
 import { SysUi } from './sys-ui.js';
+import { need } from './lazy.js';
 // Шаблоны персонажа GURPS и АвПП: расовые и профессиональные (Basic Set, с. 11 и гл. «Шаблоны»).
 // Шаблон — набор прибавок к атрибутам, черт, навыков и заклинаний под своим именем. Хранится в общем списке
 // (api.kvGet('gurps-templates')), один на GURPS и АвПП; переносится файлом (свой .json или шаблон GCS .gct).
@@ -410,7 +411,7 @@ async function click(b, S, c, save, rerender) {
     const add = [];
     try {
       if (j && j.vttTemplate) add.push(...(Array.isArray(j.vttTemplate) ? j.vttTemplate : [j.vttTemplate]));
-      else if (j && (j.traits || j.skills || j.spells)) add.push(fromGct(S, j));
+      else if (j && (j.traits || j.skills || j.spells)) add.push(fromGct(S, (await need('gcs'), j)));
     } catch (er) {
       return (toast('Не удалось разобрать шаблон: ' + er.message, 'bad'), true);
     }

@@ -133,6 +133,8 @@ const SAMPLE = {
     errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1200);
   const res = await p.evaluate(
     async ([j, sample]) => {

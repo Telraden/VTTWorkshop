@@ -90,7 +90,7 @@ const AVS = () => sysWith('classes');
 async function avppImport(c, nm, ensureTpl, more) {
   const d = c.data;
   const SA = await api.sysGet(AVS());
-  await GURPS4.lib(SA);
+  await Promise.all([GURPS4.lib(SA), need('gcs')]);
   const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, d, c.name);
   if (!det) return;
   const what = [det.raceName && `раса «${det.raceName}»`, det.clsName && `класс «${det.clsName}»`].filter(Boolean).join(', ');
@@ -128,7 +128,7 @@ async function avppImport(c, nm, ensureTpl, more) {
 // похож ли GURPS-персонаж на АвПП — без вопроса (пакетный импорт откладывает вопрос до конца прохода)
 async function avppSeen(c) {
   const SA = await api.sysGet(AVS());
-  await GURPS4.lib(SA);
+  await Promise.all([GURPS4.lib(SA), need('gcs')]);
   return !!(GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name));
 }
 // очередь вопросов пакетного импорта: окно после ответа остается (неактивным) до следующего, иначе между вопросами
@@ -184,6 +184,8 @@ const pbMiss = c => {
 // разбор файла в персонажа: без вопросов и без записи. Ошибка — { err } (fmt — дописать в сообщение список форматов);
 // GURPS, похожий на персонажа АвПП, — avpp: true, вопрос задает вызывающий
 const parseFile = async f => {
+  // обмен с GCS и GMentor — ленивый модуль (lazy.js, запись gcs): грузится при первом импорте
+  await need('gcs');
   const text = String(f.text || '');
   if (!text.trim()) return { err: 'файл пустой, это не персонаж', fmt: true };
   let j;
@@ -532,7 +534,7 @@ function confirmDiff(old, n, D, fileName) {
 // АвПП-персонаж обновляется GURPS-файлом (GCS, gmentor): раса, класс и запас сил — без вопроса
 async function asAvpp(c) {
   const SA = await api.sysGet(AVS());
-  await GURPS4.lib(SA);
+  await Promise.all([GURPS4.lib(SA), need('gcs')]);
   const det = GURPS4.avppDetect && GURPS4.avppDetect(SA, c.data, c.name);
   c.system = SA.id;
   if (det) GURPS4.avppApply(SA, c.data, det, '');

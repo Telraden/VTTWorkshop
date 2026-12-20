@@ -3,8 +3,6 @@ import { SysMeta, sysEngine } from './sys-ui.js';
 import { FOM2 } from './engine-fom2.js';
 import { GURPS4 } from './engine-gurps.js';
 // части движка GURPS дописывают ему свои методы: реестр систем отдает уже полный движок
-import './gurps-gcs.js';
-import './gurps-gmx.js';
 import './gurps-templates.js';
 import './gurps-purse.js';
 import './gurps-rules.js';

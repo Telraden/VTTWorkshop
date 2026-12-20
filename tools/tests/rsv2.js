@@ -16,8 +16,12 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   const W = (ms = 500) => p.waitForTimeout(ms);
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await W(1500);
   // ---------- 1. расчет и полосы ----------
   const R = await p.evaluate(async () => {

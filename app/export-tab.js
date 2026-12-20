@@ -224,6 +224,8 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     if (b.dataset.ex === 'sheetpdf') return sheetPdf(c, S);
     if (b.dataset.ex === 'landpdf') return sheetPdf(c, S, false, true);
     if (b.dataset.ex === 'html') return sheetHtml(c, S);
+    // выгрузка в GMentor и GCS — ленивый модуль обмена (lazy.js, запись gcs)
+    if (b.dataset.ex === 'gmx' || b.dataset.ex === 'gcs') await need('gcs');
     if (b.dataset.ex === 'gmx') {
       const f = await api.saveText(
         `${c.name || 'персонаж'}.xml`,

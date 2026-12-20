@@ -22,8 +22,12 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   p.setDefaultTimeout(10000);
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1500);
   const R = await p.evaluate(async () => {
     const A = await VTT.Sys.get('avpp'),
@@ -278,6 +282,8 @@ const { chromium } = require('playwright');
   });
   ok('персонаж для лавки', S2);
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
   await p.evaluate(() => VTT.go('char', { charId: 'arp1-shop', tab: 'sheet' }));

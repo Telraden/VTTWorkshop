@@ -7,6 +7,8 @@ const { chromium } = require('playwright');
   const b = await chromium.launch(),
     p = await b.newPage();
   await p.goto(process.env.VTT_URL || 'http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1200);
   const r = await p.evaluate(async j => {
     const S = await Sys.get('gurps4');

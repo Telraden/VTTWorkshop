@@ -21,8 +21,12 @@ const OUT = path.resolve('dist/gmentor-avpp');
   p.on('pageerror', e => errs.push(e.message));
   p.on('dialog', d => d.accept());
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.waitForTimeout(1500);
   ok('есть 24 шаблона (14 рас и 10 классов)', files.length === 24, String(files.length));
   const texts = files.map(f => [f, fs.readFileSync(path.join(OUT, f), 'utf8')]);

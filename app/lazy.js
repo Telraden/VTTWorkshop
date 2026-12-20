@@ -65,13 +65,15 @@ export const LAZY = {
   loreScreen: { f: './lore-screen.js' },
   // мастерская токенов, мастерская GURPS, вкладка «Тексты» листа, рост персонажа FoM2 — экраны по первому открытию
   tokens: { f: './tokens.js' },
-  gurpsShop: { f: './gurps.js', n: ['Gurps'] },
+  gurpsShop: { f: './gurps.js', with: ['./gurps-gcs.js', './gurps-gmx.js'], n: ['Gurps'] },
   texts: { f: './texts.js' },
   fom2Grow: { f: './fom2-grow.js' },
   // окна подбора заклинаний (GURPS и АвПП; D&D и PF2e) и список автокопий в настройках: только вызовы open и mount
   spellPick: { f: './spell-browse.js', g: ['SpellBrowse'] },
   spellPick5: { f: './spell-browse-d20.js', g: ['SpellBrowse5'] },
   backups: { f: './backups.js', g: ['Backups'] },
+  // 3D-кубы поверх экрана при броске (у игрока включены в настройках): полет, отрисовка three.js или Canvas 2D
+  dice3d: { f: './dice3d.js' },
   // листы систем: при первом листе персонажа этой системы (app.js charView0 и пустой бланк — needSheet(S)).
   // sheet — движок, чей лист в модуле; лист FoM2 (sheet.js) — общий каркас листов, он при запуске
   sheetGurps: { f: './sheet-gurps.js', with: ['./gurps-edit.js'], sheet: 'gurps4', n: ['GSheet'] },
@@ -85,8 +87,10 @@ export const LAZY = {
   gurpsEdit: { f: './gurps-edit.js', ui: { gurps4: ['recEdit', 'recMenu', 'afterTake', 'modLib', 'recRename'] } },
   // визуальный редактор шаблона листа («Макет», пустой бланк): sheet-layout.js собирает его при первом открытии
   layoutEditor: { f: './sheet-layout-editor.js' },
-  // 3D-кубы поверх экрана при броске (у игрока включены в настройках): полет, отрисовка three.js или Canvas 2D
-  dice3d: { f: './dice3d.js' },
+  // обмен с GCS и GMentor: разбор и выгрузка .gcs и .xml, распознавание АвПП при импорте, непосчитанные свойства записей.
+  // Модули дописывают методы движку GURPS4 (fromGCS, toGCS, fromGMX, toGMX, avppDetect…): до загрузки их нет —
+  // импорт на главной, выгрузка в «Экспорте», шаблоны GCS и мастерская GURPS сначала ждут need('gcs')
+  gcs: { f: './gurps-gcs.js', with: ['./gurps-gmx.js', './import-avpp.js', './import-warn.js'], n: ['ImportWarn'] },
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },

@@ -14,8 +14,12 @@ const { chromium } = require('playwright');
   p.on('dialog', d => d.accept());
   const W = (ms = 400) => p.waitForTimeout(ms);
   await p.goto('http://localhost:8765/index.html');
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await p.evaluate(() => localStorage.clear());
   await p.reload();
+  // обмен GCS и GMentor — ленивый модуль (app/lazy.js, gcs): проверка зовет его методы напрямую
+  await p.waitForFunction(() => window.VTT && VTT.Lazy, null, { timeout: 30000 }).then(() => p.evaluate(() => VTT.Lazy.need('gcs')));
   await W(1800);
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
   await p.click('[data-pick="new"]');
