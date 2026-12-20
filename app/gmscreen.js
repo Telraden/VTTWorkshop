@@ -16,7 +16,7 @@ import { CardGrid } from './card-grid.js';
 import { WinFloat } from './win-float.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GmScreen: () => GmScreen });
-// Экран ведущего (Ctrl+G или кнопка в шапке). Панели: Сессия, Отряд, Бой, Звук, Справка, Заготовки; в каждой — карточки,
+// Экран ведущего (Ctrl+G или кнопка в шапке). Панели: Сессия, Отряд, Связи, Бой, Звук, Справка, Заготовки; в каждой — карточки,
 // которые сворачиваются, перетаскиваются за заголовок и тянутся за правый нижний угол (card-grid.js).
 // Кампания — открытого стола, иначе режима «Подготовка» (G$.Prep.camp() или событие 'prep-camp'), иначе выбранная здесь.
 // Раскладка (панель, карточки, их размер и настройки) — kv gm:<id кампании>, без кампании — gm:-; последняя выбранная
@@ -44,6 +44,7 @@ const GmScreen = (() => {
   const PANELS = [
     ['sess', 'Сессия', 'u-notes'],
     ['party', 'Отряд', 'u-party'],
+    ['rels', 'Связи', 'u-relationships'],
     ['fight', 'Бой', 'initiative'],
     ['sound', 'Звук', 'u-music'],
     ['ref', 'Справка', 'shield'],
@@ -55,6 +56,7 @@ const GmScreen = (() => {
     own: ['Личные заметки', 'journal', 'sess'],
     gen: ['Генератор', 'dice', 'sess'],
     party: ['Сводка отряда', 'u-party', 'party'],
+    rels: ['Связи и отношения', 'u-relationships', 'rels'],
     enc: ['Бюджет встречи', 'u-builder-encounter', 'fight'],
     tenc: ['Встречи стола', 'initiative', 'fight'],
     sound: ['Звук', 'u-music', 'sound'],
@@ -65,6 +67,7 @@ const GmScreen = (() => {
   const DEF = {
     sess: ['snote', 'own', 'gen'],
     party: ['party'],
+    rels: ['rels'],
     fight: ['tenc', 'enc'],
     sound: ['sound'],
     ref: ['cheat', 'lore'],
@@ -83,8 +86,9 @@ const GmScreen = (() => {
   const keyOf = id => 'gm:' + (id || '-');
   const camps = () => Lore.books().filter(b => b.kind === 'campaign');
   const book = () => (camp ? Lore.book(camp) : null);
-  const mk = kind => ({ id: uid(), kind, panel: KINDS[kind][2] });
-  const blank = () => ({ v: 2, tab: 'sess', cards: PANELS.flatMap(([p]) => DEF[p].map(mk)) });
+  // доска связей — на всю ширину панели и выше обычной карточки
+  const mk = kind => ({ id: uid(), kind, panel: KINDS[kind][2], ...(kind === 'rels' ? { w: 9, h: 640 } : {}) });
+  const blank = () => ({ v: 3, tab: 'sess', cards: PANELS.flatMap(([p]) => DEF[p].map(mk)) });
   const save = () => {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
@@ -92,17 +96,23 @@ const GmScreen = (() => {
       api.kvSet(keyOf(camp), L);
     }, 250);
   };
-  // раскладка 1 (до 14.12.2026): карточки без панелей, «notes» — заметки сессии; данные карточек не теряются
+  // раскладка 1 (до 14.12.2026): карточки без панелей, «notes» — заметки сессии; данные карточек не теряются.
+  // Раскладка 2 (до 20.12.2026): без панели «Связи» — ее карточка добавляется, остальное как было
   function upgrade(x) {
     x = x || blank();
-    if (x.v === 2) return x;
+    if (x.v === 3) return x;
+    if (x.v === 2) {
+      if (!x.cards.some(c => c.kind === 'rels')) x.cards.push(mk('rels'));
+      x.v = 3;
+      return x;
+    }
     x.cards = (x.cards || [])
       .map(c => ({ ...c, kind: c.kind === 'notes' ? 'snote' : c.kind }))
       .filter(c => KINDS[c.kind])
       .map(c => ({ ...c, panel: KINDS[c.kind][2] }));
     // новые карточки по умолчанию — тех видов, которых у ведущего еще нет
     for (const [p] of PANELS) x.cards.push(...DEF[p].filter(k => !x.cards.some(c => c.kind === k)).map(mk));
-    x.v = 2;
+    x.v = 3;
     x.tab = 'sess';
     return x;
   }
@@ -188,8 +198,9 @@ const GmScreen = (() => {
     return [b, par].filter(Boolean).flatMap(x => (x.pages || []).map(p => ({ b: x, p })));
   }
   // игрокам — как кнопка «Игрокам» в «Лоре»: без закрытых секретов, без ссылок; «только ведущему» — одна картинка
-  function showPage(b, p) {
-    const T = G$.Table;
+  // стол — ленивый модуль: показ игрокам загружает его (lazy.js)
+  async function showPage(b, p) {
+    const T = G$.Table || (await need('table')).Table;
     if (!T) return;
     const hid = Secrets.count(p).closed;
     T.handout({
@@ -500,6 +511,7 @@ const GmScreen = (() => {
     own: notesBody,
     tenc: tencBody,
     sound: () => '',
+    rels: () => '<p class="muted small">Загрузка…</p>',
   };
   const ASYNC = { party: partyRows, enc: encBody, cheat: cheatBody, prep: prepBody };
   const cardHtml = c => {
@@ -517,6 +529,11 @@ const GmScreen = (() => {
       b = s && $('.gms-b', s);
     if (!b || c.fold) return;
     if (c.kind === 'sound') Sound.mount(b);
+    // доска связей — ленивый модуль (gm-rels.js): сама рисует и сохраняет, карточка заново не строится
+    if (c.kind === 'rels')
+      need('gmrels')
+        .then(({ GmRels }) => b.isConnected && GmRels.mount(b, { camp, card: c, save }))
+        .catch(e => b.isConnected && (b.innerHTML = `<p class="muted small">Не получилось: ${esc(e.message || e)}</p>`));
     if (ASYNC[c.kind])
       ASYNC[c.kind](c)
         .then(html => {
@@ -697,7 +714,8 @@ const GmScreen = (() => {
     }
     if (!c) return;
     const g = t.dataset.gc;
-    if (g === 'text') return;
+    // поля доски связей обрабатывает она сама
+    if (g === 'text' || c.kind === 'rels') return;
     if (g === 'page') c.page = t.value;
     if (g === 'gen') c.gen = Number(t.value) || 0;
     if (g === 'eng') c.eng = t.value;
@@ -803,6 +821,7 @@ const GmScreen = (() => {
     clearTimeout(saveT);
     saveT = null;
     if (loreT) (clearTimeout(loreT), (loreT = 0), Lore.save());
+    G$.GmRels.flush();
     api.kvSet(keyOf(camp), L);
     clearInterval(watchT);
     el.remove();
@@ -840,6 +859,7 @@ const GmScreen = (() => {
   }
   // записать недописанное сразу (уход из окна)
   const flush = async () => {
+    G$.GmRels.flush();
     if (loreT) {
       clearTimeout(loreT);
       loreT = 0;

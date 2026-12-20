@@ -89,7 +89,13 @@ function playersBook(B, sh, pcs = [], S = null) {
   const d = B.chron || {},
     npcs = sh.cast ? (d.npcs || []).filter(n => !n.gm) : [],
     crews = sh.crews ? d.crews || [] : [],
-    okRef = new Set([...pcs.map(c => 'c:' + c.id), ...npcs.map(n => 'n:' + n.id), ...crews.map(g => 'g:' + g.id)]),
+    // страницы лора в связях (доска связей экрана ведущего) — только те, что уходят игрокам в копии книги
+    okRef = new Set([
+      ...pcs.map(c => 'c:' + c.id),
+      ...npcs.map(n => 'n:' + n.id),
+      ...crews.map(g => 'g:' + g.id),
+      ...out.pages.map(p => 'p:' + p.id),
+    ]),
     vis = ref => okRef.has(ref),
     c = { pcs: pcs.map(x => pick(x, ['id', 'name'])) };
   if (sh.sess) c.sess = (d.sess || []).map(x => pick(x, ['id', 'n', 'title', 'date', 'world', 'status', 'min', 'html']));

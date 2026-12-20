@@ -54,7 +54,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await W(800);
     ok('Ctrl+G открывает экран', await p.isVisible('#gmscreen'));
     const tabs = await p.$$eval('#gmscreen [data-gtab]', L => L.map(x => x.textContent.replace(/\d+/g, '').trim()).join());
-    ok('шесть панелей', tabs === 'Сессия,Отряд,Бой,Звук,Справка,Заготовки', tabs);
+    ok('семь панелей', tabs === 'Сессия,Отряд,Связи,Бой,Звук,Справка,Заготовки', tabs);
     // окно под шапкой, без наложения
     const geo = await p.evaluate(() => [
       document.querySelector('.top').getBoundingClientRect().bottom,
@@ -232,6 +232,8 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     await W(500);
     ok('раздатка в заготовках', /Письмо/.test(await p.textContent('#gmscreen [data-kind="prep"] .gms-prep')));
     const sent = await p.evaluate(async () => {
+      // стол ленивый: показ игрокам загружает его сам; здесь — заранее, чтобы подменить handout
+      await window.__vttLazy.need('table');
       let got = null;
       const was = VTT.Table.handout;
       VTT.Table.handout = h => (got = h);

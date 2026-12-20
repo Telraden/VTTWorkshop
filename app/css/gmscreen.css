@@ -300,6 +300,206 @@
   box-shadow: 4px 0 0 0 var(--ac);
 }
 
+/* доска связей (gm-rels.js): полоса кнопок, холст и боковая панель выбранного */
+.gmr {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.gmr-bar input[type='search'] {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+}
+.gmr-bar select {
+  flex: 0 1 auto;
+  max-width: 16rem;
+}
+.gmr-bar .btn.on {
+  outline: 2px solid var(--c-focus, var(--ac));
+  outline-offset: -2px;
+}
+.gmr-main {
+  flex: 1;
+  min-height: 360px;
+  display: flex;
+  gap: 0.5rem;
+}
+.gmr-cvw {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--ln);
+  border-radius: var(--lk-r-ctl, 6px);
+  overflow: hidden;
+}
+.gmr-cvw canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.gmr-cvw canvas:focus-visible {
+  outline: 2px solid var(--c-focus, var(--ac));
+  outline-offset: -2px;
+}
+.gmr-side {
+  flex: 0 0 300px;
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--ln);
+  border-radius: var(--lk-r-ctl, 6px);
+}
+.gmr-side > * {
+  margin: 0;
+}
+.gmr-side .f input,
+.gmr-side .f select,
+.gmr-side .f textarea,
+.gmr-side > select {
+  width: 100%;
+  min-width: 0;
+}
+.gmr-side .gms-row .f {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.gmr-sh {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.gmr-sh b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gmr-list,
+.gmr-rels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.gmr-nb {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: var(--pad-box-sm, 4px) var(--pad-box, 8px);
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-ctl, 6px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gmr-nb:hover,
+.gmr-nb:focus-visible {
+  border-color: var(--ln-box, var(--ln));
+  background: var(--c-panel-2, var(--pan));
+}
+.gmr-nb span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gmr-nb small {
+  flex: none;
+}
+.gmr-rel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--ln);
+  border-radius: var(--lk-r-ctl, 6px);
+}
+.gmr-rl {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.gmr-rl select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.gmr-rl .sp {
+  flex: 1;
+}
+.gmr-dir {
+  color: var(--mu);
+  flex: none;
+}
+.gmr .lnk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-turquoise, var(--ac));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gmr .lnk:hover {
+  text-decoration: underline;
+}
+.gmr-ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.gmr-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: var(--c-silver, var(--mu));
+}
+.gmr-k-pc {
+  background: var(--c-turquoise);
+}
+.gmr-k-npc {
+  background: var(--c-sea);
+}
+.gmr-k-foe {
+  background: var(--c-crimson);
+}
+.gmr-k-faction {
+  background: var(--c-mana);
+}
+.gmr-k-place {
+  background: var(--c-success);
+}
+.gmr-k-crew {
+  background: var(--c-sea-strong);
+}
+
 @media (max-width: 700px) {
   .gms {
     top: var(--top-h, 52px);
@@ -340,5 +540,22 @@
   .gms-grid {
     grid-template-columns: 1fr;
     padding: 0.6rem 0.5rem 1.2rem;
+  }
+  /* доска связей на телефоне: холст сверху, панель под ним */
+  .gmr-bar select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .gmr-main {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .gmr-cvw {
+    flex: none;
+    height: 52vh;
+  }
+  .gmr-side {
+    flex: none;
+    overflow: visible;
   }
 }

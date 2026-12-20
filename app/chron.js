@@ -107,12 +107,33 @@ const Chron = (() => {
         name: n.name || 'Без имени',
         img: look(n).img || '',
         kind: 'npc',
-        sub: [n.role, n.faction].filter(Boolean).join(' · ') || 'НИП',
+        sub: [n.role, n.faction].filter(Boolean).join(' · ') || NK[n.nk] || 'НИП',
         gm: n.gm,
         x: n,
       })),
       ...d.crews.map(g => ({ ref: 'g:' + g.id, name: g.name, img: g.img || '', kind: 'crew', sub: 'Команда', x: g })),
+      ...pageEnts(d),
     ];
+  }
+  // вид НИП, заведенного на доске связей экрана ведущего (gm-rels.js, поле nk)
+  const NK = { foe: 'Враг', faction: 'Фракция', place: 'Место', other: 'Запись' };
+  // страницы лора кампании и ее мира (p:) — только те, что стоят в связях (их заводит доска связей экрана ведущего)
+  function pageEnts(d) {
+    const want = new Set(d.rels.flatMap(r => [r.a, r.b]).filter(r => typeof r === 'string' && r.startsWith('p:')));
+    if (!want.size) return [];
+    const par = B.parent ? Lore.book(B.parent) : null;
+    return [B, par]
+      .filter(Boolean)
+      .flatMap(b => (b.pages || []).filter(p => want.has('p:' + p.id)))
+      .map(p => ({
+        ref: 'p:' + p.id,
+        name: p.title || 'Без названия',
+        img: p.img || '',
+        kind: 'npc',
+        sub: p.cat || 'Страница лора',
+        gm: p.gm,
+        x: p,
+      }));
   }
   const ent = ref => ents().find(e => e.ref === ref);
   const nm = ref => (ent(ref) || { name: '?' }).name;
