@@ -1348,7 +1348,7 @@ const Maps = (() => {
           ? `<label class="f">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
           : ''
       }
-      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" data-tip="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)" aria-label="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб (map-3d.js)">3D</button></div></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" data-tip="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб" aria-label="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб">3D</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" data-tip="Новый слой" aria-label="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]

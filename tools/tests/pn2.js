@@ -153,7 +153,7 @@ const W = Number(process.argv[2]) || 1440;
     await p.click(`.pn-tr [data-pnkill="${jr.id}"]`);
     await wait(400);
     ok(
-      '«Удалить насовсем»: в корзине и в книге записи нет',
+      '«Удалить навсегда»: в корзине и в книге записи нет',
       await p.evaluate(
         ([c, id]) => {
           const B = VTT.Lore.book(c);

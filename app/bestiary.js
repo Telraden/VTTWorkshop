@@ -19,7 +19,7 @@ import { Bst } from './bestiary-net.js';
 const W = () => document.querySelector('.bst-win');
 const st = { sel: '', q: '', camp: '', mode: 'gm', fold: {}, box: { ed: false, pub: false }, grpEdit: false, draft: null };
 const lore = () => G$.Lore;
-const KIND = { beast: 'Существо', npc: 'НПС' };
+const KIND = { beast: 'Существо', npc: 'НИП' };
 const PART = { name: 'Название', img: 'Картинка', desc: 'Описание', vuln: 'Уязвимости' };
 
 // ---------- данные ----------
@@ -96,6 +96,8 @@ function entries() {
 const find = id => entries().find(e => e.id === id) || null;
 // порядок групп: типы существ по алфавиту, затем НПС, записи игроков и «Прочие»
 const LAST = [Bst.NPC_GRP, Bst.PLAYER_GRP, Bst.OTHER];
+// имя группы в списке: служебная группа «НПС» хранится по-старому, видна как «НИП»
+const gName = g => (g === Bst.NPC_GRP ? 'НИП' : g);
 function groups(E) {
   const { B } = st.mode === 'gm' ? gmBooks() : { B: null },
     set = new Set(E.map(e => e.grp));
@@ -201,7 +203,7 @@ function draw() {
       : 'копия от ведущего, только чтение';
   const body = w.querySelector('.bst-b');
   if (gm && !B) {
-    body.innerHTML = `<p class="muted bst-empty">Выбери кампанию стола (в списке сцен или настройках сцены): бестиарий — это существа и НПС ее лора и ее мира.</p>`;
+    body.innerHTML = `<p class="muted bst-empty">Выбери кампанию стола (в списке сцен или настройках сцены): бестиарий — это существа и НИП ее лора и ее мира.</p>`;
     return;
   }
   const E = entries(),
@@ -210,18 +212,18 @@ function draw() {
   if (!E.some(e => e.id === st.sel)) st.sel = (vis[0] || E[0] || {}).id || '';
   const G = groups(E).filter(g => !q || vis.some(e => e.grp === g));
   const tools = gm
-    ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Существо</button><button type="button" class="btn ghost sm" data-bstnew="npc">${icon('plus')}НПС</button><button type="button" class="btn ghost sm${st.grpEdit ? ' on' : ''}" data-bstgrp="1" aria-pressed="${st.grpEdit}">${icon('u-folder')}Группы</button><button type="button" class="btn ghost sm" data-bstexp="1">${icon('u-export')}Экспорт</button><button type="button" class="btn ghost sm" data-bstimp="1">${icon('u-import')}Импорт</button>`
+    ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Существо</button><button type="button" class="btn ghost sm" data-bstnew="npc">${icon('plus')}НИП</button><button type="button" class="btn ghost sm${st.grpEdit ? ' on' : ''}" data-bstgrp="1" aria-pressed="${st.grpEdit}">${icon('u-folder')}Группы</button><button type="button" class="btn ghost sm" data-bstexp="1">${icon('u-export')}Экспорт</button><button type="button" class="btn ghost sm" data-bstimp="1">${icon('u-import')}Импорт</button>`
     : st.mode === 'net'
       ? `<button type="button" class="btn sm" data-bstnew="beast">${icon('plus')}Запись</button>`
       : '';
   Morph.html(
     body,
-    `<div class="row gap wrap bst-tool frow"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НПС" aria-label="Найти в бестиарии">${tools}</div>
+    `<div class="row gap wrap bst-tool frow"><input type="search" data-bstq="1" value="${esc(st.q)}" placeholder="Найти существо или НИП" aria-label="Найти в бестиарии">${tools}</div>
     <div class="bst-main"><nav class="bst-l" aria-label="Группы бестиария">${st.grpEdit && gm ? grpEditor(B, E) : ''}${
       G.map(g => {
         const L = vis.filter(e => e.grp === g).sort((a, b) => a.title.localeCompare(b.title, 'ru')),
           shut = st.fold[g] === true;
-        return `<details class="bst-g" data-bstgf="${esc(g)}"${shut ? '' : ' open'}><summary>${esc(g)} <small class="muted">${L.length}</small>${
+        return `<details class="bst-g" data-bstgf="${esc(g)}"${shut ? '' : ' open'}><summary>${esc(gName(g))} <small class="muted">${L.length}</small>${
           gm && !Bst.grpPub(B, g)
             ? `<span class="bst-hid" data-tip="Группа скрыта от игроков" aria-label="Группа скрыта от игроков">${icon('u-hide')}</span>`
             : ''
@@ -272,8 +274,8 @@ function card(e, B) {
   let html;
   if (gm) html = e.p ? Secrets.expand(e.p, 'gm') : '';
   else html = cleanHTML(e.html || '');
-  const meta = `${esc(KIND[e.kind] || '')} · ${esc(e.grp)}${e.world ? ' · из мира' : ''}${e.by != null ? ' · автор: ' + esc(e.by || 'ведущий') : ''}`;
-  return `${center}<article class="bst-r"><h3>${esc(e.title)}</h3><p class="small muted">${meta}</p>${gm ? gmTools(e, B) : e.ed ? `<p><button type="button" class="btn ghost sm" data-bstmine="1">${icon('u-edit')}Править</button></p>` : ''}${st.draft && st.draft.id === e.id ? draftForm() : ''}<div class="bst-txt rx rx-view lr-view">${html || '<p class="muted">Описания нет.</p>'}</div></article>`;
+  const meta = `${esc(KIND[e.kind] || '')} · ${esc(gName(e.grp))}${e.world ? ' · из мира' : ''}${e.by != null ? ' · автор: ' + esc(e.by || 'ведущий') : ''}`;
+  return `${center}<article class="bst-r"><h3>${esc(e.title)}</h3><p class="small muted">${meta}</p>${gm ? gmTools(e, B) : e.ed ? `<p><button type="button" class="btn ghost sm" data-bstmine="1">${icon('u-edit')}Изменить</button></p>` : ''}${st.draft && st.draft.id === e.id ? draftForm() : ''}<div class="bst-txt rx rx-view lr-view">${html || '<p class="muted">Описания нет.</p>'}</div></article>`;
 }
 function srcWord(e) {
   const s = e.p && e.p.bst && e.p.bst.src;
@@ -283,7 +285,7 @@ function srcWord(e) {
     return m ? 'заготовка «' + m.name + '»' : 'заготовка удалена';
   }
   if (s.k === 'tok') return 'образец токена';
-  if (s.k === 'char') return (e.kind === 'npc' ? 'лист НПС «' : 'копия листа «') + (charName(s.id) || 'персонаж') + '»';
+  if (s.k === 'char') return (e.kind === 'npc' ? 'лист НИП «' : 'копия листа «') + (charName(s.id) || 'персонаж') + '»';
   return '';
 }
 let roster = [];
@@ -323,7 +325,7 @@ function gmTools(e, B) {
     : '';
   return `<details class="bst-gt" data-bstbox="ed"${st.box.ed ? ' open' : ''}><summary>Настройки записи</summary><div class="grid2">
       <label class="f">Название<input data-bstf="title" value="${esc(p.title || '')}"></label>
-      <label class="f">Вид<select data-bstf="kind"><option value="beast"${e.kind === 'beast' ? ' selected' : ''}>Существо</option><option value="npc"${e.kind === 'npc' ? ' selected' : ''}>НПС</option></select></label>
+      <label class="f">Вид<select data-bstf="kind"><option value="beast"${e.kind === 'beast' ? ' selected' : ''}>Существо</option><option value="npc"${e.kind === 'npc' ? ' selected' : ''}>НИП</option></select></label>
       <label class="f">Группа<input data-bstf="grp" list="bst-gl" value="${esc(b.grp || '')}" placeholder="${esc(Bst.autoGrp(p))} (сама)"></label>
       <label class="f">На стол ставится<select data-bstf="src">${srcOpts.map(([v, n]) => `<option value="${esc(v)}"${v === src ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     </div><datalist id="bst-gl">${groups(entries())
@@ -716,7 +718,7 @@ async function onClick(ev) {
   const e = find(st.sel);
   if (d.bstnew) {
     if (st.mode === 'gm') {
-      const p = newEntry(d.bstnew, d.bstnew === 'npc' ? 'Новый НПС' : 'Новое существо');
+      const p = newEntry(d.bstnew, d.bstnew === 'npc' ? 'Новый НИП' : 'Новое существо');
       if (p) st.sel = p.id;
       st.box.ed = true;
       return draw();

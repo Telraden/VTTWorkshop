@@ -453,7 +453,7 @@ const Campaign = (() => {
           },
           { k: 'd', label: 'День', type: 'number', value: t.d, min: 1, int: true, req: true, reqMsg: 'Впиши день месяца.' },
           { k: 'm', label: 'Месяц', type: 'select', value: t.m, opts: CAL.months.map((m, i) => [i, m[0]]) },
-          { k: 'y', label: 'Год', type: 'number', int: true, hint: 'Пусто — событие повторяется каждый год.' },
+          { k: 'y', label: 'Год', type: 'number', int: true, hint: 'Без года событие повторяется каждый год.' },
         ],
         {
           check: v => {

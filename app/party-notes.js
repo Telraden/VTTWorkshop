@@ -623,7 +623,7 @@ function trashDialog(campId) {
       ? `<ul class="pn-list pn-trash">${trashOf(B)
           .map(
             x =>
-              `<li class="row gap"><span class="grow">${icon(x.nk === 'journal' ? 'journal' : 'u-file')}<b>${esc(x.title || 'Без названия')}</b> <small class="muted">удалил ${esc(x.del && x.del.by ? x.del.by : 'ведущий')}${x.del && x.del.at ? ', ' + esc(when(x.del.at)) : ''}</small></span><button type="button" class="btn ghost sm" data-pnres="${esc(x.id)}">Вернуть</button><button type="button" class="btn ghost sm danger" data-pnkill="${esc(x.id)}">Удалить насовсем</button></li>`
+              `<li class="row gap"><span class="grow">${icon(x.nk === 'journal' ? 'journal' : 'u-file')}<b>${esc(x.title || 'Без названия')}</b> <small class="muted">удалил ${esc(x.del && x.del.by ? x.del.by : 'ведущий')}${x.del && x.del.at ? ', ' + esc(when(x.del.at)) : ''}</small></span><button type="button" class="btn ghost sm" data-pnres="${esc(x.id)}">Вернуть</button><button type="button" class="btn ghost sm danger" data-pnkill="${esc(x.id)}">Удалить навсегда</button></li>`
           )
           .join('')}</ul>`
       : '<p class="muted small">Корзина пуста: удаленных записок нет.</p>';
@@ -649,7 +649,7 @@ function trashDialog(campId) {
       await done();
     } else if (k) {
       const x = trashOf(B).find(y => y.id === k.dataset.pnkill);
-      if (!x || !(await askOk(`Удалить «${x.title || 'записку'}» насовсем? Вернуть ее будет нельзя.`, 'Удалить'))) return;
+      if (!x || !(await askOk(`Удалить «${x.title || 'записку'}» навсегда? Вернуть ее будет нельзя.`, 'Удалить'))) return;
       B.notesTrash = trashOf(B).filter(y => y !== x);
       G$.Lore.persist();
       await done();

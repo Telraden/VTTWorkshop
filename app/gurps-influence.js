@@ -176,7 +176,7 @@ function apply(spec) {
     mods,
     detail: [
       spec.detail,
-      r.applied.length || r.gpen ? 'Влияние: личные модификаторы реакции (Basic Set, с. 359); ГМ вправе исключить часть' : '',
+      r.applied.length || r.gpen ? 'Влияние: личные модификаторы реакции (Basic Set, с. 359); ведущий вправе исключить часть' : '',
       skipTxt,
     ]
       .filter(Boolean)

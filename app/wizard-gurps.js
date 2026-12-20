@@ -1279,7 +1279,7 @@ async function wizard(root, S, c, save, rerender) {
       const v = await askForm('Свой предмет', [
         { k: 'name', label: 'Название', ph: 'Например, Фляга', req: true, maxlength: 80, reqMsg: 'Впиши название предмета.' },
         { k: 'w', label: `Вес, ${GURPS4.wName(S, d)}`, type: 'number', min: 0, hint: 'Пусто — без веса.' },
-        { k: 'cost', label: 'Цена', type: 'number', min: 0, hint: 'Пусто — бесплатно. Деньги не списываются.' },
+        { k: 'cost', label: 'Цена', type: 'number', min: 0, hint: 'Без цены предмет бесплатный, деньги не списываются.' },
       ]);
       if (!v) return;
       d.equip.push({

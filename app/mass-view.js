@@ -118,7 +118,7 @@ export function armyHTML(A) {
     groups = [...new Set(M.EL.map(e => e.g))];
   return HTM`<section class="blk"><div class="row gap between"><input class="ms-n" data-ma="${A.id}|name" value="${esc(A.name)}">\
     <span class="row gap"><label class="f">Стратегия командира<input type="number" data-ma="${A.id}|skill" value="${A.skill}" style="width:5rem">\
-    </label><label class="f" data-tip="Лидерство командира: броски за несдержанных и фанатиков (с. 11–12). Пусто — как Стратегия">Лидерство<input type="number" data-ma="${A.id}|lead" \
+    </label><label class="f" data-tip="Лидерство командира: броски за несдержанных и фанатиков (с. 11–12). Без числа — как Стратегия">Лидерство<input type="number" data-ma="${A.id}|lead" \
     value="${A.lead ?? ''}" placeholder="${A.skill}" style="width:5rem"></label><button type="button" class="btn ghost sm" data-madup="${A.id}">Копировать</button><button \
     type="button" class="btn danger sm" data-madel="${A.id}">Удалить</button>\
     </span></div>

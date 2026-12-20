@@ -290,7 +290,7 @@ function editRoll(i, s) {
     if (!e.target.closest('[data-hrok]')) return;
     const name = $('[data-hr="name"]', box).value.trim() || 'Бросок',
       expr = $('[data-hr="expr"]', box).value.replace(/\s+/g, '');
-    if (!/\d*d\d+/i.test(expr) && !/^\d+([+-]\d+)*$/.test(expr)) return toast('Не понял кубы: впиши, например, 2d6+3', 'bad');
+    if (!/\d*d\d+/i.test(expr) && !/^\d+([+-]\d+)*$/.test(expr)) return toast('Кубы не распознаны: впиши, например, 2d6+3', 'bad');
     put(i, { kind: 'roll', name, spec: { kind: 'expr', expr, title: name } });
     $('#mdl').remove();
   });
