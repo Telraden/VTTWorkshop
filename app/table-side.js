@@ -185,8 +185,11 @@ function makeSide(T) {
     const all = (netSt.chars || []).filter(c => c.id !== netSt.charId),
       game = all.filter(c => !c.limited),
       others = all.filter(c => c.limited),
-      // уже принесенный в эту игру (копия у ведущего) второй раз не предлагается
-      mine = (myChars || []).filter(c => !c.netMine);
+      // уже принесенный в эту игру (копия у ведущего, есть в списке игры) второй раз не предлагается; принесенный
+      // в прошлую игру, которого ведущий сейчас не показывает, — снова можно принести (замечание автора 20.12.2026:
+      // после перезапуска свои персонажи пропадали отовсюду)
+      inGame = new Set([netSt.charId, ...(netSt.chars || []).filter(c => !c.limited).map(c => c.id)]),
+      mine = (myChars || []).filter(c => !c.netMine || !inGame.has(c.id));
     const look = c =>
       `<details class="tb-look"><summary><span class="ava">${c.pic ? `<img src="${esc(c.pic)}" alt="">` : ''}</span><b>${esc(c.name)}</b></summary>${
         (c.look || []).length

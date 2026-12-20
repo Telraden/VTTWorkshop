@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { WebSocket } = require('ws');
-const { CHAR_MSG, cpFull, cpIn, noExtImg, textOf } = require('./net-wire');
+const { CHAR_MSG, cpFull, cpIn, noExtImg, textOf, newKey } = require('./net-wire');
 const { ownImgs } = require('./main-img');
 // Игрок: подключение к ведущему, переподключение, свой персонаж с версиями (rev, inflight, pending), разбор сообщений ведущего
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из net-main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
@@ -228,7 +228,10 @@ function makeClient(X) {
           .trim()
           .toLowerCase();
       const cands = [];
-      for (const x of ALL) if (x.netMine && x.netHost === C.http) cands.push({ x, as: x.id });
+      // адрес ведущего через туннель меняется от игры к игре: своя копия узнается и по номеру, если ведущий
+      // выдает этого персонажа мне (он есть в моем списке целиком)
+      const mineHere = x => x.netHost === C.http || (C.chars || []).some(q => q.id === x.id && !q.limited);
+      for (const x of ALL) if (x.netMine && mineHere(x)) cands.push({ x, as: x.id });
       for (const o of (C.chars || []).filter(q => q.own && !q.limited))
         for (const x of ALL) if (!x.netHost && !x.netMine && x.system === o.system && nm(x) && nm(x) === nm(o)) cands.push({ x, as: o.id });
       const pick = cands.sort(
@@ -282,6 +285,12 @@ function makeClient(X) {
         C.autoUp = '';
         const again = C.charId === m.c.id || auto;
         const mineOk = X.readJSON(X.charPath(m.c.id));
+        // своя копия с прежним адресом этого ведущего (туннель дает новый адрес каждую игру): ведущий выдал этого
+        // персонажа мне — копия переходит на новый адрес, правки без связи сверяются как обычно, а не затираются
+        if (mineOk && mineOk.netHost && mineOk.netHost !== C.http) {
+          mineOk.netHost = C.http;
+          X.writeJSON(X.charPath(m.c.id), mineOk);
+        }
         if (mineOk && !mineOk.netHost && C.uploaded !== m.c.id) {
           keepLocal(m.c);
           X.send(ws, { t: 'pick', id: '' });
@@ -630,6 +639,20 @@ function makeClient(X) {
       });
     });
   }
+  // постоянный ключ: «p» и 32 знака (по виду ведущий отличает его от прежнего ключа на один запуск — 24 знака)
+  function appKey() {
+    const f = X.dirs && X.dirs().DATA ? path.join(X.dirs().DATA, 'net-key.json') : '';
+    const k0 = f ? X.readJSON(f) : null;
+    if (k0 && newKey(k0.key)) return k0.key;
+    const key = 'p' + crypto.randomBytes(16).toString('hex');
+    if (f)
+      try {
+        X.writeJSON(f, { key });
+      } catch (e) {
+        console.error('net-key', e);
+      }
+    return key;
+  }
   function clientConnect(o = {}) {
     clientLeave(true);
     const a = norm(o.url);
@@ -655,8 +678,10 @@ function makeClient(X) {
       perms: null,
       party: null,
     });
-    // ключ приложения: один на запуск (по нему ведущий узнает переподключение и того, кого отключил)
-    C.key = C.key || crypto.randomBytes(12).toString('hex');
+    // ключ приложения: постоянный, в папке данных (по нему ведущий узнает переподключение, своих персонажей и записки
+    // игрока и того, кого отключил). Прежде ключ был новым на каждый запуск: после перезапуска приложения ведущий
+    // не узнавал принесенных персонажей, и их приходилось переносить заново (замечание автора 20.12.2026)
+    C.key = C.key || appKey();
     C.autoWin = true;
     // связь молчит дольше 45 секунд (ведущий проверяет ее каждые 20) — соединение мертвое: закрыть и переподключиться
     clearInterval(C.beat);

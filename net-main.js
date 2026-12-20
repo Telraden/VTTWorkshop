@@ -35,7 +35,7 @@ const CF_VER = '2026.12.0';
 const CF_URL = 'https://github.com/cloudflare/cloudflared/releases/download/' + CF_VER + '/cloudflared-windows-amd64.exe';
 const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba';
 
-const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull } = require('./net-wire');
+const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, ownNick } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
 const { makeFetch } = require('./net-fetch');
 const { makeDone } = require('./net-done');
@@ -128,6 +128,9 @@ module.exports = function initNet(ctx) {
     if (!A || !A.mode || A.mode === 'all') return true;
     if (A.mode === 'hidden') return false;
     if (key && x.byKey && x.byKey === key) return true;
+    // прежний ключ (до 20.12.2026 он был новым на каждый запуск игрока): по нему хозяин себя не узнает — свой персонаж
+    // узнается по нику хозяина, а при входе ключ меняется на постоянный (oldKey, upload и pick в net-msg.js)
+    if (oldKey(x.byKey) && ownNick(x, name)) return true;
     const n = String(name || '')
       .trim()
       .toLowerCase();
@@ -245,7 +248,12 @@ module.exports = function initNet(ctx) {
   // записки партии: кто видит (те же правила, что app/party-notes.js canSee/canEdit). who — ник игрока
   const nIn = (v, who) => Array.isArray(v) && v.includes(who);
   // who — подключенный игрок { name, key }: владелец с ключом (own.byKey) — по ключу приложения, ник можно сменить
-  const nOwn = (n, who) => !!n.own && (n.own.byKey ? !!who.key && n.own.byKey === who.key : (n.own.by || '') === who.name);
+  // записка с прежним ключом (новым на каждый запуск, oldKey) — по нику владельца
+  const nOwn = (n, who) =>
+    !!n.own &&
+    (n.own.byKey
+      ? (!!who.key && n.own.byKey === who.key) || (oldKey(n.own.byKey) && (n.own.by || '') === who.name)
+      : (n.own.by || '') === who.name);
   const nSee = (n, who) => !!n.own && (nOwn(n, who) || n.own.see === 'all' || nIn(n.own.see, who.name));
   const nEdit = (n, who) => nSee(n, who) && (nOwn(n, who) || n.own.edit === 'all' || nIn(n.own.edit, who.name));
   // вложения страниц (main.js file:add): vttfile://f/<sha1>.<вид>. Игроку — только вложения видимых ему страниц лора

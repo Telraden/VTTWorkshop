@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { oldKey, newKey } = require('./net-wire');
 // Сервер ведущего: разбор сообщений подключенного игрока по видам (части обработчика onMsg)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из net-main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
 function makeNetMsg(X) {
@@ -132,6 +133,11 @@ function makeNetMsg(X) {
       if (other) return no('Этого персонажа уже взял ' + other);
       const ch = X.readJSON(X.charPath(id));
       if (!ch || ch.netHost) return no('Персонаж не найден');
+      // свой персонаж с прежним ключом на один запуск (узнан по нику хозяина, accOk): дальше — по постоянному ключу
+      if (ch.netByKey && oldKey(ch.netByKey) && newKey(X.c.key) && ch.netByKey !== X.c.key) {
+        ch.netByKey = X.c.key;
+        X.writeJSON(X.charPath(id), ch);
+      }
       X.c.charId = id;
       X.c.charName = ch.name || '';
       X.H.hold.delete(id);
@@ -169,7 +175,11 @@ function makeNetMsg(X) {
       const ownsEx =
         ex &&
         // свой по постоянному ключу приложения; по нику — только если ключа у персонажа нет (ник отсутствующего игрока можно занять)
-        ((ex.netByKey ? X.c.key && ex.netByKey === X.c.key : ex.netBy === X.c.name) ||
+        // прежний ключ на один запуск (до 20.12.2026, oldKey) — по нику хозяина: ключ сейчас заменится постоянным
+        ((ex.netByKey
+          ? (X.c.key && ex.netByKey === X.c.key) ||
+            (oldKey(ex.netByKey) && X.accOk({ acc: ex.netAccess, byKey: ex.netByKey, by: ex.netBy }, X.c.name, ''))
+          : ex.netBy === X.c.name) ||
           (ex.netAccess &&
             ex.netAccess.mode === 'owners' &&
             X.accOk({ acc: ex.netAccess, byKey: ex.netByKey, by: ex.netBy }, X.c.name, X.c.key)));

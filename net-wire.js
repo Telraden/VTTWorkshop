@@ -139,4 +139,13 @@ function cpFull(ws, m) {
   return e.msg;
 }
 
-module.exports = { stOf, note, kbpsOf, textOf, sendRaw, noExtImg, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull };
+// ключ приложения игрока, записанный до 20.12.2026: 24 знака, новый на каждый запуск (постоянный — «p» и 32 знака, net-client.js appKey)
+const oldKey = k => /^[a-f0-9]{24}$/.test(String(k || ''));
+const newKey = k => /^p[a-f0-9]{32}$/.test(String(k || ''));
+// ник — один из ников самого хозяина персонажа (их вписала программа при переносе, а не ведущий); x — { by, acc }
+const low = w =>
+  String(w || '')
+    .trim()
+    .toLowerCase();
+const ownNick = (x, name) => !!low(name) && [x.by, ...((x.acc && x.acc.self) || [])].some(w => low(w) === low(name));
+module.exports = { stOf, note, kbpsOf, textOf, sendRaw, noExtImg, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, newKey, ownNick };
