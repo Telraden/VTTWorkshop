@@ -127,6 +127,8 @@ const fs = require('fs');
   // заклинание по цели на столе: эффект снаряда
   const fx = await p.evaluate(async () => {
     const sp = state.sys.lib.spells.find(s => s.name === 'Fireball');
+    // эффекты заклинаний — со столом (ленивый модуль table, app/lazy.js)
+    await VTT.Lazy.need('table');
     return sp ? VTT.SpellFx.spellFx(sp) : null;
   });
   ok('Огненный шар — снаряд огня', fx && fx.k === 'rocket' && fx.el === 'fire', JSON.stringify(fx));
