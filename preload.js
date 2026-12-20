@@ -164,5 +164,7 @@ contextBridge.exposeInMainWorld('api', {
       }
       ipcRenderer.send('win:flushed', t);
     }),
+  // ошибка окна — в журнал logs\errors.log (main-guard.js; шлет app/theme-boot.js)
+  logErr: m => ipcRenderer.send('log:err', String(m).slice(0, 4000)),
   desktop: true,
 });

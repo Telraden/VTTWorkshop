@@ -14,3 +14,29 @@
     /* нет доступа к хранилищу — остается темная тема */
   }
 })();
+// Ошибки окна — в журнал logs\errors.log (main-guard.js, 20.12.2026): обработчик ставится первым, до модулей, и видит
+// и сбой загрузки модуля. Поведение не меняется: ошибка по-прежнему в консоли. Повтор одного текста не шлется,
+// за окно — не больше 50 записей. В браузере (проверки, app/api.js) api.logErr нет — ничего не делается.
+(function () {
+  const seen = new Set();
+  const send = (kind, msg, where) => {
+    const api = window.api;
+    if (!api || typeof api.logErr !== 'function' || seen.size >= 50) return;
+    const line = `${kind}: ${msg}${where ? ' @ ' + where : ''} [${(location.search || 'main').slice(0, 80)}]`;
+    if (seen.has(line)) return;
+    seen.add(line);
+    try {
+      api.logErr(line);
+    } catch (e) {
+      /* журнал вспомогательный */
+    }
+  };
+  window.addEventListener('error', e => {
+    const er = e.error;
+    send('ошибка', (er && er.stack) || e.message || 'нет текста', e.filename ? `${e.filename}:${e.lineno}:${e.colno}` : '');
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason;
+    send('необработанный отказ промиса', (r && (r.stack || r.message)) || String(r), '');
+  });
+})();

@@ -62,6 +62,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'vttimg', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   { scheme: 'vttaudio', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
+require('./main-guard').init(); // разрешения страниц (только буфер обмена и полный экран) и журнал ошибок logs\errors.log
 const { addFields } = require('./pdfform');
 const { makePacks } = require('./main-packs');
 const { makeIcons } = require('./main-icons');
