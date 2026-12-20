@@ -141,6 +141,8 @@ const coldGlow = sh => [...String(sh).matchAll(COLD)].some(([, r, g, b]) => +b >
             id: 'frm1-c',
             system: 'gurps4',
             name: 'Эрик',
+            // лист с вкладками («Старый» вид): крупные блоки .blk.g-ad; «Новый» вид по умолчанию — «Инвентарь»
+            view: 'tabs',
             data: GURPS4.blank(S),
             texts: [],
             facts: [],

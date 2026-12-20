@@ -14,6 +14,7 @@ import { need } from './lazy.js';
 import { RTables } from './rtables.js';
 import { CardGrid } from './card-grid.js';
 import { WinFloat } from './win-float.js';
+import { Morph } from './ui-morph.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GmScreen: () => GmScreen });
 // Экран ведущего (Ctrl+G или кнопка в шапке). Панели: Сессия, Отряд, Связи, Бой, Звук, Справка, Заготовки; в каждой — карточки,
@@ -592,13 +593,28 @@ const GmScreen = (() => {
         `<button type="button" role="tab" id="gms-t-${k}" class="gms-tab" data-gtab="${k}" aria-selected="${k === L.tab}" aria-controls="gms-p" tabindex="${k === L.tab ? 0 : -1}">${icon(ic)}<span>${n}</span><small>${cardsOf(k).length || ''}</small></button>`
     ).join('')}</div>`;
   }
+  const nodeOf = html => {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return t.content.firstElementChild;
+  };
   function draw() {
     if (!el) return;
     const cards = cardsOf(L.tab);
-    el.innerHTML = HTM`${topHtml()}${tabsHtml()}<div class="gms-grid" id="gms-p" role="tabpanel" aria-labelledby="gms-t-${L.tab}">${
+    const gridHtml = HTM`<div class="gms-grid" id="gms-p" role="tabpanel" aria-labelledby="gms-t-${L.tab}">${
       cards.map(cardHtml).join('') ||
       '<p class="muted gms-empty">В этой панели карточек нет. Добавь нужные сверху: «Добавить карточку».</p>'
     }</div>`;
+    const top0 = el.querySelector(':scope > .gms-top'),
+      tabs0 = el.querySelector(':scope > .gms-tabs'),
+      g0 = el.querySelector(':scope > .gms-grid');
+    if (top0 && tabs0 && g0) {
+      // окно уже открыто: шапка и вкладки — сверкой (не мигают, фокус на вкладке остается), сетка карточек — новая:
+      // у панели свои карточки, доска связей и звук монтируются заново, обработчики CardGrid — на новый узел
+      Morph.adopt(top0, nodeOf(topHtml()));
+      Morph.adopt(tabs0, nodeOf(tabsHtml()));
+      g0.replaceWith(nodeOf(gridHtml));
+    } else el.innerHTML = HTM`${topHtml()}${tabsHtml()}${gridHtml}`;
     const g = $('.gms-grid', el);
     grid = CardGrid.bind(g, {
       onMove(id, before) {

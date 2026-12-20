@@ -214,7 +214,9 @@ const SKEY = 'sample';
 async function sampleMake() {
   const had = await api.kvGet(SKEY, null);
   if (had) return sampleDrop();
-  const { ENGINES, DEFAULT_FACTS, DEFAULT_TEXTS, blankToken, ensureTpl, Lore, Table } = G$;
+  const { ENGINES, DEFAULT_FACTS, DEFAULT_TEXTS, blankToken, ensureTpl, Lore } = G$;
+  // стол — ленивый модуль без заглушки (lazy.js, n): до первого открытия G$.Table нет
+  const { Table } = await need('table');
   await Lore.ensure();
   const sys = (await api.sysList()).filter(s => ENGINES[s.engine]);
   const B = Lore.newCampaign('Пример: кампания', sys[0] ? sys[0].id : undefined);

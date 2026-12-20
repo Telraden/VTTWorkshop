@@ -199,10 +199,23 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForSelector('.mnu-h');
 
   // ---------- персонаж АвПП ----------
+  // лист с вкладками («Старый» вид, C.view = 'tabs'): текущий подраздел — «Лист»; «Новый» вид по умолчанию открывается на «Инвентаре»
   const id = await p.evaluate(async () => {
     const S = await Sys.get('avpp'),
       d = GURPS4.blank(S),
-      c = { id: 'mnu-1', system: 'avpp', name: 'Гаррошка', data: d, texts: [], facts: [], items: [], attacks: [], journal: [], fields: {} };
+      c = {
+        id: 'mnu-1',
+        system: 'avpp',
+        name: 'Гаррошка',
+        view: 'tabs',
+        data: d,
+        texts: [],
+        facts: [],
+        items: [],
+        attacks: [],
+        journal: [],
+        fields: {},
+      };
     d.origin = { race: 'орк' };
     d.money = 1234;
     await api.charSave(c);
