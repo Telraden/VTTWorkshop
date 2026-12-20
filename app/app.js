@@ -411,7 +411,7 @@ async function render() {
     topAct(homeBtn());
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
-    return needIn(cv, 'gurpsShop', ({ Gurps }) => Gurps.open(cv));
+    return needIn(cv, 'gurpsWorkshop', ({ Gurps }) => Gurps.open(cv));
   }
 }
 

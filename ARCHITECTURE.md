@@ -242,7 +242,7 @@
 | `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `app.js`, `sheet-gurps.js`, `table.js` |
 | `pets-add.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `ui-morph.js`, `lazy.js`, `pets.js` | `gurps-core.js`, `systems.js`, `lore.js`, `pets.js`, `app.js`, `foe-maker.js` |
 | `sheet-head-fold.js` | — | — |
-| `app.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-flags.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `rtables.js`, `ui-morph.js`, `lazy.js`, `systems.js`, `quick.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js` | `util-themes.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `qol.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `app-menu.js`, `sound.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps.js`, `table-cal.js`, `mini-sheet.js`, `chron.js`, `gmscreen.js`, `token-cfg.js`, `mapmaker.js`, `table.js` |
+| `app.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-flags.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `rtables.js`, `ui-morph.js`, `lazy.js`, `systems.js`, `quick.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js` | `util-themes.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `qol.js`, `soft-rules.js`, `versions.js`, `rtables.js`, `app-menu.js`, `sound.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps-workshop.js`, `table-cal.js`, `mini-sheet.js`, `chron.js`, `gmscreen.js`, `token-cfg.js`, `mapmaker.js`, `table.js` |
 | `mass-data.js` | — | — |
 | `mass-cmd.js` | `sys-ui.js` | `gurps-core.js`, `systems.js` |
 | `token-side.js` | — | — |
@@ -254,7 +254,7 @@
 | `foe-maker.js` | `data-io.js`, `sys-ui.js`, `util.js`, `token-side.js` | `gurps-core.js`, `systems.js`, `rules.js`, `table-store.js`, `app.js`, `table.js` |
 | `gm-rels-draw.js` | `util.js`, `graph-core.js` | — |
 | `gurps-wear.js` | `util.js` | — |
-| `gurps.js` | `sys-ui.js`, `util.js` | `gurps-core.js`, `save-dirs.js`, `systems.js`, `rules.js` |
+| `gurps-workshop.js` | `sys-ui.js`, `util.js` | `gurps-core.js`, `save-dirs.js`, `systems.js`, `rules.js` |
 | `house-gen.js` | `util.js`, `props.js` | — |
 | `mass-battle.js` | `util.js`, `mass-data.js`, `mass-cmd.js`, `mass-calc.js` | — |
 | `mass-move.js` | `util.js`, `mass-data.js`, `mass-calc.js` | — |

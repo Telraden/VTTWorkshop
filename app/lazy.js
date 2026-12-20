@@ -68,7 +68,7 @@ export const LAZY = {
   loreScreen: { f: './lore-screen.js' },
   // мастерская токенов, мастерская GURPS, вкладка «Тексты» листа, рост персонажа FoM2 — экраны по первому открытию
   tokens: { f: './tokens.js' },
-  gurpsShop: { f: './gurps.js', with: ['./gurps-gcs.js', './gurps-gmx.js'], n: ['Gurps'] },
+  gurpsWorkshop: { f: './gurps-workshop.js', with: ['./gurps-gcs.js', './gurps-gmx.js'], n: ['Gurps'] },
   texts: { f: './texts.js' },
   fom2Grow: { f: './fom2-grow.js' },
   // окна подбора заклинаний (GURPS и АвПП; D&D и PF2e) и список автокопий в настройках: только вызовы open и mount
