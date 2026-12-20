@@ -89,19 +89,26 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     ok('новый узел — враг, скрыт от игроков', knight && knight.nk === 'foe' && knight.gm === true, JSON.stringify(knight));
     await p.selectOption('#gmscreen [data-gr="kf"]', '');
     // связь Shift-перетаскиванием: барон → рыцарь (точки узлов из состояния доски)
-    const xy = async ref =>
-      p.evaluate(
-        ([ref]) => {
-          const cv = document.querySelector('#gmscreen .gmr canvas'),
-            r = cv.getBoundingClientRect(),
-            c = window.__gmrTest(ref);
-          return [r.left + c[0], r.top + c[1]];
-        },
-        [ref]
-      );
+    // точки узлов на экране; узлы ниже края окна (карточка выше экрана) — прокрутить к ним, как сделал бы ведущий
+    const xyAll = async (...refs) =>
+      p.evaluate(refs => {
+        const cv = document.querySelector('#gmscreen .gmr canvas'),
+          C = refs.map(ref => window.__gmrTest(ref)),
+          ys = C.map(c => cv.getBoundingClientRect().top + c[1]),
+          lo = Math.min(...ys),
+          hi = Math.max(...ys);
+        if (lo < 40 || hi > innerHeight - 40)
+          for (let e = cv.parentElement; e; e = e.parentElement)
+            if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) {
+              e.scrollTop += (lo + hi) / 2 - innerHeight / 2;
+              break;
+            }
+        const r = cv.getBoundingClientRect();
+        return C.map(c => [r.left + c[0], r.top + c[1]]);
+      }, refs);
+    const xy = async ref => (await xyAll(ref))[0];
     const kref = 'n:' + knight.id;
-    const [ax, ay] = await xy('n:n1'),
-      [bx, by] = await xy(kref);
+    const [[ax, ay], [bx, by]] = await xyAll('n:n1', kref);
     await p.keyboard.down('Shift');
     await p.mouse.move(ax, ay);
     await p.mouse.down();
@@ -139,10 +146,10 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html',
     ok('«Поменять стороны»', r1.a === kref && r1.b === 'n:n1');
     // кнопка «Связать»: два щелчка — гильдия и мельница
     await p.click('#gmscreen [data-gr="link"]');
-    const [fx, fy] = await xy('p:pf'),
-      [mx, my] = await xy('p:pp');
+    const [fx, fy] = await xy('p:pf');
     await p.mouse.click(fx, fy);
     await W(150);
+    const [mx, my] = await xy('p:pp');
     await p.mouse.click(mx, my);
     await W(300);
     C = await chron(cid);
