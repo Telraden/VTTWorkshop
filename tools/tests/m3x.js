@@ -273,7 +273,8 @@ const W = Number(process.argv[2] || 1440);
     '[data-go2="gurps"]',
     '[data-go2="systems"]',
     '[data-go="about"]',
-    '#hComp',
+    // компендиум — лупа строки поиска в шапке (плитки «Правила» в меню больше нет)
+    '#compBtn',
   ]) {
     await go(v);
     await monkey(v, 70);
