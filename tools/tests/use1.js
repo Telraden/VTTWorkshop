@@ -2,6 +2,7 @@
 // снятие яда, предмет без эффекта → окно «Что дает предмет?», отмена, количество; GURPS, АвПП, D&D, PF2e; кнопка в инвентаре,
 // в мини-листе и в панели токена на столе. Запуск (нужен сервер на 8765): node tools/tests/use1.js
 const { chromium } = require('playwright');
+require('./oldview');
 (async () => {
   const b = await chromium.launch(),
     p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(),

@@ -282,7 +282,37 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForSelector('#mainMenu');
   await p.click('[data-mnusec="play"]');
   await p.click('[data-mnusub="play|open"]');
+  // у каждой кампании свои столы (решение автора 20.12.2026): «Стол» спрашивает кампанию, последняя выбранная — первой
+  await p.waitForSelector('.prep-pick', { timeout: 3000 }).catch(() => {});
+  const tp = await p.evaluate(() => {
+    const o = document.querySelector('.prep-pick');
+    return (
+      o && {
+        n: o.querySelectorAll('[data-prep]').length,
+        h: o.querySelector('h3').textContent,
+        first: o.querySelector('[data-prep]').dataset.prep,
+      }
+    );
+  });
+  const prepCamp = await p.evaluate(() => (VTT.Lore.books().find(b => b.name === 'Подготовка-тест') || {}).id);
+  ok(
+    '«Стол»: окно выбора кампании, последняя выбранная («Подготовка») — первой',
+    tp && /Стол/.test(tp.h) && tp.n >= 3 && tp.first === prepCamp,
+    JSON.stringify([tp, prepCamp])
+  );
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
+  ok('Esc закрывает выбор, стол не открыт', !(await p.$('.prep-pick')) && (await view()) !== 'table');
+  await p.click('[data-mnusub="play|open"]').catch(async () => {
+    await p.keyboard.press('Tab');
+    await p.waitForSelector('#mainMenu');
+    await p.click('[data-mnusec="play"]');
+    await p.click('[data-mnusub="play|open"]');
+  });
+  await p.waitForSelector('.prep-pick', { timeout: 3000 });
+  await p.click('.prep-pick [data-prep]');
   await p.waitForTimeout(1500);
+  ok('выбранная кампания — стол этой кампании', await p.evaluate(id => VTT.Table.now().store.camp === id, prepCamp));
   ok('Играть → Стол: стол со своими вкладками (бой на столе)', (await view()) === 'table' && (await p.$('[data-ttab="combat"]')));
   // мир → места (книга кампании; без книг меню открывает библиотеку лора)
   await p.evaluate(async () => {

@@ -108,6 +108,10 @@ function makeMulti(T) {
   document.addEventListener('table-camp', () => {
     if (!TS.netp && !TS.player && campNow() !== mCamp) reloadMooks();
   });
+  // первое открытие стола без смены кампании (сцена уже этой кампании) события не дает — прочитать сразу
+  setTimeout(() => {
+    if (mCamp === null && !TS.netp && !TS.player) reloadMooks();
+  });
   function saveMook(t) {
     if (!t || t.charId || t.party) return toast('Заготовкой сохраняется статист', 'bad');
     const tok = {};

@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+require('./oldview');
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

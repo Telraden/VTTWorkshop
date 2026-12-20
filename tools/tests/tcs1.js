@@ -66,7 +66,8 @@ const { chromium } = require('playwright');
   await p.reload();
   await W(1200);
   // перенос — при первом чтении стола
-  await p.evaluate(() => VTT.Table.flush().then(() => VTT.TableStore.migrate()));
+  // стол — ленивый модуль (20.12.2026): до первого открытия его нет, перенос делает хранилище столов
+  await p.evaluate(() => (VTT.Table && VTT.Table.flush ? VTT.Table.flush() : Promise.resolve()).then(() => VTT.TableStore.migrate()));
   await p.evaluate(() => VTT.go('table'));
   await W(1500);
   const m = await p.evaluate(async C => {
@@ -196,15 +197,19 @@ const { chromium } = require('playwright');
   // правка токена — одна запись сцены
   await p.evaluate(() => VTT.Table.flush());
   const io = await p.evaluate(async () => {
+    // запись части сцены идет через kv:parts (17.12.2026): ключ части — хранилище и id сцены
     const keys = [],
-      was = api.kvSet;
+      was = api.kvSet,
+      wasP = api.kvParts;
     api.kvSet = async (k, v) => (keys.push(k), was.call(api, k, v));
+    api.kvParts = async (k, o) => (keys.push(...Object.keys((o && o.put) || {}).map(id => k + '-' + id)), wasP.call(api, k, o));
     const T = VTT.Table.now();
     T.sc.tokens.push({ id: 'tx', name: 'Новый', x: 140, y: 140, size: 1 });
     VTT.Table.kit.save(true);
     await new Promise(r => setTimeout(r, 400));
     await VTT.Table.flush();
     api.kvSet = was;
+    api.kvParts = wasP;
     return keys;
   });
   ok(
