@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+require('./oldview'); // лист с вкладками («Старый» вид) у персонажей без выбранного вида
 const OUT = path.join(__dirname, 'shp1');
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {

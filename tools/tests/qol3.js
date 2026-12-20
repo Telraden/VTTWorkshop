@@ -34,7 +34,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.evaluate(async () => {
       const S = await Sys.get('gurps4'),
         E = Sys.eng(S),
-        c = { id: 'qg', name: 'Проба', system: 'gurps4', data: E.blank(S) };
+        // лист с вкладками («Старый» вид): звезды избранного у бросков навыков; «Новый» вид по умолчанию — на «Инвентаре»
+        c = { id: 'qg', name: 'Проба', system: 'gurps4', view: 'tabs', data: E.blank(S) };
       for (const n of ['Broadsword', 'Stealth']) {
         E.take(S, c, { raw: S.lib.skills.find(x => x.name === n), type: 'skill' });
         c.data.skills[c.data.skills.length - 1].points = 4;
@@ -66,7 +67,9 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     );
     ok('избранное: хранится по персонажу в kv favs', (await p.evaluate(() => api.kvGet('favs', null))).qg.length === 1);
     ok('избранное: файл персонажа не изменился', !JSON.stringify(await p.evaluate(() => api.charLoad('qg'))).includes('fav'));
-    // звезда с клавиатуры: фокус на броске, Tab — звезда
+    // звезда с клавиатуры: фокус на броске, Tab — звезда. Tab после щелчка мышью открывает меню (app-menu.js, 20.12.2026),
+    // по кнопкам Tab ходит, когда обход уже идет с клавиатуры: Shift+Tab начинает обход
+    await p.keyboard.press('Shift+Tab');
     const second = await p.evaluateHandle(() => [...document.querySelectorAll('#cv .sheet button.roll[data-wroll]')][1]);
     await second.focus();
     await wait(100);

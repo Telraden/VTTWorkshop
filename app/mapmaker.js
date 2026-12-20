@@ -8,6 +8,8 @@ import { furnishOne } from './mapmaker-furnish.js';
 import { MapNest } from './map-nest.js';
 import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABELS, TOOLS, ROOM_THEMES } from './mapmaker-data.js';
 import { heightOf, metersOf } from './map-3d-height.js';
+// 3D-вид карты — и без открытого стола (прежде G$.Map3D объявлял только стол: кнопка «3D» Картографа молчала)
+import { Map3D } from './map-3d.js';
 import { Terrain } from './terrain.js';
 import { fmtNum, COMPASS } from './mapmaker-scale.js';
 
@@ -2688,7 +2690,7 @@ const Maps = (() => {
       return;
     }
     if (kind === 'table') return toTable();
-    if (kind === '3d') return G$.Map3D && G$.Map3D.fromMap(M, s => toPng(s));
+    if (kind === '3d') return Map3D.fromMap(M, s => toPng(s));
     if (kind === 'print') {
       const o = await askPrint();
       if (o) await printMap(o);

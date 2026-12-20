@@ -3,6 +3,7 @@
 // текст на бумаге и плашках читается (WCAG AA), шапка над бумажным листом в темной теме — в цветах приложения.
 // Запуск (нужен сервер на 8765): node tools/tests/dia1.js
 const { chromium } = require('playwright');
+require('./oldview'); // лист с вкладками («Старый» вид) у персонажей без выбранного вида
 (async () => {
   const b = await chromium.launch(),
     res = [],

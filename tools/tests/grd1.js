@@ -146,6 +146,8 @@ const { chromium } = require('playwright');
     JSON.stringify(calc.leatherG) + ' ' + calc.leatherSp
   );
   // подпись на листе и перенос копией
+  // лист с вкладками («Старый» вид, C.view = 'tabs'): «Новый» вид по умолчанию с 20.12.2026 открывается на «Инвентаре»
+  await p.evaluate(() => (state.char.view = 'tabs'));
   await p.click('[data-tab="sheet"]');
   await W(1200);
   let txt = '';

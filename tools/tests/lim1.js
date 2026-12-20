@@ -79,6 +79,8 @@ const fs = require('fs');
     c.data.fpLost = 8;
     c.data.conds = [{ id: 'reeling' }, { id: 'tired' }];
     c.data.total = 1000;
+    // лист с вкладками («Старый» вид, C.view = 'tabs'): «Новый» вид по умолчанию с 20.12.2026 открывается на «Инвентаре»
+    c.view = 'tabs';
     await api.charSave(c);
   });
   await p.click('#goHome');

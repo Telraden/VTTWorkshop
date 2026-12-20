@@ -65,8 +65,18 @@ const firstTab = () => {
   const L = $$('#cv .sheet .stabs .stab');
   return !L.length || L[0].classList.contains('on');
 };
+// бросок листа без открытого стола: панель быстрых действий (table-hotbar.js) — часть ленивого стола; простой бросок data-wroll
+// записывается так же, как его записал бы Hotbar.fromButton, остальное — при перерисовке листа после открытия стола
+function wrollHot(b) {
+  try {
+    const sp = JSON.parse(b.dataset.wroll);
+    return { kind: 'roll', spec: sp, name: sp.title || nameOf(b), charId: cid() };
+  } catch (e) {
+    return null;
+  }
+}
 function record(b) {
-  const hot = G$.Hotbar && G$.Hotbar.fromButton ? G$.Hotbar.fromButton(b) : null;
+  const hot = G$.Hotbar && G$.Hotbar.fromButton ? G$.Hotbar.fromButton(b) : b.dataset.wroll ? wrollHot(b) : null;
   return { k: sig(b), name: nameOf(b), val: valOf(b), tab: curTab(), hot: hot && ['roll', 'quick', 'fom'].includes(hot.kind) ? hot : null };
 }
 function toggle(b) {

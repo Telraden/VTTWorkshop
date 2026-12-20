@@ -148,6 +148,8 @@ const { chromium } = require('playwright');
     VTT.state.char = await api.charLoad('rv-sp');
     VTT.state.sys = await VTT.Sys.get('avpp');
     delete VTT.state.char.wiz;
+    // лист с вкладками («Старый» вид, C.view = 'tabs'): «Новый» вид по умолчанию с 20.12.2026 открывается на «Инвентаре»
+    VTT.state.char.view = 'tabs';
     VTT.state.view = 'char';
     VTT.state.tab = 'sheet';
     VTT.go('char');

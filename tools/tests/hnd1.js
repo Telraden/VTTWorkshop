@@ -102,7 +102,8 @@ const { chromium } = require('playwright');
     async ([g, s]) => {
       const S = await VTT.Sys.get('gurps4');
       const d = { total: 150, tl: 3, attrs: {}, traits: [], skills: [], spells: [], equip: [g, s], conds: [] };
-      const c = { id: 'hnd-c', name: 'Руки', system: 'gurps4', data: d };
+      // лист с вкладками («Старый» вид): значок рук в строке снаряжения; «Новый» вид по умолчанию — на «Инвентаре»
+      const c = { id: 'hnd-c', name: 'Руки', system: 'gurps4', view: 'tabs', data: d };
       await api.charSave(c);
       VTT.state.char = c;
       VTT.state.charId = c.id;

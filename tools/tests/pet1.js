@@ -7,6 +7,7 @@
 // Снимки 1440 и 390 — notes/pets-shots/. Запуск (нужен сервер на 8765): node tools/tests/pet1.js
 // VTT Workshop © Sardor Isakhodjaev
 const { chromium } = require('playwright');
+require('./oldview'); // лист с вкладками («Старый» вид) у персонажей без выбранного вида
 const fs = require('fs'),
   path = require('path');
 const SHOTS = path.join(__dirname, '..', '..', 'notes', 'pets-shots');

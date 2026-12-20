@@ -706,6 +706,8 @@ addEventListener(
       }
       return;
     }
+    // Shift+Tab меню не открывает и начинает обход кнопок с клавиатуры: дальше Tab ходит вперед, а не открывает меню
+    if (e.key === 'Tab' && e.shiftKey && !mod) kbNav = true;
     if (e.key !== 'Tab' || mod || e.shiftKey || e.defaultPrevented) return;
     // на главной меню уже открыто на месте: Tab ходит по странице как обычно (первой — «Перейти к содержимому»)
     if (oldUi() || (st() && st().view === 'home') || tabBlocked()) return void (kbNav = true);

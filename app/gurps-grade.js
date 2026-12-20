@@ -113,7 +113,9 @@ function setEffect(T, it, q, m) {
   // качество меняет цену и свойства только у оружия, доспехов и щитов (путеводитель АвПП 11.2, как gradable в avpp-craft.js):
   // у кирки, колчана, стрел и прочих вещей цена и вес обычные (решение автора 09.12.2026)
   const Qr = !food && (isW || isA || isS) && T.quality.find(x => x.id && x.id === q),
-    Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !isW));
+    // щит с ударом щитом (weapons) — все равно щит: материал правит его СП, а не урон удара, «только для оружия» ему не подходит
+    asW = isW && !isS,
+    Mr = metal && T.materials.find(x => x.id && x.id === m && !(x.weaponOnly && !asW));
   if (Qr) {
     r.q = Qr.id;
     // легендарное (АвПП): не продается — цены нет, множитель не применяется
@@ -137,9 +139,9 @@ function setEffect(T, it, q, m) {
     r.m = Mr.id;
     r.mult *= Mr.mult;
     r.wt *= Mr.wt || 1;
-    if (isW) add(Mr.dmg);
+    if (asW) add(Mr.dmg);
     else if (isA || isS) Object.keys(Mr.adr || {}).forEach(k => (r.adr[k] = (r.adr[k] || 0) + Mr.adr[k]));
-    const n = isW ? Mr.wnote : Mr.anote;
+    const n = asW ? Mr.wnote : Mr.anote;
     if (n) r.notes.push(n);
   }
   return r;
