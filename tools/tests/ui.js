@@ -46,6 +46,19 @@ const { chromium } = require('playwright');
     }, sys);
     await p.click('[data-tab="sheet"]');
     await p.waitForTimeout(600);
+    // GURPS и АвПП: у нового персонажа по умолчанию «Новый» вид листа (решение автора 20.12.2026); дальше проверяется
+    // «Старый» (лист с вкладками), выбранный явно, как в «Макете» → «Вид листа»
+    if (sys === 'gurps4' || sys === 'avpp') {
+      ok(`${sys}: по умолчанию «Новый» вид листа`, await p.evaluate(() => document.getElementById('view').classList.contains('sh-wv')));
+      await p.evaluate(async () => {
+        VTT.GSheet.setView(state.char, '');
+        await api.charSave(state.char);
+      });
+      await p.click('[data-tab="texts"]').catch(() => {});
+      await p.waitForTimeout(300);
+      await p.click('[data-tab="sheet"]');
+      await p.waitForTimeout(600);
+    }
     const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab));
     ok(`${sys}: лист с вкладками`, tabs.length >= 2, String(tabs.length));
     let blocks = 0;

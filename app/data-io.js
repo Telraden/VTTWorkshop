@@ -70,6 +70,23 @@ export const Chars = {
   },
 };
 
+// Игроки и НИП на главной (замечание автора 20.12.2026 «фильтрация нпц и персов игроков»): персонаж игрока — принесен
+// игроком (netBy), выдан игрокам (netAccess кроме «скрыт») или своя копия из сетевой игры; остальное — НИП ведущего,
+// игрокам сетевой игры он не виден (accOk в net-main.js). Фильтр и пометка — только когда есть персонажи игроков.
+let kindOn = false;
+export const Kind = {
+  of: c => (c.netBy || c.net || c.netMine || (c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'hidden') ? 'pc' : 'npc'),
+  sel(st, list) {
+    kindOn = list.some(c => Kind.of(c) === 'pc');
+    if (!kindOn) return ((st.kind = ''), '');
+    const o = (v, t) => `<option value="${v}"${(st.kind || '') === v ? ' selected' : ''}>${t}</option>`;
+    return `<select id="hkind" aria-label="Игроки или НИП">${o('', 'Все')}${o('pc', 'Персонажи игроков')}${o('npc', 'НИП')}</select>`;
+  },
+  ok: (st, c) => !kindOn || !st.kind || Kind.of(c) === st.kind,
+  tag: c =>
+    kindOn && Kind.of(c) === 'npc' ? '<i class="cdraft cnpc" data-tip="НИП ведущего: игроки сетевой игры его не видят">НИП</i> · ' : '',
+};
+
 export const Net = {
   has: k => !!(A() && A()[fnOf(k)]),
   send(k, ...args) {

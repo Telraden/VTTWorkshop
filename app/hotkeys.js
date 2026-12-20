@@ -15,7 +15,7 @@
 import { G$, reg } from './reg.js';
 import { toast, waitEl } from './util.js';
 import { Chars } from './data-io.js';
-import { gurpsy, SysMeta } from './sys-ui.js';
+import { gurpsy, SysMeta, sheetNew } from './sys-ui.js';
 
 const KEYS = { KeyI: 'inv', KeyK: 'craft', KeyJ: 'journal', KeyY: 'skills', KeyP: 'spells', KeyB: 'bags' };
 const SKIP_VIEWS = ['maps', 'tokens'];
@@ -91,8 +91,8 @@ const ACT = {
     const c = await loadC(id);
     if (!c) return;
     if (gurpsy(c.system) && G$.GSheet) {
-      if (c.view !== 'witcher') {
-        from.cView = c.view || '';
+      if (!sheetNew(c)) {
+        from.cView = '';
         G$.GSheet.setView(c, 'witcher');
         await Chars.save(c);
       }

@@ -224,15 +224,16 @@ function makeSide(T) {
       }</small></span></button>\
       <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" data-tip="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
       <button type="button" class="x" data-tactadd="${c.id}" data-tip="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
-      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'all' ? ' on' : ''}" data-tactacc="${c.id}" data-tip="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" data-tip="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
-  // доступ игроков сетевой игры к персонажу (c.netAccess): все видят и берут / только выбранные по нику / скрыт
+      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'hidden' ? ' on' : ''}" data-tactacc="${c.id}" data-tip="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" data-tip="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
+  // доступ игроков сетевой игры к персонажу (c.netAccess): без пометки — НИП ведущего (игрокам не виден, 20.12.2026) /
+  // все видят и берут (mode all) / только выбранные по нику / скрыт
   const accTitle = c => {
     const A = c.netAccess || {};
-    return A.mode === 'hidden'
-      ? 'Игроки: скрыт. Щелчок — кто видит и может взять'
+    return !A.mode || A.mode === 'hidden'
+      ? 'НИП: игроки не видят и не могут взять. Щелчок — выдать игроку'
       : A.mode === 'owners'
         ? `Закреплен за: ${(A.who || []).join(', ') || 'никем'}; другим игрокам видны только портрет и внешность. Щелчок — изменить`
-        : 'Игроки: видят все, взять может любой. Щелчок — выдать конкретному игроку';
+        : 'Игроки: видят все, взять может любой. Щелчок — изменить';
   };
   // вкладка «Журналы»: записи кампании с папками и поиском, создать запись; ниже — таблицы, итоги, нити и часы
   // записки партии: игроку за столом ведущего — видимые ему; ведущему — все записки кампании; копия без связи — для чтения
@@ -467,28 +468,29 @@ function makeSide(T) {
     if (d.tactacc) {
       const ch = TS.chars[d.tactacc] || (await api.charLoad(d.tactacc));
       if (!ch) return true;
-      const A = ch.netAccess || { mode: 'all', who: [] },
+      const A = ch.netAccess || { mode: '', who: [] },
         st = Net.has('status') ? await Net.send('status').catch(() => null) : null,
         online = ((st && st.host && st.host.players) || []).map(p => p.name).filter(Boolean),
         names = [...new Set([...online, ...(A.who || [])])];
-      const html = HTM`<div class="tb-acc"><label class="chk"><input type="radio" name="tacc" value="all"${!A.mode || A.mode === 'all' ? ' checked' : ''}><span>Видят все игроки, взять может любой</span></label>        <label class="chk"><input type="radio" name="tacc" value="owners"${A.mode === 'owners' ? ' checked' : ''}><span>Закреплен за выбранными игроками: они берут и правят, остальные видят только портрет и внешность</span></label>        <div class="tb-acc-who">${names
+      const html = HTM`<div class="tb-acc"><label class="chk"><input type="radio" name="tacc" value="npc"${!A.mode || A.mode === 'hidden' ? ' checked' : ''}><span>НИП: только ведущему, игроки не видят и не берут</span></label>        <label class="chk"><input type="radio" name="tacc" value="all"${A.mode === 'all' ? ' checked' : ''}><span>Видят все игроки, взять может любой</span></label>        <label class="chk"><input type="radio" name="tacc" value="owners"${A.mode === 'owners' ? ' checked' : ''}><span>Закреплен за выбранными игроками: они берут и правят, остальные видят только портрет и внешность</span></label>        <div class="tb-acc-who">${names
         .map(
           n =>
             `<label class="chk"><input type="checkbox" data-taccwho="${esc(n)}"${(A.who || []).includes(n) ? ' checked' : ''}><span>${esc(n)}${online.includes(n) ? '' : ' <small class="muted">(не в игре)</small>'}</span></label>`
         )
         .join(
           ''
-        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <label class="chk"><input type="radio" name="tacc" value="hidden"${A.mode === 'hidden' ? ' checked' : ''}><span>Скрыт от игроков</span></label>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок может взять только доступных ему персонажей.</p></div>`;
+        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок может взять только доступных ему персонажей.</p></div>`;
       const box = Pop.open(b, html, { title: 'Игроки: ' + (ch.name || 'персонаж'), id: 'acc-' + ch.id });
       if (box)
         box.addEventListener('click', async e => {
           if (!e.target.closest('[data-taccok]')) return;
-          const mode = (box.querySelector('input[name="tacc"]:checked') || {}).value || 'all',
+          const mode = (box.querySelector('input[name="tacc"]:checked') || {}).value || 'npc',
             who = [...box.querySelectorAll('[data-taccwho]:checked')].map(x => x.dataset.taccwho),
             extra = String((box.querySelector('[data-taccnew]') || {}).value || '').trim();
           if (extra) who.push(extra.slice(0, 40));
           // ники самого хозяина (self, net-main.js) остаются: по ним без ключа приложения персонажа не взять
-          ch.netAccess = mode === 'all' ? undefined : { mode, who: [...new Set(who)], ...(A.self ? { self: A.self } : {}) };
+          ch.netAccess =
+            mode === 'npc' ? undefined : { mode, who: mode === 'all' ? [] : [...new Set(who)], ...(A.self ? { self: A.self } : {}) };
           if (!ch.netAccess) delete ch.netAccess;
           await Chars.save(ch);
           const r = (TS.roster || []).find(x => x.id === ch.id);
@@ -499,8 +501,8 @@ function makeSide(T) {
           toast(
             mode === 'all'
               ? 'Персонаж доступен всем игрокам'
-              : mode === 'hidden'
-                ? 'Персонаж скрыт от игроков'
+              : mode === 'npc'
+                ? 'НИП: игроки его не видят'
                 : `Персонаж выдан: ${who.join(', ') || 'никому'}`
           );
         });

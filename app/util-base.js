@@ -1027,8 +1027,12 @@ const Fresh = {
     if (gone.length) Fresh.drop(gone);
   },
 };
-function cleanChar(c) {
+// own — персонаж из файла или копия: служебное сетевой игры и версия не переносятся (замечание автора 20.12.2026: файл
+// копии игрока с netHost у ведущего прятал персонажа от игроков, чужие ключ и доступ мешали выдать его — доступ выдается заново)
+const NET_KEYS = ['netHost', 'netDirty', 'netMine', 'netRun', 'netBy', 'netByKey', 'netAccess', 'hostSet', 'rev', 'updated'];
+function cleanChar(c, own) {
   if (!c) return c;
+  if (own) for (const k of NET_KEYS) delete c[k];
   // служебная отметка черновика прежних версий в данных персонажа не нужна
   if ('freshSig' in c) delete c.freshSig;
   // портрет и картинки обликов по ссылке из интернета не показываются: адрес переносится в extImg (не теряется), поле пустеет

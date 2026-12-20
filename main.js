@@ -883,6 +883,8 @@ app.whenReady().then(() => {
           ...(j.netMine ? { netMine: true } : {}),
           // кто из игроков сетевой игры видит и может взять персонажа
           ...(j.netAccess ? { netAccess: j.netAccess } : {}),
+          // принесен игроком сетевой игры (на главной ведущего — «Персонажи игроков», а не НИП)
+          ...(j.netBy ? { netBy: String(j.netBy) } : {}),
           // спутник: id хозяина (pets.js) — на главной он под хозяином, а не отдельной строкой
           ...(j.pet && j.pet.owner ? { petOf: String(j.pet.owner) } : {}),
         };

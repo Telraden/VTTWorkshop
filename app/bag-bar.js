@@ -14,8 +14,8 @@ import { Sel } from './ui-select.js';
 import { WinFloat } from './win-float.js';
 import { icoSrc } from './icons.js';
 import { Chars } from './data-io.js';
-import { gurpsy } from './sys-ui.js';
-import { wvMoney, wvLoad } from './sheet-gurps-inv.js';
+import { gurpsy, sheetNew } from './sys-ui.js';
+import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 import './wv-icons.js';
 
 const LS = 'vtt:bags';
@@ -577,7 +577,7 @@ async function menuAct(k, a, v) {
   if (a === 'sheet') {
     closeAll();
     const G = G$.GSheet;
-    if (G && c.view !== 'witcher') {
+    if (G && !sheetNew(c)) {
       G.setView(c, 'witcher');
       await Chars.save(c, 'bags');
     }

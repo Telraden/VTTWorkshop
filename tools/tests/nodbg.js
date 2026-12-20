@@ -17,6 +17,22 @@ const hooks = () => {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  // сценарии писались под прежний вид листа GURPS и АвПП (вкладки): с 20.12.2026 по умолчанию «Новый» (sheetNew в sys-ui.js).
+  // Персонаж без выбранного вида получает в сценариях прежний вид; «Новый» проверяют wv1, invg1, invf1, ui
+  let api0;
+  Object.defineProperty(window, 'api', {
+    configurable: true,
+    get: () => api0,
+    set: v => {
+      api0 = v;
+      if (!v || !v.charSave) return;
+      const save = v.charSave.bind(v),
+        load = v.charLoad && v.charLoad.bind(v);
+      const old = c => (c && typeof c === 'object' && !('view' in c) && /^(gurps4|avpp)$/.test(c.system) ? ((c.view = 'tabs'), c) : c);
+      v.charSave = c => save(old(c));
+      if (load) v.charLoad = async id => old(await load(id));
+    },
+  });
   for (const k of ['askText', 'ROLL_CONFIRM'])
     Object.defineProperty(window, k, {
       configurable: true,

@@ -30,7 +30,6 @@ import { headFoldWatch, headFoldOpen, foldSync } from './sheet-head-fold.js'; //
 import './engine-gurps.js';
 import { Texts } from './texts.js';
 import { Gurps } from './gurps.js';
-import { Table } from './table.js';
 import { charOwn } from './table-state.js';
 import { Sys } from './systems.js';
 import { Rules } from './rules.js';
@@ -50,14 +49,14 @@ import './jump.js';
 import './keys.js';
 import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
-import { SysUi, gurpsy } from './sys-ui.js';
+import { SysUi, gurpsy, sheetNew } from './sys-ui.js';
 import './ui-tip.js';
 import './prep.js';
 import './table-copy.js';
 import './hotkeys.js';
 import './win-float-adapters.js';
 import { Pets } from './pets.js';
-import { needIn, lazyInit } from './lazy.js'; // редкие функции — при первом вызове
+import { need, needIn, lazyInit } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
 G$.flowCols = flowCols; // для проверок раскладки
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
@@ -127,7 +126,7 @@ reg(
 );
 // VTT Workshop — оболочка: персонажи, конструктор бланков, системы, вкладки персонажа
 // © Sardor Isakhodjaev. Все права защищены.
-const APP = { name: 'VTT Workshop', version: '0.050a', author: 'Sardor Isakhodjaev' };
+const APP = { name: 'VTT Workshop', version: '0.050b', author: 'Sardor Isakhodjaev' };
 
 // Реестр движков: каждая система подключается пакетом system.json и своим движком.
 // Движок отвечает за расчеты (автоматизация), проверку правил и мастер создания.
@@ -353,8 +352,13 @@ async function render() {
     if (tc === undefined && ns && ns.host && ns.host.on && ns.host.campId) tc = ns.host.campId;
     state.tableCamp = undefined;
     if (tc !== undefined) lastTableCamp = tc;
-    if (ns && ns.client && ns.client.on && !(ns.host && ns.host.on) && Table.openNet) return Table.openNet($('#cv'));
-    return Table.open($('#cv'), tc).then(r => (tableCrumbs(), r));
+    // стол — ленивый модуль (lazy.js, запись table): грузится при первом открытии вместе со своими частями
+    const cv = $('#cv');
+    return needIn(cv, 'table', ({ Table }) =>
+      ns && ns.client && ns.client.on && !(ns.host && ns.host.on) && Table.openNet
+        ? Table.openNet(cv)
+        : Table.open(cv, tc).then(r => (tableCrumbs(), r))
+    );
   }
   if (state.view === 'lore') {
     setTheme(null);
@@ -1037,15 +1041,17 @@ async function charView0(v) {
   Quick.follow(c);
   UI.cid = c.id;
   UI.shop = S.engine !== 'fate-fom2'; // у FoM2 нет лавки: предметы там вписываются от руки
+  // порядок кнопок по смыслу (замечание автора 20.12.2026 «сортировку по тематике и логике, типа импорт и экспорт рядом»):
+  // вкладки → правка и правила → отмена и версии → справка и профессии → файлы (Экспорт, Импорт, PDF)
+  const tabBtn = ([id, t, ic]) =>
+    HTM`<button type="button" class="tab${state.tab === id ? ' on' : ''}" data-tab="${id}">${icon(ic)}${t}${
+      id === 'wizard' && bad ? ` <span class="badge bad">${bad}</span>` : ''
+    }</button>`;
+  const tabsOn = TABS.filter(([id]) => id === state.tab || !UI.hideTabs.includes(id));
   topAct(
-    TABS.filter(([id]) => id === state.tab || !UI.hideTabs.includes(id))
-      .map(
-        ([id, t, ic]) =>
-          HTM`<button type="button" class="tab${state.tab === id ? ' on' : ''}" data-tab="${id}">${icon(ic)}${t}${
-            id === 'wizard' && bad ? ` <span class="badge bad">${bad}</span>` : ''
-          }\
-            </button>`
-      )
+    tabsOn
+      .filter(([id]) => id !== 'export')
+      .map(tabBtn)
       .join('') +
       (state.tab === 'sheet' && ['fate-fom2', 'gurps4'].includes(S.engine)
         ? Sheet.editing()
@@ -1075,9 +1081,6 @@ async function charView0(v) {
       HTM`<button type="button" class="x" data-act="undo" data-tip="Отменить (Ctrl+Z)" aria-label="Отменить">${icon('undo')}</button>\
         <button type="button" class="x" data-act="redo" data-tip="Повторить (Ctrl+Y)" aria-label="Повторить">${icon('redo')}</button>` +
       `<button type="button" class="x" data-qol="versions" data-tip="История версий персонажа: сохранить, посмотреть, вернуть" aria-label="История версий персонажа: сохранить, посмотреть, вернуть">${icon('u-history')}</button>` +
-      (charOwn(c)
-        ? `<button type="button" class="x" data-act="charimp" data-tip="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
-        : '') +
       `<button type="button" class="x" data-qol="cheat" data-tip="Шпаргалка боя по системе персонажа" aria-label="Шпаргалка боя по системе персонажа">${icon('shield')}</button>` +
       // окно профессий АвПП (prof-win.js): кнопка, только если у персонажа есть профессия
       (state.tab === 'sheet' &&
@@ -1087,6 +1090,13 @@ async function charView0(v) {
       ((S.lib.setting || {}).profs || []).length &&
       G$.Craft.profsOf(S, c.data).length
         ? `<button type="button" class="x" data-qol="profs" data-tip="Профессии: рецепты и изготовление" aria-label="Профессии: рецепты и изготовление">${icon('u-alchemy')}</button>`
+        : '') +
+      tabsOn
+        .filter(([id]) => id === 'export')
+        .map(tabBtn)
+        .join('') +
+      (charOwn(c)
+        ? `<button type="button" class="x" data-act="charimp" data-tip="Импорт: обновить персонажа из файла (.gcs, .xml GMentor, .json, Pathbuilder). Раны, состояния и траты остаются" aria-label="Импорт из файла">${icon('u-import')}</button>`
         : '') +
       `<button type="button" class="btn ghost" data-act="print">${icon('pdf')}PDF</button>`
   );
@@ -1175,9 +1185,9 @@ async function charView0(v) {
   };
   // шапка листа — на всех его вкладках: портрет, ресурсы и основные броски (в режиме правки не показывается)
   $$('.shead').forEach(x => x !== (prev && prev.head) && x.remove());
-  // вид листа «Новый» (C.view = 'witcher', GURPS и АвПП): шапка и «Избранное» в том же оформлении, что и тело листа
+  // вид листа «Новый» (sheetNew — по умолчанию, GURPS и АвПП): шапка и «Избранное» в том же оформлении, что и тело листа
   // (css/sheet-witcher.css, #view.sh-wv); в «Старом» виде и в режиме правки класса нет — шапка прежняя
-  v.classList.toggle('sh-wv', state.tab === 'sheet' && S.engine === 'gurps4' && c.view === 'witcher' && !Sheet.editing());
+  v.classList.toggle('sh-wv', state.tab === 'sheet' && S.engine === 'gurps4' && sheetNew(c) && !Sheet.editing());
   if (state.tab === 'sheet') {
     try {
       SH(S).render(root, S, c, save, () => charView(v));
@@ -1502,7 +1512,7 @@ function layoutTab(root, c, S, persist, v) {
       view:
         kind === 'screen' && gurpsy(c.system) && G$.GSheet
           ? {
-              get: () => (c.view === 'witcher' ? 'witcher' : ''),
+              get: () => (sheetNew(c) ? 'witcher' : ''),
               set: w => {
                 G$.GSheet.setView(c, w);
                 persist();
@@ -1838,7 +1848,7 @@ document.addEventListener('keydown', e => {
 document.title = APP.name;
 if (new URLSearchParams(location.search).get('player')) {
   document.title = APP.name + ' — стол для игроков';
-  Table.openPlayer($('#view'));
+  needIn($('#view'), 'table', ({ Table }) => Table.openPlayer($('#view')));
 } else
   Promise.all([
     Rules.load(),
@@ -1931,8 +1941,9 @@ lazyInit();
 
 // шапка стола: название открытой кампании и «Подготовка» (столы у кампаний свои: сцены хранят s.camp)
 function tableCrumbs() {
-  if (state.view !== 'table' || !Table.now) return;
-  const st0 = Table.now().store || {},
+  const T = G$.Table;
+  if (state.view !== 'table' || !T || !T.now) return;
+  const st0 = T.now().store || {},
     B = st0.camp && G$.Lore && G$.Lore.book(st0.camp);
   crumbs(['Стол', B ? B.name : 'Без кампании', ...(G$.Prep && G$.Prep.on() ? ['Подготовка'] : [])]);
 }

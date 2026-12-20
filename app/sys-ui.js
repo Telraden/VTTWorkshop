@@ -58,6 +58,9 @@ export const capOf = (id, k) => {
 };
 // то же по персонажу
 export const chGurps = ch => !!(ch && gurpsy(ch.system));
+// вид листа GURPS и АвПП «Новый» (манекен, слоты, сетка вещей) — по умолчанию у всех (решение автора 20.12.2026);
+// «Старый» (лист с вкладками) — только выбранный явно: C.view = 'tabs'. Прежнее C.view = 'witcher' — тоже «Новый»
+export const sheetNew = c => !!c && c.view !== 'tabs';
 export const chCap = (ch, k) => !!(ch && capOf(ch.system, k));
 // система стандартной книги лора (wow → avpp)
 export const sysOfLore = std => (SysMeta.list().find(m => m.lore.includes(std)) || {}).id || '';

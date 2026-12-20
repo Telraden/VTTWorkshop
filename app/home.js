@@ -7,13 +7,16 @@ import { Lore } from './lore.js';
 import { Rules } from './rules.js';
 import { Fresh, normQ } from './util-base.js';
 import { need } from './lazy.js';
-import { Chars, Trash } from './data-io.js';
+import { Chars, Trash, Kind } from './data-io.js';
 import { gurpsy, capOf, sysWith } from './sys-ui.js';
 import { Sel } from './ui-select.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
 // что поддерживает импорт — одной строкой для подсказок и ошибок
 const FORMATS = 'Поддерживаются .json VTT Workshop и Pathbuilder 2e, .gcs (GCS 5) и .xml GMentor';
+// окно «Новый персонаж: система»: импорт сразу при создании — кнопки главной «Импорт» и «Загрузить несколько»
+const SYS_IMP = () =>
+  HTM`<div class="row gap sys-imp"><span class="muted">Персонаж уже есть в файле (GCS, GMentor, Pathbuilder, VTT Workshop)?</span>                <button type="button" class="btn ghost sm" data-sysimp="imp">${icon('import')}Импорт из файла</button>                <button type="button" class="btn ghost sm" data-sysimp="impMany">${icon('import')}Загрузить несколько</button></div>`;
 // пакетный импорт: не больше стольких файлов за раз
 const BATCH_MAX = 200;
 // Пустой черновик «Создания»: отпечаток нового персонажа хранится вне его данных (Fresh в util-base.js, localStorage по id),
@@ -254,7 +257,7 @@ const parseFile = async f => {
 };
 // после вопросов: чистка и предупреждение о свойствах записей, которые приложение не считает (weapon_bonus, spell_bonus…)
 const parsedWarn = P => {
-  cleanChar(P.c);
+  cleanChar(P.c, true);
   return P.ext && P.c.data && G$.ImportWarn ? G$.ImportWarn.text(P.c.data) : '';
 };
 // тот же персонаж уже есть: имя и система совпадают
@@ -775,7 +778,8 @@ async function home(v) {
     let l = list.filter(
       c =>
         (!homeState.camp || (homeState.camp === '-' ? !c.campaign : c.campaign === homeState.camp)) &&
-        (!q || smartHit([c.name, c.concept, c.campaign, sysName(c.system)].join(' '), q))
+        (!q || smartHit([c.name, c.concept, c.campaign, sysName(c.system)].join(' '), q)) &&
+        Kind.ok(homeState, c)
     );
     for (const id of [...sel]) if (!list.some(c => c.id === id)) sel.delete(id);
     l.sort(
@@ -803,7 +807,7 @@ async function home(v) {
       HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" data-tip="Перетащи на вкладку кампании, чтобы привязать">\
         <label class="csel" data-tip="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
         aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
-        <small>${GURPS4.avClassIco(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
+        <small>${GURPS4.avClassIco(c)}${Kind.tag(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
@@ -934,7 +938,7 @@ async function home(v) {
       <div class="hfilter frow">\
         <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
         <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-        </select></div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
+        </select>${Kind.sel(homeState, list)}</div><div class="ctabs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div><div id="cbatch"></div>
       <div class="clist" id="clist">\
         </div></section>
       <section class="blk"><h2>Главное</h2><div class="sgrid tiles h-main"><button type="button" class="sys" data-pick="new">${icon('wizard')}\
@@ -998,7 +1002,7 @@ async function home(v) {
       <div class="hfilter frow">\
         <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
         <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-        </select></div><div id="cbatch"></div>
+        </select>${Kind.sel(homeState, list)}</div><div id="cbatch"></div>
       <div class="clist" id="clist">\
         </div></section></div>`
     );
@@ -1018,8 +1022,8 @@ async function home(v) {
       if ($('#clist')) draw();
     }, 120);
   };
-  $('#hsort').onchange = e => {
-    homeState.sort = e.target.value;
+  $('.hfilter').onchange = e => {
+    if (e.target.tagName === 'SELECT') homeState[e.target.id === 'hkind' ? 'kind' : 'sort'] = e.target.value;
     saveHomeUi(homeState);
     draw();
   };
@@ -1659,23 +1663,15 @@ async function home(v) {
           )
           .join('')}\
           </div>\
-          ${
-            kind === 'new'
-              ? HTM`<div class="row gap sys-imp"><span class="muted">Персонаж уже есть в файле (GCS, GMentor, Pathbuilder, VTT Workshop)?</span>                <button type="button" class="btn ghost sm" data-sysimp="imp">${icon('import')}Импорт из файла</button>                <button type="button" class="btn ghost sm" data-sysimp="impMany">${icon('import')}Загрузить несколько</button></div>`
-              : ''
-          }<p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
+          ${kind === 'new' ? SYS_IMP() : ''}<p class="muted">Другие системы ставятся в «Системы и пакеты».</p>`,
         'wide syspick'
       );
       state.pickOnly = '';
       box.onclick = ev => {
         // импорт сразу при создании (замечание автора 20.12.2026): те же «Импорт» и «Загрузить несколько», что на главной
-        const im = ev.target.closest('[data-sysimp]');
-        if (im) {
-          $('#mdl').remove();
-          state.newCamp = null;
-          const ib = document.getElementById(im.dataset.sysimp);
-          return ib && ib.click();
-        }
+        const im = ev.target.closest('[data-sysimp]'),
+          ib = im && document.getElementById(im.dataset.sysimp);
+        if (im) return void ($('#mdl').remove(), (state.newCamp = null), ib && ib.click());
         const t = ev.target.closest('[data-sysgo]');
         if (!t) return;
         $('#mdl').remove();
@@ -1707,7 +1703,7 @@ async function home(v) {
     }
     if (b.dataset.dup) {
       const c = await api.charLoad(b.dataset.dup);
-      const n = cleanChar(clone(c));
+      const n = cleanChar(clone(c), true);
       n.id = uid();
       // спутники остаются у прежнего хозяина
       delete n.petIds;

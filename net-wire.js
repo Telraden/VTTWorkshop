@@ -148,4 +148,33 @@ const low = w =>
     .trim()
     .toLowerCase();
 const ownNick = (x, name) => !!low(name) && [x.by, ...((x.acc && x.acc.self) || [])].some(w => low(w) === low(name));
-module.exports = { stOf, note, kbpsOf, textOf, sendRaw, noExtImg, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, newKey, ownNick };
+// ведущий запускает игру: персонаж этой кампании, записанный как копия из сетевой игры (файл копии игрока, импортированный
+// до 20.12.2026), — снова персонаж кампании: netHost прятал его от игроков. Прежний вид — в истории версий
+function campOwn(campId, { dirs, readJSON, writeJSON, histAdd, charPath }) {
+  const fs = require('fs'),
+    path = require('path');
+  for (const f of campId ? fs.readdirSync(dirs().CHARS).filter(x => x.endsWith('.json')) : []) {
+    const c = readJSON(path.join(dirs().CHARS, f));
+    if (!c || !c.netHost || c.campId !== campId) continue;
+    histAdd(c, 'Копия из сетевой игры до того, как снова стала персонажем кампании');
+    for (const k of ['netHost', 'netMine', 'netRun', 'netDirty', 'hostSet']) delete c[k];
+    writeJSON(charPath(c.id), c);
+  }
+}
+module.exports = {
+  campOwn,
+  stOf,
+  note,
+  kbpsOf,
+  textOf,
+  sendRaw,
+  noExtImg,
+  noExtImgNet,
+  CHAR_MSG,
+  cpOut,
+  cpIn,
+  cpFull,
+  oldKey,
+  newKey,
+  ownNick,
+};

@@ -284,6 +284,8 @@ function makeClient(X) {
         return X.ev('char', { id: m.c.id, conflict: true, denied: !!m.denied });
       }
       if (m.mine) {
+        // принесенный лег у ведущего под прежним номером (тот же персонаж, net-msg.js upload): он и есть мой
+        if (m.from && m.from === C.uploaded) C.uploaded = m.c.id;
         const auto = C.autoUp === m.c.id;
         C.autoUp = '';
         const again = C.charId === m.c.id || auto;
@@ -294,10 +296,12 @@ function makeClient(X) {
           mineOk.netHost = C.http;
           X.writeJSON(X.charPath(m.c.id), mineOk);
         }
+        // у меня свой лист с тем же номером, и ведущий выдал этого персонажа мне: это он и есть. Прежде копия ведущего
+        // не сохранялась, а персонаж снимался с игрока — выбрать его было нельзя. Теперь мой лист — в истории версий,
+        // дальше он «мой» (netMine): при новой игре ведущему уходит моя версия
         if (mineOk && !mineOk.netHost && C.uploaded !== m.c.id) {
-          keepLocal(m.c);
-          X.send(ws, { t: 'pick', id: '' });
-          return;
+          X.histAdd(mineOk, 'Моя версия до того, как ведущий выдал мне этого персонажа');
+          C.uploaded = m.c.id;
         }
         C.charId = m.c.id;
         // копия с правками, сделанными вне игры (или не дошедшими до ведущего): ведущий не менял персонажа — правки уходят ему;

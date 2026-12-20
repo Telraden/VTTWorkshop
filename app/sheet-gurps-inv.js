@@ -2,15 +2,16 @@ import { HTM, Inv, esc, icon, toast, toastAct, toastUndo, askOk, askText, escLay
 import { G$, reg } from './reg.js';
 import { Sel } from './ui-select.js';
 import { icoSrc } from './icons.js';
-import { gearOf, MATS, PARTS } from './gurps-gear-kind.js';
+import { gearOf, MATS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
 import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
-import { sysCap } from './sys-ui.js';
+import { sysCap, sheetNew } from './sys-ui.js';
+import { wvMoney, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
-// в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (C.view = 'witcher')
-// во вкладке «Макет» («Вид листа»: «Старый / Новый», GSheet.setView), по умолчанию старый. Новых данных у предметов нет: надеть и снять — прежние поля worn, equipped, stored и inside
+// в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (по умолчанию «Новый», sheetNew в sys-ui.js; «Старый» — C.view = 'tabs')
+// во вкладке «Макет» («Вид листа»: «Старый / Новый», GSheet.setView). Новых данных у предметов нет: надеть и снять — прежние поля worn, equipped, stored и inside
 // (броня — общим Wear.wear из gurps-wear.js, как кукла брони).
 // VTT Workshop © Sardor Isakhodjaev
 
@@ -71,26 +72,9 @@ const FILTERS = [
   ['misc', 'Прочее', 'wv-misc'],
 ];
 const BELT = 4;
-// уровни нагрузки — по русскому изданию «GURPS 4е», с. 17 (таблица «Базового груза и Нагрузки»; «Сверхтяжелая» — как в тексте, с. 355)
-const ENC_RU = ['нет', 'легкая', 'средняя', 'тяжелая', 'сверхтяжелая'];
-// названия частей тела в подсказке — как у фильтров лавки (gurps-gear-kind.js PARTS)
-const locRu = l => (PARTS.find(([, , L]) => L.includes(l)) || [])[1] || l;
 // свой арт — только файлом или из данных приложения (ссылки из интернета не показываются, как у портрета)
 const okArt = v => typeof v === 'string' && /^(vttimg:|data:image\/|assets\/|systems\/)/.test(v);
 
-// деньги и вес с уровнем нагрузки — верхняя строка вида «Инвентарь» и окна профессий (prof-win.js)
-const wvMoney = (G, S, D) =>
-  G.mrule(S)
-    ? G.coins(Number(D.money) || 0)
-    : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
-function wvLoad(G, S, D, c) {
-  const lim = c.bl * [1, 2, 3, 6, 10][Math.min(4, c.enc)];
-  return `<span class="wv-tb${c.enc >= 3 ? ' bad' : ''}" data-tip="Вес с собой и предел текущей нагрузки (Basic Set, с. 17): базовый груз ${esc(
-    G.wf(S, D, c.bl)
-  )} × 1, 2, 3, 6, 10">${icon('u-weight')}<b>${esc(G.wf(S, D, c.wt ?? 0))}</b><small>/ ${esc(G.wf(S, D, lim))}</small><small>нагрузка: ${ENC_RU[c.enc]} (${c.enc})${
-    c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
-  }</small></span>`;
-}
 function makeGInv(X) {
   // выбранный предмет (подсказка закреплена), открытое окно слота, раскрыт ли кошелек
   let sel = -1,
@@ -108,7 +92,7 @@ function makeGInv(X) {
     lastLen = -1,
     // чей лист: выбранный предмет и открытый слот не переходят к другому персонажу
     who = null;
-  const on = () => !!X.C && X.C.view === 'witcher';
+  const on = () => sheetNew(X.C);
   // признаки предметов: вид для фильтра, подходящие слоты, что сейчас надето
   function kit() {
     const G = X.G,

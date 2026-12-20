@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { oldKey, newKey } = require('./net-wire');
+const { oldKey, newKey, ownNick } = require('./net-wire');
 // Сервер ведущего: разбор сообщений подключенного игрока по видам (части обработчика onMsg)
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из net-main.js (tools/split-inner-cjs.js): X — доступ к переменным исходного модуля.
 function makeNetMsg(X) {
@@ -171,6 +171,25 @@ function makeNetMsg(X) {
       // с картинками персонажа внутри (первая отправка за соединение, net-client.js imgsOut) — как у правки персонажа
       if (String(raw).length > 32 * 1024 * 1024) return no('Персонаж слишком большой (больше 32 МБ)');
       let id = X.safeId(String(src.id || ''));
+      // тот же свой персонаж с другим номером (удален и снова импортирован из файла, замечание автора 20.12.2026): ложится
+      // на прежнего (свой по ключу, прежнему ключу и нику или выдан ведущим этому нику; то же имя и система; свободен), а не вторым рядом
+      if (id && !X.readJSON(X.charPath(id))) {
+        const low = v =>
+            String(v || '')
+              .trim()
+              .toLowerCase(),
+          twin = X.listChars(X.H.campId, X.H.campName).find(
+            x =>
+              !x.petOf &&
+              x.system === src.system &&
+              low(x.name) === low(src.name) &&
+              (x.byKey
+                ? (X.c.key && x.byKey === X.c.key) || (oldKey(x.byKey) && ownNick(x, X.c.name))
+                : !!x.acc && x.acc.mode === 'owners' && X.accOk({ acc: x.acc, byKey: '', by: x.by }, X.c.name, X.c.key)) &&
+              !X.takenBy(x.id, X.c.id, X.c.key)
+          );
+        if (twin) id = twin.id;
+      }
       const ex = id ? X.readJSON(X.charPath(id)) : null;
       const ownsEx =
         ex &&
@@ -224,7 +243,7 @@ function makeNetMsg(X) {
       X.c.charId = id;
       X.c.charName = ch.name;
       X.H.hold.delete(id);
-      X.send(X.ws, { t: 'char', c: X.pub(ch), mine: true });
+      X.send(X.ws, { t: 'char', c: X.pub(ch), mine: true, ...(src.id && src.id !== id ? { from: String(src.id).slice(0, 40) } : {}) });
       X.sendPerms();
       X.ev('roster', {});
       X.ev('toast', {

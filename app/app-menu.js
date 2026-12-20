@@ -13,10 +13,11 @@
 import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon, h, HTM } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
-import { gurpsy, sysCap } from './sys-ui.js';
+import { gurpsy, sysCap, sheetNew } from './sys-ui.js';
 import { Qol } from './qol.js';
 import { Chars } from './data-io.js';
 import { makeRow1, barIcons } from './menu-row1.js';
+import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 
 // разделы: ключ, название, значок
 const SECS = [
@@ -189,7 +190,7 @@ async function worldCat(cat) {
   if (t && !t.classList.contains('on')) t.click();
 }
 // ---------- подразделы ----------
-// k — ключ, n — название, d — пояснение (одна строка под подразделами), run — что сделать;
+// k — ключ, n — название, h — короткая подпись, где названия мало (без пересказа названия), run — что сделать;
 // go2, foe, pick, comp — те же отметки, что у прежних плиток главной: главная обрабатывает их сама (home.js)
 function subsOf(sec) {
   const P = isPlayer(),
@@ -208,7 +209,6 @@ function subsOf(sec) {
       ].map(([k, n, d]) => ({
         k,
         n,
-        d: d + ': откроется последний открытый персонаж.',
         run: async () => {
           const id = await heroPick();
           if (id) await go('char', { charId: id, tab: k });
@@ -218,14 +218,13 @@ function subsOf(sec) {
       g = gurpsy(c.system),
       T = id => (G$.TABS || []).some(t => t[0] === id);
     return [
-      { k: 'sheet', n: 'Лист', d: `Откроется лист персонажа «${nm}».`, tab: 'sheet', run: () => charTab(c, 'sheet') },
+      { k: 'sheet', n: 'Лист', tab: 'sheet', run: () => charTab(c, 'sheet') },
       g && {
         k: 'inv',
         n: 'Инвентарь',
-        d: `Манекен со слотами, сетка вещей, вес и деньги: лист «${nm}» в новом виде.`,
         // вид листа меняется без переключателя на листе (он только в «Макете»)
         run: async () => {
-          if (c.view !== 'witcher' && G$.GSheet) {
+          if (!sheetNew(c) && G$.GSheet) {
             G$.GSheet.setView(c, 'witcher');
             await Chars.save(c);
           }
@@ -235,42 +234,36 @@ function subsOf(sec) {
       g && {
         k: 'magic',
         n: 'Магия',
-        d: 'Книга заклинаний персонажа: школы, поиск и сотворение.',
         run: () => G$.SpellBook && G$.SpellBook.open(c.id),
       },
       sysCap(S, 'crafts') && {
         k: 'craft',
         n: 'Ремесло',
-        d: 'Книга профессий: рецепты, материалы и изготовление вещей.',
         run: () => G$.ProfWin && G$.ProfWin.open({ dataset: { cid: c.id } }),
       },
       T('chron') && {
         k: 'chron',
         n: 'Хроника',
-        d: 'Записи о приключениях персонажа по дням.',
         tab: 'chron',
         run: () => charTab(c, 'chron'),
       },
       {
         k: 'wizard',
         n: 'Создание',
-        d: 'Пошаговое создание и развитие персонажа с проверкой правил.',
         tab: 'wizard',
         run: () => charTab(c, 'wizard'),
       },
       {
         k: 'texts',
         n: 'Backstory',
-        d: 'Биография, внешность, заметки и другие тексты персонажа.',
         tab: 'texts',
         run: () => charTab(c, 'texts'),
       },
-      { k: 'layout', n: 'Макет', d: 'Какие блоки стоят на листе и в каком порядке.', tab: 'layout', run: () => charTab(c, 'layout') },
-      { k: 'look', n: 'Оформление', d: 'Макет → Оформление: тема, фон, шрифты и картинки листа.', run: () => charTab(c, 'look') },
+      { k: 'layout', n: 'Макет', tab: 'layout', run: () => charTab(c, 'layout') },
+      { k: 'look', n: 'Оформление', run: () => charTab(c, 'look') },
       {
         k: 'export',
         n: 'Экспорт',
-        d: 'Файл персонажа, PDF, печать и перенос в другие программы.',
         tab: 'export',
         run: () => charTab(c, 'export'),
       },
@@ -280,13 +273,12 @@ function subsOf(sec) {
     const L = G$.Lore,
       camps = L ? [...new Set((L.books() || []).filter(b => b.kind === 'campaign').map(b => b.name))].filter(Boolean).sort() : [];
     return [
-      { k: 'all', n: 'Все', d: 'Все персонажи на главной: поиск, сортировка, импорт и резервная копия.', run: () => homeCamp('') },
-      ...camps.map(n => ({ k: 'c:' + n, n, d: `Персонажи кампании «${n}», ее стол, лор и хроника.`, run: () => homeCamp(n) })),
-      camps.length && { k: '-', n: 'Без кампании', d: 'Персонажи, которые не привязаны ни к одной кампании.', run: () => homeCamp('-') },
+      { k: 'all', n: 'Все', run: () => homeCamp('') },
+      ...camps.map(n => ({ k: 'c:' + n, n, run: () => homeCamp(n) })),
+      camps.length && { k: '-', n: 'Без кампании', run: () => homeCamp('-') },
       {
         k: 'trash',
         n: 'Корзина',
-        d: 'Удаленные персонажи: вернуть или удалить навсегда.',
         run: async () => {
           await homeCamp(G$.homeState.camp || '');
           const b = await waitEl('#hTrash', 1500);
@@ -298,60 +290,41 @@ function subsOf(sec) {
   }
   if (sec === 'play') {
     const part = k => () => go('net', { netPart: k });
-    const tbl = [
-      { k: 'open', n: 'Стол', d: 'Стол в том виде, в каком ты его оставил.', go2: 'table', run: () => go('table') },
-      !P && { k: 'scenes', n: 'Сцены', d: 'Список сцен, что видят игроки, настройки сцены.', run: () => tableTab('scenes') },
-      { k: 'combat', n: 'Бой', d: 'Очередь хода и инициатива.', run: () => tableTab('combat') },
-      { k: 'actors', n: 'Персонажи', d: 'Окно персонажа; персонажа можно перетащить на карту.', run: () => tableTab('actors') },
-      {
-        k: 'journal',
-        n: 'Журналы',
-        d: P ? 'Записки партии.' : 'Записи кампании, хроника, нити и часы.',
-        run: () => tableTab('journal'),
-      },
-      { k: 'music', n: 'Музыка', d: P ? 'Громкость музыки ведущего.' : 'Плейлисты и громкость.', run: () => tableTab('music') },
-    ].filter(Boolean);
-    // сетевая игра: каждый подраздел открывает свою часть экрана (state.netPart, net.js)
-    if (P) return [...tbl, { k: 'conn', n: 'Подключение', d: 'Подключиться к ведущему или отключиться.', run: part('') }];
+    // на столе свои вкладки (сцены, бой, персонажи, журналы, музыка): здесь только то, чего на столе нет —
+    // запуск и подготовка игры, подключение (решение автора 20.12.2026: «большая часть и так ведет на стол»)
+    const tbl = { k: 'open', n: 'Стол', go2: 'table', run: () => go('table') };
+    // сетевая игра: каждый подраздел открывает свою часть экрана (state.netPart, net.js); игроки за столом — в «Провести игру»
+    if (P) return [tbl, { k: 'conn', n: 'Подключение', run: part('') }];
     return [
-      ...tbl,
-      { k: 'host', n: 'Провести игру', d: 'Открыть игру для игроков: пароль, кампания, туннель.', run: part('host') },
-      {
-        k: 'prep',
-        n: 'Подготовка',
-        d: 'Стол кампании без игроков и без сервера: сцены, токены, заметки до игры.',
-        run: () => G$.Prep && G$.Prep.pick(),
-      },
-      { k: 'join', n: 'Подключиться', d: 'Подключиться к игре другого ведущего.', run: part('join') },
-      { k: 'players', n: 'Игроки', d: 'Кто за столом и что им открыто.', run: part('players') },
+      tbl,
+      { k: 'prep', n: 'Подготовка к игре', run: () => G$.Prep && G$.Prep.pick() },
+      { k: 'host', n: 'Провести игру', run: part('host') },
+      { k: 'join', n: 'Подключиться', run: part('join') },
     ];
   }
   if (sec === 'world') {
-    const cat = (k, n, d) => ({ k, n, d, run: () => worldCat(k === 'beast' ? 'Существа' : n) });
+    const cat = (k, n) => ({ k, n, run: () => worldCat(k === 'beast' ? 'Существа' : n) });
     return [
       {
         k: 'lib',
         n: 'Библиотека',
-        d: P ? 'Книги лора, которые открыл ведущий.' : 'Все миры и кампании.',
         go2: 'lore',
         run: () => go('lore'),
       },
-      cat('places', 'Места', 'Города, области, подземелья и другие места мира.'),
-      cat('folk', 'Народы', 'Расы и народы мира.'),
-      cat('fac', 'Фракции', 'Союзы, гильдии, ордены и их связи.'),
-      cat('gods', 'Боги и культы', 'Боги, культы и их служители.'),
-      cat('hist', 'История', 'События прошлого и хронология мира.'),
-      cat('items', 'Предметы', 'Особые вещи и артефакты.'),
+      cat('places', 'Места'),
+      cat('folk', 'Народы'),
+      cat('fac', 'Фракции'),
+      cat('gods', 'Боги и культы'),
+      cat('hist', 'История'),
+      cat('items', 'Предметы'),
       {
         k: 'beast',
         n: 'Бестиарий',
-        d: 'Существа мира: записи лора с числами для боя.',
         run: () => (G$.Bestiary ? G$.Bestiary.open() : worldCat('Существа')),
       },
       {
         k: 'chron',
         n: 'Хроника',
-        d: 'Сессии, хронология и связи кампании.',
         run: () => {
           const b = curChar() && curChar().campId;
           return go('chron', b ? { chronBook: b } : {});
@@ -362,11 +335,9 @@ function subsOf(sec) {
   if (sec === 'comp') {
     const R = () => G$.Rules;
     return [
-      { k: 'rules', n: 'Правила', d: 'Поиск по правилам, пакетам и своим правилам (Ctrl+Q).', comp: 1, run: () => R().compendium() },
       {
         k: 'books',
         n: 'Книги',
-        d: 'Книги GURPS из твоих PDF: где лежат файлы и сдвиг страниц.',
         run: async () => {
           if (st().view !== 'about') await go('about');
           const s = await waitEl('#booksSet');
@@ -375,11 +346,10 @@ function subsOf(sec) {
           else if (s) s.scrollIntoView({ block: 'start' });
         },
       },
-      { k: 'spells', n: 'Заклинания', d: 'Заклинания системы в компендиуме.', run: () => R().compendium('', 'spell') },
+      { k: 'spells', n: 'Заклинания', run: () => R().compendium('', 'spell') },
       {
         k: 'shop',
         n: 'Лавка',
-        d: c ? `Покупка снаряжения для персонажа «${c.name || 'без имени'}».` : 'Снаряжение системы. Открой персонажа, чтобы покупать.',
         run: async () => {
           if (!c) return R().compendium('', 'item');
           await charTab(c, 'sheet');
@@ -390,7 +360,6 @@ function subsOf(sec) {
       {
         k: 'tables',
         n: 'Таблицы',
-        d: 'Случайные таблицы ведущего: встречи, добыча, погода, слухи.',
         run: () => G$.Qol && G$.Qol.run('tables'),
       },
     ];
@@ -399,7 +368,6 @@ function subsOf(sec) {
     const blank = {
       k: 'blank',
       n: 'Пустой бланк',
-      d: 'Лист под себя для любой системы: распечатать или сохранить PDF с полями.',
       pick: 'builder',
       run: async () => {
         homeSec = 'tools';
@@ -409,28 +377,27 @@ function subsOf(sec) {
         if (b) b.click();
       },
     };
-    const tok = { k: 'tokens', n: 'Токены', d: 'Мастерская токенов: токен из любой картинки.', go2: 'tokens', run: () => go('tokens') };
+    const tok = { k: 'tokens', n: 'Конструктор токенов', go2: 'tokens', run: () => go('tokens') };
     if (P) return [tok, blank];
     return [
-      { k: 'maps', n: 'Картограф', d: 'Карты мира и регионов, боевые карты и подземелья.', go2: 'maps', run: () => go('maps') },
+      { k: 'maps', n: 'Картограф', go2: 'maps', run: () => go('maps') },
       tok,
       {
         k: 'foe',
-        n: 'Враги',
-        d: 'Конструктор врагов GURPS и АвПП: звери, нежить, бойцы.',
+        n: 'Конструктор врагов',
         foe: 1,
         run: () => G$.FoeMaker && G$.FoeMaker.open(),
       },
-      { k: 'gurps', n: 'Мастерская GURPS', d: 'Свои черты, навыки, заклинания и снаряжение.', go2: 'gurps', run: () => go('gurps') },
+      // по смыслу: карты и бой, потом свои правила и бланк, потом звук
+      { k: 'mass', n: 'Массовый бой', go2: 'mass', run: () => go('mass') },
+      { k: 'gurps', n: 'Мастерская GURPS', h: 'Создание черт, навыков, заклинаний и снаряжения', go2: 'gurps', run: () => go('gurps') },
       blank,
       {
         k: 'music',
         n: 'Музыка',
-        d: 'Окно звука: плейлисты, обстановка и эффекты из твоих файлов.',
         snd: 1,
         run: () => G$.Sound && G$.Sound.panel && G$.Sound.panel(),
       },
-      { k: 'mass', n: 'Массовый бой', d: 'Армии, отряды и раунды боя по GURPS Mass Combat.', go2: 'mass', run: () => go('mass') },
       // «Системы и пакеты» — в настройках (решение автора 14.12.2026): группа «Системы и пакеты» в settings-ui.js
     ];
   }
@@ -442,13 +409,13 @@ const secOff = () => '';
 function hereOf() {
   const s = st(),
     v = s.view;
-  if (v === 'char') return ['hero', s.tab === 'sheet' && curChar() && curChar().view === 'witcher' ? 'inv' : s.tab];
+  if (v === 'char') return ['hero', s.tab === 'sheet' && sheetNew(curChar()) && gurpsy(curChar().system) ? 'inv' : s.tab];
   if (v === 'home' && homeSec !== 'roster') return [homeSec, ''];
   if (v === 'home') return ['roster', G$.homeState.camp === '-' ? '-' : G$.homeState.camp ? 'c:' + G$.homeState.camp : 'all'];
   if (v === 'table') return ['play', 'open'];
   if (v === 'lore') return ['world', 'lib'];
   if (v === 'chron') return ['world', 'chron'];
-  if (v === 'net') return ['play', s.netPart || (isPlayer() ? 'conn' : 'host')];
+  if (v === 'net') return ['play', isPlayer() ? 'conn' : s.netPart === 'join' ? 'join' : 'host'];
   if (v === 'about' || v === 'systems') return ['comp', ''];
   const T = { maps: 'maps', tokens: 'tokens', gurps: 'gurps', mass: 'mass', builder: 'blank' };
   if (T[v]) return ['tools', T[v]];
@@ -457,24 +424,17 @@ function hereOf() {
 // ---------- сводка персонажа ----------
 // числа сводки: деньги, строка нагрузки, очки (GURPS, АвПП) или уровень и опыт (D&D, PF2e), дата в игре.
 // Общие для меню поверх экрана и второй строки полосы разделов
-let invMod = null;
 async function sumData(c) {
   const S = st().sys,
     D = c.data || {},
     r = { money: '', load: '', wt: '', pts: null, lvl: null, date: '' },
     G = G$.GURPS4;
   if (gurpsy(c.system) && G && S) {
-    // те же числа, что в верхней строке вида «Инвентарь» (sheet-gurps-inv.js): деньги, вес и нагрузка, очки
+    // те же числа, что в верхней строке вида «Инвентарь» (gurps-wv-sum.js): деньги, вес и нагрузка, очки
     try {
-      if (!invMod) invMod = await import('./sheet-gurps-inv.js').catch(() => ({}));
       const K = G.calc(D);
-      r.money = invMod.wvMoney
-        ? invMod.wvMoney(G, S, D)
-        : G.mrule(S)
-          ? G.coins(Number(D.money) || 0)
-          : '$' + (Math.round(((Number(D.money) || 0) + (G.Purse ? G.Purse.sum(D) : 0)) * 100) / 100).toLocaleString('ru-RU');
-      if (invMod.wvLoad) r.load = invMod.wvLoad(G, S, D, K);
-      else if (K.wt != null) r.wt = G.wf(S, D, K.wt);
+      r.money = wvMoney(G, S, D);
+      r.load = wvLoad(G, S, D, K);
       if (K.pts) r.pts = { tot: K.pts.start + K.pts.earned, left: K.pts.left };
     } catch (e) {
       console.warn('меню: сводка персонажа', e);
@@ -617,7 +577,7 @@ function draw(focus) {
       ).join('')
     : '';
   $('.mnu-subs', M.el).setAttribute('aria-label', 'Подразделы: ' + (SECS.find(x => x[0] === M.sec) || [])[1]);
-  $('.mnu-desc', M.el).textContent = off || (cur ? cur.d : '');
+  $('.mnu-desc', M.el).textContent = off || (cur && cur.h) || '';
   if (focus === 'sec') {
     const b = $('.mnu-sec.on', M.el);
     if (b) b.focus();
@@ -796,7 +756,7 @@ document.addEventListener('pointerover', e => {
   if (!t || !isOpen()) return;
   const [sec, k] = t.dataset.mnusub.split('|'),
     s = subsOf(sec).find(x => x.k === k);
-  if (s) $('.mnu-desc', M.el).textContent = s.d;
+  if (s) $('.mnu-desc', M.el).textContent = s.h || '';
 });
 // ---------- главная = открытое меню ----------
 // раздел главной живет, пока главная на экране: при каждом новом приходе на главную выбраны «Персонажи»
@@ -834,7 +794,7 @@ function tilesHtml(sec) {
     nm = (SECS.find(x => x[0] === sec) || [])[1];
   return `<h2 class="sr-only">${esc(nm)}</h2><div class="mnu-tiles">${L.map(
     s =>
-      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}><b>${esc(s.n)}${cntHtml(cntOf(sec, s.k))}</b><small>${esc(s.d)}</small></button>`
+      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}><b>${esc(s.n)}${cntHtml(cntOf(sec, s.k))}</b>${s.h ? `<small>${esc(s.h)}</small>` : ''}</button>`
   ).join('')}</div>`;
 }
 // у разделов со своими экранами (Персонаж, Стол, Мир, Сеть) плиток-посредников нет: щелчок сразу открывает первый
@@ -1061,7 +1021,7 @@ async function barPaint() {
   Bar.subs.innerHTML = L.map(
     x =>
       // у вкладок листа — и data-tab, как у прежних вкладок в шапке (они в «А» спрятаны): щелчок по [data-tab=…] попадает сюда
-      `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''} data-tip="${esc(x.d)}"${
+      `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''}${x.h ? ` data-tip="${esc(x.h)}"` : ''}${
         x.k === sub ? ' aria-current="page"' : ''
       }>${esc(x.n)}${cntHtml(cntOf(sec, x.k))}</button>`
   ).join('');
