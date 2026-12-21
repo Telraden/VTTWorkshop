@@ -90,16 +90,28 @@ const { chromium } = require('playwright');
   ok('D&D: атака шлет preDamage и damage', r1.seen.join() === 'pre,dmg:3', r1.seen.join());
   ok('D&D: хиты уменьшились на 3', r1.hp0 - r1.hp1 === 3, `${r1.hp0} → ${r1.hp1}`);
   ok('D&D: после атаки — бросок концентрации, КС 10', /КС 10/.test(c1), c1.slice(-200));
-  ok('D&D: в журнале атаки остаток хитов', r1.L.some(x => /осталось \d+ из \d+/.test(x)), r1.L.join(' | '));
+  ok(
+    'D&D: в журнале атаки остаток хитов',
+    r1.L.some(x => /осталось \d+ из \d+/.test(x)),
+    r1.L.join(' | ')
+  );
   // 2. D&D: ноль хитов — без сознания
   const r2 = await strike('Боец', 9, 'dnd');
   await W(400);
   const r2b = r2.hp1 > 0 ? await strike('Боец', r2.hp1, 'dnd') : r2;
   await W(400);
-  ok('D&D: на нуле хитов после атаки — «без сознания»', r2b.hp1 === 0 && r2b.conds.includes('unconscious'), `${r2b.hp1} ${r2b.conds.join()}`);
+  ok(
+    'D&D: на нуле хитов после атаки — «без сознания»',
+    r2b.hp1 === 0 && r2b.conds.includes('unconscious'),
+    `${r2b.hp1} ${r2b.conds.join()}`
+  );
   // 3. D&D: мгновенная смерть доходит до журнала атаки (итог движка через out.left)
   const r3 = await strike('Маг', 500, 'dnd');
-  ok('D&D: огромный урон — «Мгновенная смерть» в журнале атаки', r3.L.some(x => /Мгновенная смерть/.test(x)), r3.L.join(' | '));
+  ok(
+    'D&D: огромный урон — «Мгновенная смерть» в журнале атаки',
+    r3.L.some(x => /Мгновенная смерть/.test(x)),
+    r3.L.join(' | ')
+  );
   // 4. GURPS: ЕЖ, шок и события
   await p.evaluate(async () => {
     const { TS } = await import('./table-state.js');

@@ -19,12 +19,9 @@ const tierOf = pts => {
   return t;
 };
 const tierName = i => (i >= 0 ? TIERS[i][0] + (tierOff(i) ? ' (пока недоступна)' : '') : 'без ступени');
-const tierIdx = n => TIERS.findIndex(([x]) => x.toLowerCase() === String(n || '').toLowerCase());
 // второстепенные профессии — обычные навыки GURPS
 const SECOND = { Кулинария: 'Cooking', 'Первая помощь': 'First Aid', 'Рыбная ловля': 'Fishing', Яды: 'Poisons' };
-// в описании предмета профессия может быть названа иначе: распыление — часть Наложения чар
-const PROF_ALIAS = { Распыление: 'Наложение чар' };
-// сбор сырья и распыление: предметы с такой профессией в описании получают добычей, а не по рецепту
+// сбор сырья и распыление: по этим профессиям вещи добывают, рецептов нет
 const GATHER = new Set(['Горное дело', 'Травничество', 'Снятие шкур', 'Распыление']);
 // качество (серое … фиолетовое) бывает только у оружия, доспехов и щитов: у зелий, ингредиентов и расходников его нет
 const gradable = it => !!it && ((it.weapons || []).length > 0 || it.kind === 'armor' || it.kind === 'shield');
@@ -105,14 +102,12 @@ function profsOf(S, D) {
   }
   return out;
 }
-// рецепты из описаний предметов сеттинга
+// рецепты сеттинга: только записи setting.crafts (разбор текста описаний убран 22.12.2026, аудит 8)
 function catalog(S) {
   if (S._craftCat) return S._craftCat;
   const L = [];
   const crafts = ((S.lib || {}).setting || {}).crafts || [];
-  // рецепты вещей сеттинга лежат в crafts записями с main: 1 (перенесены из описаний, tools/avpp-craft-move.js, 11.12.2026);
-  // разбор описания ниже — запасной путь для вещи без таких записей (новая вещь, рецепт пока записан текстом)
-  const mainOf = new Set(crafts.filter(c => c.main).map(c => c.item));
+  // рецепты вещей сеттинга — записи с main: 1 и item (id вещи)
   const eqIds = new Set(((S.lib || {}).equipment || []).map(x => x.id));
   for (const c of crafts)
     if (c.main && eqIds.has(c.item))
@@ -126,44 +121,6 @@ function catalog(S) {
         tier: c.tier || 0,
         ings: (c.ings || []).map(([n, q]) => [n, Number(q) || 1]),
       });
-  for (const it of (S.lib || {}).equipment || []) {
-    if (mainOf.has(it.id)) continue;
-    // «Профессия: Алхимия, ступень Умелец», «Профессия: Яды» (ступени нет — Ученик), «Профессия: Инженерное дело (гоблинская ветка)»
-    const m = /Профессия:\s*([^,.(]+?)\s*(?:\([^)]*\))?\s*(?:,\s*ступень\s*([А-Яа-яё]+))?\s*(?:[.,]|$)/.exec(it.notes || '');
-    if (!m) continue;
-    const ing = /Ингредиенты:\s*(.+?)\.?$/.exec(it.notes || '');
-    // руду, травы и шкуры добывают, пыль и осколки дает распыление: это не рецепты изготовления (а плавка слитка из руды — рецепт)
-    if (GATHER.has(m[1].trim()) && !ing) continue;
-    // ни ступени, ни ингредиентов — покупной материал профессии (плавень, соль, специи, приклад, как у торговцев в WoW)
-    if (!ing && !m[2]) continue;
-    // варианты по материалу («льняная: …; шерстяная: …») — отдельные рецепты одной вещи, каждый учится отдельно;
-    // первый вариант — с ключом самой вещи (так он записан у прежних персонажей), имя — своя часть «Льняная сумка / Шерстяная сумка»
-    const parts = ing ? ing[1].split(/\.\s/)[0].split(';') : [''],
-      names = it.name.split(' / ');
-    // «Выход: 8 шт.» — сколько штук дает один раз (винты, патроны, кольца из одного слитка)
-    const out = /Выход:\s*(\d+)/.exec(it.notes || '');
-    parts.forEach((part, i) => {
-      const v = parts.length > 1 ? /^\s*([^:]{1,20}):/.exec(part) : null;
-      L.push({
-        item: it.id,
-        name: v && names.length === parts.length ? names[i].trim() : it.name,
-        ...(v ? { vname: v[1].trim() } : {}),
-        ...(v && i ? { key: it.id + '|v' + i } : {}),
-        out: out ? Number(out[1]) : 1,
-        prof: PROF_ALIAS[m[1].trim()] || m[1].trim(),
-        tier: Math.max(0, tierIdx(m[2])),
-        ings: part
-          .replace(/^[^:]{1,20}:\s*/, '')
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-          .map(s => {
-            const q = /\((\d+)\)\s*$/.exec(s);
-            return [s.replace(/\s*\(\d+\)\s*$/, ''), q ? Number(q[1]) : 1];
-          }),
-      });
-    });
-  }
   // рецепты на имеющийся предмет из другого металла (setting.crafts: клеймор из меди, кольчужная рубаха из стали)
   // и второй рецепт той же вещи (vname: золотой слиток превращением у алхимика, а не плавкой)
   for (const c of crafts) {
