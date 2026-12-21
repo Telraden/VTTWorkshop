@@ -1541,7 +1541,7 @@ DND.defOf = (S, d) => {
 };
 // урон со стола: n > 0 — урон (сперва временные хиты), n < 0 — лечение
 DND.hurt = (S, d, n, opt = {}) => {
-  if (n > 0) DND.damage(S, d, n, !!(opt && opt.crit));
+  if (n > 0) return DND.damage(S, d, n, !!(opt && opt.crit));
   else if (n < 0) DND.heal(S, d, -n);
 };
 

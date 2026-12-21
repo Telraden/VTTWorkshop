@@ -29,23 +29,27 @@ export async function applyStrikeHurt(c, st, rec) {
   bus.emit('attackLanded', { att: t, tgt: g, dmg, kind: a.kind, a, L });
   if (gch && GE && GE.hurt) {
     rec.before = JSON.stringify(gch.data);
-    const left =
-      a.kind === 'pf2'
-        ? GE.hurt(GS, gch.data, dmg, { crit: pfCrit })
-        : GS.engine === 'dnd2024'
-          ? GE.hurt(GS, gch.data, dmg, { crit: dndCrit })
-          : GE.hurt(GS, gch.data, dmg, track);
+    // единый путь урона (table-panels.js, injure; аудит 8, В10): preDamage → травма → шок → damage. По событию damage
+    // идут концентрация и «без сознания» на нуле хитов D&D (ongoing.js); прежде урон писался в лист мимо событий
+    const C0 = TS.sc.combat || {},
+      w0 = a.kind === 'gurps' && track !== 'fp' ? GURPS4.bySex(gInj, GURPS4.sexOf(gch.data)) : null,
+      out = {};
+    T.injure(g, dmg, {
+      noSave: true,
+      out,
+      track: a.kind === 'pf2' ? { crit: pfCrit } : GS.engine === 'dnd2024' ? { crit: dndCrit } : track,
+      noShock: a.kind !== 'gurps',
+      shockX: w0 && w0.groinX ? 2 : 1,
+      acted: !!((C0.list || []).find(r => r.tid === g.id) || {}).acted,
+    });
+    const left = out.left;
     if (left === 'dead') L.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
     if (GE.fate && left > 0)
       L.push(`Стресса не хватило на ${left}: нужно последствие (легкое 2, среднее 4, серьезное 6) или цель выбывает.`);
     // последствия раны GURPS: пороги ЕЖ, ярость берсерка, сознание и смерть (GURPS4.hurt)
     if (Array.isArray(left)) L.push(...left);
     if (a.kind === 'gurps' && track !== 'fp') {
-      const C = TS.sc.combat || {},
-        acted = !!((C.list || []).find(r => r.tid === g.id) || {}).acted,
-        w = GURPS4.bySex(gInj, GURPS4.sexOf(gch.data));
-      // шок (Basic Set, с. 419): Высокий болевой порог — без шока, Низкий — вдвое; под яростью — нет; дробящий в пах мужчине — вдвое
-      GURPS4.shock(gch.data, dmg, (GURPS4.calc(gch.data) || {}).hp || 10, gch.data.traits, acted, w && w.groinX ? 2 : 1);
+      const w = w0;
       if (kbFall) Conds.has(gch.data, 'prone') || Conds.add('gurps4', gch.data, 'prone');
       // бросок от падения и оглушения сразу (с. 420): тяжелая рана или удар с шоком в голову и жизненно важные органы;
       // провал — оглушен и падает, провал на 5+ или критический — без сознания (под яростью берсерка броска нет)

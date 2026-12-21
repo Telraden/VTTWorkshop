@@ -1396,7 +1396,7 @@ function makePanels(T) {
   const gurpsScene = () => gurpsy(TS.sc.csys);
   // Единый путь урона (как документ и хуки Foundry): preDamage (можно поправить или отменить) → травма персонажу или
   // статисту → последствия (GURPS и АвПП: шок, пороги ЕЖ, сознание, смерть) → «повержен» → число над токеном → damage.
-  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps, shockX }
+  // inj — уже посчитанная травма (после СП и множителей). o: { track: 'fp', crit, noShock, acted, noSave, quiet, gurps, shockX, out }
   // shockX = 2 — шок вдвое (дробящий в пах мужчине, Basic Set, с. 399)
   function injure(t, inj, o = {}) {
     const A = actorOf(t),
@@ -1410,6 +1410,8 @@ function makePanels(T) {
         S = G$.Sys.now(A.ch.system);
       if (!E || !E.hurt) return [];
       const r = E.hurt(S, A.ch.data, inj, o.track || (o.crit ? { crit: o.crit } : undefined));
+      // o.out — вызывающему нужен сам итог движка (остаток стресса, 'dead')
+      if (o.out) o.out.left = r;
       if (Array.isArray(r)) lines = r;
       else if (r === 'dead') lines.push('Мгновенная смерть: остаток урона после 0 хитов не меньше максимума хитов (SRD 5.2).');
       if (A.gurps && o.track !== 'fp' && !o.noShock && G$.GURPS4)
