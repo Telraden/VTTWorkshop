@@ -70,7 +70,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
           g === 'eff'
             ? ['cond', 'wx', 'brew']
             : g === 'loot'
-              ? ['pocket', 'foe', 'hoard']
+              ? await p.$$eval('.rgen [data-rgo="loot"] option', L => L.map(o => o.value))
               : g === 'name'
                 ? ['person', 'place', 'tavern', 'shop']
                 : [''];
@@ -88,10 +88,46 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await sel('loot', 'hoard');
     const lt = await roll();
     ok('добыча АвПП: вещи с ценой и монеты', /\(.+\)/.test(lt) && /монеты: [\d\s,]+ с/.test(lt), lt);
+    const lc = await roll();
+    ok('АвПП, тайник: 1–3 вещи и монеты', (await sel('loot', 'cache'), /монеты: /.test(await roll())), lc);
+    // D&D: таблицы волшебных предметов автора, только SRD
     await sel('sys', 'dnd2024');
-    await sel('rar', 'Rare');
-    const ld = await roll();
-    ok('сокровищница D&D: магический предмет выбранной редкости', /\(редкий\)/.test(ld), ld);
+    await sel('loot', 'magic');
+    await sel('mr', 'rare');
+    await sel('mk', 'perm');
+    const ld = [];
+    for (let i = 0; i < 6; i++) ld.push(await roll());
+    ok(
+      'D&D: волшебный предмет по таблице выбранной редкости',
+      ld.every(t => /\((редкий|очень редкий|легендарный)\)/.test(t)),
+      ld.join(' | ')
+    );
+    await sel('mr', 'common');
+    const lcm = await roll();
+    ok('D&D: обычный — расходный (у обычных постоянных в SRD нет предметов)', /обычный/.test(lcm) && !/нет предметов/.test(lcm), lcm);
+    // PF2e: таблица 10-9 GM Core
+    await sel('sys', 'pf2e');
+    await sel('loot', 'lvl');
+    await p.fill('.rgen [data-rgo="lvl"]', '3');
+    await p.dispatchEvent('.rgen [data-rgo="lvl"]', 'change');
+    await W(300);
+    const lp = await roll(),
+      pm = (lp.match(/постоянные: (.+?); расходные/) || [])[1] || '',
+      cm = (lp.match(/расходные: (.+?); монеты/) || [])[1] || '';
+    ok(
+      'PF2e, сокровища 3-го уровня: 4 постоянных, 6 расходных, 120 зм',
+      pm.split('; ').length === 4 && cm.split('; ').length === 6 && /монеты и ценности: 120 зм/.test(lp),
+      lp
+    );
+    await p.fill('.rgen [data-rgo="pcs"]', '5');
+    await p.dispatchEvent('.rgen [data-rgo="pcs"]', 'change');
+    await W(300);
+    const l5 = await roll();
+    ok(
+      'PF2e, 5 персонажей: +1 постоянный, +2 расходных, +30 зм',
+      /монеты и ценности: 150 зм/.test(l5) && ((l5.match(/постоянные: (.+?); расходные/) || [])[1] || '').split('; ').length === 5,
+      l5
+    );
     await sel('sys', 'pf2e');
     await tab('eff');
     await sel('eff', 'trap');

@@ -13,6 +13,7 @@ import { Morph } from './ui-morph.js';
 import { Lore } from './lore.js';
 import { need } from './lazy.js';
 import * as W from './rgen-data.js';
+import * as LT from './rgen-loot.js';
 
 reg({ RGen: () => RGen });
 const GENS = [
@@ -27,13 +28,6 @@ const SYS = [
   ['avpp', 'АвПП'],
   ['dnd2024', 'D&D'],
   ['pf2e', 'PF2e'],
-];
-const RAR = [
-  ['Common', 'обычный'],
-  ['Uncommon', 'необычный'],
-  ['Rare', 'редкий'],
-  ['Very Rare', 'очень редкий'],
-  ['Legendary', 'легендарный'],
 ];
 // виды погоды стола (table-fx.js) без чудесных: искры, светлячки, призраки, стаи
 const WX = [
@@ -76,7 +70,9 @@ const st = {
   loot: 'pocket',
   tl: 3,
   lvl: 1,
-  rar: 'Uncommon',
+  mr: 'uncommon',
+  mk: 'any',
+  pcs: 4,
   foe: 'all',
   pow: 'norm',
   race: '',
@@ -85,7 +81,6 @@ const st = {
 };
 let res = null;
 const one = L => L[Math.floor(Math.random() * L.length)];
-const d = n => 1 + Math.floor(Math.random() * n);
 
 // ---------- кампания и система ----------
 function tableNow() {
@@ -118,51 +113,10 @@ async function items(sys) {
   const all = L.filter(e => e.type === 'item' && e.raw).map(e => ({ e, r: e.raw, p: G$.Shop.price(S, e.raw) || 0 }));
   return (IT[sys] = { S, all });
 }
-const isMagic = x => hasCat(x.e, /^Магические предметы/);
-// вещи, которые бывают добычей: без денег, услуг, жилья, ездовых животных и чар
-function lootPool(sys, A) {
-  return A.all.filter(x => {
-    if (x.p <= 0 || isMagic(x)) return false;
-    if (hasCat(x.e, /^Money|Услуги|Ездовые животные|Наложение чар|жилье/)) return false;
-    if ((sys === 'gurps4' || sys === 'avpp') && x.r.tl != null && num(x.r.tl) > st.tl) return false;
-    if (sys === 'pf2e' && num(x.r.lvl) > st.lvl) return false;
-    return true;
-  });
-}
-const band = (L, a, b) => {
-  const s = [...L].sort((x, y) => x.p - y.p),
-    i = Math.floor(s.length * a),
-    j = Math.max(i + 1, Math.ceil(s.length * b));
-  return s.slice(i, j);
-};
 const priceTxt = x => prop(x.e, 'Цена') || '';
 const itemTxt = x => x.e.name + (priceTxt(x) ? ` (${priceTxt(x)})` : '');
-async function genLoot() {
-  const A = await items(st.sys),
-    P = lootPool(st.sys, A);
-  if (!P.length) return { text: 'В данных системы нет подходящих вещей.' };
-  let pool, n, k;
-  if (st.loot === 'pocket') [pool, n, k] = [band(P, 0, 0.3), d(3), d(6)];
-  else if (st.loot === 'foe') [pool, n, k] = [band(P, 0.25, 0.75), d(2), d(6) + d(6)];
-  else {
-    pool = st.sys === 'pf2e' ? P.filter(x => num(x.r.lvl) >= Math.max(0, st.lvl - 1)) : band(P, 0.7, 0.97);
-    if (!pool.length) pool = band(P, 0.7, 1);
-    [n, k] = [d(4) + 1, d(6) + d(6) + d(6)];
-  }
-  const got = Array.from({ length: n }, () => one(pool));
-  const lines = got.map(itemTxt);
-  if (st.sys === 'dnd2024' && st.loot === 'hoard') {
-    const M = A.all.filter(x => isMagic(x) && x.r.rarity === st.rar);
-    if (M.length) lines.push(one(M).e.name + ' (' + (RAR.find(r => r[0] === st.rar) || [])[1] + ')');
-  }
-  // условная сумма: k × нижняя цена выборки, не меньше 1 единицы
-  const base = [...pool].sort((a, b) => a.p - b.p)[Math.floor(pool.length * 0.1)].p || 1,
-    coins = Math.max(1, Math.round(k * base));
-  const S = A.S;
-  lines.push(`монеты: ${G$.Shop.fmt(coins)} ${G$.Shop.unit(S)}`);
-  const ttl = { pocket: 'Карманы', foe: 'Добыча с врага', hoard: 'Сокровищница' }[st.loot];
-  return { title: ttl, text: lines.join('; ') };
-}
+// добыча по системам — rgen-loot.js
+const genLoot = async () => LT.genLoot(st, await items(st.sys));
 
 // ---------- эффекты ----------
 async function effPool() {
@@ -367,24 +321,19 @@ async function optsHtml() {
     if (st.sys === 'pf2e' && st.eff !== 'cond' && st.eff !== 'wx') L.push(lvl);
   }
   if (g === 'loot') {
-    L.push(
-      lab(
-        'Где',
-        opt(
-          'loot',
-          [
-            ['pocket', 'Карманы'],
-            ['foe', 'Добыча с врага'],
-            ['hoard', 'Сокровищница'],
-          ],
-          st.loot
-        )
-      )
-    );
+    const M = LT.MODES(st.sys);
+    if (!M.some(x => x[0] === st.loot)) st.loot = M[0][0];
+    L.push(lab('Что', opt('loot', M, st.loot)));
     if (st.sys === 'gurps4' || st.sys === 'avpp')
       L.push(lab('ТУ не выше', `<input type="number" min="0" max="12" data-rgo="tl" value="${st.tl}">`));
-    if (st.sys === 'pf2e') L.push(lvl);
-    if (st.sys === 'dnd2024' && st.loot === 'hoard') L.push(lab('Магический предмет', opt('rar', RAR, st.rar)));
+    if (st.sys === 'pf2e')
+      L.push(
+        lab(st.loot === 'lvl' ? 'Уровень отряда' : 'Уровень', `<input type="number" min="1" max="20" data-rgo="lvl" value="${st.lvl}">`)
+      );
+    if (st.sys === 'pf2e' && st.loot === 'lvl')
+      L.push(lab('Персонажей', `<input type="number" min="1" max="8" data-rgo="pcs" value="${st.pcs}">`));
+    if (st.sys === 'dnd2024' && st.loot === 'magic')
+      L.push(lab('Редкость', opt('mr', LT.DND_RAR, st.mr)), lab('Вид', opt('mk', LT.DND_KIND, st.mk)));
   }
   if (g === 'foe') {
     const src = [
@@ -462,7 +411,7 @@ function resHtml() {
 }
 async function html(o = {}) {
   const note = {
-    loot: 'Вещи и цены — из компендиума системы. Монеты — условная сумма по ценам этих вещей, не таблица из книги.',
+    loot: LT.NOTE(st.sys),
     foe: 'Враги — заготовки стола и бестиарий кампании, для GURPS и АвПП еще шаблоны конструктора врагов.',
     eff: 'Состояния — из списка состояний системы, погода — виды погоды стола, зелья и яды — из компендиума.',
     npc: 'Имя — из библиотеки имен по народу и полу, народы — из данных системы.',
@@ -497,7 +446,7 @@ async function mount(root, o = {}) {
     root.addEventListener('change', async e => {
       const k = e.target.dataset.rgo;
       if (!k) return;
-      st[k] = ['lvl', 'tl'].includes(k) ? Math.max(0, Math.min(20, Math.round(Number(e.target.value) || 0))) : e.target.value;
+      st[k] = ['lvl', 'tl', 'pcs'].includes(k) ? Math.max(0, Math.min(20, Math.round(Number(e.target.value) || 0))) : e.target.value;
       if (k === 'sys') st.race = '';
       await draw(root);
     });

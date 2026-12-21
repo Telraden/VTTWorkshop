@@ -404,6 +404,7 @@
 | `mapmaker-outdoor.js` | `mapmaker-gen.js` | — |
 | `mapmaker-scale.js` | `util.js` | — |
 | `rgen-data.js` | — | — |
+| `rgen-loot.js` | — | `gurps-core.js`, `systems.js`, `shop.js`, `rules.js`, `rgen.js` |
 | `spell-fx.js` | — | `table.js` |
 | `table-break.js` | — | — |
 | `dice3d.js` | `util-dice.js`, `dice3d-geo.js`, `dice3d-art.js`, `dice3d-2d.js`, `dice3d-gl.js` | `roll-fx.js`, `qol.js` |
@@ -413,7 +414,7 @@
 | `mapmaker-make.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-data.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js` | `save-dirs.js`, `app.js`, `props.js`, `house-gen.js` |
 | `mapmaker-stage.js` | `util.js`, `ui-select.js`, `map-nest.js`, `mapmaker-geom.js`, `mapmaker-data.js` | — |
 | `mapmaker-svg.js` | `util.js`, `mapmaker-geom.js`, `mapmaker-gen.js`, `mapmaker-data.js`, `mapmaker-scale.js` | — |
-| `rgen.js` | `util.js`, `ui-morph.js`, `lazy.js`, `lore.js`, `rgen-data.js` | `conds.js`, `namegen.js`, `rtables.js`, `systems.js`, `shop.js`, `rules.js`, `table-store.js`, `chat.js`, `table.js` |
+| `rgen.js` | `util.js`, `ui-morph.js`, `lazy.js`, `lore.js`, `rgen-data.js`, `rgen-loot.js` | `conds.js`, `namegen.js`, `rtables.js`, `systems.js`, `shop.js`, `rules.js`, `table-store.js`, `chat.js`, `table.js` |
 | `table-input.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `terrain.js`, `grid-snap.js` | `util.js`, `systems.js`, `quick.js`, `net.js`, `turn-act.js`, `table-vision.js` |
 | `table-panels.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `inv-move.js`, `party.js`, `ui-morph.js`, `token-side.js`, `dir-list.js`, `house-gen.js`, `pts-grant.js`, `wall-mats.js`, `table-pop.js`, `table-enc.js`, `table-sky.js`, `actor.js`, `table-props.js`, `encounter-rules.js` | `gurps-core.js`, `camp-log.js`, `gurps-light.js`, `gurps-man-pick.js`, `item-use.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `home.js`, `chat.js`, `scene-presets.js`, `table-float.js`, `turn.js`, `party-money.js`, `travel-supply.js`, `chron.js`, `table-vision.js` |
 | `table-ruler.js` | `sys-ui.js`, `util.js`, `combat.js`, `table-state.js`, `grid-snap.js` | — |
@@ -531,7 +532,7 @@
 | `table` | `table.js` + ход, путешествие, эффекты заклинаний, справочник, заготовки сцены, бросок по цели, вложенные карты, 3D-вид, хроника (часы на панели) | первое открытие стола или окна игроков |
 | `chron` | `chron.js` и части (виды, события, улики, сцены игры, граф) | «Хроника», вкладка листа «Хроника», стол |
 | `gmscreen` | `gmscreen.js`, сетка карточек | кнопка в шапке или Ctrl+G (поле `key`) |
-| `rgen` | `rgen.js` + `rgen-data.js` (генераторы ведущего: эффект, добыча, враг, НИП, имя) | «Генераторы» в окне «Таблицы», карточка «Генераторы» экрана ведущего |
+| `rgen` | `rgen.js` + `rgen-data.js`, `rgen-loot.js` (генераторы ведущего: эффект, добыча, враг, НИП, имя) | «Генераторы» в окне «Таблицы», карточка «Генераторы» экрана ведущего |
 | `netScreen` | `net-screen.js` | экран «Сетевая игра», окно партии на столе |
 | `loreScreen` | `lore-screen.js` | экран «Лор» |
 | `sheetGurps`, `sheetDnd`, `sheetPf2` | листы систем (лист FoM2 `sheet.js` — общий каркас, при запуске) | первый лист персонажа этой системы |
