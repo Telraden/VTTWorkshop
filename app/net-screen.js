@@ -151,7 +151,7 @@ export function makeNetScreen(I, X) {
   function draw() {
     if (!I.root || !I.root.isConnected) return;
     if (!has()) {
-      I.root.innerHTML =
+      I.root.morphHTML =
         '<section class="blk"><h2>Сетевая игра</h2><p class="muted">Сетевая игра работает в приложении для Windows, а не в браузере.</p></section>';
       return;
     }

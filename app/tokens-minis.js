@@ -57,7 +57,7 @@ function pagesHTML(items, opt) {
 // печать на принтер или в PDF; картинки сначала догружаются, иначе на листе пустые места
 async function print(items, opt, paper) {
   const pr = $('#print') || document.body.appendChild(h('<div id="print"></div>'));
-  pr.innerHTML = pagesHTML(items, opt);
+  pr.morphHTML = pagesHTML(items, opt);
   pr.className = 'mn-print';
   await Promise.all($$('img', pr).map(i => (i.decode ? i.decode().catch(() => {}) : null)));
   const st = document.head.appendChild(h('<style id="pstyle">@page { size: A4; margin: 0; }</style>'));
@@ -102,7 +102,7 @@ function makeMinis(box, libOf) {
   function render() {
     const S = sources(),
       L = layout(opt);
-    box.innerHTML = HTM`<p class="muted small">Отметь токены и портреты для печати. Вырежи по краю, согни по пунктиру и вставь в подставку.</p>
+    box.morphHTML = HTM`<p class="muted small">Отметь токены и портреты для печати. Вырежи по краю, согни по пунктиру и вставь в подставку.</p>
       <div class="tk-g"><label class="f">Клетка${sel('cell', CELLS)}</label><label class="f">Высота фигурки${sel('tall', HEIGHTS)}</label>\
       <label class="f">Копий каждой<input type="number" min="1" max="20" data-mn="copies" value="${opt.copies}"></label>\
       <label class="f">Картинка${sel('pic', [
@@ -125,7 +125,7 @@ function makeMinis(box, libOf) {
   function preview() {
     const P = picked(),
       v = $('.mn-pv', box);
-    v.innerHTML = P.length ? pagesHTML(P, opt) : '<p class="muted">Ничего не выбрано.</p>';
+    v.morphHTML = P.length ? pagesHTML(P, opt) : '<p class="muted">Ничего не выбрано.</p>';
   }
   async function loadChars() {
     const L = await api.charList(),

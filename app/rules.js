@@ -544,7 +544,7 @@ const Rules = (() => {
         </div>`;
     };
     const draw = () => {
-      $('.hbf', box).innerHTML = HTM`<div class="grid2"><label class="f">Тип<select data-ef="type">${[
+      $('.hbf', box).morphHTML = HTM`<div class="grid2"><label class="f">Тип<select data-ef="type">${[
         'stunt',
         'feature',
         'spell',
@@ -662,7 +662,7 @@ const Rules = (() => {
   async function packsUI(el) {
     if (!loaded) await load();
     const S = await api.sysGet('fom2');
-    el.innerHTML = HTM`<section class="blk"><h2>Пакеты контента</h2><p class="muted">Пакет — файл .json с трюками, особенностями, заклинаниями и предметами. Его элементы появляются в компендиуме (Ctrl+Q).</p>
+    el.morphHTML = HTM`<section class="blk"><h2>Пакеты контента</h2><p class="muted">Пакет — файл .json с трюками, особенностями, заклинаниями и предметами. Его элементы появляются в компендиуме (Ctrl+Q).</p>
       \
       <div class="clist">${all()
         .map(
@@ -861,7 +861,7 @@ const Rules = (() => {
     });
     const draw = () => {
       const P = pending(S, c);
-      $('.chz', box).innerHTML = HTM`${G$.Soft ? G$.Soft.select(c) : ''}${
+      $('.chz', box).morphHTML = HTM`${G$.Soft ? G$.Soft.select(c) : ''}${
         P.bad.length
           ? HTM`<h3>Не по правилам</h3><ul class="chz-l">${P.bad
               .map(

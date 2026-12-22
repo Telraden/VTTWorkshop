@@ -554,8 +554,8 @@ function draw(focus) {
   if (!L.some(s => s.k === M.sub)) M.sub = L[0] ? L[0].k : '';
   const cur = L.find(s => s.k === M.sub);
   const off = secOff(M.sec);
-  $('.mnu-secs', M.el).innerHTML = SECS.map(([k, n, ic]) => secBtn(k, n, ic, k === M.sec, 'mnu-sec')).join('');
-  $('.mnu-subs', M.el).innerHTML = L.length
+  $('.mnu-secs', M.el).morphHTML = SECS.map(([k, n, ic]) => secBtn(k, n, ic, k === M.sec, 'mnu-sec')).join('');
+  $('.mnu-subs', M.el).morphHTML = L.length
     ? L.map(
         s =>
           `<button type="button" class="mnu-sub${s.k === M.sub ? ' on' : ''}" data-mnusub="${esc(M.sec + '|' + s.k)}" aria-current="${s.k === M.sub ? 'true' : 'false'}" tabindex="${
@@ -814,7 +814,7 @@ function homeShow(sec, focus) {
     R = $('#hRoster');
   if (P) {
     P.hidden = sec === 'roster';
-    P.innerHTML = sec === 'roster' ? '' : tilesHtml(sec);
+    P.morphHTML = sec === 'roster' ? '' : tilesHtml(sec);
   }
   if (R) R.hidden = sec !== 'roster';
   barSync();
@@ -856,7 +856,7 @@ function qMount(top) {
   Bar.q.className = 'mnu-q';
   Bar.q.id = 'hdrSearch';
   Bar.q.setAttribute('role', 'search');
-  Bar.q.innerHTML =
+  Bar.q.morphHTML =
     '<input type="search" id="hdrQ" placeholder="Поиск по правилам и справочнику…" aria-label="Поиск по правилам и справочнику" aria-keyshortcuts="Control+Q" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true">Ctrl+Q</kbd>';
   cb.before(Bar.q);
   Bar.q.addEventListener('submit', e => {
@@ -925,7 +925,7 @@ function barMount() {
   Bar.row2 = document.createElement('div');
   Bar.row2.className = 'mnu-row2';
   Bar.row2.id = 'mnuRow2';
-  Bar.row2.innerHTML =
+  Bar.row2.morphHTML =
     '<nav class="mnu-bsubs" aria-label="Подразделы"></nav><div class="mnu-bact"></div><div class="mnu-bsum" aria-label="Сводка персонажа"></div>';
   top.append(Bar.row2);
   qMount(top);
@@ -979,7 +979,7 @@ async function barPaint() {
 
   // в другом виде полосы нет совсем: разделы с отметками data-mnuhsec остаются только на главной
   if (!on) {
-    Bar.secs.innerHTML = Bar.subs.innerHTML = Bar.bnav.innerHTML = Bar.sum.innerHTML = Bar.sumKey = '';
+    Bar.secs.morphHTML = Bar.subs.innerHTML = Bar.bnav.innerHTML = Bar.sum.innerHTML = Bar.sumKey = '';
     return barFit();
   }
   const s = st();
@@ -994,7 +994,7 @@ async function barPaint() {
   const [sec, sub] = hereOf();
   // на узком экране разделы — в нижней панели: в шапке их нет совсем (не только скрыты), отметки data-mnuhsec
   // тогда остаются только у строки разделов главной
-  Bar.secs.innerHTML = narrow()
+  Bar.secs.morphHTML = narrow()
     ? ''
     : SECS.map(([k, n, ic]) => {
         const off = secOff(k),
@@ -1007,7 +1007,7 @@ async function barPaint() {
   // на Home подразделы раздела уже стоят плитками с описанием (Компендиум, Инструменты, Мир…): второй ряд их не повторяет
   // (решение автора 14.12.2026: без дублей); у «Персонажей» на Home вкладки кампаний рисует home.js
   const L = s.view === 'home' ? [] : subsOf(sec);
-  Bar.subs.innerHTML = L.map(
+  Bar.subs.morphHTML = L.map(
     x =>
       // у вкладок листа — и data-tab, как у прежних вкладок в шапке (они в «А» спрятаны): щелчок по [data-tab=…] попадает сюда
       `<button type="button" class="mnu-bsub${x.k === sub ? ' on' : ''}" data-mnusub="${esc(sec + '|' + x.k)}"${x.tab ? ` data-tab="${x.tab}"` : ''}${x.h ? ` data-tip="${esc(x.h)}"` : ''}${
@@ -1018,7 +1018,7 @@ async function barPaint() {
   Bar.subs.setAttribute('aria-label', 'Подразделы: ' + (SECS.find(x => x[0] === sec) || [])[1]);
   const c = curChar(),
     first = c || (roster && roster.length) ? BN[0] : ['roster', 'Персонажи', 'u-characters'];
-  Bar.bnav.innerHTML =
+  Bar.bnav.morphHTML =
     [first, ...BN.slice(1)]
       .map(
         ([k, n, ic]) =>
@@ -1049,7 +1049,7 @@ async function barPaint() {
   }
   if (sumH !== Bar.sumKey) {
     Bar.sumKey = sumH;
-    Bar.sum.innerHTML = sumH;
+    Bar.sum.morphHTML = sumH;
   }
   Bar.sum.hidden = !sumH;
   barFit();
@@ -1107,7 +1107,7 @@ function barMenu(open) {
     m = $('.mnu-bmenu', more);
   if (open) {
     const hid = [...$('#topAct').children, ...hdrBtns()].filter(k => k.classList.contains('mnu-ovh'));
-    m.innerHTML = hid
+    m.morphHTML = hid
       .map((k, i) => {
         const lab = (k.getAttribute('aria-label') || k.getAttribute('title') || k.textContent || '').trim().split('\n')[0];
         const ic = k.querySelector('svg, .i');

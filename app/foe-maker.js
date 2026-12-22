@@ -524,7 +524,7 @@ let box = null,
 // содержимое окна — в своей обертке: крестик окна (.mdl-x) при перерисовке остается на месте
 async function redraw() {
   const w = box && box.isConnected && box.querySelector('.fm-wrap');
-  if (w) w.innerHTML = await form();
+  if (w) w.morphHTML = await form();
 }
 async function open() {
   last = null;

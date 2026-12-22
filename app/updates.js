@@ -45,7 +45,7 @@ function html() {
 }
 function show(h) {
   const el = $('#updRes');
-  if (el) el.innerHTML = h;
+  if (el) el.morphHTML = h;
 }
 async function check(quiet) {
   if (busy) return null;

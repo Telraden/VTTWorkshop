@@ -31,9 +31,9 @@ async function mount(el) {
   host = el || host;
   if (!host || !host.isConnected) return;
   try {
-    host.innerHTML = await html();
+    host.morphHTML = await html();
   } catch (e) {
-    host.innerHTML = '<p class="muted small">Список копий недоступен.</p>';
+    host.morphHTML = '<p class="muted small">Список копий недоступен.</p>';
   }
 }
 async function now() {

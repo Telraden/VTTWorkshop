@@ -451,7 +451,7 @@ export function draw() {
     return X && revoltTarget(sum(X, B, k)) > 0;
   });
   root.classList.add('ms-page');
-  root.innerHTML = HTM`<h1>Массовый бой</h1><p class="muted">Бой армий по GURPS Mass Combat. Собери армии, выбери условия и стратегии и бросай раунды: сила, превосходство и потери считаются сами.</p>
+  root.morphHTML = HTM`<h1>Массовый бой</h1><p class="muted">Бой армий по GURPS Mass Combat. Собери армии, выбери условия и стратегии и бросай раунды: сила, превосходство и потери считаются сами.</p>
     <h2>Армии</h2>${db.armies.map(armyHTML).join('') || '<p class="muted">Армий нет.</p>'}<div class="row gap">\
     <button type="button" class="btn" data-manew="1">${icon('plus')}Новая армия</button></div>
     <h2>Бой</h2><section class="blk">\

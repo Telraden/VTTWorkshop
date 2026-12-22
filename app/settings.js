@@ -95,7 +95,7 @@ function about(v) {
   const dark = document.documentElement.dataset.theme !== 'light',
     cur = uiColors() || {},
     vals = uiVars();
-  v.innerHTML = HTM`<section class="blk"><h2 data-set="mode">Интерфейс</h2>
+  v.morphHTML = HTM`<section class="blk"><h2 data-set="mode">Интерфейс</h2>
     <div class="row gap"><span>Приложение:</span><button type="button" class="btn${dark ? '' : ' ghost'} \
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
@@ -239,7 +239,7 @@ function about(v) {
     if (!api.saveCfg)
       return void (box.innerHTML = '<h2>Сохранения на компьютер</h2><p class="muted small">Есть только в приложении для компьютера.</p>');
     const c = await api.saveCfg();
-    box.innerHTML = HTM`<h2>Сохранения на компьютер</h2><label class="chk"><input type="checkbox" id="sdOn"${c.on ? ' checked' : ''}><span>Раскладывать по папкам: кампания → вид файла (персонажи, листы PDF, токены, карты, хроника, чат…) → папки из приложения</span></label>      <p class="small">Корень: <b>${esc(c.root)}</b></p><div class="row gap"><button type="button" class="btn ghost sm" data-sdpick="1">Выбрать папку</button><button type="button" class="btn ghost sm" data-sdopen="1">Открыть</button></div>      <p class="muted small">Без кампании — папка «Общее». Окно сохранения открывается сразу в нужной папке, имя и место можно поменять.</p>`;
+    box.morphHTML = HTM`<h2>Сохранения на компьютер</h2><label class="chk"><input type="checkbox" id="sdOn"${c.on ? ' checked' : ''}><span>Раскладывать по папкам: кампания → вид файла (персонажи, листы PDF, токены, карты, хроника, чат…) → папки из приложения</span></label>      <p class="small">Корень: <b>${esc(c.root)}</b></p><div class="row gap"><button type="button" class="btn ghost sm" data-sdpick="1">Выбрать папку</button><button type="button" class="btn ghost sm" data-sdopen="1">Открыть</button></div>      <p class="muted small">Без кампании — папка «Общее». Окно сохранения открывается сразу в нужной папке, имя и место можно поменять.</p>`;
   };
   sdFill();
   // свои PDF книг GURPS для ссылок на страницы (books.js)

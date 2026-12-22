@@ -63,7 +63,7 @@ async function tourStart() {
       $('.tour-n', el).textContent = `Шаг ${T.i + 1} из ${STEPS.length}`;
       $('h3', el).textContent = title;
       $('p', el).textContent = text;
-      $('.tour-x', el).innerHTML = last
+      $('.tour-x', el).morphHTML = last
         ? `<button type="button" class="btn ghost sm" data-qol="sample">${icon('plus')}Создать пробную кампанию</button>`
         : '';
       $('[data-tour="prev"]', el).disabled = !T.i;
@@ -170,7 +170,7 @@ async function whatsNew(pick) {
     const b = e.target.closest('[data-wnv]');
     if (!b) return;
     ver = b.dataset.wnv;
-    box.querySelector('.wn-body').innerHTML = newsHtml(ver, N[ver] || []).replace(/h3>/g, 'h2>');
+    box.querySelector('.wn-body').morphHTML = newsHtml(ver, N[ver] || []).replace(/h3>/g, 'h2>');
     box.querySelectorAll('[data-wnv]').forEach(x => {
       x.classList.toggle('on', x.dataset.wnv === ver);
       x.setAttribute('aria-pressed', String(x.dataset.wnv === ver));
@@ -276,7 +276,7 @@ async function sampleDrop() {
 async function syncSample(root = document) {
   const has = !!(await api.kvGet(SKEY, null));
   root.querySelectorAll('[data-qol="sample"]').forEach(b => {
-    b.innerHTML = has ? icon('delete') + 'Удалить пробную кампанию' : icon('plus') + 'Создать пробную кампанию';
+    b.morphHTML = has ? icon('delete') + 'Удалить пробную кампанию' : icon('plus') + 'Создать пробную кампанию';
   });
 }
 G$.Qol.act('tour', tourStart);

@@ -32,7 +32,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
   // имена приложения приходят через реестр: модуль подключен раньше app.js
   const { sheetPdf, snap } = G$;
   root.classList.add('ex-tab');
-  root.innerHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печати — «Макет» → «Печать».</p>\
+  root.morphHTML = HTM`<section class="blk"><h2>Печать и PDF</h2><p class="muted">Вид печати — «Макет» → «Печать».</p>\
     <div class="sgrid">
     <div class="sys"><b>PDF листа</b>\
     <label class="chk"><input type="radio" name="pcol" data-pcol="sheet"${c.printColor !== 'light' ? ' checked' : ''}>\

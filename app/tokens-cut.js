@@ -172,7 +172,7 @@ const Cut = (() => {
   function bar() {
     const b = S.box.querySelector('.tkc-bar');
     if (!b) return;
-    b.innerHTML = HTM`<div class="row gap">${TOOLS.map(
+    b.morphHTML = HTM`<div class="row gap">${TOOLS.map(
       ([k, n, tip]) => `<button type="button" class="pal-i${S.tool === k ? ' on' : ''}" data-tkc="${k}" data-tip="${tip}">${n}</button>`
     ).join('')}<span class="sp"></span><button type="button" class="btn ghost sm" data-tkca="undo"${S.undo.length ? '' : ' disabled'}>\
       ${icon('undo')}Отменить</button></div>
@@ -244,7 +244,7 @@ const Cut = (() => {
       cur = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
     if (fromLast) alphaSet(cur, last.alpha);
     box.hidden = false;
-    box.innerHTML = HTM`<div class="tkc-bar"></div><div class="tk-cv tkc-cv"><canvas width="${orig.width}" height="${orig.height}"></canvas></div>
+    box.morphHTML = HTM`<div class="tkc-bar"></div><div class="tk-cv tkc-cv"><canvas width="${orig.width}" height="${orig.height}"></canvas></div>
       <p class="muted small">Шахматка — прозрачное место. Начни палочкой с допуском 15–30, остатки сотри ластиком.</p>
       <div class="row gap"><button type="button" class="btn ghost sm" data-tkca="reset">Вернуть все</button><span class="sp"></span>\
       <button type="button" class="btn ghost sm" data-tkca="cancel">Отмена</button><button type="button" class="btn sm" data-tkca="done">${icon('check')}Готово</button></div>`;

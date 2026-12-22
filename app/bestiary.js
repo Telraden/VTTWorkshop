@@ -174,7 +174,7 @@ function open(o = {}) {
     const ww = Math.min(1120, innerWidth - 16),
       hh = Math.min(720, innerHeight - 16);
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - ww) / 2))}px;top:${Math.max(0, Math.min(60, innerHeight - hh))}px;width:${ww}px;height:${hh}px;z-index:74`;
-    w.innerHTML = `<header class="qw-h"><b class="qw-nm">${icon('u-builder-npc')}Бестиарий</b><small class="muted bst-sub"></small><span class="sp"></span><button type="button" class="x" data-bstx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b bst-b"></div>`;
+    w.morphHTML = `<header class="qw-h"><b class="qw-nm">${icon('u-builder-npc')}Бестиарий</b><small class="muted bst-sub"></small><span class="sp"></span><button type="button" class="x" data-bstx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b bst-b"></div>`;
     document.body.appendChild(w);
     // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
     w.addEventListener('click', onClick);
@@ -201,7 +201,7 @@ function draw() {
       : 'копия от ведущего, только чтение';
   const body = w.querySelector('.bst-b');
   if (gm && !B) {
-    body.innerHTML = `<p class="muted bst-empty">Выбери кампанию стола (в списке сцен или настройках сцены): бестиарий — это существа и НИП ее лора и ее мира.</p>`;
+    body.morphHTML = `<p class="muted bst-empty">Выбери кампанию стола (в списке сцен или настройках сцены): бестиарий — это существа и НИП ее лора и ее мира.</p>`;
     return;
   }
   const E = entries(),
@@ -241,7 +241,7 @@ function draw() {
   );
   // черновик новой записи игрока переживает любую перерисовку (новые данные от ведущего, поиск)
   const r = st.draft && !st.draft.id && body.querySelector('.bst-r');
-  if (r) r.innerHTML = `<h3>Новая запись</h3>${draftForm()}`;
+  if (r) r.morphHTML = `<h3>Новая запись</h3>${draftForm()}`;
 }
 function grpEditor(B, E) {
   const G = groups(E);
@@ -899,7 +899,7 @@ function onInput(ev) {
         dl = W() && W().querySelector('#bst-items');
       if (!dl || q.length < 2) return;
       const L = (await itemsOf(campSys())).filter(x => x.name.toLowerCase().includes(q)).slice(0, 30);
-      dl.innerHTML = L.map(x => `<option value="${esc(x.name)}">`).join('');
+      dl.morphHTML = L.map(x => `<option value="${esc(x.name)}">`).join('');
     }, 200);
   }
 }

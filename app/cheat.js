@@ -1011,7 +1011,7 @@ function pinDraw(box) {
   sec.hidden = false;
   const tr = got.filter(r => r.tagName === 'TR'),
     dl = got.filter(r => r.tagName !== 'TR');
-  sec.innerHTML =
+  sec.morphHTML =
     `<h3>Закреплено <small class="muted">${got.length}</small></h3>` +
     (dl.length ? `<dl class="cs-c">${dl.map(r => r.outerHTML).join('')}</dl>` : '') +
     tr
@@ -1212,7 +1212,7 @@ async function open(b, e, eng) {
   const w = mkWin(),
     q = ($('.cs-q', w) || {}).value || '';
   w.dataset.cssec = '';
-  w.innerHTML =
+  w.morphHTML =
     `<header class="qw-h"><b class="qw-nm">${icon('shield')}Шпаргалка</b><span class="sp"></span>` +
     `<button type="button" class="x" data-csx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
     `<div class="cs-top"><span class="cs-tabs" role="tablist" aria-label="Система">${SYS.map(
@@ -1233,7 +1233,7 @@ async function open(b, e, eng) {
   // кнопки разделов — по заголовкам разделов
   const secs = $$('.cs-body > .cs-s:not(.cs-pinned)', w);
   secs.forEach((x, i) => (x.dataset.csid = 's' + i));
-  $('.cs-chips', w).innerHTML = secs
+  $('.cs-chips', w).morphHTML = secs
     .map(x => {
       const n = secName(x);
       return n ? `<button type="button" class="cs-chip" data-cschip="${x.dataset.csid}" aria-pressed="false">${esc(n)}</button>` : '';

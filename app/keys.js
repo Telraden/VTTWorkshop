@@ -95,7 +95,7 @@ function open() {
     bar = document.createElement('div');
     bar.id = 'findBar';
     bar.setAttribute('role', 'search');
-    bar.innerHTML =
+    bar.morphHTML =
       '<input type="search" placeholder="Найти на экране" aria-label="Найти на экране">' +
       '<small class="fb-n" aria-live="polite"></small>' +
       '<button type="button" class="x" data-fb="-1" data-tip="Предыдущее (Shift+Enter, Shift+F3)" aria-label="Предыдущее">▲</button>' +

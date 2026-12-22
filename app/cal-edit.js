@@ -176,7 +176,7 @@ async function open(campId) {
     if (e.target.dataset.ce !== 'pre' || !e.target.value) return;
     const p = P.find(x => x[0] === e.target.value);
     if (!p) return;
-    box.innerHTML = form(p[2], P);
+    box.morphHTML = form(p[2], P);
     sum();
   });
   box.addEventListener('click', e => {

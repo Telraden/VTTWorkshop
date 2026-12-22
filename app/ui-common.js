@@ -512,7 +512,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
         if (done) return;
         done = true;
         const T = Number(String(inp.value).replace(',', '.'));
-        v.innerHTML = old;
+        v.morphHTML = old;
         if (!ok || isNaN(T) || T === cur) return;
         let last = cur;
         for (let i = 0; i < 500 && last !== T; i++) {

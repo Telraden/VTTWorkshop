@@ -99,7 +99,7 @@ function paint(q) {
         .slice(0, 40)
         .map(([, x]) => x);
   cur = Math.min(cur, Math.max(0, hits.length - 1));
-  $('.jp-l', box).innerHTML =
+  $('.jp-l', box).morphHTML =
     hits
       .map(
         (x, i) =>
@@ -116,7 +116,7 @@ async function open() {
   box = document.createElement('div');
   box.id = 'jump';
   box.className = 'jp';
-  box.innerHTML = HTM`<div class="jp-b" role="dialog" aria-label="Быстрый переход">\
+  box.morphHTML = HTM`<div class="jp-b" role="dialog" aria-label="Быстрый переход">\
     <input class="jp-q" type="search" placeholder="Действие, экран, персонаж или страница лора…" aria-label="Поиск">\
     <ul class="jp-l"></ul><p class="muted small">↑ ↓ — выбрать, Enter — выполнить, Esc — закрыть</p></div>`;
   document.body.appendChild(box);

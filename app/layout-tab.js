@@ -22,7 +22,7 @@ export function makeLayout(X) {
   }
   // «Макет» → «Оформление»: тема, свои цвета, шрифты и картинки листа (разметка — exportTab в режиме 'look')
   function lookPart(root, c, S, E, save, v) {
-    root.innerHTML = HTML_LOOK;
+    root.morphHTML = HTML_LOOK;
     const seg = root.querySelector('.ted-seg');
     seg.onclick = e => {
       const b = e.target.closest('[data-kind]');
@@ -178,7 +178,7 @@ export function makeLayout(X) {
         <button type="button" class="btn ghost" data-bsave="1">${state.btSaved ? 'Сохранить копию' : 'Сохранить в «Мои»'}</button>\
         <button type="button" class="btn" data-bpdf="1">PDF с полями</button><button type="button" class="btn ghost" data-bpaper="1">Печать</button>`
     );
-    v.innerHTML = `<div class="cv wide" id="cv"></div>`;
+    v.morphHTML = `<div class="cv wide" id="cv"></div>`;
     const root = $('#cv'),
       c = state.bchar;
     await needSheet(S);

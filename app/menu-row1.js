@@ -37,7 +37,7 @@ export const makeRow1 = ({ Bar, $, qFit, barMenu }) => {
     if (!Bar.more) {
       Bar.more = document.createElement('span');
       Bar.more.className = 'mnu-bmore';
-      Bar.more.innerHTML =
+      Bar.more.morphHTML =
         '<button type="button" class="btn ghost mnu-bmb" data-mnuovf="1" aria-haspopup="menu" aria-expanded="false" aria-label="Еще действия экрана" data-tip="Еще действия экрана">⋯</button><span class="mnu-bmenu" role="menu" hidden></span>';
     }
     return Bar.more;

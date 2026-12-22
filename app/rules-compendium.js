@@ -299,7 +299,7 @@ function makeCompendium(X) {
                 : ''
             }</select></label>`
           : '';
-      $('.cp-f2', box).innerHTML =
+      $('.cp-f2', box).morphHTML =
         spf +
         (lv
           ? HTM`<label class="cp-lv">Уровень <input type="number" class="cp-lmin" placeholder="от" min="0" max="30"><input type="number" class="cp-lmax" placeholder="до" \
@@ -557,7 +557,7 @@ function makeCompendium(X) {
       st.list = L;
       st.n = Math.min(CH, L.length);
       st.shown = L.slice(0, st.n).map(e => e.ref);
-      ul.innerHTML =
+      ul.morphHTML =
         L.slice(0, st.n).map(row).join('') ||
         `<li class="muted">${
           st.wc || st.hd || st.mat || st.part
@@ -575,7 +575,7 @@ function makeCompendium(X) {
       // заголовок списка: сортировка щелчком по названию столбца
       const hd = $('.cp-head', box);
       if (hd)
-        hd.innerHTML = `<button type="button" data-cpsort="" class="${st.sort ? '' : 'on'}">Название${st.sort ? '' : ' ↑'}</button>${
+        hd.morphHTML = `<button type="button" data-cpsort="" class="${st.sort ? '' : 'on'}">Название${st.sort ? '' : ' ↑'}</button>${
           st.hasLv
             ? `<button type="button" data-cpsort="${st.sort === 'lvl' ? 'lvld' : 'lvl'}" class="${st.sort ? 'on' : ''}">Уровень${st.sort === 'lvl' ? ' ↑' : st.sort === 'lvld' ? ' ↓' : ''}</button>`
             : ''
@@ -592,7 +592,7 @@ function makeCompendium(X) {
       const slot = $('.cart-slot', box),
         C = X.ctxChar();
       if (slot)
-        slot.innerHTML =
+        slot.morphHTML =
           C && G$.Cart && C.sys.id === S.id && Shop.can(C.sys)
             ? G$.Cart.html(C.sys, C.char, async () => (await afterChar(), detail()))
             : '';
@@ -602,7 +602,7 @@ function makeCompendium(X) {
         r = $('.cp-r', box);
       if (!e) {
         cartSlot();
-        r.innerHTML = opt.side
+        r.morphHTML = opt.side
           ? ''
           : `<p class="muted cp-hint">${innerWidth < 1000 ? 'Выбери запись в списке' : 'Выбери запись слева'}. Ctrl+Q открывает компендиум из любого места.</p>`;
         return;
@@ -644,7 +644,7 @@ function makeCompendium(X) {
           .filter(x => /^[A-Z]+\d+/.test(x) && Books.BY[x.match(/^[A-Z]+/)[0]]),
         ud = (X.UD[S.id] || {})[e.ref] || '';
       const has = C && (X.list(C.char.data).some(i => i.ref === e.ref) || (C.char.data.stunts || []).some(s => s.name === e.name));
-      r.innerHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
+      r.morphHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
         ${GRD ? GRD.bar(C.sys) : ''}

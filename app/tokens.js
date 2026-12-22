@@ -463,7 +463,7 @@ const Tokens = (() => {
     // открыта с листа персонажа: его портрет уже подставлен, сверху — кнопка «поставить токен и вернуться»
     const forC = opt.charId ? await api.charLoad(opt.charId) : null;
     if (forC && forC.portrait) Object.assign(st, { src: forC.portrait, name: forC.name, zoom: 1, x: 0, y: 0 });
-    el.innerHTML = HTM`<div class="tkw"><section class="blk tk-l"><h2>Мастерская токенов</h2>${
+    el.morphHTML = HTM`<div class="tkw"><section class="blk tk-l"><h2>Мастерская токенов</h2>${
       forC
         ? `<div class="row gap tk-for"><button type="button" class="btn" data-tkfor="${esc(forC.id)}">${icon('check')}Поставить токен: ${esc(forC.name || 'персонаж')}</button><span class="muted small">${
             forC.portrait ? 'Портрет персонажа уже подставлен.' : 'У персонажа нет портрета: вставь или перетащи картинку.'
@@ -860,7 +860,7 @@ const Tokens = (() => {
   function opts() {
     const o = $('.tk-opts', root);
     if (!o) return;
-    o.innerHTML = HTM`<h3>Картинка</h3><div class="tk-g">${rng('zoom', 'Масштаб', 0.1, 8, 0.01)}${rng('rot', 'Поворот, °', -180, 180)}<label class="chk">\
+    o.morphHTML = HTM`<h3>Картинка</h3><div class="tk-g">${rng('zoom', 'Масштаб', 0.1, 8, 0.01)}${rng('rot', 'Поворот, °', -180, 180)}<label class="chk">\
       <input type="checkbox" data-tk="flip"${st.flip ? ' checked' : ''}><span>Отразить</span></label></div>
       <h3>Форма и фон</h3>\
       <div class="tk-g"><label class="f">Форма${sel('shape', SHAPES)}</label><label class="f">Фон${sel('bg', [
@@ -899,7 +899,7 @@ const Tokens = (() => {
     if (!L) return;
     const n = $('.tk-n', root);
     if (n) n.textContent = lib.length;
-    L.innerHTML = lib.length
+    L.morphHTML = lib.length
       ? lib
           .map(
             t =>

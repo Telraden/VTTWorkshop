@@ -338,7 +338,7 @@ if (typeof document !== 'undefined') {
     }
     const cur = w.querySelector('.pkw-btn .pkw-cur');
     if (cur)
-      cur.innerHTML = `<img class="pkw-thumb" src="${k.querySelector('img').getAttribute('src')}" width="320" height="200" alt=""><span>${esc(k.querySelector('b').textContent)}</span>`;
+      cur.morphHTML = `<img class="pkw-thumb" src="${k.querySelector('img').getAttribute('src')}" width="320" height="200" alt=""><span>${esc(k.querySelector('b').textContent)}</span>`;
   });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.qch-o');

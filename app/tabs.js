@@ -375,7 +375,7 @@ function popMenu(items, x, y, onPick) {
   menu = document.createElement('div');
   menu.className = 'tab-menu';
   menu.setAttribute('role', 'menu');
-  menu.innerHTML = items
+  menu.morphHTML = items
     .map(([k, n]) =>
       k === '-'
         ? '<hr>'
