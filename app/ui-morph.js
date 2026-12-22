@@ -332,18 +332,8 @@ export const Morph = {
   },
 };
 
-// el.morphHTML = html — запись, как у innerHTML, но сверкой (Morph.html): перерисовка блока одной строкой, без импорта.
-// Свойство читается как innerHTML. Пустой узел заполняется обычной записью.
-if (typeof Element !== 'undefined' && !('morphHTML' in Element.prototype))
-  Object.defineProperty(Element.prototype, 'morphHTML', {
-    configurable: true,
-    get() {
-      return this.innerHTML;
-    },
-    set(h) {
-      Morph.html(this, h);
-    },
-  });
+// el.morphHTML = html — свойство узла объявляет обычный скрипт morph-prop.js (раньше всех модулей), сверку делает этот модуль
+if (typeof window !== 'undefined') window.__vttMorph = (el, h) => Morph.html(el, h);
 
 // Сторож полной перерисовки (правило проекта 15.12.2026 после мигания листа): в режиме проверки (страница в браузере без
 // приложения или ?dbg=1) запись el.innerHTML, после которой те же куски вернулись заново (одинаковая разметка у части
