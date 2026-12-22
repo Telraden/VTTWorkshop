@@ -98,7 +98,7 @@ export function makeTargetBox(h) {
   // расстояние до цели; GURPS — поправки дальности, размера и позы цели кнопками в корзину
   const rangeLine = (r, G, postM) =>
     G
-      ? HTM`<p class="small">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')} (${r.yd} ярд.): дальность <b>${sign(r.range)}</b>${r.sm ? ` · размер цели <b>${sign(r.sm)}</b>` : ''}\
+      ? HTM`<p class="small">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')} (${r.yd} ярд.${r.up ? `, цель ${r.up > 0 ? 'выше' : 'ниже'}: ${sign(r.up)}` : ''}): дальность <b>${sign(r.range)}</b>${r.sm ? ` · размер цели <b>${sign(r.sm)}</b>` : ''}\
         ${r.post ? ` · цель ${r.post[0]} <b>${postM ? sign(postM) : 'без поправки'}</b> (дальний бой${postM ? '' : ': не по торсу, паху и ногам'})` : ''}</p>
         \
         <div class="row gap">\

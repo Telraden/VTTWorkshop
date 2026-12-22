@@ -31,11 +31,18 @@ export function makeTarget(h) {
       [bx, by] = tc(g),
       cells = cellsD(bx - ax, by - ay),
       dist = Math.round(cells * TS.sc.grid.unit * 10) / 10,
-      yd = /м/i.test(TS.sc.grid.unitName || '') ? dist * 1.094 : dist;
+      toYd = /м/i.test(TS.sc.grid.unitName || '') ? 1.094 : 1,
+      yd0 = dist * toYd,
+      // Стрельба вверх и вниз (Basic Set, с. 407), GURPS и АвПП: цель выше — +1 ярд к дальности за каждый ярд высоты;
+      // цель ниже — −1 ярд за каждые 2 ярда высоты, но не меньше половины расстояния по земле. Высота — ноги токена:
+      // земля под ним (рельеф сцены) плюс его «высота» (22.12.2026, решение автора «все делаем»)
+      dh = gurpsTok(t) ? (eyes(g) - h.tokH(g) - (eyes(t) - h.tokH(t))) * toYd : 0,
+      up = Math.abs(dh) < 1 ? 0 : dh > 0 ? Math.floor(dh) : -Math.min(Math.floor(-dh / 2), yd0 / 2),
+      yd = yd0 + up;
     const P = smPost(g),
       // размер в ближнем бою: обычно размер цели; с настройкой сцены — разница размеров цели и атакующего (как в GURPS Game Aid)
       own = TS.sc.relSM ? smPost(t).sm : 0;
-    return { g, dist, yd: Math.round(yd * 10) / 10, range: rangeMod(yd), ...P, smM: P.sm - own };
+    return { g, dist, yd: Math.round(yd * 10) / 10, up: Math.round(up * 10) / 10, range: rangeMod(yd), ...P, smM: P.sm - own };
   }
   // размер и поза токена как поправки стрелку (Basic Set, с. 551)
   function smPost(g) {
