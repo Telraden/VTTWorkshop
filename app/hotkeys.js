@@ -134,8 +134,10 @@ const ACT = {
       if (bookShut('spells', id)) return;
       return G$.SpellBook && G$.SpellBook.open(id);
     }
-    // D&D и PF2e: заклинания — на листе
-    if (!(await sheetPage(id, /заклин/i))) toast(`У «${c.name || 'персонажа'}» нет заклинаний.`);
+    // D&D и PF2e: та же книга (spellbook-d20.js)
+    if (!((c.data && c.data.spells) || []).length) return toast(`У «${c.name || 'персонажа'}» нет заклинаний.`);
+    if (bookShut('spells5', id)) return;
+    return G$.SpellBook && G$.SpellBook.open(id);
   },
 };
 document.addEventListener('keydown', async e => {

@@ -293,8 +293,7 @@ function close() {
   if (back && back.isConnected && back.focus) back.focus();
 }
 async function open(id, o = {}) {
-  const B = bookOf(id);
-  if (!B) return null;
+  if (!bookOf(id)) return null;
   // opener — только узел страницы (клавиши K и P передают вместо кнопки { dataset: { cid } }: contains на нем падал, 15.12.2026)
   const ae = o.opener instanceof Node ? o.opener : document.activeElement,
     had = win();
@@ -302,6 +301,9 @@ async function open(id, o = {}) {
   const cid = o.cid || (o.ch && o.ch.id) || cur.cid;
   const ch = await charOf(cid, o.ch);
   const S = ch && window.api && api.sysGet ? await api.sysGet(ch.system) : null;
+  // книга не для системы персонажа — ее замена: книга с alt: '<id>' (заклинания D&D и PF2e — spellbook-d20.js)
+  const B = bookOf(id);
+  if (ch && B.can && !B.can(ch)) id = (BOOKS.find(b => b.alt === id && (!b.can || b.can(ch))) || B).id;
   cur = { id, cid: ch ? ch.id : cid || '', ch, S };
   const w = mkWin();
   redraw();

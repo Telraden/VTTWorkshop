@@ -280,7 +280,7 @@ const PSheet = (() => {
         used = D.slotsUsed || {},
         maxR = Math.min(10, Math.ceil(k.lv / 2));
       return HTM`<section class="blk"><h3>Заклинания</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-padd="spell">${icon('plus')}Добавить \
-        заклинание</button></div><div class="d-cb"><div><small>Традиция</small><b>${P.TRN[D.trad || P.TRAD[D.cls]] || '—'}</b>\
+        заклинание</button>${(D.spells || []).length ? `<button type="button" class="btn ghost sm" data-sbook="${esc(C.id)}">${icon('u-spellbook')}Книга заклинаний</button>` : ''}</div><div class="d-cb"><div><small>Традиция</small><b>${P.TRN[D.trad || P.TRAD[D.cls]] || '—'}</b>\
         </div><div><small>Атака ${rk(k.R.spell)}</small>${R('spatk', k.spAtk.v)}</div><div><small data-tip="Класс сложности заклинаний (DC)" aria-label="Класс сложности заклинаний (DC)">КС</small><button type="button" class="roll" data-pr="spdc">${k.spDC.v}\
         </button>\
         </div><div><small>Очки фокуса</small><span class="stepper"><button type="button" data-pfoc="-1">−</button><b>${(D.focus || {}).max - ((D.focus || {}).used || 0) || 0}\

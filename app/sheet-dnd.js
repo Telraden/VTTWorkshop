@@ -415,7 +415,7 @@ const DSheet = (() => {
               </button>`
         ).join('')}</span>`;
       return HTM`<section class="blk"><h3>Заклинания</h3><div class="row gap g-addrow"><button type="button" class="btn ghost sm" data-dadd="spell">${icon('plus')}Добавить \
-        заклинание</button></div><div class="d-cb">${k.cast
+        заклинание</button>${(D.spells || []).length ? `<button type="button" class="btn ghost sm" data-sbook="${esc(C.id)}">${icon('u-spellbook')}Книга заклинаний</button>` : ''}</div><div class="d-cb">${k.cast
           .map(
             x =>
               `<div><small>${E.ru(x.id)} · ${E.ABR[x.abil]}</small><b>СЛ ${x.dc}</b> ${R('Атака заклинанием', x.atk, undefined, 'atk')}</div>`

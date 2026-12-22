@@ -404,3 +404,10 @@
     max-height: 50%;
   }
 }
+
+/* закладка круга или ранга книги D&D и PF2e (spellbook-d20.js): цифра вместо значка школы */
+.sb5-tn {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}

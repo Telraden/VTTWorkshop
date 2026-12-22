@@ -35,7 +35,7 @@ export const LAZY = {
   // книги профессий и заклинаний — на одном каркасе с переключателем книг внизу: грузятся вместе
   books: {
     f: './prof-win.js',
-    with: ['./spellbook.js'],
+    with: ['./spellbook.js', './spellbook-d20.js'],
     g: ['ProfWin', 'SpellBook'],
     qol: ['profs'],
     on: '[data-sbook]',

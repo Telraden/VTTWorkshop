@@ -5,7 +5,7 @@
 // поля персонажа (D.slotsUsed, D.pactUsed, D.focus), поэтому расход виден везде сразу.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { HTM, esc, rollAny, toast } from './util.js';
+import { HTM, esc, icon, rollAny, toast } from './util.js';
 import { TS } from './table-state.js';
 import { trTip } from './tr-view.js';
 
@@ -63,7 +63,8 @@ const focusLeft = D => (D.focus ? (Number(D.focus.max) || 0) - (Number(D.focus.u
 function cls(x, s) {
   return (x.K.cast || []).find(cl => (s.classes || []).includes(cl.id)) || (x.K.cast || [])[0] || null;
 }
-function row(S, c, x, s) {
+// выбор ячейки и кнопка «Сотворить» (строка окна персонажа и карточка книги заклинаний spellbook-d20.js)
+function ctl(S, c, x, s) {
   const { kind, D, E } = x,
     nm = esc(E.nm ? E.nm(S, 'spells', s) : s.name),
     lvl = kind === 'dnd' ? s.level : s.cantrip ? 0 : s.rank,
@@ -77,16 +78,23 @@ function row(S, c, x, s) {
             .map(o => `<option value="${o.key}">${o.pact ? 'договор ' : ''}${o.lvl} ${kind === 'dnd' ? 'кр.' : 'р.'} (${o.left})</option>`)
             .join('')}</select>`
         : '',
-    why = can ? '' : foc ? 'нет очков фокуса' : 'нет свободных ячеек',
+    why = can ? '' : foc ? 'нет очков фокуса' : 'нет свободных ячеек';
+  return `${sel}<button type="button" class="btn sm" data-sc5="cast" data-sid="${esc(s.id)}" data-cid="${esc(c.id)}"${can ? '' : ' disabled'} data-tip="${
+    can ? 'Сотворить: ячейка спишется сама, атака заклинанием бросится' : esc(why)
+  }">Сотворить</button>`;
+}
+function row(S, c, x, s) {
+  const { kind, E } = x,
+    nm = esc(E.nm ? E.nm(S, 'spells', s) : s.name),
+    lvl = kind === 'dnd' ? s.level : s.cantrip ? 0 : s.rank,
+    foc = kind === 'pf2' && s.focus && !s.cantrip,
     // подсказка: начало описания — перевод книги (lib/tr) или английский текст, как выбрано кнопкой «Оригинал»
     tip = trTip(s).slice(0, 220),
     // русское имя подписью, если в названии его нет
     ruN = s.ruName && !nm.includes(esc(s.ruName)) ? ` <small class="muted" lang="ru">${esc(s.ruName)}</small>` : '';
   return `<div class="sp-row" data-sc5row="${esc(s.id)}"><span class="sp-n" data-tip="${esc(tip)}">${nm}${ruN}<small class="muted"> ${
     lvl ? lvl + (kind === 'dnd' ? ' кр.' : ' р.') : 'заговор'
-  }${foc ? ' · фокус' : ''}${s.conc ? ' · К' : ''}</small></span><span class="sp-ctl">${sel}<button type="button" class="btn sm" data-sc5="cast" data-sid="${esc(s.id)}" data-cid="${esc(
-    c.id
-  )}"${can ? '' : ' disabled'} data-tip="${can ? 'Сотворить: ячейка спишется сама, атака заклинанием бросится' : esc(why)}">Сотворить</button></span></div>`;
+  }${foc ? ' · фокус' : ''}${s.conc ? ' · К' : ''}</small></span><span class="sp-ctl">${ctl(S, c, x, s)}</span></div>`;
 }
 function head(x) {
   const { kind, D, K } = x;
@@ -114,7 +122,9 @@ function winHtml(S, c) {
     L = x.SP.filter(s => x.kind !== 'dnd' || !s.level || !un.has(s.id)).sort(
       (a, b) => (a.level ?? a.rank ?? 0) - (b.level ?? b.rank ?? 0) || a.name.localeCompare(b.name)
     );
-  return HTM`<details class="qw-sp" open><summary><b>Заклинания</b><small class="muted"> · ${L.length}</small></summary><p class="small muted">${esc(
+  return HTM`<details class="qw-sp" open><summary><b>Заклинания</b><small class="muted"> · ${L.length}</small></summary><div class="row gap"><button type="button" class="btn ghost sm" data-sbook="${esc(
+    c.id
+  )}">${icon('u-spellbook')}Книга заклинаний</button></div><p class="small muted">${esc(
     head(x)
   )}</p>${L.map(s => row(S, c, x, s)).join('')}</details>`;
 }
@@ -166,7 +176,8 @@ function click(S, c, b) {
   } else if (!free) {
     const opts = slotsFor(x, s);
     if (!opts.length) return (toast(`«${name}»: нет свободных ячеек ${lvl} ${kind === 'dnd' ? 'круга' : 'ранга'} и выше`, 'bad'), false);
-    const sel = b.closest('.sp-row') && b.closest('.sp-row').querySelector('[data-sc5l]'),
+    const box = b.closest('.sp-row, .sb-ctl'),
+      sel = box && box.querySelector('[data-sc5l]'),
       o = (sel && opts.find(q => q.key === sel.value)) || opts[0];
     if (o.pact) D.pactUsed = (Number(D.pactUsed) || 0) + 1;
     else if (kind === 'dnd') {
@@ -227,6 +238,6 @@ function click(S, c, b) {
   }
   return true;
 }
-const SpellCast5 = { winHtml, click, slotsFor, pfActions };
+const SpellCast5 = { winHtml, click, slotsFor, pfActions, ctx, head, ctl };
 reg({ SpellCast5: () => SpellCast5 });
 export { SpellCast5 };
