@@ -119,12 +119,13 @@ let st = null;
 // Перерисовка во время нажатия: нажатая кнопка (и узлы над ней) не должна стать другой кнопкой, пока событие еще
 // поднимается к общим обработчикам. Иначе «Отдохнуть» под сверкой превращалась в «Закрыть» (data-mclose), и общий
 // обработчик окна тут же закрывал итог. Узел на пути события с другими data-* не берется: создается новый, как при innerHTML.
-// Сравниваются data-* новой разметки: то, что страница дописала прежнему узлу сама (data-tip из title и т. п.), не в счет.
+// Не берется узел, которому новая разметка дает data-*, которого у него не было (другая роль кнопки). То же data-* с другим
+// значением — та же кнопка (стрелка «следующая закладка»): узел остается, фокус на нем тоже (проверка pw3).
 const hot = (o, n) => {
   const ev = typeof window !== 'undefined' && window.event,
     t = ev && ev.target;
   if (!t || t.nodeType !== 1 || !o.contains(t)) return false;
-  for (const a of n.attributes) if (a.name.startsWith('data-') && o.getAttribute(a.name) !== a.value) return true;
+  for (const a of n.attributes) if (a.name.startsWith('data-') && a.name !== 'data-tip' && !o.hasAttribute(a.name)) return true;
   return false;
 };
 const fit = (o, n) =>

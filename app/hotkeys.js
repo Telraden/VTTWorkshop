@@ -93,7 +93,7 @@ const ACT = {
     if (gurpsy(c.system)) {
       if (!sheetNew(c)) {
         from.cView = '';
-        sheetView(c, 'witcher');
+        sheetView(c, 'new');
         await Chars.save(c);
       }
       await G$.go('char', { charId: id, tab: 'sheet' });

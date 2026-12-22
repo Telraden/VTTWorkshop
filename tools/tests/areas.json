@@ -5,7 +5,7 @@
   "sheet": ["wv1", "wv2", "invg1", "invf1", "fig1", "gxe1", "gre1", "gur3", "dsc1", "sdp1", "tqa1", "lst1", "pin2", "pet1", "bag1", "qsd1", "qmw1", "rr1", "lay2", "tpl1", "shd1", "hdf1", "au5wv", "au5ren", "au5side"],
   "d20": ["dnd1", "pf2x", "rul5", "rul6", "dsp1", "sb5", "crf2", "pbi1", "trv1"],
   "magic": ["spl1", "spl2", "sb1", "sbk1", "spr1", "avp1", "er1", "fsp1"],
-  "avpp": ["cr2", "pw1", "pw2", "shp1", "arp1", "arp2", "tsw1", "avx1", "avn1", "au5ui", "au5wt", "au5enc", "eco1", "lif1"],
+  "avpp": ["cr2", "pw1", "pw2", "pw3", "shp1", "arp1", "arp2", "tsw1", "avx1", "avn1", "au5ui", "au5wt", "au5enc", "eco1", "lif1"],
   "menu": ["mnu1", "set1", "hq1", "hfit1", "hic1", "icd1", "hom1", "au6", "look1", "uth1", "pal1", "ux2", "ux3", "kb1", "key5", "tab1", "esc1", "tip1", "wf1", "actr1", "lz1", "frw1", "pkw1", "usel1", "adf1", "wn1", "ask1", "a11y2", "scr2", "qol3"],
   "lore": ["lrx1", "lnx1", "msc1", "msc2", "msc3", "txt1", "chat1", "gmr1", "gms2", "rgen1", "snd1", "au5lore"],
   "map": ["mmg1", "mmx1", "mmt2", "rtc1", "nst2", "m3d1", "prv1"],

@@ -1145,7 +1145,7 @@ async function charView0(v) {
   // шапка листа — на всех его вкладках: портрет, ресурсы и основные броски (в режиме правки не показывается)
   $$('.shead').forEach(x => x !== (prev && prev.head) && x.remove());
   // вид листа «Новый» (sheetNew — по умолчанию, GURPS и АвПП): шапка и «Избранное» в том же оформлении, что и тело листа
-  // (css/sheet-witcher.css, #view.sh-wv); в «Старом» виде и в режиме правки класса нет — шапка прежняя
+  // (css/sheet-new.css, #view.sh-wv); в «Старом» виде и в режиме правки класса нет — шапка прежняя
   v.classList.toggle('sh-wv', state.tab === 'sheet' && S.engine === 'gurps4' && sheetNew(c) && !Sheet.editing());
   if (state.tab === 'sheet') {
     try {

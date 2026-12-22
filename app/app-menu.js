@@ -216,7 +216,7 @@ function subsOf(sec) {
         // вид листа меняется без переключателя на листе (он только в «Макете»)
         run: async () => {
           if (!sheetNew(c)) {
-            sheetView(c, 'witcher');
+            sheetView(c, 'new');
             await Chars.save(c);
           }
           await go('char', { charId: c.id, tab: 'sheet' });

@@ -123,7 +123,7 @@ export function makeLayout(X) {
         view:
           kind === 'screen' && gurpsy(c.system)
             ? {
-                get: () => (sheetNew(c) ? 'witcher' : ''),
+                get: () => (sheetNew(c) ? 'new' : ''),
                 set: w => {
                   sheetView(c, w);
                   persist();
