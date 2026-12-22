@@ -1062,7 +1062,6 @@ const Sound = (() => {
     // для проверок: что играет от ведущего
     _netText: () => [net.mus ? 'Играет музыка' : '', net.env.size ? 'обстановка ' + net.env.size : ''].filter(Boolean).join(' · '),
     playList: musPlay,
-    stopList: () => musStop(),
     // звуки на карте (table-amb.js): какие слышны сейчас; файлы для списка выбора; добавить свои файлы
     ambSet,
     get files() {

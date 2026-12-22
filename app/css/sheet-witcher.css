@@ -101,34 +101,11 @@
 .wv-nav .wv-arr:hover {
   background: var(--wv-cell-hi);
 }
-.wv-dots {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-}
-.wv-dot {
-  width: 12px;
-  height: 12px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--wv-gold-dim);
-  background: transparent;
-  cursor: pointer;
-}
-/* попадание по точке на сенсорном экране — шире самой точки */
-.wv-dot::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
-.wv-dot {
-  position: relative;
-}
-.wv-dot.on {
-  background: var(--wv-gold);
-}
+
+
+
+
+
 /* «⋯» (какие разделы показывать) — справа в ряду точек, под стрелкой «▶», а не поверх нее (аудит 5); размер — как у стрелок */
 .wv-nav .stabs-m {
   position: relative;
@@ -137,10 +114,7 @@
   justify-self: end;
   margin: 0;
 }
-.wv-nav.has-m .wv-dots {
-  grid-column: 2 / -2;
-  grid-row: 2;
-}
+
 .wv-nav .stabs-m > summary {
   display: grid;
   place-items: center;
@@ -2333,9 +2307,7 @@ button.wv-tb:hover {
   color: var(--wv-text-2);
   pointer-events: none;
 }
-.wv-drs .wv-dsd {
-  font-size: 0.85em;
-}
+
 @media (max-width: 900px) {
   .wv-hero.sides {
     grid-template-columns: minmax(0, 1fr);

@@ -140,7 +140,6 @@ const artProbe = S => {
     return '';
   }
 };
-GURPS4.bookReset = () => (GURPS4.bookGen = (GURPS4.bookGen || 0) + 1);
 GURPS4.book = S => {
   const K = S && S.lib && typeof S.lib === 'object' ? S.lib : null,
     stamp = [

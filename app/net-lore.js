@@ -144,8 +144,4 @@ function playersBook(B, sh, pcs = [], S = null) {
   return out;
 }
 
-// картинки копии (vttimg://имя): чтобы игрок мог смотреть и без связи, они скачиваются сразу
-const IMG = /vttimg:\/\/(?:i\/)?([a-f0-9]{20}\.(?:png|jpeg|webp|gif))/g;
-const imagesOf = book => [...new Set([...JSON.stringify(book).matchAll(IMG)].map(m => m[1]))];
-
-export { SHARE, shareDef, shareNow, playersBook, imagesOf };
+export { SHARE, shareDef, shareNow, playersBook };

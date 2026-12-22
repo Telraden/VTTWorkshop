@@ -384,8 +384,7 @@ body .jp {
 .thm-menu > summary::-webkit-details-marker {
   display: none;
 }
-.thm-menu > summary > .theme,
-.thm-menu > summary > .thm-cur {
+.thm-menu > summary > .theme {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -398,12 +397,7 @@ body .jp {
 .thm-menu[open] > summary > :is(.theme, .thm-cur) {
   border-color: var(--c-turquoise);
 }
-.thm-cur .sw {
-  width: 1.2rem;
-  height: 1.2rem;
-  border-radius: 50%;
-  border: 1px solid var(--c-line);
-}
+
 .thm-caret {
   color: var(--c-text-2);
   transition: transform 0.15s;

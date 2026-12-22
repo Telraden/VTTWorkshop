@@ -53,9 +53,9 @@
 .pw-art.sm { width: 22px; height: 22px; }
 .pw-art.lg { width: 56px; height: 56px; border-radius: 8px; }
 .pw-right { min-height: 0; overflow-y: auto; border: 1px solid var(--ln); border-radius: 8px; padding: .6rem .7rem; display: flex; flex-direction: column; gap: .35rem; }
-.pw-dh { display: flex; gap: .6rem; align-items: flex-start; }
-.pw-dh h3 { margin: 0 0 .15rem; color: var(--c-accent, #2fd6c4); font-size: 1.05rem; }
-.pw-dh p { margin: 0; }
+
+
+
 .pw-right h4 { margin: .3rem 0 0; font-size: .9rem; color: var(--mu); }
 .pw-desc { margin: 0; font-size: 13px; }
 .pw-ings { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .3rem; }

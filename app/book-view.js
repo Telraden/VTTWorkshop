@@ -186,4 +186,4 @@ function searchIndex(list, done) {
 }
 
 const BookView = { block, tipAttr, refsOf, searchIndex, scan, baseName, both };
-export { BookView, block as bookBlock };
+export { BookView };

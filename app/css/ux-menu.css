@@ -42,8 +42,7 @@ body[data-mnuc='gold'] {
   height: 18px;
 }
 .mnu kbd,
-.mnu-btn kbd,
-.mnu-hkeys kbd {
+.mnu-btn kbd {
   display: inline-block;
   min-width: 22px;
   padding: 1px 6px;

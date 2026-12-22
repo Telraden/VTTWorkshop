@@ -173,4 +173,4 @@ function makeMinis(box, libOf) {
   };
 }
 
-export { makeMinis, layout as minisLayout, pagesHTML as minisPages };
+export { makeMinis, layout as minisLayout }; // minisLayout — для проверки tkx1

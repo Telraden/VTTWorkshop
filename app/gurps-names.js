@@ -69,10 +69,6 @@ export const codesRu = s =>
     // яды АвПП: «1 ЕЖ урона tox каждые 5 секунд» → «1 ЕЖ урона яда …»
     .replace(new RegExp(`(урона) (${DCODES})(?![\\w+-])`, 'g'), (m, a, t) => a + ' ' + DMG_RU[t][2])
     .replace(/(реж|дроб|прон|пробив|разъед|устал)\.\./g, '$1.');
-export const dmgRuTip = s =>
-  [...String(s || '').matchAll(/(?:^|\s)(pi\+\+|pi\+|pi-|pi|cr|cut|imp|burn|cor|tox|fat|tbb|ex|frag)(?=$|\s|[,;)])/g)]
-    .map(m => `${m[1]} — ${DMG_RU[m[1]][1]}`)
-    .join('; ');
 // режим атаки оружия для показа на листе: «Swung» → «замах», «2-handed Thrust» → «двуручн. укол»; данные записи не меняются.
 // Переводятся только общие слова режима; названия навыков в режиме («Broadsword Swing») остаются как есть, кроме самого режима.
 const USAGE_RU = [

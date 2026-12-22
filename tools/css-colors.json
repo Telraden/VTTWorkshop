@@ -1,18 +1,18 @@
 {
-  "style.css": 284,
+  "style.css": 283,
   "css/book-frame.css": 21,
   "css/book-view.css": 2,
   "css/cart.css": 4,
   "css/craft.css": 3,
-  "css/lore-pretty.css": 16,
-  "css/prof-win.css": 14,
+  "css/lore-pretty.css": 11,
+  "css/prof-win.css": 13,
   "css/tr-view.css": 8,
   "css/ux-common.css": 24,
   "css/ux-net.css": 1,
   "css/ux-roll.css": 30,
   "css/ux-screens.css": 6,
   "css/ux-sheet-dnd-pf2.css": 4,
-  "css/ux-sheet-gurps.css": 26,
+  "css/ux-sheet-gurps.css": 25,
   "css/ux-sheet.css": 13,
-  "css/ux-table.css": 65
+  "css/ux-table.css": 64
 }

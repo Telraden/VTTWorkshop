@@ -7,8 +7,8 @@
 .lr-it > summary:hover, .lr-it[open] > summary { background: color-mix(in srgb, var(--ac, #3fb6c8) 9%, transparent); border-radius: 8px 8px 0 0; }
 .lr-it > summary:focus-visible { outline: 2px solid var(--ac, #3fb6c8); outline-offset: -2px; }
 .lr-it-n { grid-column: 1; font-weight: 600; }
-.lr-it-en { grid-column: 1; font-size: .82em; color: var(--mut, #8aa0b2); }
-.lr-it-pr { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .85em; white-space: nowrap; color: var(--mut, #8aa0b2); text-align: right; }
+.lr-it-en { grid-column: 1; font-size: .82em; color: var(--c-text-3); }
+.lr-it-pr { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .85em; white-space: nowrap; color: var(--c-text-3); text-align: right; }
 .lr-it-pr b { font-weight: 500; }
 .lr-it-b { padding: .1rem .65rem .5rem; border-top: 1px solid var(--ln, #24384a); font-size: .93em; line-height: 1.5; }
 .lr-it-b p { margin: .35rem 0 0; }
@@ -20,7 +20,7 @@
 .lr-more, .lr-card { margin: .35rem 0; border: 1px solid var(--ln, #24384a); border-radius: 8px; background: color-mix(in srgb, var(--pan2, #0f1c28) 70%, transparent); text-align: left; }
 .lr-more > summary, .lr-card > summary { cursor: pointer; padding: .4rem .7rem; font-weight: 600; list-style: none; }
 .lr-more > summary::-webkit-details-marker, .lr-card > summary::-webkit-details-marker { display: none; }
-.lr-more > summary::before, .lr-card > summary::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--mut, #8aa0b2); }
+.lr-more > summary::before, .lr-card > summary::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--c-text-3); }
 .lr-more[open] > summary::before, .lr-card[open] > summary::before { content: '▾'; }
 .lr-more > summary:hover, .lr-card > summary:hover { background: color-mix(in srgb, var(--ac, #3fb6c8) 9%, transparent); border-radius: 8px; }
 .lr-more > summary:focus-visible, .lr-card > summary:focus-visible { outline: 2px solid var(--ac, #3fb6c8); outline-offset: -2px; }
@@ -29,7 +29,7 @@
 /* таблицы страниц лора */
 .lr-v table { border-collapse: collapse; margin: .5rem 0; max-width: 100%; text-align: left; }
 .lr-v th, .lr-v td { padding: .3rem .7rem; border-bottom: 1px solid var(--ln, #24384a); vertical-align: top; }
-.lr-v th { font-weight: 600; color: var(--mut, #8aa0b2); }
+.lr-v th { font-weight: 600; color: var(--c-text-3); }
 .lr-v tbody tr:hover { background: color-mix(in srgb, var(--ac, #3fb6c8) 6%, transparent); }
 /* знамя, герб, значок расы или класса — наверху страницы справа, у заголовка (lore-pretty.js) */
 .lr-emb { float: right; width: clamp(5.5rem, 16%, 9rem); margin: -.2rem 0 .6rem 1rem; }
@@ -46,7 +46,7 @@
 .lr-v .lr-mx thead th:first-child { vertical-align: bottom; }
 .lr-v .lr-mx thead img { display: block; width: 2.2rem; height: 2.2rem; object-fit: contain; margin: 0 auto .3rem; border-radius: 6px; }
 .lr-mx-n { display: block; font-size: .82em; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
-.lr-v .lr-mx td[colspan] { color: var(--mut, #8aa0b2); font-style: italic; }
+.lr-v .lr-mx td[colspan] { color: var(--c-text-3); font-style: italic; }
 @media (max-width: 760px) {
   .lr-v .lr-mx th, .lr-v .lr-mx td { padding: .25rem 0; }
   .lr-v .lr-mx th:first-child { width: 5.8rem; padding-left: .3rem; font-size: .85em; }

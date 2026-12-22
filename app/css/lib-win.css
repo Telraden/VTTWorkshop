@@ -152,7 +152,7 @@
   aspect-ratio: 1;
   object-fit: contain;
   border-radius: 5px;
-  background: var(--pan1, var(--c-panel-1));
+  background: var(--c-panel-1);
 }
 .lbw-ic {
   display: grid;

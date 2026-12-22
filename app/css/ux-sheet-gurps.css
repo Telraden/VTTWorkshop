@@ -88,7 +88,7 @@
 /* «Снаряжение»: подписи столбцов «Надето», «С собой» — в одну строку */
 .g-inv .g-inv-t th { white-space: nowrap; }
 /* поля нового запаса: видимые подписи, на узком экране переносятся */
-.g-res-add { flex-wrap: wrap; align-items: flex-end; } .g-res-add > label.f { margin: 0; } .g-res-add .g-res-m { width: 6rem; } .g-res-add .g-res-th { flex: 1 1 12rem; min-width: 0; }
+.g-res-add { flex-wrap: wrap; align-items: flex-end; } .g-res-add > label.f { margin: 0; }  
 
 /* Полоса очков в шапке листа GURPS и АвПП (12.12.2026): на всех вкладках, раскладка по щелчку, свертка в значок */
 /* шапка в один ряд (ux-0043-screens.css) — с полосой очков переносится: полоса всегда своей строкой внизу */
@@ -154,7 +154,7 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 .av-rlore { margin: 2px 0 8px; }
 .av-rlore > p { margin: 0 0 4px; }
 .av-rlore details { margin-bottom: 6px; }
-.av-sub { margin: 6px 0 2px; font-size: 0.9rem; opacity: 0.85; }
+
 .av-rfacts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 4px 0 6px; }
 .av-rfacts > div { display: contents; }
 .av-rfacts b { opacity: 0.75; font-weight: 600; }
@@ -169,8 +169,8 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 /* 0.039d: ремесло АвПП в блоке «Снаряжение» */
 .craft { margin-top: 0.8rem; border-top: 1px solid var(--c-line); padding-top: 0.5rem; }
 .craft > summary { cursor: pointer; font-weight: 600; font-size: 1rem; }
-.cf-profs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0; }
-.cf-p { border: 1px solid var(--c-line); border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 12px; }
+
+
 .cf-opts { align-items: flex-end; flex-wrap: wrap; }
 .cf-opts select { width: auto; }
 .cf-list { width: 100%; border-collapse: collapse; margin: 0.3rem 0; }
@@ -178,7 +178,7 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 .cf-list td:last-child { white-space: nowrap; text-align: right; }
 .cf-list .ok { color: var(--c-success, #4be08a); }
 .cf-list .bad { color: var(--c-crimson, #e0566a); }
-.cf-add select, .cf-own select { flex: 1 1 10rem; min-width: 0; width: auto; }
+
 /* значения листа GURPS и АвПП на пределе или сниженные (как в gmentor): желтое — на пределе или снижено, красное — за пределом */
 .lim { display: inline-flex; align-items: center; border-radius: 4px; }
 .lim-y, .lim-y b, .lim-y .roll { color: #e3b341 !important; }
@@ -203,10 +203,10 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 .avp-card.on { border-color: var(--c-accent, #2fb8ff); }
 .avp-card h3 { margin: 0; }
 .avp-more summary { cursor: pointer; font-size: var(--fs-ui-sm, .85rem); color: var(--c-text-2); }
-.avp-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 56vh; overflow: auto; }
-.avp-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--c-line); }
-.avp-row.off { opacity: .6; }
-.avp-row.on { background: color-mix(in srgb, var(--c-accent, #2fb8ff) 12%, transparent); }
+
+
+
+
 .av-pickbtn { min-width: 12rem; justify-content: flex-start; }
 /* карточки тотемов: кнопки «Выбрать» на одной линии, текст по левому краю */
 .avp-card, .avp-card p, .avp-card h3 { text-align: left; }

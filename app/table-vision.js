@@ -1381,7 +1381,6 @@ const TableVision = {
   wallProps,
   setWallKind,
   // разведанное токенов: записать в сцену (sc.expTok), сжать и развернуть одну канву
-  storeExplored: sc => (VIS ? VIS.storeExp(sc || TS.sc) : null),
   packExp: c => (VIS ? VIS.packExp(c) : ''),
   unpackExp: (s, c) => (VIS ? VIS.unpackExp(s, c) : false),
   // день и ночь: темнота плавно уходит в 0 или 1 (сохранение и перерисовка — сами)

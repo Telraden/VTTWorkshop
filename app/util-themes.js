@@ -962,7 +962,6 @@ appTheme();
 // Шрифты приложения: интерфейс, заголовки и текст. По умолчанию везде Roboto (лежит в приложении, assets/fonts);
 // свой выбор хранится на этом компьютере.
 // Значение 'theme' — шрифты оформления (Inter, Cormorant Unicase, Alegreya). Листы персонажей берут эти шрифты, пока у персонажа не заданы свои.
-const TNR = '"Times New Roman", Times, serif';
 const ROBOTO = '"Roboto", "Segoe UI", sans-serif';
 // force — шрифты приложения идут и поверх шрифтов оформления листов персонажей (боковое меню, заголовки, текст листа)
 const UI_FONT_DEF = { ui: ROBOTO, head: ROBOTO, body: ROBOTO, force: true };
@@ -1495,7 +1494,6 @@ export {
   SH_FONTS,
   SH_KEYS,
   THEMES,
-  TNR,
   UI_FONT_DEF,
   UI_KEYS,
   USER_THEMES,

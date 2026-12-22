@@ -26,7 +26,7 @@
 .gy-ta { flex-direction: column; align-items: stretch; }
 .gy-ta textarea { width: 100%; min-height: 6rem; resize: vertical; }
 .gy-c { font-size: 0.85rem; }
-.gy-lvl { color: var(--ac); font-weight: 700; }
+
 .gy-k { min-width: 4.5rem; }
 .gy-x { margin-left: auto; }
 .gy-raw { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; opacity: 0.8; overflow-wrap: anywhere; flex: 1 1 60%; }
