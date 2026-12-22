@@ -249,7 +249,7 @@
 | `chat.js` | `data-io.js`, `util-dice.js`, `util.js`, `dmg-apply.js`, `win-float.js` | `gurps-core.js`, `conds.js`, `save-dirs.js`, `roll-fx.js`, `commands.js`, `qol.js`, `turn-act.js`, `table.js` |
 | `pets.js` | `data-io.js`, `util.js`, `table-state.js`, `ui-morph.js`, `lazy.js`, `sheet-layout.js` | `gurps-core.js`, `engine-dnd.js`, `engine-pf2.js`, `systems.js`, `quick.js`, `tabs.js`, `net.js`, `pets-add.js`, `app.js` |
 | `win-float-adapters.js` | `win-float.js` | — |
-| `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `app.js`, `table.js` |
+| `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `hotkeys.js`, `app.js`, `table.js` |
 | `pets-add.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `ui-morph.js`, `lazy.js`, `pets.js` | `gurps-core.js`, `systems.js`, `lore.js`, `pets.js`, `app.js`, `foe-maker.js` |
 | `sheet-head-fold.js` | — | — |
 | `tpl-migrate.js` | `util.js`, `char-schema.js`, `pets.js` | — |

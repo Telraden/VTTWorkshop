@@ -163,6 +163,6 @@ document.addEventListener(
   },
   true
 );
-const Hotkeys = { KEYS, run: async k => ACT[k] && ACT[k](await charId()) };
+const Hotkeys = { KEYS, run: async k => ACT[k] && ACT[k](await charId()), act: (k, id) => ACT[k] && ACT[k](id) };
 reg({ Hotkeys: () => Hotkeys });
 export { Hotkeys };

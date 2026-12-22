@@ -14,7 +14,7 @@ import { Sel } from './ui-select.js';
 import { WinFloat } from './win-float.js';
 import { icoSrc } from './icons.js';
 import { Chars } from './data-io.js';
-import { gurpsy, sheetNew, sheetView } from './sys-ui.js';
+import { gurpsy, sheetNew, sheetView, sysEngine } from './sys-ui.js';
 import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 import './wv-icons.js';
 
@@ -44,12 +44,17 @@ const keep = () => {
   }
 };
 
+// у кого есть сумки: GURPS и АвПП, с 22.12.2026 — D&D и PF2e (решение автора «все делаем»): список вещей один (D.equip, Inv.*),
+// отличия систем — в model(): поле «не с собой» (equipped === false или dropped), что считать надетым, вес и подвал окна
+const D20 = ['dnd2024', 'pf2e'];
+const bagSys = id => gurpsy(id) || D20.includes(sysEngine(id));
+
 // ---------- чей инвентарь ----------
 const tbl = () => (st().view === 'table' && G$.Table && G$.Table.now ? G$.Table.now() : null);
 // персонаж: в листе — открытый; на столе — у игрока его персонаж (или выбранный свой токен), у ведущего — выбранный токен
 function cidNow() {
   const s = st();
-  if (s.view === 'char') return s.char && s.char.id && gurpsy(s.char.system) ? s.char.id : '';
+  if (s.view === 'char') return s.char && s.char.id && bagSys(s.char.system) ? s.char.id : '';
   const T = tbl();
   if (!T || !T.ts) return '';
   const TS = T.ts,
@@ -83,14 +88,21 @@ async function sysGet(id) {
 // ---------- места и вещи ----------
 // m(c, S): сумки (контейнеры, что не лежат в другом), «при себе» (не надето и не в сумке), вещи каждого места
 function model(c, S) {
-  const G = G$.GURPS4,
+  const eng = sysEngine(c.system),
+    d20 = D20.includes(eng),
+    G = d20 ? null : G$.GURPS4,
+    E = d20 && G$.Sys && G$.Sys.eng ? G$.Sys.eng(S) : null,
     D = c.data || (c.data = {}),
     L = (D.equip = D.equip || []);
-  const nm = e => (G && G.ruName && G.ruName(S, 'e', e)) || e.name || 'предмет',
+  const nm = e => (G && G.ruName && G.ruName(S, 'e', e)) || (E && E.nmItem && E.nmItem(S, e)) || e.name || 'предмет',
     att = e => Inv.isAtt(L, e),
     isBox = e => Inv.isBox(L, e) && !att(e),
-    carried = e => Inv.carried(L, e, 'equipped') && !e.stored,
-    worn = e => !Inv.inBox(L, e) && Inv.worn(L, e) && !isBox(e),
+    carried = e => Inv.carried(L, e, d20 ? 'dropped' : 'equipped') && !e.stored,
+    // надетое: GURPS — отметка «надето»; D&D — доспех, щит и оружие с галочкой «Надето»; PF2e — отметка «надето / в руках»
+    worn = e =>
+      !Inv.inBox(L, e) &&
+      !isBox(e) &&
+      (eng === 'dnd2024' ? !!(e.ac || e.dmg) && e.equipped !== false : eng === 'pf2e' ? !!e.worn : Inv.worn(L, e)),
     bags = L.filter(e => isBox(e) && !Inv.inBox(L, e)),
     top = e => {
       let x = e;
@@ -115,11 +127,45 @@ function model(c, S) {
         return !O.hide.includes(p);
       })
     );
-  const wOf = e => (G && G.lbs ? G.lbs(e.weight) : Number(e.weight) || 0) * Inv.qty(e);
+  // вес: GURPS — фунты книги в единицах персонажа; D&D — фунты (wt); PF2e — массивность (L = 0,1)
+  const w1 = e =>
+    eng === 'pf2e'
+      ? e.bulk === 'L' || e.bulk === 0.1
+        ? 0.1
+        : Number(e.bulk) || 0
+      : eng === 'dnd2024'
+        ? Number(e.wt) || 0
+        : G && G.lbs
+          ? G.lbs(e.weight)
+          : Number(e.weight) || 0;
+  const wOf = e => w1(e) * Inv.qty(e);
   const wIn = b => Inv.kids(L, b).reduce((n, k) => n + wOf(k) + wIn(k), 0);
-  const wf = v => (G && G.wf ? G.wf(S, D, v) : String(v));
+  const r1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  const wf = v => (eng === 'pf2e' ? `массивность ${r1(v)}` : eng === 'dnd2024' ? `${r1(v)} фнт.` : G && G.wf ? G.wf(S, D, v) : String(v));
+  // сбросить и поднять сумку
+  const setOff = (b, off) => {
+    if (d20) b.dropped = !!off;
+    else b.equipped = !off;
+    if (!off) delete b.stored;
+  };
+  // подвал «Весь инвентарь» D&D и PF2e: вес или массивность того, что с собой, и монеты
+  const foot20 = () => {
+    const tot = L.filter(e => !att(e) && carried(e)).reduce((n, e) => n + wOf(e), 0),
+      m = D.coins || {},
+      coins = [
+        ['pp', 'пм'],
+        ['gp', 'зм'],
+        ['ep', 'эм'],
+        ['sp', 'см'],
+        ['cp', 'мм'],
+      ]
+        .filter(([k]) => Number(m[k]) > 0)
+        .map(([k, n]) => `${m[k]} ${n}`)
+        .join(' ');
+    return `<span class="bgw-w">${icon('u-weight')}${esc(wf(tot))}</span><span class="wv-tb bgw-money">${icon('u-coins')}<b>${esc(coins || '0')}</b></span>`;
+  };
   const selfN = L.filter(e => !att(e) && !Inv.inBox(L, e) && !isBox(e) && !worn(e) && carried(e)).length;
-  return { c, S, D, L, G, nm, isBox, carried, worn, bags, inBag, all, placeOf, wIn, wOf, wf, selfN };
+  return { c, S, D, L, G, d20, eng, nm, isBox, carried, worn, bags, inBag, all, placeOf, wIn, wOf, wf, selfN, setOff, foot20 };
 }
 // качество вещи АвПП (rules.grades.quality) — цвет рамки ячейки, как в виде «Инвентарь»
 const qId = (M, e) => {
@@ -130,7 +176,9 @@ const qId = (M, e) => {
 const pic = (M, e) =>
   e.icon && !/\.svg$/i.test(e.icon) && !/^systems\//.test(e.icon)
     ? `<img class="g-ic g-art" src="${icoSrc(e.icon)}" alt="">`
-    : (M.G && M.G.iconOf && M.G.iconOf(M.S, 'e', e)) || icon('u-inventory');
+    : (M.G && M.G.iconOf && M.G.iconOf(M.S, 'e', e)) ||
+      (M.d20 && G$.GURPS4 && G$.GURPS4.artOf && G$.GURPS4.artOf(e, M.nm(e))) ||
+      icon('u-inventory');
 const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
 const things = n => `${n} ${plural(n, 'вещь', 'вещи', 'вещей')}`;
 
@@ -233,7 +281,9 @@ function winHtml(M, k, cols) {
     }`;
   } else {
     try {
-      foot = `${wvLoad(M.G, M.S, M.D, M.G.calc(M.D))}<span class="wv-tb bgw-money">${icon('u-coins')}<b>${esc(wvMoney(M.G, M.S, M.D))}</b></span>`;
+      foot = M.d20
+        ? M.foot20()
+        : `${wvLoad(M.G, M.S, M.D, M.G.calc(M.D))}<span class="wv-tb bgw-money">${icon('u-coins')}<b>${esc(wvMoney(M.G, M.S, M.D))}</b></span>`;
     } catch (err) {
       console.error(err);
       foot = `<span>${esc(things(items.length))}</span>`;
@@ -287,7 +337,7 @@ async function draw() {
   const id = cidNow();
   const c = id ? await charGet(id) : null;
   if (id !== cidNow()) return; // пока грузили, персонаж сменился — нарисует следующий вызов
-  if (!c || !gurpsy(c.system)) return hideAll();
+  if (!c || !bagSys(c.system)) return hideAll();
   if (id !== cid) {
     closeAll(true);
     cid = id;
@@ -459,7 +509,7 @@ async function toggleAll(id) {
   if (W.size) return closeAll();
   const c = await charGet(id || cidNow());
   if (!c) return;
-  if (!gurpsy(c.system)) return toast(`Сумки есть у персонажей GURPS и АвПП, а «${c.name || 'персонаж'}» — другой системы.`);
+  if (!bagSys(c.system)) return toast(`У системы персонажа «${c.name || 'персонаж'}» нет снаряжения списком: сумок нет.`);
   if (cid !== c.id) {
     closeAll(true);
     cid = c.id;
@@ -487,7 +537,9 @@ function moveTo(M, e, to) {
   if (to === SELF || to === ALL) {
     if (!Inv.inBox(L, e)) return false;
     e.inside = '';
-    e.worn = false;
+    // из сумки — «при себе», а не сразу надето
+    if (M.eng === 'dnd2024') (e.ac || e.dmg) && (e.equipped = false);
+    else e.worn = false;
     toast(`При себе: ${M.nm(e)}`);
     return true;
   }
@@ -540,7 +592,7 @@ async function menuAct(k, a, v) {
   }
   menuK = '';
   if (a === 'ren' && b) {
-    const dict = M.G.ruName(M.S, 'e', { ...b, ru: '' }) || b.name;
+    const dict = (M.G && M.G.ruName(M.S, 'e', { ...b, ru: '' })) || b.name;
     const val = await askText('Название сумки', M.nm(b));
     if (val == null) return soon();
     const t = String(val).trim();
@@ -551,17 +603,18 @@ async function menuAct(k, a, v) {
   }
   if (a === 'drop' && b) {
     if (M.carried(b)) {
-      b.equipped = false;
+      M.setOff(b, true);
       toast(`Сброшено: ${M.nm(b)} — вещи в ней не идут в нагрузку`);
     } else {
-      b.equipped = true;
-      delete b.stored;
+      M.setOff(b, false);
       toast('Поднято: ' + M.nm(b));
     }
     return persist(c);
   }
   if (a === 'sheet') {
     closeAll();
+    // D&D и PF2e: вкладка листа со снаряжением — то же действие, что у клавиши I
+    if (M.d20) return G$.Hotkeys && G$.Hotkeys.act('inv', c.id);
     if (!sheetNew(c)) {
       sheetView(c, 'new');
       await Chars.save(c, 'bags');
