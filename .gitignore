@@ -44,3 +44,6 @@ design/maps/kabestan/kabestan-low.png
 design/maps/kabestan/kabestan-work.png
 tools/tests/rtc1/
 tools/__pycache__/
+
+# снимки прогонов проверок: прогоны их перезаписывают, в репозитории не лежат (аудит 8, С6)
+tools/tests/**/*.png
