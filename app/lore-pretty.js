@@ -26,7 +26,7 @@ function itemCard(doc, el) {
   const s = doc.createElement('summary');
   const n = doc.createElement('b');
   n.className = 'lr-it-n';
-  n.innerHTML = name.innerHTML;
+  n.morphHTML = name.innerHTML;
   const e = doc.createElement('i');
   e.className = 'lr-it-en';
   e.textContent = en.textContent.trim();
@@ -34,13 +34,13 @@ function itemCard(doc, el) {
   if (price) {
     const pr = doc.createElement('span');
     pr.className = 'lr-it-pr';
-    pr.innerHTML = price.innerHTML.replace(/;\s*/g, ' · ');
+    pr.morphHTML = price.innerHTML.replace(/;\s*/g, ' · ');
     s.append(pr);
   }
   d.append(s);
   const body = doc.createElement('div');
   body.className = 'lr-it-b';
-  if (!rest.length) body.innerHTML = '<p class="muted">Описания нет.</p>';
+  if (!rest.length) body.morphHTML = '<p class="muted">Описания нет.</p>';
   else body.append(...rest);
   d.append(body);
   return d;

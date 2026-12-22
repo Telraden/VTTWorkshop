@@ -69,7 +69,7 @@ const { chromium } = require('playwright');
   );
   await p.screenshot({ path: __dirname + '/cp2.png' });
   // лист кликабелен при открытой панели
-  await step('sheetclick', () => p.click('.stabs button >> nth=0'));
+  await step('sheetclick', () => p.click('[data-ptab] >> nth=0'));
   console.log('лист доступен:', !errs.some(e => /sheetclick/.test(e)));
   await step('x', () => p.click('[data-cpx]'));
   console.log('закрыта:', !(await p.$('#cpSide')));

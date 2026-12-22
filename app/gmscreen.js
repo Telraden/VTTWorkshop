@@ -552,7 +552,7 @@ const GmScreen = (() => {
       ASYNC[c.kind](c)
         .then(html => {
           if (!b.isConnected) return;
-          b.innerHTML = html;
+          b.morphHTML = html;
         })
         .catch(e => b.isConnected && (b.innerHTML = `<p class="muted small">Не получилось: ${esc(e.message || e)}</p>`));
   }
@@ -627,7 +627,7 @@ const GmScreen = (() => {
       Morph.adopt(top0, nodeOf(topHtml()));
       Morph.adopt(tabs0, nodeOf(tabsHtml()));
       g0.replaceWith(nodeOf(gridHtml));
-    } else el.innerHTML = HTM`${topHtml()}${tabsHtml()}${gridHtml}`;
+    } else el.morphHTML = HTM`${topHtml()}${tabsHtml()}${gridHtml}`;
     const g = $('.gms-grid', el);
     grid = CardGrid.bind(g, {
       onMove(id, before) {

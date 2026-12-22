@@ -648,7 +648,7 @@ function makeMMake(X) {
       P = planOf(o),
       pr = $('#print') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print' })),
       st = document.createElement('style');
-    pr.innerHTML = printHTML(url, P, { title: X.M.name, cellMm: o.mm, inch: o.mm === 25.4, legend: o.players ? [] : legendOf() });
+    pr.morphHTML = printHTML(url, P, { title: X.M.name, cellMm: o.mm, inch: o.mm === 25.4, legend: o.players ? [] : legendOf() });
     await Promise.all([...pr.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
     st.id = 'pstyle';
     st.textContent = `@page { size: ${P.name}${P.land ? ' landscape' : ''}; margin: 0; }`;

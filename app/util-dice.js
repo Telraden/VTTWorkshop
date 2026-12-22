@@ -519,7 +519,7 @@ const TRAY_QUICK = [
 function trayLog() {
   const l = $('#trayLog');
   if (l)
-    l.innerHTML =
+    l.morphHTML =
       rollLog
         .map(
           r =>
@@ -769,7 +769,7 @@ const Basket = {
       const n = this.sum();
       // значок «±» и число рядом, только когда модификаторы есть (15.12.2026: кнопки шапки — значками); textContent — число
       // или «±0» (скрыт, только для текста кнопки): его повторяет быстрая панель стола
-      b.innerHTML =
+      b.morphHTML =
         BSK_SVG +
         (this.items.length ? `<b class="bsk-n">${sign(n)}</b>` : '<span class="sr-only">±0</span>') +
         (this.effects.length ? '<b class="bsk-fx"> ●</b>' : '');
@@ -783,7 +783,7 @@ const Basket = {
       b.classList.toggle('on', !!this.items.length);
     }
     const p = $('#bsk');
-    if (p) p.innerHTML = this.html();
+    if (p) p.morphHTML = this.html();
   },
   html() {
     return HTM`<div class="bsk-h"><b>Модификаторы к броску</b><button type="button" class="x" data-bsk="close" data-tip="Закрыть" aria-label="Закрыть">×</button>\

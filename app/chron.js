@@ -169,7 +169,7 @@ const Chron = (() => {
       // кампания не указана: единственная открывается сама, из нескольких — выбор плитками (не надо идти через «Лор»)
       const camps = Lore.books().filter(b => b.kind === 'campaign');
       if (camps.length === 1) return G$.go('chron', { chronBook: camps[0].id, chronSec: s || null });
-      root.innerHTML = camps.length
+      root.morphHTML = camps.length
         ? `<section class="blk"><h2>Хроника: выбери кампанию</h2><div class="sgrid tiles">${camps
             .map(b => `<button type="button" class="sys" data-chpick="${esc(b.id)}">${icon('u-campaign')}<b>${esc(b.name)}</b></button>`)
             .join('')}</div></section>`
@@ -394,7 +394,7 @@ const Chron = (() => {
       const S = d ? d.sess.filter(x => x.status === 'played' && mentions(x.html, e)).sort((a, b) => a.n - b.n) : [],
         EV = d ? d.events.filter(x => x.refs.includes(ref)).sort((a, b) => (a.order || 0) - (b.order || 0)) : [];
       const L = life();
-      root.innerHTML = HTM`<div class="ch-char"><section class="blk">${looks()}</section>
+      root.morphHTML = HTM`<div class="ch-char"><section class="blk">${looks()}</section>
         <section class="blk"><div class="row between">\
         <h3>Вехи жизни</h3><button type="button" class="btn ghost sm" data-lfnew="1">${icon('plus')}Веха</button></div>\
         <p class="muted small">Важные события биографии: рождение, посвящение, превращение, клятвы, потери.</p>

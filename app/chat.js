@@ -501,7 +501,7 @@ function draw(keepInput) {
   if (!keepInput && pc) val = pc;
   const vis = Dice.vis || 'open',
     docked = el.classList.contains('ch-dock');
-  el.innerHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
+  el.morphHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
     <button type="button" class="x" data-chact="save" data-tip="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
     <button type="button" class="x" data-chact="clear" data-tip="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
     ${docked ? '' : '<button type="button" class="x" data-chact="close" data-tip="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
@@ -783,7 +783,7 @@ document.addEventListener('click', e => {
     persist();
     // кнопки уходят и там, где лента не перерисовывается целиком
     const box = cb.closest('.ch-act');
-    if (box) box.innerHTML = `<small class="muted">${esc(m.btnDone)}</small>`;
+    if (box) box.morphHTML = `<small class="muted">${esc(m.btnDone)}</small>`;
     if (open) draw(true);
     G$.Commands.run(cb.dataset.chcmd);
     return;

@@ -840,7 +840,7 @@ async function wizard(root, S, c, save, rerender) {
     next = SEQ[i + 1];
   // раскрытые списки (модификаторы черты) остаются раскрытыми после перерисовки: закрывает их сам пользователь
   if (step !== 'traits') WZ_OPEN.clear();
-  root.innerHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
+  root.morphHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
     prev ? `<button type="button" class="btn ghost" data-step="${prev[0]}">← ${prev[1]}</button>` : '<span></span>'
   }\
     ${

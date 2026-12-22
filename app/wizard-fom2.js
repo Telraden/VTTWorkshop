@@ -229,7 +229,7 @@ function wizard(root, sys, c, save, rerender) {
         : '<button type="button" class="btn" data-step="open-sheet">Открыть лист</button>'
     }\
     </div>`;
-  root.innerHTML = `<div class="wz">${nav}<section class="wz-body">${body}${foot}</section></div>`;
+  root.morphHTML = `<div class="wz">${nav}<section class="wz-body">${body}${foot}</section></div>`;
 
   root.onclick = e => {
     const b = e.target.closest('button');

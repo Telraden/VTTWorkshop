@@ -89,7 +89,7 @@ const Texts = (() => {
           ];
     if (!cur || !C.texts.some(t => t.id === cur)) cur = C.texts[0].id;
     const t = C.texts.find(x => x.id === cur);
-    root.innerHTML = HTM`<div class="tx">
+    root.morphHTML = HTM`<div class="tx">
       <aside class="tx-side"><h3>Разделы</h3><ul class="tx-list">${C.texts
         .map(
           (x, i) =>
@@ -272,7 +272,7 @@ const Texts = (() => {
       if (b.dataset.act === 'hist') {
         const box = $('.tx-checks', root);
         const H = t.hist || [];
-        box.innerHTML =
+        box.morphHTML =
           `<h3>Версии раздела «${esc(t.title)}»</h3>` +
           (H.length
             ? HTM`<ul class="hist">${H.map(
@@ -415,7 +415,7 @@ const Texts = (() => {
     const text = all ? C.texts.map(x => Checks.plain(x.html)).join('\n') : Checks.plain(ed.innerHTML);
     const res = Checks.run(text, { names });
     const box = $('.tx-checks', root);
-    box.innerHTML = HTM`<div class="row gap"><h3>Проверки ${all ? 'всех разделов' : 'раздела'}</h3><button type="button" data-act="${all ? 'check' : 'checkall'}">${all ? 'Только этот раздел' : 'Все разделы'}\
+    box.morphHTML = HTM`<div class="row gap"><h3>Проверки ${all ? 'всех разделов' : 'раздела'}</h3><button type="button" data-act="${all ? 'check' : 'checkall'}">${all ? 'Только этот раздел' : 'Все разделы'}\
       </button>${
         res.some(r => r.fix) && !all ? '<button type="button" class="btn" data-fix="all">Исправить все автоматически</button>' : ''
       }\

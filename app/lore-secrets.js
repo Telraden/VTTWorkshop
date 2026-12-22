@@ -41,7 +41,7 @@ function expand(p, mode) {
     }
     if (mode === 'md') return el.replaceWith(parse(s.open ? s.html : `<blockquote><b>Секрет:</b> ${s.html}</blockquote>`));
     el.className = 'lr-sec' + (s.open ? ' open' : '');
-    el.innerHTML = (mode === 'gm' || mode === 'gmview' ? head(id, s, mode === 'gm') : '') + (s.html || '');
+    el.morphHTML = (mode === 'gm' || mode === 'gmview' ? head(id, s, mode === 'gm') : '') + (s.html || '');
   });
   return d.innerHTML;
 }

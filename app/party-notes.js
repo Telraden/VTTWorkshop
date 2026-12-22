@@ -439,7 +439,7 @@ function openNote(id) {
     const W = Math.min(600, innerWidth - 16),
       H = Math.min(560, innerHeight - 16);
     w.style.cssText = `left:${Math.max(0, Math.round((innerWidth - W) / 2))}px;top:${Math.min(80, Math.max(0, innerHeight - H))}px;width:${W}px;height:${H}px;z-index:75`;
-    w.innerHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-pnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body pn-b"></div>`;
+    w.morphHTML = `<header class="qw-h"><b class="qw-nm"></b><small class="muted lw-st"></small><span class="sp"></span><button type="button" class="x" data-pnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header><div class="qw-b q-body pn-b"></div>`;
     document.body.appendChild(w);
     // перетаскивание за заголовок — общий механизм окон (win-float.js, win-float-adapters.js)
   } else if (dirty) flushNow();
@@ -654,7 +654,7 @@ function trashDialog(campId) {
       G$.Lore.persist();
       await done();
     } else return;
-    o.querySelector('.pn-trl').innerHTML = rows();
+    o.querySelector('.pn-trl').morphHTML = rows();
     (o.querySelector('[data-pnres]') || o.querySelector('[data-ask]')).focus();
   });
 }

@@ -929,7 +929,7 @@ const Maps = (() => {
   }
   function list() {
     const L = [...store.maps].sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-    root.innerHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Картограф <span class="badge">${L.length}</span></h2></div>
+    root.morphHTML = `<div class="mm-list"><section class="blk"><div class="row between gap"><h2>Картограф <span class="badge">${L.length}</span></h2></div>
       <h3>Новая карта</h3><div class="sgrid tiles">${Object.entries(KINDS)
         .map(
           ([k, K]) =>
@@ -1004,7 +1004,7 @@ const Maps = (() => {
     if (M.kind === 'battle') opt.area = 'plain';
     // размер значка по умолчанию — в масштабе клетки (на карте мира значки крупнее, чем на батлмапе)
     opt.spriteSize = Math.round(M.cell * (M.kind === 'world' || M.kind === 'region' ? 1.2 : 0.9));
-    root.innerHTML = `<div class="mm"><aside class="mm-tools">${TOOLS.map(
+    root.morphHTML = `<div class="mm"><aside class="mm-tools">${TOOLS.map(
       ([k, t, ic, key]) =>
         `<button type="button" class="mm-tool" data-mmt="${k}" data-tip="${esc(t)} (${key})" aria-label="${esc(t)} (${key})">${icon(ic)}</button>`
     ).join(
@@ -1329,7 +1329,7 @@ const Maps = (() => {
     const el = $('.mm-side', root);
     if (!el) return;
     const it = sel && findItem(sel);
-    el.innerHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('u-chevron-left')}Все карты</button>${
+    el.morphHTML = `<div class="mm-blk"><div class="row gap between"><button type="button" class="btn ghost sm" data-mmback="1">${icon('u-chevron-left')}Все карты</button>${
       M.parent && MapNest.byId(store.maps, M.parent) ? `<button type="button" class="btn ghost sm" data-mmnestup="1">↑ Вверх</button>` : ''
     }</div>${crumbsHTML()}</div>${genBlock()}<div class="mm-blk">
       <label class="f">Название<input data-mmm="name" value="${esc(M.name)}"></label>
@@ -2308,7 +2308,7 @@ const Maps = (() => {
       const q = o.querySelector('.tpl-name'),
         list = () => {
           const s = q.value.trim().toLowerCase();
-          o.querySelector('.mm-lp').innerHTML =
+          o.querySelector('.mm-lp').morphHTML =
             all
               .filter(x => !s || x.p.title.toLowerCase().includes(s))
               .slice(0, 60)
@@ -2367,7 +2367,7 @@ const Maps = (() => {
       o.addEventListener('change', e => {
         if (e.target.name === 'tplk') {
           kind = e.target.value;
-          q('.tpl-cats').innerHTML = catSel();
+          q('.tpl-cats').morphHTML = catSel();
         }
         q('.tpl-newl').hidden = q('.tpl-cat').value !== '__new';
       });

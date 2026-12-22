@@ -71,7 +71,7 @@ async function pick(head = 'Метка лора', hint = 'Выбери стра�
     const q = o.querySelector('.tpl-name'),
       list = () => {
         const s = q.value.trim().toLowerCase();
-        o.querySelector('.mm-lp').innerHTML =
+        o.querySelector('.mm-lp').morphHTML =
           all
             .filter(x => !s || [x.p.title, ...(x.p.aliases || [])].some(n => String(n).toLowerCase().includes(s)))
             .slice(0, 60)

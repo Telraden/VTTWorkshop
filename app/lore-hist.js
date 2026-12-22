@@ -103,7 +103,7 @@ async function open(b, p, done) {
       const o = JSON.parse(v.j),
         out = box.querySelector('.lh-v');
       // как у ведущего на странице: секреты видны с пометкой, без кнопок
-      out.innerHTML = HTM`<h3>${esc(o.title || '')} <small class="muted">версия от ${G$.Qol.dt(v.t)}, автор: ${esc(who(v.by))}</small></h3>\
+      out.morphHTML = HTM`<h3>${esc(o.title || '')} <small class="muted">версия от ${G$.Qol.dt(v.t)}, автор: ${esc(who(v.by))}</small></h3>\
         ${o.title !== p.title ? `<p class="small">Название тогда: «${esc(o.title || '')}», сейчас: «${esc(p.title || '')}».</p>` : ''}\
         <div class="lr-v rx-view lh-txt">${Secrets.expand({ html: o.html, secrets: o.secrets }, 'gmview').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (m, t, x) => esc(x || t)) || '<p class="muted">В этой версии текста не было.</p>'}</div>`;
       return out.scrollIntoView({ block: 'nearest' });

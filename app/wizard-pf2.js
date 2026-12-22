@@ -558,7 +558,7 @@ async function wizard(root, S, c, save, rerender) {
   const i = STEPS.findIndex(s => s[0] === step),
     prev = STEPS[i - 1],
     next = STEPS[i + 1];
-  root.innerHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
+  root.morphHTML = HTM`<div class="wz">${nav}<section class="blk wz-body">${body}<div class="wz-foot">${
     prev ? `<button type="button" class="btn ghost" data-step="${prev[0]}">← ${prev[1]}</button>` : '<span></span>'
   }\
     ${

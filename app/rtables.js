@@ -306,7 +306,7 @@ async function open() {
     save();
     if (k === 'rows' || k === 'dice') {
       const i = box.querySelector('[data-rtinfo]');
-      if (i) i.innerHTML = info(tb, parse(tb));
+      if (i) i.morphHTML = info(tb, parse(tb));
     }
     if (k === 'name') {
       const b = box.querySelector('.rt-l li.on .rt-n');
