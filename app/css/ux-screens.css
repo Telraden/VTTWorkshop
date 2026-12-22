@@ -452,3 +452,16 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
   padding-top: 0.5rem;
   border-top: 1px solid var(--line, rgba(120, 170, 220, 0.25));
 }
+
+/* «Системы» → «Пакеты контента»: на узком экране название пакета, «Включен», «Обновить» и «✕» не помещались в одну строку —
+   карточка выходила за блок, страница прокручивалась вбок (pad1, 390). Кнопки переносятся под название. */
+#packs .clist {
+  grid-template-columns: minmax(0, 1fr);
+}
+#packs .citem {
+  flex-wrap: wrap;
+}
+#packs .citem .copen {
+  flex: 1 1 9rem;
+  min-width: 0;
+}

@@ -31,8 +31,10 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
         // бой и магия — на одной вкладке «Бой и магия» (новый макет по умолчанию)
         const tab = [...document.querySelectorAll('[data-ptab]')].find(x => (a === 'spell' ? /Маги|маги/ : /Бой/).test(x.textContent));
         if (tab) tab.click();
-        document.querySelector(`[data-add="${a}"]`).click();
       }, add);
+      // вкладка листа рисуется не в том же такте
+      await p.waitForSelector(`[data-add="${add}"]`);
+      await p.click(`[data-add="${add}"]`);
       await p.waitForTimeout(600);
       return p.evaluate(a => {
         // карточки своего блока: «Бой» и «Магия» теперь на одной вкладке

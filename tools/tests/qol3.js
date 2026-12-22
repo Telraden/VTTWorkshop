@@ -387,7 +387,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     // ---------- 12. «Что нового» ----------
     const wn = await p.evaluate(() => api.assetJson('whatsnew.json'));
     const ver = await p.evaluate(() => APP.version);
-    ok('что нового: в whatsnew.json 6–8 пунктов текущей версии', wn[ver] && wn[ver].length >= 6 && wn[ver].length <= 8, ver);
+    // выпуски бывают разного размера (0.049c — 3 пункта, 0.050b — 11): проверяется, что список есть и читается за раз
+    ok('что нового: в whatsnew.json 3–12 пунктов текущей версии', wn[ver] && wn[ver].length >= 3 && wn[ver].length <= 12, ver);
     await p.evaluate(() => Welcome.newsCard());
     await wait(400);
     ok(
