@@ -176,9 +176,9 @@ const SHOTS = process.argv.includes('--shots'),
   };
   // вкладка, где есть блок черт (data-gtl или «Добавить черту»)
   const toTab = async sel => {
-    const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab));
+    const tabs = await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab));
     for (const t of ['', ...tabs]) {
-      if (t) await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      if (t) await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await W(300);
       if (await p.$(sel)) return t;
     }

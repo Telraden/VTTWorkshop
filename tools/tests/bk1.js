@@ -156,7 +156,9 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
       GURPS4.take(S, c, { raw: S.lib.skills.find(x => x.name === 'Acrobatics'), type: 'skill' });
       await api.charSave(c);
       const s = c.data.skills[c.data.skills.length - 1];
-      SysUi.get('gurps4').recEdit(S, c, 's', s, { onSave: () => {} });
+      // окно правки грузится лениво (аудит 7): дождаться модуля и отрисовки
+      await SysUi.get('gurps4').recEdit(S, c, 's', s, { onSave: () => {} });
+      for (let i = 0; i < 40 && !document.querySelector('.gx-h .bk-ref'); i++) await new Promise(q => setTimeout(q, 50));
       const h = document.querySelector('.gx-h');
       const r = { ref: s.reference, btn: h ? [...h.querySelectorAll('.bk-ref')].map(x => x.dataset.bkref + x.dataset.bkpg) : [] };
       api.bookLast = null;

@@ -60,6 +60,8 @@ const { chromium } = require('playwright');
     for (const n of ['Черствая краюха хлеба', 'Кружка эля']) GURPS4.take(S, state.char, { raw: L.find(x => x.name === n), type: 'item' });
     state.char.data.money = 0;
     delete state.char.wiz;
+    // продажа — кнопкой в «Снаряжении» прежнего вида листа («Новый» по умолчанию открывает вкладку «Инвентарь»)
+    state.char.view = 'tabs';
     await api.charSave(state.char);
   });
   await p.click('[data-tab="sheet"]');

@@ -312,6 +312,8 @@ const { chromium } = require('playwright');
 
   // ---------- D&D: концентрация и окаменение ----------
   const cc = await p.evaluate(async () => {
+    // слушатель урона (ongoing.js) приходит вместе со столом: стол грузится лениво (аудит 7)
+    await VTT.Lazy.need('table');
     const { TS } = await import('./table-state.js');
     const sc0 = TS.sc;
     TS.sc = { ...(sc0 || {}), csys: 'dnd2024' };

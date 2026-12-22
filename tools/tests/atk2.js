@@ -150,9 +150,10 @@ const { chromium } = require('playwright');
   await W(900);
   await p.click('[data-tab="sheet"]');
   await W(900);
-  let sheetBtn = null;
-  for (const t of await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab))) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+  // вид «Инвентарь» (по умолчанию) показывает атаки сразу, без вкладок; прежний вид — на одной из вкладок
+  let sheetBtn = await p.$('[data-wroll*="atk"]:visible');
+  for (const t of sheetBtn ? [] : await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab))) {
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(200);
     sheetBtn = await p.$('[data-wroll*="atk"]:visible');
     if (sheetBtn) break;

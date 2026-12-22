@@ -140,6 +140,10 @@ const XML =
     );
     await p.screenshot({ path: path.join(__dirname, 'gur3.png') });
     // ---------- кукла: пол ----------
+    // кукла брони — в прежнем виде листа («Старый»); вид «Новый» (по умолчанию) показывает манекен вкладки «Инвентарь»
+    await p.evaluate(() => VTT.GSheet.setView(VTT.state.char, ''));
+    await p.click('[data-tab="sheet"]').catch(() => {});
+    await p.waitForTimeout(600);
     await tabWith('.g-inv');
     const art0 = await p.$eval('.ar-art', x => x.getAttribute('href')).catch(() => '');
     // переключателя пола на кукле нет (решение автора 12.12.2026): пол меняется только в «Текстах» → «Личные данные»
