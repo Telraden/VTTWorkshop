@@ -13,7 +13,7 @@
 import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon, h, HTM } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
-import { gurpsy, sysCap, sheetNew } from './sys-ui.js';
+import { gurpsy, sysCap, sheetNew, sheetView } from './sys-ui.js';
 import { Qol } from './qol.js';
 import { Chars } from './data-io.js';
 import { makeRow1, barIcons } from './menu-row1.js';
@@ -215,8 +215,8 @@ function subsOf(sec) {
         n: 'Инвентарь',
         // вид листа меняется без переключателя на листе (он только в «Макете»)
         run: async () => {
-          if (!sheetNew(c) && G$.GSheet) {
-            G$.GSheet.setView(c, 'witcher');
+          if (!sheetNew(c)) {
+            sheetView(c, 'witcher');
             await Chars.save(c);
           }
           await go('char', { charId: c.id, tab: 'sheet' });

@@ -9,7 +9,7 @@ const ok = (name, v, info = '') => {
   console.log((v ? 'OK   ' : 'FAIL ') + name + (v ? '' : ' ' + info));
   if (!v) bad++;
 };
-for (const f of ['sheet-gurps.js', 'sheet-gurps-inv.js', 'wizard-gurps.js', 'table-panels.js']) {
+for (const f of ['gurps-wv-sum.js', 'wizard-gurps.js', 'table-panels.js']) {
   const t = fs.readFileSync(path.join(A, f), 'utf8');
   ok(f + ': «сверхтяжелая»', /[Сс]верхтяжелая/.test(t));
   const old = t.match(/[Оо]ч(?:ень|\.) тяжелая/g);

@@ -57,7 +57,7 @@ async function goBack() {
   const b = back;
   back = null;
   if (b.cView !== undefined && st().char) {
-    (G$.GSheet ? G$.GSheet.setView : sheetView)(st().char, b.cView);
+    sheetView(st().char, b.cView);
     await Chars.save(st().char);
   }
   if (b.view === 'char' && b.charId) return G$.go('char', { charId: b.charId, tab: b.tab || 'sheet' });
@@ -93,7 +93,7 @@ const ACT = {
     if (gurpsy(c.system)) {
       if (!sheetNew(c)) {
         from.cView = '';
-        (G$.GSheet ? G$.GSheet.setView : sheetView)(c, 'witcher');
+        sheetView(c, 'witcher');
         await Chars.save(c);
       }
       await G$.go('char', { charId: id, tab: 'sheet' });

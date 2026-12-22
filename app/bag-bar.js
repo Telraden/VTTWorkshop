@@ -563,7 +563,7 @@ async function menuAct(k, a, v) {
   if (a === 'sheet') {
     closeAll();
     if (!sheetNew(c)) {
-      (G$.GSheet ? G$.GSheet.setView : sheetView)(c, 'witcher');
+      sheetView(c, 'witcher');
       await Chars.save(c, 'bags');
     }
     return G$.go('char', { charId: c.id, tab: 'sheet' });

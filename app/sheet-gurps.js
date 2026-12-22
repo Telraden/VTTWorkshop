@@ -1387,12 +1387,8 @@ const GSheet = (() => {
   const forTpl = t => (tplNow = t || null);
   // вид листа «Старый» (с вкладками) или «Новый» (по умолчанию). Выбирается только во вкладке «Макет» (app.js → layoutTab,
   // «Вид листа» над «Готовыми макетами») и из меню («Персонаж» → «Инвентарь»); на листе переключателя нет. «Старый» — c.view = 'tabs'
-  function setView(c, v) {
-    if (!c) return;
-    sheetView(c, v);
-    if (curFor === c.id) curTab = c.lastTab || null;
-  }
-  return { render, bind, ctx, B, ptsHead, forTpl, setView, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
+  sheetView.after = c => curFor === c.id && (curTab = c.lastTab || null);
+  return { render, bind, ctx, B, ptsHead, forTpl, setView: sheetView, edit: v => Sheet.edit(v), editing: () => Sheet.editing() };
 })();
 
 SysUi.register('gurps4', { sheet: GSheet });

@@ -72,6 +72,7 @@ export function sheetView(c, v) {
     c.view = 'tabs';
     if (c.lastTab === '__inv') delete c.lastTab;
   }
+  if (sheetView.after) sheetView.after(c); // открытый лист GURPS запоминает вкладку (sheet-gurps.js)
 }
 export const chCap = (ch, k) => !!(ch && capOf(ch.system, k));
 // система стандартной книги лора (wow → avpp)

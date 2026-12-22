@@ -2,7 +2,6 @@
 // (конструктор бланков). Ленивый модуль layoutTab (app/lazy.js): app.js собирает его при первом открытии «Макета» или
 // бланка и передает свои функции набором X (состояние экрана, перерисовка листа, библиотека шаблонов, поля фактов).
 // VTT Workshop © Sardor Isakhodjaev
-import { G$ } from './reg.js';
 import { $, HTM, esc, setTheme } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { gurpsy, sheetNew, sheetView } from './sys-ui.js';
@@ -126,7 +125,7 @@ export function makeLayout(X) {
             ? {
                 get: () => (sheetNew(c) ? 'witcher' : ''),
                 set: w => {
-                  (G$.GSheet ? G$.GSheet.setView : sheetView)(c, w);
+                  sheetView(c, w);
                   persist();
                 },
               }

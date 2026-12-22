@@ -21,6 +21,7 @@
     "format": "node tools/format.js",
     "check": "npm run deps && node tools/ascii-names.js && npm run lint && npm run unit && npm run ui && npm test",
     "ui": "node -r ./tools/tests/nodbg.js tools/tests/ui.js && node tools/tests/flk1.js && node tools/tests/invg1.js",
+    "area": "node tools/tests/area.js",
     "scenarios": "node tools/tests/scenarios.js"
   },
   "devDependencies": {

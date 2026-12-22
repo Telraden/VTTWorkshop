@@ -103,8 +103,8 @@ const { chromium } = require('playwright');
       has = (h, id) => (h.conds || []).some(c => c && c.id === id);
     const real = Math.random;
     // первое случайное число берет всплывающий текст над токеном (table-float.js), дальше — кубики
-    const dice = vals => {
-      const q = [0.5, ...vals.flatMap(v => [v[0], v[1], v[2]].map(x => (x - 1) / 6 + 0.01))];
+    const dice = (vals, lead = [0.5]) => {
+      const q = [...lead, ...vals.flatMap(v => [v[0], v[1], v[2]].map(x => (x - 1) / 6 + 0.01))];
       Math.random = () => (q.length ? q.shift() : real());
     };
     const g = TS.sc.grid.size;
@@ -169,7 +169,14 @@ const { chromium } = require('playwright');
     // молния со стола (attack-hurt.js): тот же бросок ЗД, что у «Нанести» из чата; 6 ЕЖ — −3
     TS.sc.tokens.push(mk('a9'));
     const L3 = [];
-    dice([[6, 6, 6]]);
+    // урон идет через T.injure (аудит 8, В10): всплывающий текст теперь после броска ЗД — шестерки без первого числа и с запасом
+    dice(
+      [
+        [6, 6, 6],
+        [6, 6, 6],
+      ],
+      []
+    );
     await atkHurt(
       { t: T('a1'), g: T('a9'), a: { kind: 'gurps' }, gch: null, GE: G, GS: null, L: L3, nm: 'a9', h: { T: VTT.Table.kit } },
       { dmg: 6, track: '', gInj: { ...G.injury({ dmg: 6, type: 'burn', loc: 'torso', hp: 20 }), stun: true } },
