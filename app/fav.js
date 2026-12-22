@@ -1,10 +1,11 @@
 import { G$, reg } from './reg.js';
 import { $, $$, esc, toast } from './util.js';
+import { fromButton } from './hot-drag.js';
 // Избранное на листе: звезда у любого броска листа (навык, атака, заклинание, спасбросок, характеристика) во всех системах.
 // Отмеченные броски собраны в блоке «Избранное» над листом (на первой вкладке листа) и в плавающем окне персонажа на столе.
 // Хранится по персонажам в kv «favs»: { id персонажа: [{ k, name, val, tab, hot }] } — файл персонажа не меняется.
 // k — устойчивый ключ кнопки (название броска из ее данных), hot — то же действие в виде ячейки панели быстрых действий
-// (Hotbar.fromButton): им бросок повторяется там, где листа нет.
+// (fromButton в hot-drag.js): им бросок повторяется там, где листа нет.
 // Ярлыки шапки листа (прежний второй механизм: kv «ui-view» → pins, кнопку перетаскивали в шапку) слиты с «Избранным»
 // (решение автора 22.12.2026): прежние ярлыки переносятся сами, один раз (версия хранилища F._v). Ярлык с ключом броска
 // переносится сразу; ярлык без ключа ждет в F._pend, пока откроют его вкладку листа: там его кнопка находится по подписи.
@@ -94,7 +95,7 @@ const valOf = b => {
 };
 // название: из данных броска, иначе первая ячейка строки, подпись над кнопкой или подсказка
 function nameOf(b) {
-  const hot = G$.Hotbar && G$.Hotbar.fromButton ? G$.Hotbar.fromButton(b) : null;
+  const hot = fromButton(b);
   const tr = b.closest('tr'),
     c0 = tr && tr.cells[0] && tr.cells[0] !== b.closest('td') ? tr.cells[0].innerText.split('\n')[0].trim() : '',
     box = b.parentElement,
@@ -114,18 +115,9 @@ const firstTab = () => {
   const L = $$('#cv .sheet .stabs .stab');
   return !L.length || L[0].classList.contains('on');
 };
-// бросок листа без открытого стола: панель быстрых действий (table-hotbar.js) — часть ленивого стола; простой бросок data-wroll
-// записывается так же, как его записал бы Hotbar.fromButton, остальное — при перерисовке листа после открытия стола
-function wrollHot(b) {
-  try {
-    const sp = JSON.parse(b.dataset.wroll);
-    return { kind: 'roll', spec: sp, name: sp.title || nameOf(b), charId: cid() };
-  } catch (e) {
-    return null;
-  }
-}
 function record(b) {
-  const hot = G$.Hotbar && G$.Hotbar.fromButton ? G$.Hotbar.fromButton(b) : b.dataset.wroll ? wrollHot(b) : null;
+  // описание броска — то же, что у ячейки панели быстрых действий (hot-drag.js, грузится при запуске)
+  const hot = fromButton(b);
   return { k: sig(b), name: nameOf(b), val: valOf(b), tab: curTab(), hot: hot && ['roll', 'quick', 'fom'].includes(hot.kind) ? hot : null };
 }
 function toggle(b) {

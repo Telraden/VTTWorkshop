@@ -204,7 +204,6 @@
 | `win-dock-adapters.js` | `win-dock.js` | `quick.js` |
 | `qol.js` | `env.js`, `util.js` | `pick-win.js`, `lazy.js`, `sound.js`, `welcome.js`, `backups.js` |
 | `soft-rules.js` | `util.js` | `qol.js`, `rules.js` |
-| `fav.js` | `util.js` | `sheet.js`, `app.js`, `table-hotbar.js` |
 | `versions.js` | `data-io.js`, `util.js` | `modal.js`, `qol.js`, `sheet.js`, `app.js` |
 | `avpp-res.js` | `data-io.js`, `sys-ui.js`, `util.js`, `table-state.js` | `qol.js`, `app.js`, `table-float.js`, `table.js` |
 | `rest.js` | `data-io.js`, `sys-ui.js`, `util.js`, `table-state.js` | `modal.js`, `gurps-core.js`, `qol.js`, `systems.js`, `chat.js`, `app.js`, `table.js` |
@@ -222,6 +221,7 @@
 | `systems.js` | `sys-ui.js`, `engine-fom2.js`, `engine-gurps.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-armor-parts.js`, `gurps-purse.js`, `engine-dnd.js`, `engine-pf2.js`, `gurps-templates.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `modal.js` |
 | `hot-drag.js` | `util.js`, `table-state.js` | `app.js` |
+| `fav.js` | `util.js`, `hot-drag.js` | `sheet.js`, `app.js`, `table-hotbar.js` |
 | `quick.js` | `data-io.js`, `actions.js`, `util-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `attack-util.js`, `spell-cast-d20.js`, `quick-side.js`, `systems.js`, `hot-drag.js` | `gurps-core.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `gurps-man-pick.js`, `quick-more.js`, `spell-cast.js`, `spell-cast-d20.js`, `fav.js`, `tabs.js`, `app.js`, `token-cfg.js` |
 | `sheet-layout.js` | `util.js`, `lazy.js` | `app.js` |
 | `campaign.js` | `data-io.js`, `util.js`, `cal-calc.js`, `rich-edit.js`, `sheet-layout.js` | `lore.js` |
