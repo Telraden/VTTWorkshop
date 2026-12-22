@@ -415,7 +415,7 @@ function journalHtml(C) {
     HTM`<div class="net-give">${
       bag.length
         ? HTM`<select data-netgi="1">${items}</select><input type="number" min="1" value="1" data-netgn="1" data-tip="Сколько" aria-label="Сколько">\
-          <button type="button" class="btn sm" data-netgive="${esc(id)}">Передать</button>`
+          <button type="button" class="btn sm ico-lead" data-netgive="${esc(id)}">${icon('u-give')}Передать</button>`
         : '<span class="muted small">У тебя нет вещей.</span>'
     }<button type="button" class="btn ghost sm" data-netgto="">Отмена</button></div>`;
   return HTM`<section class="blk net-card on" data-netpart="join"><h2>${icon('u-party-overview')}Журнал партии</h2>\

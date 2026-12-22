@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { TS, onSceneLeave } from './table-state.js';
-import { HTM, esc, imgX, numRu, toast } from './util.js';
+import { HTM, esc, icon, imgX, numRu, toast } from './util.js';
 import { Facing } from './table-facing.js';
 import { GLight } from './gurps-light.js';
 import { Terrain } from './terrain.js';
@@ -1456,7 +1456,7 @@ const TableVision = {
       <label class="chk" data-tip="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
       <label class="chk" data-tip="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
       ${TerrainTable.settingsHtml(sc)}\
-      <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="reset">Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
+      <div class="row gap"><button type="button" class="btn ghost sm ico-lead" data-tvis="reset">${icon('u-fog-reveal')}Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
       <p class="small muted">Разведанное «у каждого токена свое» сохраняется вместе со сценой.</p>`;
     const light = HTM`<h4>Темнота и свет</h4>\
       <label class="f">${sc.outdoor ? 'Темнота ночью' : 'Темнота сцены'} <output data-tvo="darkness">${pct(sc.darkness)}</output><input type="range" min="0" max="1" step="0.05" data-tvis="darkness" value="${Number(sc.darkness) || 0}"></label>\

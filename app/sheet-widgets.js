@@ -132,8 +132,8 @@ export const P = {
           </div>`
         : HTM`<div class="aspect"><div class="k">${esc(a.slot)}</div><div class="v">${esc(a.name || '—')}${a.note ? `<span class="n">${esc(a.note)}</span>` : ''}</div>${
             a.name
-              ? HTM`<div class="asp-act"><button type="button" class="btn ghost sm" data-ainv="${i}" data-tip="Потратить жетон: +2 к последнему броску или переброс">Призвать</button>\
-                <button type="button" class="btn ghost sm" data-acomp="${i}">Навязать +1</button>\
+              ? HTM`<div class="asp-act"><button type="button" class="btn ghost sm ico-lead" data-ainv="${i}" data-tip="Потратить жетон: +2 к последнему броску или переброс">${icon('u-aspect')}Призвать</button>\
+                <button type="button" class="btn ghost sm ico-lead" data-acomp="${i}">${icon('u-fate-point')}Навязать +1</button>\
                 </div>`
               : ''
           }\
@@ -225,7 +225,7 @@ export const P = {
             <label class="chk">\
             <input type="checkbox" data-healself="${q.id}"${(D.consSelf || {})[q.id] ? ' checked' : ''}><span>на себя</span>\
             </label>
-        <button type="button" class="btn ghost sm" data-healroll="${q.id}">Бросок лечения</button>\
+        <button type="button" class="btn ghost sm ico-lead" data-healroll="${q.id}">${icon('u-heal')}Бросок лечения</button>\
             <button type="button" class="x" data-consclear="${q.id}" data-tip="Снять последствие" aria-label="Снять последствие">×</button>\
             </div>`
           : ''
@@ -238,7 +238,7 @@ export const P = {
   rest: () =>
     blank
       ? ''
-      : HTM`<div class="row gap"><button type="button" class="btn" data-act="rest">Передышка</button><button type="button" class="btn ghost" data-act="session">Новая \
+      : HTM`<div class="row gap"><button type="button" class="btn ico-lead" data-act="rest">${icon('u-refresh-points')}Передышка</button><button type="button" class="btn ghost" data-act="session">Новая \
         сессия</button>\
         </div>`,
   rolls: () =>
@@ -413,7 +413,7 @@ export const B = {
   },
   combat: () =>
     `<section class="blk"><h2>Бой</h2>${P.attacks('weapons')}${
-      blank ? '' : '<button type="button" class="btn" data-add="weapon">Добавить оружие</button>'
+      blank ? '' : '<button type="button" class="btn ico-lead" data-add="weapon">' + icon('u-weapon') + 'Добавить оружие</button>'
     }</section>`,
   magic: () => {
     if (blank) return `<section class="blk"><h2>Магия</h2>${P.attacks('spells', 10)}</section>`;
@@ -433,7 +433,7 @@ export const B = {
         .join('')}\
       
       \
-      <button type="button" class="btn" data-add="spell">Добавить заклинание</button>\
+      <button type="button" class="btn ico-lead" data-add="spell">${icon('u-spellbook')}Добавить заклинание</button>\
       </section>`;
   },
   inv: () =>
@@ -443,7 +443,7 @@ export const B = {
           const l = (C.items || []).filter(i => (CATS.includes(i.cat) ? i.cat : 'Прочее') === cat);
           if (!l.length) return '';
           return `<h3 class="lvl">${cat}</h3><div class="list">${l.map(itemCard).join('')}</div>`;
-        }).join('')}<button type="button" class="btn" data-add="item">Добавить предмет</button></section>`,
+        }).join('')}<button type="button" class="btn ico-lead" data-add="item">${icon('u-inventory')}Добавить предмет</button></section>`,
   res: () =>
     HTM`<section class="blk"><h2>Ресурсы</h2><div class="grid2">${['phys', 'ment', 'mana']
       .map(k => `<div class="card pad">${P.poolRes(k)}</div>`)
@@ -463,7 +463,7 @@ export const B = {
             .join('') || '<p class="muted">Чистые страницы.</p>'
         }\
         </div>\
-        <button type="button" class="btn" data-add="journal">Новая запись</button></section>`,
+        <button type="button" class="btn ico-lead" data-add="journal">${icon('u-notes')}Новая запись</button></section>`,
 };
 
 // значок трюка: свой, иначе значок навыка, который назван в тексте трюка

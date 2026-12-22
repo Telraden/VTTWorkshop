@@ -66,7 +66,7 @@ function makePlay(X) {
               )} · ${new Date(o.t).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`
           )
           .join('') || '<li class="muted">Вопросов еще не было.</li>'
-      }</ol>${d.oracle.length ? '<button type="button" class="btn ghost sm" data-pl="oclear">Очистить журнал</button>' : ''}</section>
+      }</ol>${d.oracle.length ? '<button type="button" class="btn ghost sm ico-lead" data-pl="oclear">' + icon('u-eraser') + 'Очистить журнал</button>' : ''}</section>
       <section class="ch-org"><div class="row between"><h3>Часы прогресса</h3><button type="button" class="btn sm" data-pl="cnew">${icon('plus')}Часы</button></div>\
       <p class="muted small">Чем ближе беда или цель: погоня, ритуал, терпение ярла. Щелкни по доле, чтобы закрасить ее.</p>
       <div class="ck-list">${d.clocks.map(clockCard).join('') || '<p class="muted">Часов пока нет.</p>'}</div></section>`;

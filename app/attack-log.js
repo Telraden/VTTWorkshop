@@ -2,7 +2,7 @@
 // призыв аспектов FoM2 и разметка журнала (вынесено из attack.js без изменения поведения).
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, esc, sign, toast } from './util.js';
+import { HTM, Ammo, esc, icon, sign, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Chars } from './data-io.js';
 
@@ -241,13 +241,16 @@ export function makeLog(h) {
                             .map(([k, n]) => `<button type="button" class="btn ghost sm" data-tfadj="${x.id}|${k}">${n}</button>`)
                             .join('')}\
                           </div>`
-                        : '') + (undoable(x) ? `<button type="button" class="btn ghost sm" data-tundo="${x.id}">Отменить</button>` : '')
+                        : '') +
+                      (undoable(x)
+                        ? `<button type="button" class="btn ghost sm ico-lead" data-tundo="${x.id}">${icon('u-undo-attack')}Отменить</button>`
+                        : '')
                 }\
                 </li>`
           )
           .join('')}\
         </ul>\
-        <button type="button" class="btn ghost sm" data-talclr="1">Очистить журнал</button>`
+        <button type="button" class="btn ghost sm ico-lead" data-talclr="1">${icon('u-eraser')}Очистить журнал</button>`
       : '';
   return { effOf, undoable, ammoBack, undoAttack, undoLast, atkHist, fateAdjust, atkLogHTML };
 }

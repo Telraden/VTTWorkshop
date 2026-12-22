@@ -285,64 +285,6 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       top.addEventListener('focusin', e => e.target.closest('.tabs') || set(false));
     }
   }
-  // Значки у обычных действий (стол, листы): кнопка с известной подписью получает значок; на столе самые частые — только значок
-  // с подсказкой. Работает по тексту кнопки после каждой перерисовки, поэтому не требует правки каждого экрана.
-  {
-    const IC = {
-      'Новый раунд': 'u-round',
-      'Закончить бой': 'u-stop',
-      Лист: 'u-quick-sheet',
-      'Мастерская токенов': 'u-builder-token',
-      Отменить: 'u-undo-attack',
-      'Встречный бросок': 'u-dice-roller',
-      'Очистить журнал': 'u-eraser',
-      'Готово сейчас': 'u-ready',
-      Передать: 'u-give',
-      Отдать: 'u-give',
-      Продать: 'u-sell',
-      'Раздать опыт': 'u-experience',
-      'Из библиотеки': 'u-library',
-      'Картинка…': 'u-image',
-      'Сбросить разведанное': 'u-fog-reveal',
-      'Убрать карту': 'u-remove',
-      'Убрать свет': 'u-light-source',
-      'Получить урон…': 'u-damage',
-      Передышка: 'u-refresh-points',
-      'Новая сессия': 'u-campaign',
-      'Бросок лечения': 'u-heal',
-      Призвать: 'u-aspect',
-      'Навязать +1': 'u-fate-point',
-      'Короткий отдых': 'u-pause',
-      'Долгий отдых': 'u-refresh-points',
-      'Отдых (ночь)': 'u-refresh-points',
-      'Добавить оружие': 'u-weapon',
-      'Добавить заклинание': 'u-spellbook',
-      'Добавить предмет': 'u-inventory',
-      'Новая запись': 'u-notes',
-    };
-    const ONLY = new Set(['Лист', 'Мастерская токенов', 'Новый раунд']);
-    let q = 0;
-    const run = () => {
-      q = 0;
-      $$('#view button:not([data-ic])').forEach(b => {
-        if (b.children.length) return void (b.dataset.ic = '0');
-        const t = b.textContent.replace(/\s+/g, ' ').trim(),
-          ic = IC[t];
-        b.dataset.ic = ic ? '1' : '0';
-        if (!ic) return;
-        const only = ONLY.has(t) && !!b.closest('.tbwrap');
-        // подсказка — только у значка без подписи: с подписью она повторяла бы название (решение автора 14.12.2026)
-        if (only && !b.title) b.title = t;
-        b.innerHTML = icon(ic) + (only ? `<span class="sr">${esc(t)}</span>` : esc(t));
-        b.classList.add(only ? 'ico-only' : 'ico-lead');
-      });
-    };
-    const view = $('#view');
-    if (view && typeof MutationObserver !== 'undefined')
-      new MutationObserver(() => {
-        if (!q) q = requestAnimationFrame(run);
-      }).observe(view, { childList: true, subtree: true });
-  }
   // всплывающее описание: у элемента с непустым data-tip оно показывается при наведении (и по фокусу с клавиатуры)
   {
     let tip = null,

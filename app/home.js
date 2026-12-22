@@ -9,7 +9,7 @@ import { Rules } from './rules.js';
 import { Modal } from './modal.js';
 import { Fresh, normQ } from './util-base.js';
 import { lazyMake } from './lazy.js';
-import { Chars, Trash, Kind } from './data-io.js';
+import { Chars, Trash, CharKind } from './data-io.js';
 import { Sel } from './ui-select.js';
 // Главная: список персонажей, кампании, импорт и резервные копии, плитки инструментов
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js.
@@ -263,7 +263,7 @@ async function home(v) {
       c =>
         (!homeState.camp || (homeState.camp === '-' ? !c.campaign : c.campaign === homeState.camp)) &&
         (!q || smartHit([c.name, c.concept, c.campaign, sysName(c.system)].join(' '), q)) &&
-        Kind.ok(homeState, c)
+        CharKind.ok(homeState, c)
     );
     for (const id of [...sel]) if (!list.some(c => c.id === id)) sel.delete(id);
     l.sort(
@@ -291,7 +291,7 @@ async function home(v) {
       HTM`<article class="citem${sel.has(c.id) ? ' sel' : ''}" draggable="true" data-cdrag="${c.id}" data-tip="Перетащи на вкладку кампании, чтобы привязать">\
         <label class="csel" data-tip="Выбрать для действий над несколькими"><input type="checkbox" data-csel="${c.id}"${sel.has(c.id) ? ' checked' : ''} \
         aria-label="Выбрать ${esc(c.name || 'Без имени')}"></label><span class="ava">${c.name ? ini(c.name) : icon('character')}</span><button type="button" class="copen" data-open="${c.id}"><b>${esc(c.name || 'Без имени')}</b>\
-        <small>${GURPS4.avClassIco(c)}${Kind.tag(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
+        <small>${GURPS4.avClassIco(c)}${CharKind.tag(c)}${c.wiz ? '<i class="cdraft">создание не закончено</i> · ' : ''}${c.net ? '<i class="cdraft" data-tip="Персонаж хранится у ведущего. Твои правки уйдут ему при следующем подключении.">копия из сетевой игры</i> · ' : ''}${esc(sysName(c.system))}${brief(c) ? ' · ' + esc(brief(c)) : ''}${c.concept ? ' · ' + esc(c.concept) : ''}${
           c.updated ? ' · изменен ' + new Date(c.updated).toLocaleDateString('ru-RU') : ''
         }</small>\
         </button>
@@ -416,7 +416,7 @@ async function home(v) {
     <div class="hfilter frow">\
       <input id="hq" type="search" aria-label="Поиск персонажей" placeholder="Поиск по имени, концепции, кампании" value="${esc(homeState.q)}"><select id="hsort" aria-label="Порядок персонажей">\
       <option value="date">Сначала недавние</option><option value="name">По имени</option><option value="sys">По системе</option>\
-      </select>${Kind.sel(homeState, list)}</div><div id="cbatch"></div>
+      </select>${CharKind.sel(homeState, list)}</div><div id="cbatch"></div>
     <div class="clist" id="clist">\
       </div></section></div>`
   );

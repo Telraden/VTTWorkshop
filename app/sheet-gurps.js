@@ -852,7 +852,7 @@ const GSheet = (() => {
       return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}${resTracks()}</div>
         <div class="row \
         gap">\
-        <button type="button" class="btn ghost sm" data-ginj="1" data-tip="Посчитать травму: урон, СП, тип урона, часть тела">Получить урон…</button>\
+        <button type="button" class="btn ghost sm ico-lead" data-ginj="1" data-tip="Посчитать травму: урон, СП, тип урона, часть тела">${icon('u-damage')}Получить урон…</button>\
         <button type="button" class="btn ghost sm" data-gfright="1" data-tip="Проверка страха: Воля с поправками, провал — по таблице (B360)">Проверка страха…</button>\
         </div>${woundsHtml(c)}${resHtml()}
         <h4>Состояния</h4>${G$.Conds.chips('gurps4', D)}${[

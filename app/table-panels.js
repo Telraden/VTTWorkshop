@@ -22,8 +22,7 @@ import { ENC } from './encounter-rules.js';
 import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { PtsGrant } from './pts-grant.js';
-// Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка,
-// квесты, встречный бросок, счетчики раунда.
+// Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка, квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makePanels(T) {
   // функции стола вызываются напрямую; изменяемое состояние (сцена, выбор, вид) читается через T
@@ -45,7 +44,6 @@ function makePanels(T) {
   Dir.on('scenes', { store: () => TS.store, save: () => save(), render: () => panel(), q: v => (ui.scQ = v) });
   // подпись хитов статиста: в GURPS это единицы жизни
   const hpName = () => (TS.sc && G$.Sys && G$.Sys.engineOf(TS.sc.csys) === 'gurps4' ? 'Хиты (ЕЖ)' : 'Хиты');
-  // ---------- панели ----------
   // стол делится по кампаниям: у сцены есть кампания (книга лора), в списке видны сцены выбранной
   const campBooks = () => (typeof G$.Lore !== 'undefined' ? G$.Lore.books().filter(b => b.kind === 'campaign') : []);
   const inCampScene = s => (s.camp || '') === (TS.store.camp || '');
@@ -186,7 +184,7 @@ function makePanels(T) {
     const gurps = gurpsy(TS.sc.csys) || TS.sc.tokens.some(t => t.charId && chars[t.charId] && gurpsy(chars[t.charId].system));
     return HTM`<label class="f">Название<input data-ts="name" value="${esc(TS.sc.name)}"></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tmap="1">${icon('map')}Карта…</button>${
-        TS.sc.map ? '<button type="button" class="btn ghost sm" data-tmapx="1">Убрать карту</button>' : ''
+        TS.sc.map ? '<button type="button" class="btn ghost sm ico-lead" data-tmapx="1">' + icon('u-remove') + 'Убрать карту</button>' : ''
       }</div>\
       <label class="f">Движение токенов<select data-ts="moveRule">${opts(
         [
@@ -519,8 +517,10 @@ function makePanels(T) {
               }</select></label><ul class="tb-loot">${t.loot
                 .map(
                   (x, i) =>
-                    HTM`<li><span>${esc(x.name)} <small class="muted">×${x.qty}${x.price ? ' · ' + x.price : ''}</small></span><span class="row"><button type="button" class="btn ghost sm" data-tlgive="${i}|0">Отдать</button>${
-                      x.price ? `<button type="button" class="btn ghost sm" data-tlgive="${i}|1">Продать</button>` : ''
+                    HTM`<li><span>${esc(x.name)} <small class="muted">×${x.qty}${x.price ? ' · ' + x.price : ''}</small></span><span class="row"><button type="button" class="btn ghost sm ico-lead" data-tlgive="${i}|0">${icon('u-give')}Отдать</button>${
+                      x.price
+                        ? `<button type="button" class="btn ghost sm ico-lead" data-tlgive="${i}|1">${icon('u-sell')}Продать</button>`
+                        : ''
                     }</span></li>`
                 )
                 .join('')}</ul>`
@@ -577,7 +577,7 @@ function makePanels(T) {
       return HTM`<h3>Свет</h3><div class="grid2 small"><label class="f">Ярко, клеток<input type="number" min="0" data-tl="bright" value="${TS.selLight.bright}">\
         </label><label class="f">Сумрак, клеток<input type="number" min="0" data-tl="dim" value="${TS.selLight.dim}"></label>\
         <label class="f">Высота, ${esc(TS.sc.grid.unitName || '')}<input type="number" step="0.5" data-th="elev" value="${TS.selLight.elev ?? ''}" placeholder="любая"></label>\
-        </div>${gLightHTML(TS.selLight)}${lightFxHTML(TS.selLight)}<button type="button" class="btn ghost sm" data-tldel="1">Убрать свет</button>`;
+        </div>${gLightHTML(TS.selLight)}${lightFxHTML(TS.selLight)}<button type="button" class="btn ghost sm ico-lead" data-tldel="1">${icon('u-light-source')}Убрать свет</button>`;
     if (TS.selWall && !TS.sc.walls.includes(TS.selWall)) TS.selWall = null;
     // звук на карте (инструмент «Звуки»)
     if (TS.tool === 'sound' && T.amb) {
@@ -1100,7 +1100,7 @@ function makePanels(T) {
         .join(
           ''
         )}<option value="@floor">на пол рядом</option>${conts.map(q => `<option value="@c:${esc(q.id)}">в «${esc(q.name || 'контейнер')}»</option>`).join('')}</select></label>\
-      <button type="button" class="btn ghost sm" data-tgive="1">Передать</button></div></div></details>`;
+      <button type="button" class="btn ghost sm ico-lead" data-tgive="1">${icon('u-give')}Передать</button></div></div></details>`;
   }
   async function give(t) {
     const ch = chars[t.charId],
@@ -1216,7 +1216,7 @@ function makePanels(T) {
           ? HTM`<ul class="tb-loot">${L.map(
               (e, i) =>
                 HTM`<li><span>${esc(e.it.name || 'Предмет')} <small class="muted">×${qtyOf(e.it)}${e.by ? ' · положил ' + esc(e.by) : ''}</small></span>\
-                  <span class="row"><button type="button" class="btn ghost sm" data-tpc="sell|${i}">Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}">Взять</button></span></li>`
+                  <span class="row"><button type="button" class="btn ghost sm ico-lead" data-tpc="sell|${i}">${icon('u-sell')}Продать</button><button type="button" class="btn ghost sm" data-tptake="${i}">Взять</button></span></li>`
             ).join('')}</ul>`
           : '<p class="muted small">Здесь появятся вещи, которые партия положит в общий инвентарь.</p>'
       }\

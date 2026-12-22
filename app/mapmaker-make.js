@@ -81,7 +81,7 @@ function makeMMake(X) {
     )}" placeholder="случайное"></label></div>
       <div class="row gap"><button type="button" class="btn sm" data-mmgen="new">${icon('u-dungeon-generate')}Создать</button>${
         X.genLast ? '<button type="button" class="btn ghost sm" data-mmgen="again">Еще раз</button>' : ''
-      }${X.genLast ? '<button type="button" class="btn ghost sm" data-mmgen="undo">Отменить</button>' : ''}${X.genLast ? `<span class="muted small">зерно ${esc(X.genLast.seed)}</span>` : ''}</div>
+      }${X.genLast ? '<button type="button" class="btn ghost sm ico-lead" data-mmgen="undo">' + icon('u-undo-attack') + 'Отменить</button>' : ''}${X.genLast ? `<span class="muted small">зерно ${esc(X.genLast.seed)}</span>` : ''}</div>
       <p class="muted small">Получатся обычные комнаты, коридоры и двери на слое подземелья: их можно править всеми инструментами. Ctrl+Z убирает все сразу.</p></div>`;
   }
   // слой для генерации: текущий, если он подземелья или свой; иначе слой подземелья карты (layerFor); нет — null

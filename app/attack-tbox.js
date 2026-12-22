@@ -4,7 +4,7 @@
 // кнопки атак. Каждая часть — отдельная функция, разметка та же, что у прежней единой targetBox.
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, esc, sign } from './util.js';
+import { HTM, Ammo, esc, icon, sign } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { LightFx } from './light-fx.js';
 import { dmgRu } from './attack-util.js';
@@ -336,7 +336,7 @@ export function makeTargetBox(h) {
       </p>
         \
       <div class="row gap">\
-      <button type="button" class="btn ghost sm" data-tvs="1">Встречный бросок</button></div>
+      <button type="button" class="btn ghost sm ico-lead" data-tvs="1">${icon('u-dice-roller')}Встречный бросок</button></div>
         <div class="tb-atk">${atkButtons(L, S)}\
       </div>`;
   }
