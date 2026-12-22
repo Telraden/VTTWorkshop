@@ -1,5 +1,5 @@
 import { Morph } from './ui-morph.js';
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { HTM, $$, Ammo, Dice, Inv, esc, icon, setTheme, toast, escLayer, portraitHtml } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { BookView } from './book-view.js';
@@ -1433,7 +1433,6 @@ const dollCheck = () => {
     im.src = el.getAttribute('href');
   }
 };
-if (typeof MutationObserver !== 'undefined')
-  new MutationObserver(() => {
-    if (document.querySelector('.ar-art:not([data-chk])')) dollCheck();
-  }).observe(document.documentElement, { childList: true, subtree: true });
+bus.on('dom', () => {
+  if (document.querySelector('.ar-art:not([data-chk])')) dollCheck();
+});

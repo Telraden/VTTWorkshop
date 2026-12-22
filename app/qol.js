@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { Env } from './env.js';
 import { $, $$, esc, icon, sfxGain, toast } from './util.js';
 // Удобства (0.036h): общие настройки удобств в kv «qol», масштаб интерфейса и размер текста листа, «Без анимаций»,
@@ -654,9 +654,8 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
       if (l < t.scrollLeft || r > t.scrollLeft + t.clientWidth) t.scrollLeft = Math.max(0, l - (t.clientWidth - on.offsetWidth) / 2);
     }
   };
-  new MutationObserver(() => raf || (raf = requestAnimationFrame(keep))).observe(document.body || document.documentElement, {
-    childList: true,
-    subtree: true,
+  bus.on('dom', () => {
+    if (!raf) raf = requestAnimationFrame(keep);
   });
 }
 // звук щелчков интерфейса: кнопки, вкладки, переключатели; не чаще раза в 40 мс; под автоматическими проверками — тихо

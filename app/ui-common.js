@@ -1,5 +1,5 @@
 import { $, $$, HTM, esc, h, icon, toast } from './util.js';
-import { reg, G$ } from './reg.js';
+import { reg, G$, bus } from './reg.js';
 import { Rules } from './rules.js';
 import { Sheet } from './sheet.js';
 import { trAlt, trEntry, trHtml } from './tr-view.js';
@@ -366,11 +366,10 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       apply(bar);
     });
     const view = $('#view');
-    if (view && typeof MutationObserver !== 'undefined')
-      new MutationObserver(() => view.querySelectorAll('.fchips').forEach(bar => FCH[bar.dataset.fkey] && apply(bar))).observe(view, {
-        childList: true,
-        subtree: true,
-      });
+    bus.on('dom', recs => {
+      if (view && recs.some(r => view.contains(r.target)))
+        view.querySelectorAll('.fchips').forEach(bar => FCH[bar.dataset.fkey] && apply(bar));
+    });
   }
   // хиты: «Урон» и «Лечение» берут число из поля рядом и передают его со знаком обработчику листа (D&D, PF2e)
   document.addEventListener('click', e => {
@@ -468,10 +467,10 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
     );
   };
   let foldT = 0;
-  new MutationObserver(() => {
+  bus.on('dom', () => {
     cancelAnimationFrame(foldT);
     foldT = requestAnimationFrame(foldMark);
-  }).observe(document.body, { childList: true, subtree: true });
+  });
   // ввод числа в счетчик: нажатие на значение между «−» и «+» дает поле ввода; до нужного значения счетчик доходит теми же кнопками,
   // поэтому все ограничения и пересчеты остаются прежними
   {

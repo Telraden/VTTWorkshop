@@ -6,6 +6,7 @@
 // Разметка: block() дает заготовку с прежним описанием; заготовки на странице дополняются сами (наблюдатель).
 // VTT Workshop © Sardor Isakhodjaev
 import { Books } from './books.js';
+import { bus } from './reg.js';
 import { esc } from './util.js';
 import { trHtml } from './tr-view.js';
 
@@ -129,9 +130,9 @@ const scan = () => {
 };
 let T = 0;
 if (typeof document !== 'undefined') {
-  new MutationObserver(() => {
+  bus.on('dom', () => {
     if (!T) T = setTimeout(() => ((T = 0), scan()), 40);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
   document.addEventListener('toggle', e => e.target.open && e.target.querySelector && e.target.querySelector('.bkv') && scan(), true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-bkvset]');

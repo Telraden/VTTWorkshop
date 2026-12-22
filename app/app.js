@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { Schema } from './char-schema.js';
 import { Act } from './actions.js';
 import './tpl-migrate.js';
@@ -1720,10 +1720,9 @@ if (
     });
   };
   // подсказка при фокусе с клавиатуры — общая ui-tip.js (значки с data-tip; title значков она переводит в data-tip сама)
-  if (typeof MutationObserver !== 'undefined')
-    new MutationObserver(() => {
-      if (!timer) timer = setTimeout(sweep, 120);
-    }).observe(document.body, { childList: true, subtree: true });
+  bus.on('dom', () => {
+    if (!timer) timer = setTimeout(sweep, 120);
+  });
 }
 window.VTT = G$;
 lazyInit();

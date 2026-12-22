@@ -1,4 +1,5 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
+import './ui-after.js';
 import { $, $$, esc, toast } from './util.js';
 import { fromButton } from './hot-drag.js';
 // Избранное на листе: звезда у любого броска листа (навык, атака, заклинание, спасбросок, характеристика) во всех системах.
@@ -307,14 +308,13 @@ document.addEventListener(
 {
   let q = 0;
   const view = $('#view');
-  if (view && typeof MutationObserver !== 'undefined')
-    new MutationObserver(() => {
-      if (!q)
-        q = requestAnimationFrame(() => {
-          q = 0;
-          paint();
-        });
-    }).observe(view, { childList: true, subtree: true });
+  bus.on('dom', recs => {
+    if (!q && view && recs.some(r => view.contains(r.target)))
+      q = requestAnimationFrame(() => {
+        q = 0;
+        paint();
+      });
+  });
 }
 const Fav = { ready, list, paint, quickHtml, run, sig, toggle };
 export { Fav };

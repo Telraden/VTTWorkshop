@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, icon, toast, uid } from './util.js';
 // Случайные имена: кнопка с кубиком у полей имени (персонаж в «Создании», токен и статист на столе, карточка НИП хроники).
 // Основной способ — библиотека имен (names/names.json): свои имена по звучанию народов, мужские и женские; группа
@@ -132,14 +132,13 @@ document.addEventListener(
 );
 {
   let q = 0;
-  if (typeof MutationObserver !== 'undefined')
-    new MutationObserver(() => {
-      if (!q)
-        q = requestAnimationFrame(() => {
-          q = 0;
-          deco();
-        });
-    }).observe(document.body, { childList: true, subtree: true });
+  bus.on('dom', () => {
+    if (!q)
+      q = requestAnimationFrame(() => {
+        q = 0;
+        deco();
+      });
+  });
 }
 // ---------- окно стилей ----------
 async function open() {
