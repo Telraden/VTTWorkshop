@@ -204,7 +204,7 @@ function winHtml() {
   const W = window.vttWin;
   if (!W || !Array.isArray(W.MODES)) return '';
   return (
-    '<h3>Окно</h3>' +
+    '<h3 data-set="window">Окно</h3>' +
     choice(
       'data-qwin="1"',
       'Окно приложения',
@@ -416,19 +416,19 @@ const sndChecksHtml = () =>
   chk('clickSnd', 'Звук щелчков', 'Тихий щелчок у кнопок, вкладок и переключателей (карта стола не щелкает)');
 function settingsHtml() {
   return (
-    '<section class="blk" id="qolSet"><h2>Удобства</h2>' +
-    '<h3>Масштаб и размер текста</h3>' +
+    '<section class="blk" id="qolSet"><h2 data-set="qol">Удобства</h2>' +
+    '<h3 data-set="zoom">Масштаб и размер текста</h3>' +
     rng('scale', 'Масштаб интерфейса') +
     '<p class="muted small">То же делают Ctrl+колесо мыши и Ctrl+= / Ctrl+−; Ctrl+0 возвращает обычный размер.</p>' +
     rng('sheetText', 'Размер текста листа', 'Только лист персонажа: остальной интерфейс не меняется') +
-    '<h3>Броски</h3>' +
+    '<h3 data-set="rolls">Броски</h3>' +
     chk(
       'rollColors',
       'Цветные броски',
       'Успех зеленым, провал красным, критические — золотым и малиновым, со значком и словом; на столе над токеном всплывает итог цветом исхода'
     ) +
     dice3dHtml() +
-    '<h3>Правила</h3>' +
+    '<h3 data-set="rules">Правила</h3>' +
     // по soft-rules.js: «Мягко» делает и сообщает, «Строго» спрашивает «Продолжить?», «Выкл» молчит; запретов нет ни в одном
     choice(
       'data-qset="rulesMode"',
@@ -449,13 +449,13 @@ function settingsHtml() {
       Q.rulesMode,
       'У персонажа можно задать свою проверку в окне «Проверка правил»'
     ) +
-    '<h3>Вкладки</h3>' +
+    '<h3 data-set="tabs">Вкладки</h3>' +
     chk(
       'bgTabs',
       'Открывать вкладки в фоне',
       'Лист, лор, хроника и карта, открытые со стола или из окон, появляются на панели вкладок, а текущий экран остается. Ctrl+Shift+щелчок открывает и переходит'
     ) +
-    '<h3>Автоматика</h3>' +
+    '<h3 data-set="auto">Автоматика</h3>' +
     chk(
       'avRes',
       'Копить ресурсы класса сами',
@@ -472,12 +472,12 @@ function settingsHtml() {
       'GURPS и АвПП, необязательное правило Basic Set (с. 269), как в GMentor: +4 к урону становится +1к, +7 — +2к; 2к+5 считается как 3к+1'
     ) +
     winHtml() +
-    '<h3>Доступность</h3>' +
+    '<h3 data-set="a11y">Доступность</h3>' +
     chk('noAnim', 'Без анимаций', 'Плавные переходы, мерцание света и погода на столе отключаются') +
     `<p class="muted small">По умолчанию — как задано в системе${sysStill() ? ' (сейчас система просит меньше движения)' : ''}.</p>` +
     chk('bigConds', 'Крупные значки состояний', 'Значки состояний на токенах и в списках в полтора раза крупнее') +
     '<p class="muted small">Состояния отличаются еще и рисунком значка.</p>' +
-    '<h3>Оформление</h3>' +
+    '<h3 data-set="look">Оформление</h3>' +
     choice(
       'data-qset="uiMode"',
       'Вид меню',
@@ -493,12 +493,12 @@ function settingsHtml() {
     ) +
     lookHtml() +
     accHtml() +
-    '<h3>Ход в бою</h3>' +
+    '<h3 data-set="turn">Ход в бою</h3>' +
     turnHtml() +
-    '<h3>Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +
-    '<h3>Случайные имена</h3><p class="muted small">Кнопка с кубиком у полей имени. Стили — наборы слогов, их можно править.</p>' +
+    '<h3 data-set="backups">Автокопии</h3><div id="qolBak"><p class="muted small">Загрузка списка…</p></div>' +
+    '<h3 data-set="names">Случайные имена</h3><p class="muted small">Кнопка с кубиком у полей имени. Стили — наборы слогов, их можно править.</p>' +
     `<button type="button" class="btn ghost sm" data-qol="names">${icon('dice')}Стили случайных имен</button>` +
-    '<h3>Знакомство</h3><div class="row gap wrap" id="qolIntro">' +
+    '<h3 data-set="intro">Знакомство</h3><div class="row gap wrap" id="qolIntro">' +
     introBtns() +
     '</div></section>'
   );

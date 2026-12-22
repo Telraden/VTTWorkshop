@@ -95,11 +95,11 @@ function about(v) {
   const dark = document.documentElement.dataset.theme !== 'light',
     cur = uiColors() || {},
     vals = uiVars();
-  v.innerHTML = HTM`<section class="blk"><h2>Интерфейс</h2>
+  v.innerHTML = HTM`<section class="blk"><h2 data-set="mode">Интерфейс</h2>
     <div class="row gap"><span>Приложение:</span><button type="button" class="btn${dark ? '' : ' ghost'} \
     sm" data-uimode="dark">Темная</button>\
     <button type="button" class="btn${dark ? ' ghost' : ''} sm" data-uimode="light">Светлая</button></div>
-    <h3>Шрифты приложения</h3>\
+    <h3 data-set="fonts">Шрифты приложения</h3>\
     <p class="muted">Встроенный или любой установленный на компьютере.</p>
     ${(() => {
       const F = uiFonts(),
@@ -121,7 +121,7 @@ function about(v) {
           .map(([k, n]) => `<label class="f">${n}<select data-uif="${k}">${opts(F[k])}</select></label>`)
           .join('')}</div></details>`;
     })()}
-    <h3>Тема интерфейса</h3>${(() => {
+    <h3 data-set="theme">Тема интерфейса</h3>${(() => {
       // карточки с превью, как схемы листа в «Оформлении листа» (themeCard): щелчок по карточке ставит тему;
       // свои темы — в той же сетке после готовых, отмечена та, чьи цвета сейчас стоят
       const P = uiPreset(),
@@ -150,7 +150,7 @@ function about(v) {
         )
         .join('')}${mine}</div>`;
     })()}
-    <h3>Своя тема интерфейса</h3>${(() => {
+    <h3 data-set="theme-own">Своя тема интерфейса</h3>${(() => {
       // одно место для своей темы: цвета поверх выбранной, название, «Сохранить» (новая или правка выбранной своей),
       // «Сохранить как новую»; удалить — крестик на карточке выше. Хранение прежнее: ui-themes, vtt:uiColors:<тема>
       const T = ownCur(),
@@ -169,7 +169,7 @@ function about(v) {
     </section>
     \
     <section class="blk">\
-    <h2>Иконки</h2><p class="muted">Иконка на листе меняется щелчком по ней в режиме правки. Иконок: ${ICO_LIB.icons.length}, разделов: ${Icons.cats().length}.</p>
+    <h2 data-set="icons">Иконки</h2><p class="muted">Иконка на листе меняется щелчком по ней в режиме правки. Иконок: ${ICO_LIB.icons.length}, разделов: ${Icons.cats().length}.</p>
       <div class="row gap">\
     <button type="button" class="btn" data-icolib="1">${icon('search')}Открыть библиотеку</button><button type="button" class="btn ghost" data-icoimp="file">${icon('import')}\
     Добавить \
@@ -182,7 +182,7 @@ function about(v) {
         return '';
       }
     })()}><span>Одноцветные значки рас, классов и фракций АвПП (без цветов WoW)</span></label></section>
-    <section class="blk"><h2>Вид и вкладки</h2>\
+    <section class="blk"><h2 data-set="dense">Вид и вкладки</h2>\
     <label class="chk"><input type="checkbox" id="uiDense"${UI.dense ? ' checked' : ''}><span>Компактный вид: меньше отступы и шрифт, на главной — плитки без пояснений.</span></label>
     <p class="muted small" style="margin:.6rem 0 .3rem">«Лист» и «Создание» показаны всегда.</p>
     <div class="row gap wrap">${TABS.slice(2)
@@ -193,16 +193,16 @@ function about(v) {
       .join('')}</div>
     </section>
     <section class="blk">\
-    <h2>Броски</h2><label class="chk"><input type="checkbox" id="rcOn"${G$.ROLL_CONFIRM ? ' checked' : ''}><span>Подтверждать бросок: перед броском с листа \
+    <h2 data-set="rolls">Броски</h2><label class="chk"><input type="checkbox" id="rcOn"${G$.ROLL_CONFIRM ? ' checked' : ''}><span>Подтверждать бросок: перед броском с листа \
     показывать цель, добавленные модификаторы и поле для еще одного. Shift+щелчок бросает сразу.</span>\
     </label>${G$.RollPop ? G$.RollPop.html() : ''}</section>
     <section class="blk" id="saveDirs"><h2>Сохранения на компьютер</h2><p class="muted small">Загрузка…</p></section>
     ${Books.settingsHtml()}
-    <section class="blk" id="sndSet"><h2>Звук</h2><div class="snd" id="sndApp"></div>${
-      G$.Qol ? `<h3>Какие звуки приложения играют</h3>${G$.Qol.sndChecksHtml()}` : ''
+    <section class="blk" id="sndSet"><h2 data-set="sound">Звук</h2><div class="snd" id="sndApp"></div>${
+      G$.Qol ? `<h3 data-set="sound-which">Какие звуки приложения играют</h3>${G$.Qol.sndChecksHtml()}` : ''
     }</section>
     ${G$.Qol ? G$.Qol.settingsHtml() : ''}
-    <section class="blk"><h2>Горячие клавиши</h2>${hotkeysHTML()}</section>
+    <section class="blk"><h2 data-set="hotkeys">Горячие клавиши</h2>${hotkeysHTML()}</section>
     <section class="blk about">\
     <h2>${APP.name}</h2><p>Версия ${APP.version}</p><p>© 2026 ${APP.author}. Все права защищены.</p>
     <p class="muted">Приложение для настольных ролевых игр: создание персонажей, игровой лист с расчетами, редактор макетов, PDF, игровой стол и лор кампаний.</p>

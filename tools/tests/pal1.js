@@ -17,6 +17,8 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(1500);
   const r = await p.evaluate(async () => {
     const m = await import('./util-themes.js');
+    // фон листа ставит gurps-view.js: он грузится вместе с листом GURPS (ленивый)
+    await VTT.Lazy.need('sheetGurps');
     const var0 = () => document.body.style.getPropertyValue('--sheet-bgimg');
     m.setBg('assets/sheet-bg/race-orc.webp', 0.4, '');
     const orig = var0();

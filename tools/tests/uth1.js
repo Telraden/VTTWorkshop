@@ -120,7 +120,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   // узкий экран
   await p.setViewportSize({ width: 390, height: 844 });
   await open();
-  await p.$eval('[data-setk="Своя тема интерфейса"]', el => el.scrollIntoView());
+  await p.$eval('[data-setk="theme-own"]', el => el.scrollIntoView());
   await p.waitForTimeout(300);
   const over = await p.$$eval('.ui-own > *', l => l.filter(x => x.getBoundingClientRect().right > innerWidth + 1).length);
   ok('390: строка названия и кнопок не выходит за экран', !over, over);

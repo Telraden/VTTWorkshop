@@ -53,7 +53,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
     ['Вид меню и оформление', 'Светлая или темная', 'Масштаб и размер текста', 'Шрифты', 'Тема интерфейса'].every(x => lookT.includes(x)),
     lookT.join(',')
   );
-  ok('редкие блоки свернуты: «Своя тема интерфейса»', await p.$('[data-setk="Своя тема интерфейса"]:not([open])'));
+  ok('редкие блоки свернуты: «Своя тема интерфейса»', await p.$('[data-setk="theme-own"]:not([open])'));
   await p.click('[data-setg="about"]');
   const ab = await p.textContent('[data-setp="about"]');
   ok(
@@ -63,8 +63,8 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   ok('путь к данным — в группе «Данные»', await p.$('[data-setp="data"] #dd'));
   // выбор группы и раскрытие блока запоминаются
   await p.click('[data-setg="sound"]');
-  const was = await p.evaluate(() => document.querySelector('[data-setk="Какие звуки приложения играют"]').open);
-  await p.click('[data-setk="Какие звуки приложения играют"] > summary');
+  const was = await p.evaluate(() => document.querySelector('[data-setk="sound-which"]').open);
+  await p.click('[data-setk="sound-which"] > summary');
   await p.waitForTimeout(200);
   await p.evaluate(() => VTT.go('home'));
   await p.evaluate(() => VTT.go('about'));
@@ -73,7 +73,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   ok(
     'после возврата — та же группа «Звук» и раскрытый блок',
     (await p.isVisible('[data-setp="sound"]')) &&
-      (await p.evaluate(() => document.querySelector('[data-setk="Какие звуки приложения играют"]').open)) === !was
+      (await p.evaluate(() => document.querySelector('[data-setk="sound-which"]').open)) === !was
   );
   // стрелки по группам
   await p.focus('[data-setg="sound"]');
@@ -85,12 +85,12 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   const vis = await p.$$eval('.set-d:not([hidden])', l => l.filter(x => x.offsetParent).map(x => x.dataset.setk));
   ok(
     'поиск «громкость» — блок «Громкость» в «Звуке» раскрыт',
-    vis.includes('Звук') && (await p.$('[data-setk="Звук"][open]')),
+    vis.includes('sound') && (await p.$('[data-setk="sound"][open]')),
     vis.join(',')
   );
   await p.fill('[data-setq]', 'вид меню');
   await p.waitForTimeout(200);
-  ok('поиск по подписи поля находит «Вид меню и оформление»', await p.isVisible('[data-setk="Оформление"]'));
+  ok('поиск по подписи поля находит «Вид меню и оформление»', await p.isVisible('[data-setk="look"]'));
   await p.fill('[data-setq]', 'щщщщ');
   await p.waitForTimeout(200);
   ok('ничего не найдено — пояснение', await p.isVisible('.set-none'));
