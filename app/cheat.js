@@ -1029,7 +1029,7 @@ function pinDraw(box) {
 // какие разделы шпаргалки раскрыты: по системам, по названию раздела
 const foldGet = () => {
   try {
-    return (JSON.parse(localStorage.getItem('vtt.csOpen') || '{}') || {})[cur] || [];
+    return (JSON.parse(localStorage.getItem('vtt:csOpen') || '{}') || {})[cur] || [];
   } catch {
     return [];
   }
@@ -1037,14 +1037,14 @@ const foldGet = () => {
 function foldSet(name, on) {
   let all = {};
   try {
-    all = JSON.parse(localStorage.getItem('vtt.csOpen') || '{}') || {};
+    all = JSON.parse(localStorage.getItem('vtt:csOpen') || '{}') || {};
   } catch {
     all = {};
   }
   const L = (all[cur] || []).filter(x => x !== name);
   if (on) L.push(name);
   all[cur] = L;
-  localStorage.setItem('vtt.csOpen', JSON.stringify(all));
+  localStorage.setItem('vtt:csOpen', JSON.stringify(all));
 }
 function foldToggle(sec) {
   const on = sec.classList.contains('cs-fold');

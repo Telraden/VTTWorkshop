@@ -9,7 +9,7 @@ import { Chars } from './data-io.js';
 // Клавиши: Ctrl+T — новая, Ctrl+W — закрыть, Ctrl+Tab / Ctrl+Shift+Tab и Ctrl+PgDn / Ctrl+PgUp — соседняя, Ctrl+2…8 — по номеру, Ctrl+9 — последняя (Ctrl+1 — «Спутники» персонажа, hotkeys.js).
 // Средняя кнопка мыши закрывает вкладку. Вкладки главного окна сохраняются до следующего запуска.
 // VTT Workshop © Sardor Isakhodjaev.
-const KEY = 'vtt-tabs';
+const KEY = 'vtt:tabs';
 // свои номера вместо uid(): uid берет Math.random, а проверки бросают кубы с заданным зерном — вкладки не должны сдвигать броски
 let seq = 0;
 const uid = () => 't' + Date.now().toString(36) + (seq++).toString(36);

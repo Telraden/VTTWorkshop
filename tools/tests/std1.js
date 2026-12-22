@@ -16,7 +16,7 @@ const URL = process.env.VTT_URL || 'http://localhost:8765/index.html';
   await p.addInitScript(() => {
     if (!sessionStorage.getItem('std1')) {
       localStorage.clear();
-      localStorage.setItem('vtt-test-std', '1');
+      localStorage.setItem('vtt:test-std', '1');
       sessionStorage.setItem('std1', '1');
     }
   });

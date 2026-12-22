@@ -1,5 +1,20 @@
 // Тема приложения до первой отрисовки: обычный (не модульный) скрипт в <head>, чтобы при запуске в светлой теме
 // экран не был сначала темным, пока грузятся модули. Ключ тот же, что у appTheme() в util-themes.js.
+// Ключи хранилища — с одной приставкой «vtt:» (22.12.2026, решение автора). Прежние «vtt.» и «vtt-» переносятся один раз,
+// до всех модулей. Имена событий страницы «vtt-…» — не ключи, их это не касается.
+(function () {
+  try {
+    for (const k of ['vtt.csOpen', 'vtt.lookTab', 'vtt-tabs']) {
+      const v = localStorage.getItem(k),
+        n = 'vtt:' + k.slice(4);
+      if (v === null) continue;
+      if (localStorage.getItem(n) === null) localStorage.setItem(n, v);
+      localStorage.removeItem(k);
+    }
+  } catch (e) {
+    /* нет доступа к хранилищу */
+  }
+})();
 (function () {
   try {
     const t = localStorage.getItem('vtt:appTheme') === 'light' ? 'light' : 'dark';

@@ -152,7 +152,7 @@ const Lore = (() => {
       ver = (G$.APP && G$.APP.version) || '';
     // справочники комплекта меняются только с выпуском: при той же версии пять больших файлов (≈1,5 МБ) при запуске не читаются
     // (проверки Playwright и отметка vtt-lore-resync в localStorage всегда читают их, как раньше)
-    if (mark.seeded && ver && mark.ver === ver && !Env.test && !localStorage.getItem('vtt-lore-resync')) return false;
+    if (mark.seeded && ver && mark.ver === ver && !Env.test && !localStorage.getItem('vtt:lore-resync')) return false;
     stdVer = ver;
     let changed = false;
     for (const k of [...STD_AUTO, ...STD_UPD]) {

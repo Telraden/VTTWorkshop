@@ -100,7 +100,7 @@ const OUT = process.argv[2] || '';
         bk.stdRev = 1;
         bk.pages.find(x => x.title === 'Штормград').html = '<p>старое</p><img alt="" src="data:image/jpeg;base64,AAAA"/>';
         VTT.Lore.save();
-        localStorage.setItem('vtt-lore-resync', '1');
+        localStorage.setItem('vtt:lore-resync', '1');
       });
       await p.reload();
       await p.waitForTimeout(2500);

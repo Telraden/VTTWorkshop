@@ -21,7 +21,7 @@ const OFF = {
   // затухание окна броска, когда открыт чат
   diceFade: () => true,
   // справочники миров в лоре при первом запуске (проверки начинают с пустого лора); включает localStorage vtt-test-std
-  stdLore: () => !ls('vtt-test-std'),
+  stdLore: () => !ls('vtt:test-std'),
   // свое окно подтверждения askOk: под проверкой — системный confirm (его ловит p.on('dialog')); включает window.__ownDialogs
   ownDialogs: () => typeof window === 'undefined' || !window.__ownDialogs,
   // вопрос «Закончить бой?» и окно «После боя» на столе

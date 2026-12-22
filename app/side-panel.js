@@ -28,7 +28,7 @@ function initSide({ state, go, render, TABS }) {
   let mode = '', // '' | 'char' | 'look' | 'info'
     info = null,
     // «Оформление листа»: открытая вкладка и выбранные наборы (помнятся между запусками)
-    lookTab = localStorage.getItem('vtt.lookTab') || 'bg',
+    lookTab = localStorage.getItem('vtt:lookTab') || 'bg',
     bgSet = '',
     thSet = '';
   const el = () => $('#chSide');
@@ -226,7 +226,7 @@ function initSide({ state, go, render, TABS }) {
     if (ds.sdgo) return open(ds.sdgo);
     if (ds.sdlook) {
       lookTab = ds.sdlook;
-      localStorage.setItem('vtt.lookTab', lookTab);
+      localStorage.setItem('vtt:lookTab', lookTab);
       draw();
       const f = el() && el().querySelector(`[data-sdlook="${lookTab}"]`);
       return f && f.focus();
