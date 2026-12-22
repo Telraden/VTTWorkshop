@@ -68,7 +68,7 @@ function makeGRolls(X) {
     const draw = () => {
       const o = get(),
         r = X.injury(o, c.hp);
-      $('.ij-r', box).innerHTML =
+      $('.ij-r', box).morphHTML =
         HTM`<p>Пробило броню: <b>${r.pen}</b>${r.blunt ? ' · тупая травма' : ` · множитель ×${r.m}`} · травма: <b class="${r.inj ? 'bad' : ''}">${r.inj}</b> ${r.fat ? 'ЕУ' : 'ЕЖ'} \
           (останется ${r.fat ? c.fp - (X.D.fpLost || 0) - r.inj : c.hp - (X.D.hpLost || 0) - r.inj})</p>
       ${r.shock ? `<p>Шок: −${r.shock} к ЛВ и ИН на следующий ход.</p>` : ''}\
@@ -156,7 +156,7 @@ function makeGRolls(X) {
     const draw = () => {
       const k = q.value.trim().toLowerCase(),
         F = rows.filter(o => !k || o.ru.toLowerCase().includes(k) || o.x.name.toLowerCase().includes(k)).slice(0, 60);
-      L.innerHTML = F.length
+      L.morphHTML = F.length
         ? F.map(
             o =>
               HTM`<div class="g-defr"><span><b>${esc(o.ru)}</b>${o.ru !== o.x.name ? ` <small class="muted">${esc(o.x.name)}</small>` : ''}${

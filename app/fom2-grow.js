@@ -141,7 +141,7 @@ const Grow = (() => {
           <div class="row gap"><button type="button" class="btn" data-gok="1">Записать</button><button type="button" class="btn ghost" data-gcancel="1">Отмена</button>\
           </div></div>`;
       }
-      $('.grw', box).innerHTML =
+      $('.grw', box).morphHTML =
         HTM`<p>Потолок навыков сейчас <b>+${cap}</b>, обновление <b>${FOM2.refresh(S, D)}</b>. Вех: ${D.advance.filter(a => a.kind === 'mile').length}, прорывов: \
           ${D.advance.filter(a => a.kind === 'break').length}.</p>
         ${

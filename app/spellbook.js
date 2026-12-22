@@ -187,7 +187,7 @@ function pick(c, ix) {
     b.setAttribute('aria-pressed', on);
   });
   const w = c.view.querySelector('.sb-cardw');
-  if (w) w.innerHTML = card(c);
+  if (w) w.morphHTML = card(c);
 }
 const castBtn = c => c.view.querySelector('.sb-card .sp-ctl button.roll:not(.sp-atk)');
 BookFrame.register({

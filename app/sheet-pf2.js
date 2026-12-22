@@ -523,7 +523,7 @@ const PSheet = (() => {
       if (!b) return;
       const tr = box.querySelector('[data-p2treat]'),
         out = P.rest(S, D, { treated: !!(tr && tr.checked) });
-      box.innerHTML = HTM`<h2>Ночной отдых: итог</h2><ul class="p2-rest">${out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>\
+      box.morphHTML = HTM`<h2>Ночной отдых: итог</h2><ul class="p2-rest">${out.map(x => `<li>${esc(x)}</li>`).join('')}</ul>\
         <div class="row gap"><span class="sp"></span><button type="button" class="btn" data-mclose="1">Закрыть</button></div>`;
       save(true);
     };
@@ -568,7 +568,7 @@ const PSheet = (() => {
   );
   async function render(root, sys, c, saveFn, rer) {
     if (!sys.lib) {
-      root.innerHTML = '<p class="muted">Загрузка правил…</p>';
+      root.morphHTML = '<p class="muted">Загрузка правил…</p>';
       await P.lib(sys);
     }
     bind(sys, c, saveFn, rer, false);

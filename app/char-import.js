@@ -693,7 +693,7 @@ export function makeImport(X) {
       ['Уже есть в списке', R.map((x, i) => [x, i]).filter(([x]) => !x.id && x.st === 'dup')],
       ['Пропущены', R.map((x, i) => [x, i]).filter(([x]) => !x.id && x.st !== 'dup')],
     ];
-    body.innerHTML = HTM`<h2>Загрузка завершена</h2><p class="hb-sum">${head().map(esc).join('<br>')}</p>${groups
+    body.morphHTML = HTM`<h2>Загрузка завершена</h2><p class="hb-sum">${head().map(esc).join('<br>')}</p>${groups
       .filter(g => g[1].length)
       .map(([t, L]) => `<h3>${t}</h3><ul class="hb-res">${L.map(([x, i]) => row(x, i)).join('')}</ul>`)
       .join(
@@ -731,7 +731,7 @@ export function makeImport(X) {
         // строка и итог меняются на месте, окно не перестраивается
         const li = $(`[data-hbrow="${i}"]`, box);
         if (li) li.outerHTML = row(it, i);
-        $('.hb-sum', box).innerHTML = head().map(esc).join('<br>');
+        $('.hb-sum', box).morphHTML = head().map(esc).join('<br>');
         render();
       }
     });

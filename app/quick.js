@@ -119,7 +119,7 @@ const Quick = (() => {
       </select>\
       <button type="button" class="x" data-qx="1" data-tip="Закрыть (Ctrl+B)" aria-label="Закрыть">${icon('close')}</button></div>`;
     if (!c) {
-      el.innerHTML = head + '<p class="muted">Нет персонажей.</p>';
+      el.morphHTML = head + '<p class="muted">Нет персонажей.</p>';
       return;
     }
     // чей это лист — для перетаскивания бросков на панель быстрых действий
@@ -131,16 +131,16 @@ const Quick = (() => {
         if (E.lib) await E.lib(S);
         // блоки быстрого листа (quick-side.js); вид движка раскладывается по ним
         const X = sideX();
-        el.innerHTML = head + `<div class="q-body qs">${QSide.html(X)}</div>`;
+        el.morphHTML = head + `<div class="q-body qs">${QSide.html(X)}</div>`;
         QSide.mark(el, X);
         return;
       }
     }
     if (S.engine !== 'fate-fom2') {
-      el.innerHTML = head + '<p class="muted">Быстрый лист для этой системы еще не готов.</p>';
+      el.morphHTML = head + '<p class="muted">Быстрый лист для этой системы еще не готов.</p>';
       return;
     }
-    el.innerHTML = head + fomBody(S, c);
+    el.morphHTML = head + fomBody(S, c);
   }
   // вид FoM2 (у остальных систем его дает движок, метод quick)
   function fomBody(S, c) {
@@ -616,7 +616,7 @@ const Quick = (() => {
       c0 = X.c;
     X.el.querySelector('.qw-nm').textContent = c0.name || 'Без имени';
     const pic = X.el.querySelector('.qw-pic');
-    pic.innerHTML = c0.portrait ? `<img src="${esc(c0.portrait)}" alt="">` : icon('character');
+    pic.morphHTML = c0.portrait ? `<img src="${esc(c0.portrait)}" alt="">` : icon('character');
     // сверху — избранные броски персонажа (fav.js)
     b.innerHTML = (G$.Fav ? G$.Fav.quickHtml(X.id) : '') + (await winBody(X));
     b.scrollTop = top;

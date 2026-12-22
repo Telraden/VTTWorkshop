@@ -105,7 +105,7 @@ async function fill(el) {
   if (ru || en) {
     const ruH = ru ? artHtml(ru.A, ru.k, ru.page, 'ru') : fb ? `<div class="bkv-own">${fb}</div>` : '',
       enH = en ? artHtml(en.A, en.k, en.page, 'en') : '';
-    el.innerHTML = ruH && enH ? trHtml(ruH, enH, id) : ruH || enH;
+    el.morphHTML = ruH && enH ? trHtml(ruH, enH, id) : ruH || enH;
     el.classList.add('bkv-ok');
     return;
   }
@@ -113,7 +113,7 @@ async function fill(el) {
   const any = R.some(r => (have[r.k] && have[r.k].path) || (RU[r.k] && have[RU[r.k]] && have[RU[r.k]].path));
   if (!any && R.length && !el.dataset.nobtn) {
     const k = RU[R[0].k] || R[0].k;
-    el.innerHTML = `${fb}<p class="bkv-set"><button type="button" class="btn ghost sm" data-bkvset="${esc(k)}">Указать книгу, чтобы видеть полный текст</button></p>`;
+    el.morphHTML = `${fb}<p class="bkv-set"><button type="button" class="btn ghost sm" data-bkvset="${esc(k)}">Указать книгу, чтобы видеть полный текст</button></p>`;
   }
 }
 
@@ -142,7 +142,7 @@ if (typeof document !== 'undefined') {
     Books.setup(b.dataset.bkvset, async () => {
       // перечитать все заготовки
       document.querySelectorAll('.bkv[data-bkv]').forEach(el => {
-        if (el.dataset.bkvFb != null) el.innerHTML = el.dataset.bkvFb;
+        if (el.dataset.bkvFb != null) el.morphHTML = el.dataset.bkvFb;
         delete el.dataset.bkvOn;
       });
       scan();

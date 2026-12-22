@@ -519,7 +519,7 @@ const Gurps = (() => {
       const s = qi.value.trim().toLowerCase(),
         mine = lib.items.filter(x => x.kind === pk && (!s || x.name.toLowerCase().includes(s))).slice(0, 60),
         base = (BASE[pk] || []).filter(x => !s || baseName(x).toLowerCase().includes(s)).slice(0, 120);
-      ul.innerHTML =
+      ul.morphHTML =
         mine
           .map(
             x =>
@@ -675,7 +675,7 @@ const Gurps = (() => {
     );
     const it = lib.items.find(x => x.id === cur);
     const nsel = lib.items.filter(x => x.pick).length;
-    root.innerHTML = HTM`<div class="gu">
+    root.morphHTML = HTM`<div class="gu">
       <aside class="gu-l blk"><nav class="stabs">${KINDS.map(
         ([k, n]) =>
           HTM`<button type="button" class="stab${k === kind ? ' on' : ''}" data-gk="${k}">${n} <small>${lib.items.filter(x => x.kind === k).length}</small>\
@@ -833,7 +833,7 @@ const Gurps = (() => {
     const paint = () => {
       const s = qi.value.trim().toLowerCase(),
         P = list.filter(x => !s || baseName(x).toLowerCase().includes(s)).slice(0, 120);
-      ul.innerHTML =
+      ul.morphHTML =
         P.map(
           x =>
             `<li><button type="button" data-gbase="${esc(x.id)}"><b>${esc(baseName(x))}</b><small class="muted">${esc(x.reference || '')}</small></button></li>`

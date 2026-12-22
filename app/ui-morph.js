@@ -116,8 +116,20 @@ const WINDOW = 6; // насколько далеко от своего мест�
 let st = null;
 
 // можно ли прежний узел o взять вместо нового n
+// Перерисовка во время нажатия: нажатая кнопка (и узлы над ней) не должна стать другой кнопкой, пока событие еще
+// поднимается к общим обработчикам. Иначе «Отдохнуть» под сверкой превращалась в «Закрыть» (data-mclose), и общий
+// обработчик окна тут же закрывал итог. Узел на пути события с другими data-* не берется: создается новый, как при innerHTML.
+// Сравниваются data-* новой разметки: то, что страница дописала прежнему узлу сама (data-tip из title и т. п.), не в счет.
+const hot = (o, n) => {
+  const ev = typeof window !== 'undefined' && window.event,
+    t = ev && ev.target;
+  if (!t || t.nodeType !== 1 || !o.contains(t)) return false;
+  for (const a of n.attributes) if (a.name.startsWith('data-') && o.getAttribute(a.name) !== a.value) return true;
+  return false;
+};
 const fit = (o, n) =>
-  o.nodeType === n.nodeType && (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && keyOf(o) === keyOf(n)));
+  o.nodeType === n.nodeType &&
+  (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && keyOf(o) === keyOf(n) && !hot(o, n)));
 
 // выбор прежнего узла для нового: точная копия рядом, иначе тот же тег и ключ (у элементов с ключом — где угодно)
 function pick(olds, used, n, i) {

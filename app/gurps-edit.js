@@ -299,7 +299,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   const drawBig = () => {
     const sc = OV.querySelector('.gy-b'),
       top = sc ? sc.scrollTop : 0;
-    OV.innerHTML = HTM`<div class="gx-dlg gy-dlg">${head()}<div class="gy-tabs" role="tablist" aria-label="Режим правки">\
+    OV.morphHTML = HTM`<div class="gx-dlg gy-dlg">${head()}<div class="gy-tabs" role="tablist" aria-label="Режим правки">\
       <button type="button" role="tab" data-gymode="simple" aria-selected="${mode === 'simple'}">Простой режим</button>\
       <button type="button" role="tab" data-gymode="text" aria-selected="${mode === 'text'}">Текстовый режим</button></div>\
       <div class="gx-b gy-b">${
@@ -343,7 +343,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   const draw = () => {
     if (big) return drawBig();
     const lib = G.descOf(S, { ...w, desc: '' });
-    OV.innerHTML = HTM`<div class="gx-dlg" role="dialog" aria-label="Запись персонажа">${head()}\
+    OV.morphHTML = HTM`<div class="gx-dlg" role="dialog" aria-label="Запись персонажа">${head()}\
       <div class="gx-b">${phHtml()}${lvlHtml()}${crHtml()}${raceHtml()}${
         (k === 's' && !w.tech) || (k === 'p' && w.specialization !== undefined)
           ? `<div class="gx-row"><label class="f">Специализация<input data-gxf="specialization" value="${esc(String(w.specialization || '').replace(/@[^@]*@/g, ''))}"></label></div>`
@@ -522,7 +522,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     if (ds.gxq) {
       q = t.value;
       const box = OV.querySelector('.gx-libw');
-      if (box) box.innerHTML = libHtml();
+      if (box) box.morphHTML = libHtml();
       return;
     }
     if (ds.gxph) {
@@ -536,7 +536,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
       const h = OV.querySelector('.gx-hp');
       if (h) {
         const st = G.objState(w);
-        h.innerHTML = `<b>${st.cur}</b> / ${st.H} ЕЖ · ЗД ${G.objHT(w)} · ${esc(st.txt)}`;
+        h.morphHTML = `<b>${st.cur}</b> / ${st.H} ЕЖ · ЗД ${G.objHT(w)} · ${esc(st.txt)}`;
       }
       return;
     }
@@ -609,7 +609,7 @@ function recMenu(ev, el, S, c, save) {
   const tip = el.dataset.gatk != null ? null : el.querySelector('[data-tip]') || (el.matches('[data-tip]') ? el : null);
   // расходник (зелье, еда, яд, масло, свиток) — «Применить» первым пунктом (item-use.js; у яда и масла — «Нанести»)
   const use = k === 'e' && el.dataset.gatk == null && G$.ItemUse && G$.ItemUse.usable(S, rec);
-  MENU.innerHTML = [
+  MENU.morphHTML = [
     use ? ['use', G$.ItemUse.verbOf(S, rec)] : null,
     tip && tip.dataset.tip ? ['desc', 'Описание'] : null,
     ['edit', 'Редактировать'],

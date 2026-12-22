@@ -360,7 +360,7 @@ function patch(root, X) {
     if (!bd || bd._qh === h) continue;
     // поле в фокусе (заметки, поиск навыка) не перерисовывается под руками
     if (bd.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) continue;
-    bd.innerHTML = h;
+    bd.morphHTML = h;
     bd._qh = h;
   }
   return true;

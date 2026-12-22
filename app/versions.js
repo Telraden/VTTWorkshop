@@ -232,7 +232,7 @@ async function open() {
     }
     if (!v) return;
     if (k === 'view') {
-      $('#verDiff', box).innerHTML = `<h3>Версия от ${G$.Qol.dt(v.t)}</h3>${diffHtml(unpack(v.j, c), JSON.parse(pack(c)))}`;
+      $('#verDiff', box).morphHTML = `<h3>Версия от ${G$.Qol.dt(v.t)}</h3>${diffHtml(unpack(v.j, c), JSON.parse(pack(c)))}`;
       $('#verDiff', box).scrollIntoView({ block: 'nearest' });
       return;
     }

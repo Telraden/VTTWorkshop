@@ -631,7 +631,7 @@ function makeEditor(X) {
           const el = $(`[data-wid="${m}"]`, root);
           if (el) el.classList.add('sel');
         });
-        $('.ted-r', root).innerHTML = propsPanel();
+        $('.ted-r', root).morphHTML = propsPanel();
         if (e.shiftKey || e.ctrlKey || e.metaKey) return;
         startDrag(e, 'move', id);
         if (drag) drag.again = again;
@@ -692,7 +692,7 @@ function makeEditor(X) {
         $$('.w.sel', root).forEach(x => x.classList.remove('sel'));
         w.classList.add('sel');
         const pr = $('.ted-r', root);
-        if (pr) pr.innerHTML = propsPanel();
+        if (pr) pr.morphHTML = propsPanel();
       } else {
         if (tb.dataset.pgsel !== page().id) tb.click();
         html = HTM`<button type="button" data-pgl="-1">Вкладку левее</button><button type="button" data-pgl="1">Вкладку правее</button>\
@@ -960,7 +960,7 @@ function makeEditor(X) {
       clearTimeout(typing);
       const redrawStage = () => {
         const st = $('.ted-stage', root);
-        st.innerHTML = X.pageHTML(t, page(), ctx, true);
+        st.morphHTML = X.pageHTML(t, page(), ctx, true);
         if (t.mode === 'canvas') applyZoom();
         if (sel) {
           const w = $(`[data-wid="${sel}"]`, root);

@@ -131,7 +131,7 @@ function open(o) {
       cnt = {};
     base.forEach(r => r.cols.forEach(c => (cnt[c] = (cnt[c] || 0) + 1)));
     const ks = Object.keys(cnt).sort((a, b) => (COL_RU[a] || a).localeCompare(COL_RU[b] || b, 'ru'));
-    $('.sb-tabs').innerHTML =
+    $('.sb-tabs').morphHTML =
       `<button type="button" role="tab" class="sb-t${st.col ? '' : ' on'}" data-sbt="">Все <small>${base.length}</small></button>` +
       ks
         .map(
@@ -154,7 +154,7 @@ function open(o) {
     if (!T.length) return (box2.innerHTML = '');
     const have = new Set((d.skills || []).filter(x => x.tech).map(x => x.name)),
       sp = new Set((d.spells || []).flatMap(x => [x.name, x.en].filter(Boolean)));
-    box2.innerHTML =
+    box2.morphHTML =
       `<h4>Техники класса</h4><p class="small muted">Техника не выше уровня заклинания-родителя: сначала выучи его.</p><ul class="sb-list">` +
       T.map(t => {
         const par = (t.default || {}).name,

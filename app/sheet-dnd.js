@@ -681,7 +681,7 @@ const DSheet = (() => {
   );
   async function render(root, sys, c, saveFn, rer) {
     if (!sys.lib) {
-      root.innerHTML = '<p class="muted">Загрузка правил…</p>';
+      root.morphHTML = '<p class="muted">Загрузка правил…</p>';
       await E.lib(sys);
     }
     bind(sys, c, saveFn, rer, false);

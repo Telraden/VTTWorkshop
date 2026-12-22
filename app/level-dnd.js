@@ -45,7 +45,7 @@ async function levelUp(c, S, save) {
           )
         : [];
     st.pick = (st.pick || []).filter(id => pickPool.some(s => s.id === id));
-    $('.dlv', box).innerHTML = HTM`<p>Сейчас: ${
+    $('.dlv', box).morphHTML = HTM`<p>Сейчас: ${
       Object.entries(lv)
         .map(
           ([id, l]) =>

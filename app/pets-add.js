@@ -332,7 +332,7 @@ async function open(owner) {
     }
   };
   document.addEventListener('keydown', W.key, true);
-  box.querySelector('.pa').innerHTML = await formHtml(owner);
+  box.querySelector('.pa').morphHTML = await formHtml(owner);
   dlgOpen(o, box);
   (box.querySelector('[data-pa="src"]:checked') || box.querySelector('input, select')).focus();
   let nameT = null;

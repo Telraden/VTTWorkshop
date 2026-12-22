@@ -549,7 +549,7 @@ const Tpl = (() => {
     if (t.font) document.documentElement.style.setProperty('--fs', t.font + 'px');
     noFold = !!opt.all;
     if (opt.all) {
-      root.innerHTML = HTM`<div class="tpl-all ${t.mode}">${t.pages
+      root.morphHTML = HTM`<div class="tpl-all ${t.mode}">${t.pages
         .map(
           pg => (t.mode === 'grid' && t.pages.length > 1 ? `<h2 class="pg-title">${esc(pg.title)}</h2>` : '') + pageHTML(t, pg, ctx, false)
         )
@@ -562,7 +562,7 @@ const Tpl = (() => {
       hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
       vis = t.pages.filter(p => !hid.includes(p.id)),
       cur = (vis.length ? vis : t.pages).find(p => p.id === opt.tab) || vis[0] || t.pages[0];
-    root.innerHTML = HTM`<div class="sheet">${
+    root.morphHTML = HTM`<div class="sheet">${
       t.pages.length > 1
         ? HTM`<nav class="stabs" role="tablist" aria-label="Вкладки листа">${t.pages
             .map(

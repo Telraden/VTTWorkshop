@@ -129,7 +129,7 @@ function redraw() {
   // закладки справа
   const side = w.querySelector('.bf-side');
   side.hidden = !T.length;
-  side.innerHTML = T.map(
+  side.morphHTML = T.map(
     t =>
       `<button type="button" class="bf-tab${t.k === c.st.tab ? ' on' : ''}" data-bft="${esc(t.k)}" aria-pressed="${t.k === c.st.tab}" data-tip="${esc(t.label)}${
         t.n != null ? ' · ' + t.n : ''
@@ -139,7 +139,7 @@ function redraw() {
   const L = BOOKS.filter(b => !cur.ch || !b.can || b.can(cur.ch));
   const nav = w.querySelector('.bf-books');
   nav.hidden = L.length < 2;
-  nav.innerHTML = L.map(
+  nav.morphHTML = L.map(
     b =>
       `<button type="button" class="bf-bk${b.id === B.id ? ' on' : ''}" data-bfb="${esc(b.id)}" aria-pressed="${b.id === B.id}">${icon(b.icon || 'u-spellbook')}<span>${esc(b.label)}</span></button>`
   ).join('');
@@ -180,7 +180,7 @@ function mkWin() {
     X = Math.max(0, Math.min(innerWidth - Math.min(Wd, 120), g.x != null ? g.x : Math.round((innerWidth - Wd) / 2))),
     Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 56));
   w.style.cssText = `left:${X}px;top:${Y}px;width:${Wd}px;height:${H}px;z-index:75`;
-  w.innerHTML =
+  w.morphHTML =
     `<header class="qw-h"><b class="qw-nm bf-nm"></b><span class="sp"></span>` +
     `<button type="button" class="x" data-bfx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>` +
     `<div class="bf-main"><div class="bf-page"><div class="bf-view"></div></div><nav class="bf-side" aria-label="Разделы"></nav></div>` +

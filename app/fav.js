@@ -225,7 +225,7 @@ function paint() {
       box.setAttribute('data-mkeep', '1');
     }
     if (box._h !== html) {
-      box.innerHTML = html;
+      box.morphHTML = html;
       box._h = html;
     }
     if (sheet.previousElementSibling !== box) sheet.before(box);

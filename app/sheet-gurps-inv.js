@@ -1351,7 +1351,7 @@ function makeGInv(X) {
         if (st) st.outerHTML = navHtml(pages, id, lastMenu);
         else sh.insertAdjacentHTML('afterbegin', navHtml(pages, id));
       }
-      root.innerHTML = tmp.innerHTML;
+      root.morphHTML = tmp.innerHTML;
       return id;
     }
     const K = kit(),
@@ -1376,7 +1376,7 @@ function makeGInv(X) {
     selE = sel >= 0 ? K.L[sel] : null;
     lastLen = K.L.length;
     for (const i of multi) if (i >= K.L.length) multi.delete(i);
-    root.innerHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV, lastMenu)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Главные числа">${statsHtml(K)}</aside></div><div class="wv-cardw">${
+    root.morphHTML = HTM`<div class="sheet wv wv-page">${navHtml(pages, INV, lastMenu)}${Tpl.rail ? Tpl.rail(rail) : ''}${topHtml(K)}${toolsHtml(K)}<div class="wv-main">${gridHtml(K, F)}${heroHtml(K, F, rail)}<aside class="wv-side" aria-label="Главные числа">${statsHtml(K)}</aside></div><div class="wv-cardw">${
       card && K.L[sel] ? tipHtml(K, F, K.L[sel]) : ''
     }</div><div class="wv-hov" role="tooltip" hidden></div></div>`;
     wire(root.querySelector('.wv-page'));
@@ -1406,7 +1406,7 @@ function makeGInv(X) {
       selE = K.L[i] || null;
       card = true;
       hideHov();
-      if (w) w.innerHTML = tipHtml(K, K.fill(), K.L[i]);
+      if (w) w.morphHTML = tipHtml(K, K.fill(), K.L[i]);
       placeCard();
       if (kb) refocus('.wv-card button:not(.wv-cx), .wv-card .wv-cx');
     };
@@ -1431,7 +1431,7 @@ function makeGInv(X) {
       const K = kit(),
         x = K.L[Number(c.dataset.wvi)];
       if (!x) return;
-      hov.innerHTML = hovHtml(K, K.fill(), x);
+      hov.morphHTML = hovHtml(K, K.fill(), x);
       hov.hidden = false;
       posHov();
     };

@@ -312,7 +312,7 @@ async function editor(S, T0, done) {
       ds = t.dataset;
     if (ds.tpq !== undefined) {
       st.q = t.value;
-      OV.querySelector('.tp-found').innerHTML = found();
+      OV.querySelector('.tp-found').morphHTML = found();
     }
     if (ds.tpn) T.name = t.value;
     if (ds.tpat) {

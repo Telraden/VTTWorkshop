@@ -19,7 +19,7 @@ function rollDialog(title, mods, opt = {}) {
   const box = Modal.open(`<h2>${esc(title)}</h2><div class="pr-d"></div>`);
   const draw = () => {
     const t = total(st.mods);
-    $('.pr-d', box).innerHTML = HTM`<table class="g-sk pr-m"><tr><th>Модификатор</th><th>Тип</th><th></th><th></th></tr>${st.mods
+    $('.pr-d', box).morphHTML = HTM`<table class="g-sk pr-m"><tr><th>Модификатор</th><th>Тип</th><th></th><th></th></tr>${st.mods
       .map(
         (m, i) =>
           HTM`<tr class="${m.applied ? '' : 'off'}"><td>${esc(m.label)}</td><td class="muted">${

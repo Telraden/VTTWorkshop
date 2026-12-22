@@ -132,7 +132,7 @@ function open(o) {
     const base = rows.filter(r => pass(r, 'lv')),
       cnt = {};
     base.forEach(r => (cnt[r.lv] = (cnt[r.lv] || 0) + 1));
-    $('.sb-lv').innerHTML =
+    $('.sb-lv').morphHTML =
       `<button type="button" role="tab" class="sb-t${st.lv === '' ? ' on' : ''}" data-sbl="">Все <small>${base.length}</small></button>` +
       Array.from({ length: maxLv + 1 }, (_, i) => i)
         .filter(i => cnt[i])
@@ -142,7 +142,7 @@ function open(o) {
         )
         .join('');
     if (pf)
-      $('.sb-tr').innerHTML =
+      $('.sb-tr').morphHTML =
         `<button type="button" class="sb-t${st.trad ? '' : ' on'}" data-sbr="">Все традиции</button>` +
         Object.keys(TRAD)
           .map(k => `<button type="button" class="sb-t${st.trad === k ? ' on' : ''}" data-sbr="${k}">${TRAD[k]}</button>`)

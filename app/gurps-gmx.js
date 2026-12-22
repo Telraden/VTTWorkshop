@@ -524,7 +524,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, ch => ({ '&': '&am
 const doc = () => document.implementation.createHTMLDocument('');
 function elOf(D, html) {
   const t = D.createElement('div');
-  t.innerHTML = html;
+  t.morphHTML = html;
   return t.firstElementChild;
 }
 // поставить текст в дочерний тег (создать, если нет); value === null — убрать тег
@@ -560,7 +560,7 @@ function defsOut(D, el, L) {
   (L || []).forEach(x => {
     const d = D.createElement('default');
     const t = x.type === 'skill' ? 'Skill' : String(x.type || '').toUpperCase() === 'PER' ? 'Per' : String(x.type || '').toUpperCase();
-    d.innerHTML = `<type>${esc(t)}</type>${x.name ? `<name>${esc(x.name)}</name>` : ''}${x.specialization ? `<specialization>${esc(x.specialization)}</specialization>` : ''}<modifier>${Number(x.modifier) || 0}</modifier>`;
+    d.morphHTML = `<type>${esc(t)}</type>${x.name ? `<name>${esc(x.name)}</name>` : ''}${x.specialization ? `<specialization>${esc(x.specialization)}</specialization>` : ''}<modifier>${Number(x.modifier) || 0}</modifier>`;
     el.appendChild(d);
   });
 }
@@ -572,7 +572,7 @@ function weaponsOut(D, el, W) {
       .filter(k => w[k] != null && w[k] !== '')
       .map(k => `<${k}>${esc(w[k])}</${k}>`)
       .join('');
-    x.innerHTML = `<damage>${esc(dmgOut(w))}</damage>${f}`;
+    x.morphHTML = `<damage>${esc(dmgOut(w))}</damage>${f}`;
     defsOut(D, x, w.defaults);
     el.appendChild(x);
   });
@@ -680,7 +680,7 @@ function traitOut(D, t) {
     if (!g) {
       x.setAttribute('version', '1');
       const [ty, v] = costOut(m.adj);
-      x.innerHTML = `<name>${esc(m.name)}</name>${m.notes ? `<notes>${esc(m.notes)}</notes>` : ''}<cost type="${ty}">${esc(v)}</cost><affects>${esc(m.affects || 'total')}</affects>${m.reference ? `<reference>${esc(m.reference)}</reference>` : ''}`;
+      x.morphHTML = `<name>${esc(m.name)}</name>${m.notes ? `<notes>${esc(m.notes)}</notes>` : ''}<cost type="${ty}">${esc(v)}</cost><affects>${esc(m.affects || 'total')}</affects>${m.reference ? `<reference>${esc(m.reference)}</reference>` : ''}`;
     } else {
       put(D, x, 'name', m.name);
       const [ty, v] = costOut(m.adj),

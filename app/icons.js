@@ -41,7 +41,7 @@ const Icons = (() => {
         q = st.q.trim().toLowerCase();
       const L = ICO_LIB.icons.filter(i => (!st.cat || i.cat === st.cat) && (!q || (i.name + ' ' + i.cat).toLowerCase().includes(q)));
       const sel = st.sel && ICO_LIB.icons.find(i => i.id === st.sel);
-      $('.ip', box).innerHTML = ICO_LIB.icons.length
+      $('.ip', box).morphHTML = ICO_LIB.icons.length
         ? HTM`<div class="ip-w"><nav class="ip-cats"><button type="button" data-ipc=""${!st.cat ? ' class="on"' : ''}>Все <small>${ICO_LIB.icons.length}</small>\
           </button>${C.map(
             ([c, n]) =>
