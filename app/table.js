@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
 import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can } from './table-state.js';
 import { pubOf } from './table-pub.js';
@@ -1574,11 +1574,9 @@ const Table = (() => {
     if (hd && typeof ResizeObserver !== 'undefined')
       new ResizeObserver(() => TS.root && TS.root.isConnected && (!TS.player || TS.netp) && layout()).observe(hd);
     // правка персонажа в окне персонажа или на листе: полоски и панель стола обновляются
-    document.addEventListener('vtt-char', e => {
-      if (!TS.root || !TS.root.isConnected || (TS.player && !TS.netp)) return;
-      const d = e.detail || {};
-      if (d.char && TS.chars[d.id] && TS.chars[d.id] !== d.char) TS.chars[d.id] = d.char;
-      if (!TS.sc || !TS.sc.tokens.some(t => t.charId === d.id)) return;
+    bus.on('char', ({ id, by }) => {
+      if (by === 'save' || !TS.root || !TS.root.isConnected || (TS.player && !TS.netp)) return;
+      if (!TS.sc || !TS.sc.tokens.some(t => t.charId === id)) return;
       TS.dirtyVis = true;
       panel();
       draw();

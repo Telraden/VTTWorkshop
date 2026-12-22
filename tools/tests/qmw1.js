@@ -111,7 +111,7 @@ const { chromium } = require('playwright');
   await W(200);
   const vis = () => p.$$eval('.qwin .qm-sk', x => x.filter(y => !y.hidden).map(y => y.textContent.slice(0, 12)));
   ok('поиск «вол» оставил Волшебство и Волю', (await vis()).length === 2, JSON.stringify(await vis()));
-  await p.evaluate(id2 => document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: id2, char: VTT.state.char } })), id);
+  await p.evaluate(id2 => VTT.bus.emit('char', { id: id2, c: VTT.state.char, why: 'test', by: 'change' }), id);
   await W(700);
   const f = await p.evaluate(() => ({
     v: (document.querySelector('.qwin [data-qmfind]') || {}).value,

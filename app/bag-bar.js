@@ -477,16 +477,7 @@ async function toggleAll(id) {
 
 // ---------- изменения ----------
 function persist(c) {
-  c.updated = new Date().toISOString();
-  Chars.save(c, 'bags');
-  const s = st();
-  if (s.view === 'char' && s.char && s.char.id === c.id) {
-    if (typeof G$.snap === 'function') G$.snap(c);
-    if (typeof G$.render === 'function') G$.render();
-  }
-  const T = tbl();
-  if (T && T.chars && T.chars[c.id] && T.chars[c.id] !== c) T.chars[c.id] = c;
-  document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: c.id, char: c } }));
+  Chars.commit(c, 'bags');
   soon();
 }
 // положить вещь: в сумку (id) или «при себе» (SELF); сумку — не в саму себя и не в то, что лежит в ней
@@ -754,12 +745,10 @@ document.addEventListener('drop', async e => {
 // смена экрана (body[data-view]), правка персонажа, сохранение, выбор токена на столе (щелчок, клавиши), размер окна
 if (typeof document !== 'undefined') {
   new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
-  document.addEventListener('vtt-char', ev => {
-    const d = ev.detail || {};
-    if (d.id && cache.has(d.id)) cache.set(d.id, d.char || cache.get(d.id));
+  bus.on('char', ({ id, c }) => {
+    if (cache.has(id)) cache.set(id, c);
     soon();
   });
-  bus.on('charSave', () => soon());
   document.addEventListener('pointerup', ev => !winOf(ev.target) && soon(), true);
   document.addEventListener(
     'keyup',

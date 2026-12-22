@@ -251,18 +251,11 @@ function tplAdd(c, S) {
 
 // ---------- действия карточки ----------
 const ownerSave = async owner => {
-  await Chars.save(owner, 'pets');
-  const s = G$.state;
-  if (s && s.view === 'char' && s.char === owner) {
-    if (typeof G$.snap === 'function') G$.snap(owner);
-    if (G$.render) G$.render();
-  }
-  document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: owner.id, char: owner } }));
+  await Chars.commit(owner, 'pets');
 };
 const petSave = async c => {
-  await Chars.save(c, 'pets');
   cache.set(c.id, c);
-  document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: c.id, char: c } }));
+  await Chars.commit(c, 'pets');
 };
 // поставить на стол: ведущий и тот, кто играет без сети — прямо в открытую сцену; игрок — просьбой ведущему (рядом со своим токеном)
 async function toTable(c) {
@@ -391,16 +384,10 @@ if (typeof document !== 'undefined') {
       true
     );
   // правка спутника в другом месте (стол, окно, вкладка) — карточки хозяина дорисовываются
-  document.addEventListener('vtt-char', e => {
-    const d = e.detail || {};
-    if (d.char) cache.set(d.id, d.char);
-    const o = d.char && d.char.pet && d.char.pet.owner;
-    if (o && document.querySelector(`.w-pets[data-pown="${CSS.escape(o)}"]`)) refresh(o);
-  });
 }
-bus.on('charSave', ({ c }) => {
-  if (!c || !c.id) return;
-  if (cache.has(c.id)) cache.set(c.id, c);
+bus.on('char', ({ id, c, by }) => {
+  if (!c) return;
+  if (by !== 'save' || cache.has(id)) cache.set(id, c);
   const o = c.pet && c.pet.owner;
   if (o && document.querySelector(`.w-pets[data-pown="${CSS.escape(o)}"]`)) setTimeout(() => refresh(o), 0);
 });

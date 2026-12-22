@@ -442,7 +442,9 @@ function makeMini(T) {
   bus.on('sceneEnter', d => {
     if (W && !(d && d.sc && d.sc.tokens.some(q => q.id === W.tid))) close();
   });
-  document.addEventListener('vtt-char', () => refresh());
+  bus.on('char', e => {
+    if (e.by !== 'save') refresh();
+  });
   escLayer(
     () => W && W.el,
     () => {

@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { $, askOk, esc, icon, toast, uid } from './util.js';
 import { Chars } from './data-io.js';
 // История версий персонажа. Снимки лежат отдельно от файла персонажа: api.histGet / api.histSet
@@ -66,7 +66,9 @@ async function add(id, json, kind, note, name) {
 }
 // список с диска заново (окно истории, правка персонажа по сети, данные поменяло другое окно)
 const forget = id => (id ? lists.delete(id) : lists.clear());
-document.addEventListener('vtt-char', e => forget(e.detail && e.detail.id));
+bus.on('char', ({ id, by }) => {
+  if (by !== 'save') forget(id);
+});
 const snap = (c, kind = 'manual', note = '') => (c && c.id ? add(c.id, pack(c), kind, note, c.name || '') : null);
 // показ листа: изменился уровень или опыт — снимок прежнего состояния
 function touch(c) {

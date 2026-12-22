@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { $, HTM, esc, icon, syncMark, toast, toastUndo } from './util.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
@@ -304,7 +304,7 @@ async function freshChar(id) {
   await reloadChar(id);
   const S = G$.state,
     c = S && S.char && S.char.id === id ? S.char : await api.charLoad(id);
-  if (c) document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id, char: c } }));
+  if (c) bus.emit('char', { id, c, why: 'net', by: 'change' });
 }
 const say = text => G$.Chat && G$.Chat.add({ kind: 'sys', who: 'Партия', text });
 // запросы игроков выполняются строго по очереди: два «взять» одной вещи не выдадут ее дважды

@@ -1,4 +1,4 @@
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { Act } from './actions.js';
 import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast, escLayer } from './util.js';
 import { FOM2 } from './engine-fom2.js';
@@ -107,14 +107,8 @@ const Quick = (() => {
     draw();
   }
   function persist(ch = c) {
-    ch.updated = new Date().toISOString();
-    Chars.save(ch);
-    if (typeof G$.state !== 'undefined' && G$.state.view === 'char' && G$.state.char && G$.state.char.id === ch.id) {
-      if (typeof G$.snap === 'function') G$.snap(ch);
-      G$.render();
-    }
-    // стол и другие окна быстрого листа перерисовываются
-    document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: ch.id, char: ch } }));
+    // открытый лист, стол и другие окна этого персонажа перерисовываются по событию
+    Chars.commit(ch);
   }
   async function draw() {
     if (!el) return;
@@ -700,16 +694,15 @@ const Quick = (() => {
     wins.delete(id);
   }
   // правка персонажа в другом месте (стол, другое окно, боковой лист) — окна этого персонажа перерисовываются
-  document.addEventListener('vtt-char', e => {
-    const d = e.detail || {};
+  bus.on('char', ({ id, c: ch }) => {
     // боковой лист того же персонажа — по блокам
-    if (el && c && d.id === c.id) {
-      if (d.char && d.char !== c) c = d.char;
+    if (el && c && id === c.id) {
+      if (ch !== c) c = ch;
       side();
     }
-    const X = wins.get(d.id);
+    const X = wins.get(id);
     if (!X) return;
-    if (d.char && d.char !== X.c) X.c = d.char;
+    if (ch !== X.c) X.c = ch;
     X.draw();
   });
   // Esc закрывает верхнее окно персонажа, если поверх нет диалога

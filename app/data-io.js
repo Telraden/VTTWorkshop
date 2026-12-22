@@ -32,7 +32,10 @@ const settle = e => {
 };
 
 export const Chars = {
-  save(c, why = '') {
+  // Один канал «персонаж изменился» — событие шины 'char' { id, c, why, by } (аудит 8, В9; прежде — 'charSave' и событие страницы vtt-char):
+  //   by 'save' — записал хозяин (лист, стол): свой экран он перерисует сам, остальным хватит свежей копии;
+  //   by 'commit' и 'change' — правка со стороны (окно персонажа, сумки, книга, сеть): все виды этого персонажа перерисовываются.
+  save(c, why = '', by = 'save') {
     const a = A();
     if (!a || !a.charSave) return Promise.resolve();
     // ответ оболочки — { updated, rev } (прежде строка updated): номер версии остается в копии окна, иначе
@@ -65,7 +68,22 @@ export const Chars = {
           throw e;
         }
       );
-    bus.emit('charSave', { c, why });
+    if (c && c.id) bus.emit('char', { id: c.id, c, why, by });
+    return r;
+  },
+  // персонаж изменился без записи отсюда (пришел по сети, его записал другой путь)
+  changed(c, why = '') {
+    if (c && c.id) bus.emit('char', { id: c.id, c, why, by: 'change' });
+  },
+  // правка не из листа персонажа: отметка времени, запись, открытый лист этого персонажа перерисовывается, остальные узнают по событию
+  commit(c, why = '') {
+    c.updated = new Date().toISOString();
+    const r = Chars.save(c, why, 'commit'),
+      s = G$.state;
+    if (s && s.view === 'char' && s.char && s.char.id === c.id) {
+      if (typeof G$.snap === 'function') G$.snap(c);
+      if (typeof G$.render === 'function') G$.render();
+    }
     return r;
   },
 };

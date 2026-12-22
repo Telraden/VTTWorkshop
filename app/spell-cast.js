@@ -356,14 +356,7 @@ async function offerBlast(spec, s, ok) {
 const chOf = cid => (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf ? G$.Quick.charOf(cid) : null);
 const note = (ch, text) => G$.Chat && G$.Chat.add({ kind: 'sys', who: ch.name || 'Персонаж', text, vis: 'open' });
 function persist(ch) {
-  ch.updated = new Date().toISOString();
-  Chars.save(ch);
-  const st = G$.state;
-  if (st && st.view === 'char' && st.char && st.char.id === ch.id) {
-    if (typeof G$.snap === 'function') G$.snap(ch);
-    G$.render();
-  }
-  document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: ch.id, char: ch } }));
+  Chars.commit(ch);
 }
 // ---------- окно выбора ресурса и цены ----------
 function pickSpend(c, rec, done) {

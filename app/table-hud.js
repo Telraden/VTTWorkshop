@@ -369,8 +369,7 @@ function makeHud(T) {
       if (Conds.has(H, id)) Conds.remove(H, id);
       else Conds.add(eng(t), H, id);
       const ch = charOf(t);
-      if (ch) await Chars.save(ch);
-      document.dispatchEvent(new CustomEvent('vtt-char', { detail: { id: t.charId, char: ch } }));
+      if (ch) await Chars.save(ch, 'hud', 'commit');
       T.push();
       return done();
     }

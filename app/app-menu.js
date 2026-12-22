@@ -1190,7 +1190,7 @@ document.addEventListener('click', e => {
     true
   );
   // после правки персонажа — новые деньги, вес и очки во второй строке
-  bus.on('charSave', () => void barSync());
+  bus.on('char', () => void barSync());
   barSync();
 }
 const MainMenu = {

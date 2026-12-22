@@ -16,7 +16,7 @@
 // Страницы: ctx.pager(items, cell, opt) — сетка значков на страницу по размеру окна и подвал «Страница 1 из N» со стрелками;
 // листать можно стрелками, колесом и клавишами PageUp/PageDown.
 // VTT Workshop © Sardor Isakhodjaev
-import { G$, reg } from './reg.js';
+import { G$, reg, bus } from './reg.js';
 import { Morph } from './ui-morph.js';
 import { esc, escLayer, icon } from './util.js';
 
@@ -312,10 +312,9 @@ async function open(id, o = {}) {
   return w;
 }
 // персонаж изменился (бросок списал ресурс, правка в листе, сеть): перерисовать, если это он
-document.addEventListener('vtt-char', e => {
-  const d = e.detail || {};
-  if (!win() || !cur.ch || d.id !== cur.cid) return;
-  if (d.char) cur.ch = d.char;
+bus.on('char', ({ id, c }) => {
+  if (!win() || !cur.ch || id !== cur.cid) return;
+  cur.ch = c;
   redraw();
 });
 const BookFrame = { register, open, close, redraw, win, cur: () => cur, ctx };
