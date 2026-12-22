@@ -586,7 +586,9 @@ function makeMStage(X) {
     if (!X.root || !X.root.isConnected)
       return (document.removeEventListener('keydown', onKey), document.removeEventListener('keyup', onKeyUp));
     if (!X.M) return; // список карт: клавиши редактора не нужны, но обработчик остается
-    if (e.target.closest && e.target.closest('input, textarea, select, .mdl')) return;
+    // поле ввода — клавиша не наша; галочка свойств в фокусе (сверка панели фокус не снимает) Ctrl-сочетаниям не мешает
+    const inp = e.target.closest && e.target.closest('input, textarea, select, .mdl');
+    if (inp && !((e.ctrlKey || e.metaKey) && inp.matches('input[type="checkbox"], input[type="radio"]'))) return;
     if (e.key === ' ') {
       spaceDown = true;
       e.preventDefault(); // пробел — сдвиг карты, а не нажатие кнопки в фокусе и не прокрутка

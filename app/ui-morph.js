@@ -128,9 +128,12 @@ const hot = (o, n) => {
   for (const a of n.attributes) if (a.name.startsWith('data-') && a.name !== 'data-tip' && !o.hasAttribute(a.name)) return true;
   return false;
 };
+// чужой блок (data-mkeep) под новую разметку без этой отметки не берется: иначе соседний блок того же тега занял бы его узел,
+// а содержимое блока пропало (блок «Значки» Картографа, 23.12.2026, проверка mm2)
+const mine = (o, n) => !o.hasAttribute('data-mkeep') || n.hasAttribute('data-mkeep');
 const fit = (o, n) =>
   o.nodeType === n.nodeType &&
-  (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && keyOf(o) === keyOf(n) && !hot(o, n)));
+  (o.nodeType !== 1 || (o.tagName === n.tagName && !NEVER.test(o.tagName) && keyOf(o) === keyOf(n) && mine(o, n) && !hot(o, n)));
 
 // выбор прежнего узла для нового: точная копия рядом, иначе тот же тег и ключ (у элементов с ключом — где угодно)
 function pick(olds, used, n, i) {

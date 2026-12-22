@@ -1369,7 +1369,7 @@ const Maps = (() => {
           : ''
       }
       ${texBlock(it)}${assetsBlock()}
-      <div class="mm-blk mm-sprblk" data-mmkeep="spr"></div>
+      <span data-mmkeep="spr" hidden></span>
       ${
         Object.keys(lib().pat).length
           ? `<div class="mm-blk"><h4>Мои узоры</h4><p class="muted small">Щелкни, чтобы залить узором выбранную область или красить им пол. Правый щелчок — удалить узор.</p>${Object.entries(
@@ -1396,12 +1396,12 @@ const Maps = (() => {
     sprKey = '';
   function sprBlock(el) {
     const slot = el.querySelector('[data-mmkeep="spr"]');
-    if (!slot) return;
+    if (!slot) return sprNode && sprNode.remove();
     const key = Object.keys(lib().spr).join(',');
     if (!sprNode || sprKey !== key) {
-      sprKey = key;
+      sprKey = (sprNode && sprNode.remove(), key);
       sprNode = document.createElement('div');
-      sprNode.className = 'mm-blk mm-sprblk';
+      Object.assign(sprNode, { className: 'mm-blk mm-sprblk' }).dataset.mkeep = 'spr'; // сверка блок не трогает
       sprNode.innerHTML = `<div class="row between"><h4>Значки</h4><button type="button" class="btn ghost sm" data-mmt="grab">Свой значок</button></div><input class="mm-sq" data-mmsq="1" type="search" placeholder="Найти значок" value="">${sprCats()
         .map(
           c =>
@@ -1421,7 +1421,7 @@ const Maps = (() => {
       const b = sprNode.querySelector(`[data-mmspr="${CSS.escape(opt.sprite)}"]`);
       if (b) b.classList.add('on');
     }
-    slot.replaceWith(sprNode);
+    slot.nextElementSibling === sprNode ? slot.remove() : slot.replaceWith(sprNode);
   }
   // категории значков: встроенные, затем свои новые
   // строка поиска по значкам (как поиск ассетов в Dungeondraft): по названию и категории
