@@ -135,6 +135,14 @@ const PRINT = process.argv.includes('--print'),
     await W(500);
     await p.click(`.copen >> text=${name}`);
     await W(1400);
+    // вид листа «Новый» открывает «Инвентарь»: проверки — про первую вкладку макета
+    await p.evaluate(() => {
+      const c = VTT.state.char,
+        pg = c && c.tpl && c.tpl.screen && c.tpl.screen.pages[0],
+        b = pg && document.querySelector('[data-ptab="' + pg.id + '"]');
+      if (b) b.click();
+    });
+    await W(500);
   };
   const tplOf = id => p.evaluate(async id => (await api.charLoad(id)).tpl, id);
   // ---------- доставка нового вида ----------
@@ -155,13 +163,13 @@ const PRINT = process.argv.includes('--print'),
   );
   ok('маг: прежняя печать стала новой (3 страницы)', st.pp === 3);
   ok(
-    'маг: на листе блок заклинаний и плитки СП (8 частей тела куклы)',
-    !!(await p.$('.w-gurps\\.spells .g-sk')) && (await p.$$('.g-drt-i')).length === 8
+    'маг: на листе блок заклинаний и плитки СП (8 частей тела куклы и ЖВО)',
+    !!(await p.$('.w-gurps\\.spells .g-sk')) && (await p.$$('.g-drt-i')).length === 9
   );
   const tiles = await p.$$eval('.g-drt-i small', x => x.map(y => y.textContent));
   ok(
-    'плитки СП: голова, шея, торс, руки, кисти, пах, ноги, ступни',
-    tiles.join(',') === 'Голова,Шея,Торс,Руки,Кисти,Пах,Ноги,Ступни',
+    'плитки СП: голова, шея, торс, ЖВО, руки, кисти, пах, ноги, ступни',
+    tiles.join(',') === 'Голова,Шея,Торс,ЖВО,Руки,Кисти,Пах,Ноги,Ступни',
     tiles.join(',')
   );
   await open('Воин Лэй');
@@ -227,7 +235,7 @@ const PRINT = process.argv.includes('--print'),
         await W(1200);
         await open(nameOf(sys, nm));
         // вкладка «Журнал», если есть
-        const jt = await p.$('.stabs [data-ptab="jt"]');
+        const jt = await p.$('[data-ptab="jt"]');
         if (jt) {
           await jt.click();
           await W(600);

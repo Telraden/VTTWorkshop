@@ -199,10 +199,10 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
   await p.evaluate(() => VTT.go('char', { charId: 'tqa-g', tab: 'sheet' }));
   await W(1500);
-  const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab).filter(Boolean));
+  const tabs = await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab).filter(Boolean));
   for (const t of tabs) {
     if (await p.$('.g-tech')) break;
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(300);
   }
   const blk = await p.evaluate(() => {
@@ -452,7 +452,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
   // бросок навыка: техники Каратэ (навыки могут быть на другой вкладке листа)
   for (const t of tabs) {
     if (await p.$('.g-skt tr[data-grec^="s|"]')) break;
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(300);
   }
   const skBtn = await p.evaluate(() => {
@@ -481,7 +481,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     await W(900);
     for (const t of tabs) {
       if (await p.$('.g-tech')) break;
-      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await W(300);
     }
     const el = await p.$('.g-tech');
@@ -498,7 +498,7 @@ const OUT = path.join(__dirname, '..', '..', 'notes', 'tech-auto-shots');
     }
     for (const t of tabs) {
       if (await p.$('.g-skt tr[data-grec^="s|"]')) break;
-      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await W(300);
     }
     const ab = await p.evaluateHandle(() =>

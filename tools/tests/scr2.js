@@ -123,20 +123,31 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await W(p, 300);
     await p.click('[data-tab="sheet"]');
     await W(p, 900);
+    // вид листа «Новый» открывает «Инвентарь»: вкладки — .wv-tabs; атрибуты — на первой вкладке макета
+    const tl0 = await p.evaluate(() => ({
+      role: !!document.querySelector('#view [role="tablist"]'),
+      sel: !!document.querySelector('#view [role="tablist"] [role="tab"][aria-selected="true"]'),
+    }));
+    await p.evaluate(() => {
+      const pg = VTT.state.char.tpl && VTT.state.char.tpl.screen && VTT.state.char.tpl.screen.pages[0],
+        b = pg && document.querySelector('[data-ptab="' + pg.id + '"]');
+      if (b) b.click();
+    });
+    await W(p, 600);
     const sh = await p.evaluate(() => {
       const hero = document.querySelector('.blk.hero'),
-        tabs = document.querySelector('.stabs');
+        tabs = document.querySelector('#view [role="tablist"]');
       return {
         hh: hero ? Math.round(hero.getBoundingClientRect().height) : 0,
         ph: hero ? Math.round(hero.querySelector('.portrait').getBoundingClientRect().height) : 0,
         role: tabs && tabs.getAttribute('role'),
-        sel: !!document.querySelector('.stabs .stab[aria-selected="true"]'),
+        sel: !!document.querySelector('#view [role="tablist"] [role="tab"][aria-selected="true"]'),
         rail: document.querySelectorAll('.srail [data-ptab]').length,
         aria: [...document.querySelectorAll('.g-attrs .roll')].map(x => x.getAttribute('aria-label')).join('|'),
       };
     });
     ok('шапка листа: портрет 96 и блок ниже 150px', sh.ph <= 100 && sh.hh < 150, JSON.stringify(sh));
-    ok('вкладки листа: tablist и aria-selected', sh.role === 'tablist' && sh.sel);
+    ok('вкладки листа: tablist и aria-selected (вид «Новый» и вкладка макета)', tl0.role && tl0.sel && sh.role === 'tablist' && sh.sel);
     ok('навигация листа не задублирована колонкой значков', sh.rail === 0);
     ok('броски атрибутов подписаны: «Бросок: Сила 10»', /Бросок: Сила 10/.test(sh.aria), sh.aria);
     // ---------- тексты ----------

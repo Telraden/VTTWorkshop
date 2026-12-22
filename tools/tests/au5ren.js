@@ -46,7 +46,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(400);
   await p.click('[data-open="rn-1"]');
   await p.waitForTimeout(1200);
-  const tabs = await p.$$eval('.sheet nav.stabs .stab', x => x.map(e => e.textContent.trim()));
+  const tabs = await p.$$eval('#view [data-ptab]', x => x.map(e => e.textContent.trim()));
   ok(tabs.includes('Карточка') && !tabs.includes('Основа'), 'прежний персонаж: вкладка «Карточка» (' + tabs.join(', ') + ')');
   ok(tabs.includes('Журнал') && !tabs.includes('Журнал и время'), 'прежний персонаж: вкладка «Журнал»');
   await b.close();

@@ -28,6 +28,8 @@ const { chromium } = require('playwright');
     GURPS4.take(S, c, { raw: L.equipment.find(e => e.id === 'avg-50'), type: 'item' }); // ткань СП 1, без рукавиц
     GURPS4.take(S, c, { raw: L.equipment.find(e => e.id === 'avg-68'), type: 'item' }); // латный шлем СП 6
     c.data.equip.forEach(e => ((e.equipped = true), (e.worn = true)));
+    // кукла брони — в прежнем виде листа («Новый» по умолчанию показывает манекен «Инвентаря»)
+    c.view = 'tabs';
     await api.charSave(c);
     return { noDr, total: arm.length };
   });
@@ -35,8 +37,8 @@ const { chromium } = require('playwright');
   await p.click('[data-tab="sheet"]');
   await p.waitForTimeout(1200);
   let tx = '';
-  for (const t of await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab))) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+  for (const t of await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab))) {
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await p.waitForTimeout(250);
     tx = await p.evaluate(() => {
       const e = [...document.querySelectorAll('*')].find(
@@ -49,7 +51,7 @@ const { chromium } = require('playwright');
   ok('кукла: надето перечисляет комплект и шлем', /Комплект из плотного полотна/.test(tx) && /Латный шлем/.test(tx), tx.slice(0, 120));
   ok(
     'кукла: голова 8 (шлем 6 + природная 2), торс 1, кисти без рукавиц пусты',
-    /Голова \| 8/.test(tx) && /Торс \| 1/.test(tx) && /Кисти \| 0/.test(tx),
+    /Голова \| 8/.test(tx) && /Торс \| 1/.test(tx) && /Кисти(: правая)? \| 0/.test(tx),
     tx.slice(0, 260)
   );
   ok('без ошибок страницы', errs.length === 0, errs.join(' | '));

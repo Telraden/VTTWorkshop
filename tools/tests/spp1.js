@@ -29,8 +29,8 @@ const { chromium } = require('playwright');
   await p.click('[data-tab="sheet"]');
   await p.waitForTimeout(1200);
   const find = async () => {
-    for (const t of await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab))) {
-      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    for (const t of await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab))) {
+      await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await p.waitForTimeout(200);
       if (await p.$('.sp-pts')) return true;
     }

@@ -132,9 +132,9 @@ const { chromium } = require('playwright');
   await W(900);
   await p.click('[data-tab="sheet"]');
   await W(1500);
-  for (const t of await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab))) {
+  for (const t of await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab))) {
     if (await p.$('[data-gfright]')) break;
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(250);
   }
   const fb = await p.$('[data-gfright]');

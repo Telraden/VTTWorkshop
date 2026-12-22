@@ -60,8 +60,8 @@ const REAL = process.env.VTT_RR_CHARS || '';
     await p.evaluate(
       async ([i, v]) => {
         const c = await api.charLoad(i);
-        if (v) c.view = v;
-        else delete c.view;
+        // «Старый» вид — c.view = 'tabs' (без поля — «Новый», он по умолчанию)
+        c.view = v || 'tabs';
         delete c.lastTab;
         await api.charSave(c);
       },

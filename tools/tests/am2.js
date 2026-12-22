@@ -41,9 +41,9 @@ const { chromium } = require('playwright');
       await api.charSave(state.char);
     });
     await step('sheet', () => p.click('[data-tab="sheet"]'));
-    const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
+    const tabs = await p.$$eval('[data-ptab]', b => b.map(x => x.dataset.ptab));
     for (const t of tabs) {
-      await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await p.waitForTimeout(200);
       if (await p.$('[data-am-box]')) break;
     }
@@ -81,9 +81,9 @@ const { chromium } = require('playwright');
     await api.charSave(state.char);
   });
   await step('sheet', () => p.click('[data-tab="sheet"]'));
-  const tabs = await p.$$eval('.stabs button', b => b.map(x => x.dataset.ptab));
+  const tabs = await p.$$eval('[data-ptab]', b => b.map(x => x.dataset.ptab));
   for (const t of tabs) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await p.waitForTimeout(200);
     if (await p.$('[data-ginj]')) break;
   }

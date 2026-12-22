@@ -28,6 +28,7 @@ const { chromium } = require('playwright');
           id: 'sdp-' + sys,
           system: sys,
           name: 'Стороны ' + sys,
+          view: 'tabs', // проверка — про прежний вид листа
           data: d,
           texts: [],
           facts: [],
@@ -45,8 +46,8 @@ const { chromium } = require('playwright');
       await p.waitForTimeout(400);
       await p.click(`[data-open="sdp-${sys}"]`);
       await p.waitForTimeout(1200);
-      const tab = await p.$$eval('.stabs [data-ptab]', L => (L.find(x => /Снаряж/.test(x.textContent)) || {}).dataset?.ptab);
-      if (tab) await p.click(`.stabs [data-ptab="${tab}"]`);
+      const tab = await p.$$eval('[data-ptab]', L => (L.find(x => /Снаряж/.test(x.textContent)) || {}).dataset?.ptab);
+      if (tab) await p.click(`[data-ptab="${tab}"]`);
       await p.waitForTimeout(800);
       await p.evaluate(() => document.querySelectorAll('details.ar-more, details.ar-dollw').forEach(d => (d.open = true)));
       await p.waitForTimeout(300);

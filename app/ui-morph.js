@@ -146,8 +146,19 @@ function pick(olds, used, n, i) {
 // атрибуты и значения полей нового узла — прежнему. Раскрыт ли <details>, который пользователь трогал, решает пользователь
 // (прежнее значение остается), иначе — разметка;
 // у поля в фокусе введенный текст и курсор не трогаются
+const LIVE = /(^|\s)(f-[a-z0-9]+|lk-big)(\s|$)/,
+  LIVE1 = /^(f-[a-z0-9]+|lk-big)$/,
+  LIVED = Symbol('live');
 function attrs(o, n) {
   const det = o.tagName === 'DETAILS' && !!o[USER];
+  // классы, которые страница ставит узлу после отрисовки (f-… — ui-flags.js, lk-big — ui-look.js), в разметке их нет: сверка их не снимает,
+  // иначе сетка карточек после любой правки складывалась в один столбец, а уголки «Кованого» пропадали до смены размера
+  const live =
+    o.className && typeof o.className === 'string' && LIVE.test(o.className) ? o.className.split(/\s+/).filter(c => LIVE1.test(c)) : null;
+  if (live && !n[LIVED]) {
+    n[LIVED] = 1;
+    for (const c of live) n.classList.add(c);
+  }
   for (const a of [...o.attributes]) if (!n.hasAttribute(a.name) && !(det && a.name === 'open')) o.removeAttribute(a.name);
   for (const a of [...n.attributes]) if (o.getAttribute(a.name) !== a.value && !(det && a.name === 'open')) o.setAttribute(a.name, a.value);
   if (o.tagName === 'INPUT' || o.tagName === 'TEXTAREA' || o.tagName === 'SELECT') {

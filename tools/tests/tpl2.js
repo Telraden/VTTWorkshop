@@ -167,10 +167,10 @@ const { chromium } = require('playwright');
   });
   await p.click('[data-tab="sheet"]');
   await p.waitForTimeout(1500);
-  const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab));
+  const tabs = await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab));
   let found = null;
   for (const t of tabs) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await p.waitForTimeout(200);
     found = await p.evaluate(() => {
       const li = [...document.querySelectorAll('[data-grec^="t|"]')].find(
@@ -188,7 +188,8 @@ const { chromium } = require('playwright');
     ok('«+» поднял уровень до 2', lv === 2, String(lv));
     await p.click(`[data-grec="${found}"] [data-gtl$="|-1"]`);
     await p.waitForTimeout(300);
-    await p.click(`[data-grec="${found}"] [data-gtl$="|-1"]`);
+    // на уровне шаблона «−» выключен: второе нажатие не должно пройти (без ожидания, пока кнопка включится)
+    await p.click(`[data-grec="${found}"] [data-gtl$="|-1"]`, { force: true, timeout: 1500 }).catch(() => {});
     await p.waitForTimeout(300);
     const lv2 = await p.evaluate(() => VTT.state.char.data.traits.find(t => t.en === 'Magery').levels);
     ok('ниже уровня шаблона (1) не опускается', lv2 === 1, String(lv2));

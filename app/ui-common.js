@@ -172,7 +172,9 @@ function makeInfo(state) {
   const showFor = (t, x, y) => {
     // щелчок в промежуток ряда плиток (у ряда своя подсказка, у плиток — свои): это пустое место, а не первая плитка
     // (замечание автора 16.12.2026: щелчок мимо плитки «СП по частям тела» открывал «Голову»)
-    if (t.matches && t.matches('[data-tip]') && t.querySelector('[data-tip]')) return false;
+    // кнопки строки со своей подсказкой («i», «+») — не плитки: у строки библиотеки описание остается (с 16.12.2026 «i» и правый
+    // щелчок по строке черты в «Создании» GURPS ничего не показывали)
+    if (t.matches && t.matches('[data-tip]') && t.querySelector('[data-tip]:not(button)')) return false;
     const rows = rowsOf(t);
     if (!rows.length) return false;
     if (shut.el && shut.el === rows[0] && Date.now() - shut.at < 700) return ((shut = { el: null, at: 0 }), true);

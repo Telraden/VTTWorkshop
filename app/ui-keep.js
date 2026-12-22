@@ -10,8 +10,10 @@
 // VTT Workshop © Sardor Isakhodjaev
 const VOL =
   /^(on|open|opened|active|act|sel|selected|hidden|busy|dirty|disabled|collapsed|expanded|bad|ok|focus|hover|first|last|loading|measuring|editing|empty|zero|new|show|shown|pulse|flash)$/;
+// классы, которые страница получает уже после отрисовки, в ключ не входят: f-… ставит ui-flags.js, lk-… — ui-look.js по размеру блока.
+// С ними ключ нового узла в момент вставки не совпадал с запомненным, и выбор расы или класса в «Создании» сбрасывал список наверх
 const seg = el => {
-  const c = [...el.classList].filter(x => !VOL.test(x) && !/^(is-|has-|mat-|on-)/.test(x)).slice(0, 3);
+  const c = [...el.classList].filter(x => !VOL.test(x) && !/^(is-|has-|mat-|on-|f-|lk-)/.test(x)).slice(0, 3);
   return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (c.length ? '.' + c.join('.') : '');
 };
 function keyOf(el) {
@@ -228,6 +230,9 @@ function process(nodes) {
       if (st != null && d.open !== st) {
         back.add(d);
         d.open = st;
+        // выбор пользователя: сверка ui-morph.js при следующей перерисовке не вернет блоку состояние из разметки
+        // (блок, раскрытый в журнале одного персонажа, у другого открывался и после первой же правки закрывался сам)
+        d[Symbol.for('vtt.userToggled')] = 1;
       }
     }
   }

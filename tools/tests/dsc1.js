@@ -52,9 +52,9 @@ const si = process.argv.indexOf('--shots'),
     await W(1500);
     await p.evaluate(() => VTT.go('char', { charId: 'dsc1', tab: 'sheet' }));
     await W(1200);
-    const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab));
+    const tabs = await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab));
     for (const t of ['', ...tabs]) {
-      if (t) await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+      if (t) await p.click(`[data-ptab="${t}"]`).catch(() => {});
       await W(300);
       if (await p.$('.g-grpd li[data-grec]')) break;
     }

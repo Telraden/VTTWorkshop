@@ -49,9 +49,9 @@ const { chromium } = require('playwright');
   await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
   await p.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));
   await W(1500);
-  const tabs = await p.$$eval('.stabs button', x => x.map(y => y.dataset.ptab).filter(Boolean));
+  const tabs = await p.$$eval('[data-ptab]', x => x.map(y => y.dataset.ptab).filter(Boolean));
   for (const t of tabs) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(300);
     if (await p.$('[data-grec^="t|"]')) break;
   }
@@ -224,7 +224,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => VTT.go('char', { charId: 'au3', tab: 'sheet' }));
   await W(1200);
   for (const t of tabs) {
-    await p.click(`.stabs [data-ptab="${t}"]`).catch(() => {});
+    await p.click(`[data-ptab="${t}"]`).catch(() => {});
     await W(300);
     if (await p.$('[data-grec^="t|"]')) break;
   }
@@ -339,7 +339,7 @@ const { chromium } = require('playwright');
   await W(1200);
   ok(
     'неизвестная вкладка (старая ссылка) открывает лист, а не пустой экран',
-    (await p.evaluate(() => VTT.state.tab)) === 'sheet' && !!(await p.$('.stabs'))
+    (await p.evaluate(() => VTT.state.tab)) === 'sheet' && !!(await p.$('[data-ptab]'))
   );
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   await b.close();

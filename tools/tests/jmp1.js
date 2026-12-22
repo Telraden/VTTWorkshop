@@ -60,7 +60,7 @@ const W = Number(process.argv.find(a => /^(1440|390)$/.test(a))) || 1440,
       for (const k of Object.keys(b0.pos)) {
         const q = b1.pos[k];
         if (q && (Math.abs(q[0] - b0.pos[k][0]) >= 3 || Math.abs(q[1] - b0.pos[k][1]) >= 3) && b0.w === b1.w)
-          bad.push(`${name}: «${k.split('|').pop()}» сдвинулся по горизонтали ${b0.pos[k][0]}→${q[0]}`);
+          bad.push(`${name}: «${k.split('|').pop()}» сдвинулся ${b0.pos[k].join(',')}→${q.join(',')}`);
       }
       if (b0.w !== b1.w) bad.push(`${name}: ширина окна изменилась ${b0.w}→${b1.w}`);
     }
@@ -159,7 +159,9 @@ const W = Number(process.argv.find(a => /^(1440|390)$/.test(a))) || 1440,
       await api.charSave(VTT.state.char);
     });
   };
-  for (const sys of ['gurps4', 'avpp', 'dnd2024', 'pf2e', 'fom2']) {
+  // JMP_SYS=pf2e,fom2 — только эти системы (для разбора одного нарушения)
+  const ONLY = (process.env.JMP_SYS || '').split(',').filter(Boolean);
+  for (const sys of ['gurps4', 'avpp', 'dnd2024', 'pf2e', 'fom2'].filter(x => !ONLY.length || ONLY.includes(x))) {
     await newChar(sys);
     await screen(`${sys}: мастер`, async () => {
       let n = 0;
@@ -173,12 +175,15 @@ const W = Number(process.argv.find(a => /^(1440|390)$/.test(a))) || 1440,
     });
     await finish();
     await p.click('[data-tab="sheet"]').catch(() => {});
+    // лист грузится лениво: ждать вкладок, а не время
+    await p.waitForSelector('#view [data-ptab]', { timeout: 8000 }).catch(() => {});
     await T(1200);
     await screen(`${sys}: лист`, async () => {
       let n = 0;
-      const tabs = await p.$$eval('.stabs [data-ptab]', x => x.map(y => y.dataset.ptab));
+      // вкладки листа: .stabs у прежнего вида, .wv-nav у вида «Новый» (GURPS и АвПП)
+      const tabs = await p.$$eval('#view [data-ptab]', x => [...new Set(x.map(y => y.dataset.ptab))]);
       for (const t of tabs.slice(0, 9)) {
-        await p.evaluate(s => document.querySelector(`.stabs [data-ptab="${s}"]`).click(), t);
+        await p.evaluate(s => document.querySelector(`#view [data-ptab="${s}"]`).click(), t);
         await T(500);
         n += await actions(`${sys}: лист/${t}`, 5);
       }

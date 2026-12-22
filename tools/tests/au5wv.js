@@ -50,10 +50,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const sk = lib.skills.find(s => s.name === 'Алхимия' || s.en === 'Alchemy');
       GURPS4.take(S, c, { raw: sk, type: 'skill' });
       d.skills[d.skills.length - 1].points = 6;
+      // проверка начинает со «Старого» вида листа («Новый» — по умолчанию)
+      c.view = 'tabs';
       await api.charSave(c);
       const S2 = await Sys.get('gurps4'),
         g = {
           id: 'au5-g',
+          view: 'tabs',
           system: 'gurps4',
           name: 'Гурпсович',
           data: GURPS4.blank(S2),
@@ -104,7 +107,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
       return !!w;
     };
     const setView = async v => {
-      await p.click('#topAct [data-tab="layout"], [data-tab="layout"]');
+      // кнопка «Макет» в шапке может уйти в «⋯»: нажатие из кода
+      await p.evaluate(() => document.querySelector('#topAct [data-tab="layout"], [data-tab="layout"]').click());
       await p.waitForTimeout(700);
       await p.click(`[data-tview="${v}"]`);
       await p.waitForTimeout(300);
@@ -166,7 +170,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ok(`${vw}: «Инвентарь» — без раздела «Ремесло», «Профессии» — кнопкой`, inv.craft);
     ok(`${vw}: «Инвентарь» — «Своя запись» и «Добавить или купить предмет»`, inv.own && inv.add);
     ok(`${vw}: «Инвентарь» — поиск и порядок (4 кнопки)`, inv.find && inv.sort === 4);
-    ok(`${vw}: «Инвентарь» — СП по частям тела (8 частей)`, inv.dr === 8);
+    ok(`${vw}: «Инвентарь» — СП по частям тела (9 частей, с ЖВО)`, inv.dr === 9, String(inv.dr));
     // поиск
     const all = await p.$$eval('.wv-inv .wv-cell', x => x.length);
     await p.fill('.wv-tools [data-gefind]', 'шлем');
