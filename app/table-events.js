@@ -160,10 +160,10 @@ function makeEvents(T) {
       im.src = src;
     });
   }
-  const NEXT = {}; // знак «обработчик идет дальше» для частей onClick_N
   async function onClick(e) {
     const b = e.target.closest('button');
     if (!b) return;
+    const C = TS.sc.combat;
     // копия журнала атак во вкладке «Бой» (свои имена полей, чтобы не путать с журналом во «Выбранном»)
     for (const k of ['undolast', 'undo', 'alclr', 'fadj']) if (b.dataset['tc' + k] !== undefined) b.dataset['t' + k] = b.dataset['tc' + k];
     // список токенов сцены во «Выбранном»: выбор с клавиатуры — как щелчок по токену
@@ -212,29 +212,6 @@ function makeEvents(T) {
         if (Net.has('turn')) Net.send('turn', { tokenId: A.id });
         return toast('Ход закончен — ведущий передаст его дальше');
       }
-    }
-    {
-      const r = onClick_1(e, b);
-      if (r !== NEXT) return r;
-    }
-    // боковая панель: вкладки, свернуть; персонажи, журналы, справочник, настройки стола
-    if (T.side && (await T.side.onClick(b))) return T.side.saveUi();
-    {
-      const r = onClick_2(e, b);
-      if (r !== NEXT) return r;
-    }
-    {
-      const r = onClick_3(e, b);
-      if (r !== NEXT) return r;
-    }
-    {
-      const r = onClick_4(e, b);
-      if (r !== NEXT) return r;
-    }
-    const C = TS.sc.combat;
-    {
-      const r = onClick_5(e, C, afterBattle, b);
-      if (r !== NEXT) return r;
     }
     // окно «После боя» (по мотивам monks-pf2e-encounter-aftermath): кто как вышел из боя и чем заняться — с пропуском времени кампании
     function afterBattle(L) {
@@ -361,26 +338,17 @@ function makeEvents(T) {
     const spread = r => {
       for (const x of T.initGroup(r.tid)) if (x !== r) x.init = r.init;
     };
-    {
-      const r = onClick_6(e, C, b, rollInit, spread);
-      if (r !== NEXT) return r;
-    }
     // начало хода токена (и его группы с общей инициативой): прежний маневр больше не действует
     const turnStart = id => {
       if (!id) return;
       const ids = new Set([id, ...((T.initGroup && T.initGroup(id)) || []).map(x => x.tid)]);
       for (const t of TS.sc.tokens) if (ids.has(t.id) && !t.reload) delete t.man;
     };
-    {
-      const r = onClick_7(e, C, b, turnStart);
-      if (r !== NEXT) return r;
-    }
+    // правила панелей: ключ data-* кнопки → обработчик (table-click.js)
+    return TClick.click(e, b, { C, afterBattle, rollInit, spread, turnStart });
   }
-  // Стол: ветки обработчика нажатий в панелях (части onClick_N из table-events.js) — в table-click.js
+  // Стол: правила нажатий в панелях — в table-click.js и table-click-*.js
   const $TClick = {
-    get NEXT() {
-      return NEXT;
-    },
     get T() {
       return T;
     },
@@ -401,9 +369,6 @@ function makeEvents(T) {
     },
     get chars() {
       return chars;
-    },
-    get closeLeft() {
-      return closeLeft;
     },
     get draw() {
       return draw;
@@ -493,7 +458,7 @@ function makeEvents(T) {
       return xpDialog;
     },
   };
-  const { onClick_1, onClick_2, onClick_3, onClick_4, onClick_5, onClick_6, onClick_7 } = makeTClick($TClick);
+  const TClick = makeTClick($TClick);
   // поля ввода панелей: fin — значение введено окончательно (change), иначе идет набор (input)
   // игрок: у чужого токена поля только для чтения (имя, хиты, сторона, лут…); у своего — маневр, защиты, цель, инициатива и т. п.
   const NETP_FIELD =

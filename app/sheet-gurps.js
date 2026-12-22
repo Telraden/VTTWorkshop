@@ -1117,18 +1117,10 @@ const GSheet = (() => {
       const t = dy < 0 ? bs[bs.length - 1] : bs[0];
       t.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: e.shiftKey }));
     };
-    // нажатия в листе (ветки по кнопкам — части onRootClick_N)
-    const NEXT = {}; // знак «обработчик идет дальше» для частей onRootClick_N
+    // нажатия в листе: правила «ключ data-* кнопки → обработчик» — sheet-gurps-click.js
     const onRootClick = async e => {
       const b = e.target.closest('button,[data-act]');
-      {
-        const r = onRootClick_1(e, b);
-        if (r !== NEXT) return r;
-      }
-      {
-        const r = onRootClick_2(e, b);
-        if (r !== NEXT) return r;
-      }
+      if (b) return GClick.click(e, b);
     };
     // Лист GURPS: ветки обработчика нажатий в листе (части onRootClick_N из render в sheet-gurps.js) — в sheet-gurps-click.js
     const $GClick = {
@@ -1140,9 +1132,6 @@ const GSheet = (() => {
       },
       get G() {
         return G;
-      },
-      get NEXT() {
-        return NEXT;
       },
       get S() {
         return S;
@@ -1196,7 +1185,7 @@ const GSheet = (() => {
         return woundOut;
       },
     };
-    const { onRootClick_1, onRootClick_2 } = makeGClick($GClick);
+    const GClick = makeGClick($GClick);
     root.onclick = onRootClick;
     // снаряжение: перетаскивание предмета на другой предмет (встать перед ним, в тот же контейнер) или на контейнер (лечь внутрь)
     root.ondragstart = e => {

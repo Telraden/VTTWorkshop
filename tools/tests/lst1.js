@@ -42,7 +42,7 @@ const { chromium } = require('playwright');
       conds: [],
     };
     GURPS4.calc(d);
-    await api.charSave({ id: 'lst1-c', name: 'Списочник', system: 'avpp', data: d, updated: new Date().toISOString() });
+    await api.charSave({ id: 'lst1-c', name: 'Списочник', system: 'avpp', view: 'tabs', data: d, updated: new Date().toISOString() });
   });
   await p.reload();
   await W(1500);

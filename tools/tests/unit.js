@@ -793,6 +793,52 @@ b`,
         ['ok', 'pouch', 'loop', 'loop']
       );
     }
+    // таблица нажатий (аудит 8, В1): правила по ключам data-* кнопки вместо цепочки if
+    {
+      const { clickTable, NEXT } = await import('./click-table.js');
+      const K = clickTable(),
+        log = [],
+        btn = d => {
+          const b = document.createElement('button');
+          Object.assign(b.dataset, d);
+          return b;
+        };
+      K.on('ka', () => (log.push('a'), 'A'));
+      K.on('kb', () => (log.push('b1'), NEXT));
+      K.on(['kb', 'kc'], b => (log.push('bc'), b.dataset.kb || b.dataset.kc));
+      K.on(
+        'kd',
+        () => (log.push('d'), 'D'),
+        b => b.dataset.kd !== undefined
+      );
+      K.on(null, b => (b.dataset.free ? (log.push('free'), 'F') : NEXT));
+      K.on('ke', async () => (await null, log.push('e'), 'E'));
+      const r = [];
+      for (const d of [
+        { ka: '1' },
+        { kb: '2' },
+        { kc: '3' },
+        { kd: '' },
+        { ka: '' },
+        { free: '1' },
+        { ke: '1' },
+        { zz: '1' },
+        { kc: '1', ka: '1' },
+      ])
+        r.push(await K.click({}, btn(d)));
+      eq('Таблица нажатий: правило по ключу, NEXT пропускает дальше, список ключей, свое условие, правило без ключа', r, [
+        'A',
+        '2',
+        '3',
+        'D',
+        undefined,
+        'F',
+        'E',
+        undefined,
+        'A',
+      ]);
+      eq('Таблица нажатий: порядок срабатывания — по объявлению правил', log.join(' '), 'a b1 bc bc d free e a');
+    }
     // D&D: требования черт (D&D Free Rules 2024, глава «Feats»)
     {
       const S5 = await Sys.get('dnd2024'),

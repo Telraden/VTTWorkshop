@@ -92,7 +92,7 @@ const { chromium } = require('playwright');
   });
   void dm;
   const sheetBtn = await p.evaluate(async () => {
-    const src = await (await fetch('sheet-gurps.js')).text();
+    const src = await (await fetch('sheet-gurps-rolls.js')).text();
     return /hurt: gurpsHurt\(str, 'torso'\)/.test(src);
   });
   const d1 = await lastMsg('roll');

@@ -538,7 +538,6 @@ module.exports = function initNet(ctx) {
     });
     const wait = setTimeout(() => !c.ok && ws.close(), 15000);
     // сообщение подключенного игрока (разбор по видам — части onMsg_N ниже)
-    const NEXT = {}; // знак «обработчик идет дальше» для частей onMsg_N
     const onMsg = (raw0, isBin) => {
       let m, raw;
       // до входа — только короткое текстовое приветствие: двоичный (сжатый) кадр не распаковывается, длинный не
@@ -563,13 +562,8 @@ module.exports = function initNet(ctx) {
       // сбой разбора (например, диск ведущего заполнен) не роняет главный процесс, и игрок получает ответ, а не ждет
       // вечно (аудит «с пристрастием», п. 6)
       try {
-        let r = onMsg_1(raw0, isBin, m, raw);
-        if (r !== NEXT) return r;
-        // частота: не больше 40 сообщений в секунду (ходы токеном при перетаскивании), запросов — 10 в секунду
-        const now = Date.now();
-        r = onMsg_2(raw0, isBin, m, now, raw);
-        if (r !== NEXT) return r;
-        return onMsg_3(raw0, isBin, m, now, raw);
+        // приветствие, пределы частоты и размера, таблица видов сообщений — net-msg.js
+        return NetMsg.onMsg(m, raw);
       } catch (e) {
         console.error('net: сообщение игрока', m && m.t, e);
         if (m && m.t === 'req')
@@ -584,9 +578,6 @@ module.exports = function initNet(ctx) {
       },
       get LOOP() {
         return LOOP;
-      },
-      get NEXT() {
-        return NEXT;
       },
       get SECRET() {
         return SECRET;
@@ -709,7 +700,7 @@ module.exports = function initNet(ctx) {
         return ws;
       },
     };
-    const { onMsg_1, onMsg_2, onMsg_3 } = makeNetMsg($NetMsg);
+    const NetMsg = makeNetMsg($NetMsg);
     ws.on('message', onMsg);
     ws.on('close', () => {
       clearTimeout(wait);
