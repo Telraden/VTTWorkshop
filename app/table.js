@@ -1666,7 +1666,7 @@ const Table = (() => {
   // короткий звон без файла (два тона); выключается «Звук хода» и общим выключателем звуков
   function chime() {
     const Q = G$.Qol;
-    if ((Q && (Q.get('sfxAll') === false || Q.get('turnSnd') === false)) || navigator.webdriver) return;
+    if ((Q && (Q.get('sfxAll') === false || Q.get('turnSnd') === false)) || G$.Env.off('sound')) return;
     // регулятор «Звуки приложения» (sound.js)
     const k = sfxGain();
     if (!k) return;

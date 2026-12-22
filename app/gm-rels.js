@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Env } from './env.js';
 import { $, HTM, esc, icon, uid, toast, askText, askOk } from './util.js';
 import { Morph } from './ui-morph.js';
 import { Lore } from './lore.js';
@@ -403,7 +404,7 @@ function mount(box, o = {}) {
   I.ro = ro;
   live.add(I);
   // для проверок (gmr1): где узел на экране холста
-  if (typeof navigator !== 'undefined' && navigator.webdriver)
+  if (Env.test)
     window.__gmrTest = ref => {
       const n = I.nodes.get(ref);
       return n ? [n.x * I.view.s + I.view.x, n.y * I.view.s + I.view.y] : null;

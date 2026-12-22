@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Env } from './env.js';
 
 import { Parts, cleanHTML, esc, uid } from './util.js';
 
@@ -151,7 +152,7 @@ const Lore = (() => {
       ver = (G$.APP && G$.APP.version) || '';
     // справочники комплекта меняются только с выпуском: при той же версии пять больших файлов (≈1,5 МБ) при запуске не читаются
     // (проверки Playwright и отметка vtt-lore-resync в localStorage всегда читают их, как раньше)
-    if (mark.seeded && ver && mark.ver === ver && !navigator.webdriver && !localStorage.getItem('vtt-lore-resync')) return false;
+    if (mark.seeded && ver && mark.ver === ver && !Env.test && !localStorage.getItem('vtt-lore-resync')) return false;
     stdVer = ver;
     let changed = false;
     for (const k of [...STD_AUTO, ...STD_UPD]) {
@@ -167,7 +168,7 @@ const Lore = (() => {
       if (!b) {
         if (STD_UPD.includes(k)) continue;
         // автопроверки (Playwright) начинают с пустого лора: ставим справочники только по их просьбе (vtt-test-std)
-        if (mark.seeded || (navigator.webdriver && !localStorage.getItem('vtt-test-std'))) continue;
+        if (mark.seeded || Env.off('stdLore')) continue;
         const nb = { id: uid(), std: k, stdRev: rev, name: j.name, kind: j.kind || 'setting', desc: j.desc, cats: j.cats, pages: j.pages };
         scrub(nb);
         db.books.push(nb);
@@ -189,7 +190,7 @@ const Lore = (() => {
       changed = true;
     }
     // отметка ставится после записи книг (в load), чтобы сбой записи не оставил лор пустым навсегда
-    if (!mark.seeded && !(navigator.webdriver && !localStorage.getItem('vtt-test-std'))) stdMark = true;
+    if (!mark.seeded && !Env.off('stdLore')) stdMark = true;
     return changed;
   }
   // связь персонажа с кампанией: по id книги (campId), имя остается подписью. Старые данные (только имя) привязываются здесь.

@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Env } from './env.js';
 import { $, $$, esc, icon, sfxGain, toast } from './util.js';
 // Удобства (0.036h): общие настройки удобств в kv «qol», масштаб интерфейса и размер текста листа, «Без анимаций»,
 // «Крупные значки состояний», раздел «Удобства» в настройках и кнопки в справке. Остальные модули удобств
@@ -612,14 +613,7 @@ document.addEventListener(
 );
 // автоматические показы (тур, «Что нового», автокопия в браузере) в автопроверках выключены: они перекрывали бы экран
 // сценариям. Включает их localStorage «vtt:qolAuto» = 1.
-const auto = () => {
-  try {
-    if (localStorage.getItem('vtt:qolAuto') === '1') return true;
-  } catch (e) {
-    /* без хранилища — как обычно */
-  }
-  return !(typeof navigator !== 'undefined' && navigator.webdriver);
-};
+const auto = () => !Env.off('tour');
 // дата и время коротко, по-русски
 const dt = t => {
   const d = new Date(t),
@@ -673,8 +667,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
     document.addEventListener(
       'pointerdown',
       e => {
-        if (e.button !== 0 || Q.clickSnd === false || Q.sfxAll === false || (typeof navigator !== 'undefined' && navigator.webdriver))
-          return;
+        if (e.button !== 0 || Q.clickSnd === false || Q.sfxAll === false || Env.off('sound')) return;
         const el =
           e.target.closest &&
           e.target.closest(

@@ -1,4 +1,5 @@
 import { reg, G$ } from './reg.js';
+import { Env } from './env.js';
 import { Chars } from './data-io.js';
 import { Net } from './data-io.js';
 // Основа: выбор элементов, разметка HTM, экранирование, сообщения, значки, окно ввода, чистка чужой разметки, хранение частями
@@ -503,8 +504,7 @@ function askText(title, def = '') {
 // Автопроверки (браузер под управлением Playwright) получают прежний системный запрос — их обработчики
 // p.on('dialog') работают как раньше; свое окно в проверке включает window.__ownDialogs = true.
 function askOk(text, okText = '', opt = {}) {
-  if (typeof navigator !== 'undefined' && navigator.webdriver && !window.__ownDialogs && typeof confirm === 'function')
-    return Promise.resolve(confirm(text));
+  if (Env.off('ownDialogs') && typeof confirm === 'function') return Promise.resolve(confirm(text));
   // главная кнопка — глагол вопроса: из начала текста, иначе из последней фразы («…уже есть подземелье. Заменить его?»)
   // или после двоеточия («Ядерный удар: уничтожить 90% войск?»)
   const VERB =
@@ -1296,7 +1296,7 @@ const sfxGain = () => {
 };
 function sfx(file, vol = 0.5, key = '') {
   try {
-    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+    if (Env.off('sound')) return;
     // sfxAll — общий выключатель звуков приложения (саундпад ведущего вызывает без ключа и играет всегда)
     if (key && G$.Qol && (G$.Qol.get('sfxAll') === false || G$.Qol.get(key) === false)) return;
     // звуки приложения (с ключом) — еще и на регулятор «Звуки приложения»; без ключа громкость уже посчитал звук ведущего

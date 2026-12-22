@@ -341,7 +341,7 @@ function diceFade() {
   clearTimeout(fadeT);
   d.classList.remove('fade');
   const ch = document.getElementById('chat');
-  if (!ch || ch.hidden || !ch.offsetParent || navigator.webdriver) return;
+  if (!ch || ch.hidden || !ch.offsetParent || G$.Env.off('diceFade')) return;
   const tick = () => {
     if (d.matches(':hover, :focus-within')) return (fadeT = setTimeout(tick, 1500));
     d.classList.add('fade');

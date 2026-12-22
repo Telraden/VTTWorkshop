@@ -6,6 +6,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
+import { Env } from './env.js';
 
 // k: crit | ok | bad | cfail | '' ; ic — значок; col — цвет для карты (темный фон стола)
 const OUT = {
@@ -79,7 +80,7 @@ const d3On = () => {
   const Q = G$.Qol;
   if (!Q || !Q.get || Q.get('dice3d') === false || (Q.still && Q.still())) return false;
   try {
-    if (typeof navigator !== 'undefined' && navigator.webdriver && localStorage.getItem('vtt:d3test') !== '1') return false;
+    if (Env.off('dice3d')) return false;
   } catch (e) {
     return false;
   }

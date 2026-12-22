@@ -1,4 +1,5 @@
 import { TS, combatOrder } from './table-state.js';
+import { Env } from './env.js';
 import { askOk, toast } from './util.js';
 import { G$, bus } from './reg.js';
 import { combatSide } from './token-side.js';
@@ -205,7 +206,7 @@ export function combatRules(X, on, NEXT) {
   });
   on('tcend', (b, e, { C, afterBattle }) => {
     return (async () => {
-      if (C.on && !navigator.webdriver && !(await askOk('Закончить бой? Очередь ходов и раунды сбросятся.', 'Закончить бой'))) return;
+      if (C.on && !Env.off('battleAsk') && !(await askOk('Закончить бой? Очередь ходов и раунды сбросятся.', 'Закончить бой'))) return;
       const was = (C.list || []).map(r => TS.sc.tokens.find(t => t.id === r.tid)).filter(Boolean);
       C.on = false;
       C.active = null;
@@ -227,7 +228,7 @@ export function combatRules(X, on, NEXT) {
       X.draw();
       // под автопроверками окно не мешает прочим шагам (проверка его включает значением 'force')
       const ab = G$.Qol && G$.Qol.get('afterBattle');
-      if (was.length && (ab === 'force' || (ab !== false && !navigator.webdriver))) afterBattle(was);
+      if (was.length && (ab === 'force' || (ab !== false && !Env.off('battleAsk')))) afterBattle(was);
       return;
     })();
   });
