@@ -3,6 +3,7 @@ import { HTM, Inv, esc, rollExpr, toast } from './util.js';
 import { TS } from './table-state.js';
 import { hurtTargets } from './dmg-apply.js';
 import { isThrowBomb } from './gurps-throw.js';
+import { Kind } from './item-kind.js';
 // Использование расходников (зелья, эликсиры, настои, бинты, мази, порошки, масла, свитки): кнопка «Использовать» в инвентаре листов
 // GURPS, АвПП, D&D, PF2e, в мини-листе и в панели токена на столе. Эффект берется из ДАННЫХ предмета (поля notes, desc, description,
 // local_notes, effect и запись библиотеки с тем же названием): числа и кубы — только из текста. Распознается:
@@ -13,21 +14,13 @@ import { isThrowBomb } from './gurps-throw.js';
 // вводом; выбор запоминается на предмете (e.use). Предмет тратится на 1 (количество 0 остается в списке, как у остальных стопок);
 // последнее применение можно отменить («Отменить» в плашке).
 // VTT Workshop © Sardor Isakhodjaev
-const CONSUMABLE =
-  /potion|elixir|antidote|bandage|ointment|salve|balm|tincture|draught|philter|scroll|oil of|healing|зель|эликсир|настой|настойк|бинт|мазь|порошок|противояд|масло|свиток|снадоб|отвар/i;
-const WEAPONISH = /weapon|armor|shield|оружие|доспех|щит/i;
-// еда и питье (метка, конец группы или название): тратится и пишет в чат строку описания (сытость и бонусы — из текста)
-const FOOD_TAG = /^(Еда|Напитки|Food|Drink)$/i;
-const isFood = e =>
-  !!e &&
-  ((e.tags || []).some(t => FOOD_TAG.test(t)) ||
-    /\/\s*(Еда|Напитки)\s*$/i.test(e.grp || '') ||
-    /\b(food|ration|drink)\b|(^|[^а-яё])(еда|паек)|напит|пищ/i.test(`${e.name || ''} ${e.en || ''}`));
+// вид вещи (еда, сырье, яд, «можно применить») — из одного места, item-kind.js
+const isFood = e => !!e && Kind.food(e);
 // сырье, ингредиенты рецептов и услуги не применяются («Масло черноротика», «Малая ядовитая железа», «Ночлег»)
-const isMatl = e => /Сырье и ремесло|Ингредиент|Ресурсы:|Наложение чар|Услуги/i.test([e.grp || '', ...(e.tags || [])].join(' '));
+const isMatl = e => Kind.craft(e) || Kind.service(e);
 // яд или масло на оружие: в описании «Наносится на…» или «одно нанесение» (АвПП: флакон одноразовый)
 const COAT = /наносится на|одно нанесение|нанесение на клинок|applied to (?:a |one )?(?:weapon|blade)/i;
-const POISON = /(^|[^а-яё])яд(?![а-яё])|ядовит|poison/i;
+const POISON = Kind.POISON_NAME;
 // точило и грузило АвПП: «+1 к режущему и проникающему урону до конца первого боя», «+2 к урону cr до конца первого боя» —
 // прибавка к урону оружия (GURPS4.dmgAdd), стирается после боя вместе с ядами (coat-hit.js, combatEnd)
 const WBUF = /\+(\d+) к (режущему и проникающему урону|урону cr|дробящему урону)\s+до конца (?:первого|ближайшего) боя/i;
@@ -35,20 +28,6 @@ const wbufOf = t => {
   const m = String(t || '').match(WBUF);
   return m ? (/режущ/i.test(m[2]) ? { cut: +m[1], imp: +m[1] } : { cr: +m[1] }) : null;
 };
-// вид предмета для CONSUMABLE: название, конец группы и свои метки; общий раздел «Снаряжение и зелья» (кирки, нитки, прицелы) не в счет
-const kindOf = e =>
-  [
-    e.name,
-    e.ru,
-    String(e.grp || '')
-      .split('/')
-      .pop(),
-    e.cat,
-    e.type,
-    ...(e.tags || []).filter(t => !/Снаряжение и зелья/i.test(t)),
-  ]
-    .filter(Boolean)
-    .join(' ');
 // описание для чата: без служебных «Профессия: …», ссылок на книгу и «Флакон одноразовый»
 const gist = (t, n = 200, one = false) => {
   const s = String(t || '')
@@ -160,10 +139,9 @@ const effectsOf = (S, e) => {
   // rule — полный текст предмета: по нему удар оружием считает яд (coat-hit.js)
   if (COAT.test(t)) return [{ k: 'coat', text: gist(t, 160, true), poison: POISON.test(`${(e && e.name) || ''} ${t}`), rule: t }];
   const out = parse(t, e && e.name);
-  if (!out.length && isFood(e))
-    return [{ k: 'eat', drink: /Напит|drink/i.test(`${e.grp || ''} ${(e.tags || []).join(' ')}`), text: gist(t) }];
+  if (!out.length && isFood(e)) return [{ k: 'eat', drink: Kind.drink(e), text: gist(t) }];
   // описание есть, но эффекта в нем нет («На 24 часа», «Взрыв вокруг себя…») — тратится, описание в чат
-  if (!out.length && e && !isMatl(e) && gist(t).length > 3 && CONSUMABLE.test(kindOf(e))) return [{ k: 'text', text: gist(t), raw: 1 }];
+  if (!out.length && e && !isMatl(e) && gist(t).length > 3 && Kind.consumable(e)) return [{ k: 'text', text: gist(t), raw: 1 }];
   return out;
 };
 // предмет — расходник: по названию, группе, виду или по тому, что в тексте нашелся эффект
@@ -171,14 +149,8 @@ function usable(S, e) {
   if (!e || (e.weapons || []).length || e.mag || e.box) return false;
   if (e.use || isThrowBomb(e)) return true;
   if (isMatl(e)) return false;
-  const kind = kindOf(e);
-  if (WEAPONISH.test(String(e.type || '')) && !/potion|зель/i.test(kind)) return false;
-  return !!(
-    isFood(e) ||
-    CONSUMABLE.test(kind) ||
-    POISON.test(`${e.name || ''} ${e.ru || ''}`) ||
-    effectsOf(S, e).some(x => x.k !== 'text')
-  );
+  if (Kind.gearType(e)) return false;
+  return !!(isFood(e) || Kind.consumable(e) || POISON.test(`${e.name || ''} ${e.ru || ''}`) || effectsOf(S, e).some(x => x.k !== 'text'));
 }
 const chOf = async cid => {
   if (cid) return (G$.Basket && G$.Basket.charFor(cid)) || (G$.Quick && G$.Quick.charOf && G$.Quick.charOf(cid)) || api.charLoad(cid);

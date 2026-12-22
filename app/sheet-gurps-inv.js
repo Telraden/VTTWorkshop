@@ -4,6 +4,7 @@ import { Sel } from './ui-select.js';
 import { icoSrc } from './icons.js';
 import { gearOf, MATS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
+import { Kind } from './item-kind.js';
 import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
@@ -101,57 +102,28 @@ function makeGInv(X) {
       L = (D.equip = D.equip || []),
       SL = slotsOf(S);
     const nm = e => G.ruName(S, 'e', e) || e.name || 'предмет',
-      txt = e => [...(e.tags || []), e.grp || '', e.name || '', e.ru || '', e.en || ''].join(' '),
       W = e => e.weapons || [],
-      hasDR = e => (G.eqx(e).dr || []).length > 0,
-      cats = e => X.invCatOf(e),
-      rngW = w => !!(w.ranged || (w.range && !w.reach)),
-      isShield = e =>
-        Number(G.eqx(e).db) > 0 ||
-        (e.tags || []).some(t => /^shield$/i.test(t)) ||
-        // «щит» с начала слова (не «зелье защиты»); подвеска «…Щита» и чары — не щит
-        (/(^|[^а-яё])щит|\bshield\b|баклер|buckler/i.test(`${e.name} ${e.ru || ''}`) &&
-          !/подвеск|pendant|амулет|amulet|зель|potion|чары|enchant/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`)),
-      isRanged = e => W(e).length > 0 && W(e).every(rngW),
-      isWeap = e => W(e).length > 0,
+      x = e => G.eqx(e),
+      hasDR = e => (x(e).dr || []).length > 0,
+      // вид вещи — из одного места (item-kind.js): данные записи, метки и группа библиотеки, название — запасной путь
+      isShield = e => Kind.shield(e, x(e)),
+      isRanged = Kind.ranged,
+      isWeap = Kind.weapon,
       isBox = e => Inv.isBox(L, e) && !Inv.isAtt(L, e),
-      isAmmo = e => !isWeap(e) && cats(e).includes('Боеприпасы'),
+      isAmmo = Kind.ammo,
       isQuiver = e => {
         const K = isBox(e) ? Inv.kids(L, e).filter(k => !k.att) : [];
         return K.length > 0 && K.every(isAmmo);
       },
-      isRing = e => !hasDR(e) && !isBox(e) && /\bring\b|кольц|перстен/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`),
-      isNeck = e =>
-        !isBox(e) &&
-        (/amulet|necklace|pendant|talisman|амулет|ожерел|подвеск|медальон|кулон|талисман|оберег/i.test(
-          `${e.name} ${e.ru || ''} ${e.en || ''}`
-        ) ||
-          Wear.locsOf(G, e).has('neck')),
-      isCloak = e => !isBox(e) && /cloak|cape|mantle|плащ|накидк|мантия|пелерин/i.test(`${e.name} ${e.ru || ''} ${e.en || ''}`),
-      isCons = e =>
-        !isWeap(e) &&
-        !isBox(e) &&
-        // вид — по своей метке или концу группы («Снаряжение и зелья / Снаряжение» — не зелье), иначе по названию
-        ((e.tags || []).some(t => /^(Зелья и эликсиры|Еда|Напитки|Перевязка|Medical Gear|Food|Drink)$/i.test(t)) ||
-          /\/\s*(Зелья и эликсиры|Еда|Напитки|Перевязка)\s*$/i.test(e.grp || '') ||
-          /\b(potion|elixir|ointment|food|ration|drink|oil|poison|grenade|bomb|scroll|bandage)\b|зель|эликсир|мазь|снадоб|(^|[^а-яё])(еда|яд|паек)|напит|пищ|масл|ядов|бомб|гранат|свит|настойк|отвар|бинт/i.test(
-            `${e.name || ''} ${e.ru || ''} ${e.en || ''}`
-          )),
-      isMat = e =>
-        !isWeap(e) &&
-        !hasDR(e) &&
-        /сырье|ингредиент|ресурс|материал|material|ingot|слит|руда|\bore\b|шкур|hide|herb|трав[аы]|ткань|cloth|нит[ки]|thread|кристалл|crystal|эссенц|essence|пыль|dust|reagent|реагент|древесин|lumber/i.test(
-          txt(e)
-        );
+      isRing = e => !isBox(e) && Kind.ring(e, x(e)),
+      isNeck = e => !isBox(e) && (Kind.neck(e) || Wear.locsOf(G, e).has('neck')),
+      isCloak = e => !isBox(e) && Kind.cloak(e),
+      isCons = e => !isBox(e) && Kind.cons(e),
+      isMat = e => Kind.mat(e, x(e));
     const catOf = e =>
       isWeap(e) || isAmmo(e)
         ? 'weap'
-        : hasDR(e) ||
-            isShield(e) ||
-            isRing(e) ||
-            isNeck(e) ||
-            isCloak(e) ||
-            /armor|helmet|headgear|gloves|footwear|доспех|брон|шлем|перчат|обувь|сапог|ботин/i.test(txt(e))
+        : Kind.armor(e, x(e)) || isShield(e) || isRing(e) || isNeck(e) || isCloak(e)
           ? 'armor'
           : isCons(e)
             ? 'cons'

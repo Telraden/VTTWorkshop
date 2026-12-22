@@ -19,6 +19,7 @@ import { makeGInv } from './sheet-gurps-inv.js';
 import { makeGClick } from './sheet-gurps-click.js';
 import { makeGRolls } from './sheet-gurps-rolls.js';
 import { makeGTraits } from './sheet-gurps-traits.js';
+import { Kind } from './item-kind.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -297,31 +298,12 @@ const GSheet = (() => {
     if (!Array.isArray(v.closed)) v.closed = [];
     return v;
   };
-  // категории инвентаря собираются сами по свойствам предмета (вкладки «Оружие», «Броня»…)
-  const invCatOf = e => {
-    const t = (e.tags || []).join(' ') + ' ' + (e.grp || ''),
-      n = (e.name || '') + ' ' + (e.ru || ''),
-      W = (e.weapons || []).length,
-      out = [];
-    if (W) out.push('Оружие');
-    if ((e.dr || []).length || /armor|shield|helmet|headgear|gloves|footwear|доспех|щит|брон|шлем|перчат|обувь/i.test(t)) out.push('Броня');
-    if (!W && /ammunition|ammo|боеприпас|патрон|стрела|болт/i.test(t + ' ' + n)) out.push('Боеприпасы');
-    if (e.att || /модификатор оружия|weapon modifier/i.test(t)) out.push('Обвесы');
-    if (/money|деньги|монет|coin/i.test(t + ' ' + n)) out.push('Деньги');
-    // «med» только целым словом-началом (medical, medicine): не Medium Shield и не Medieval Coins (аудит 4)
-    if (/\bmedic|медицин|мед обор|аптечк|first aid|перевяз|bandage/i.test(t + ' ' + n)) out.push('Медицина');
-    if (!W && /\b(potion|elixir|ointment|powder|pastille)\b|зель|эликсир|мазь|порош|снадоб/i.test(t + ' ' + n))
-      out.push('Зелья и эликсиры');
-    // без вида — «Прочее», чтобы ни одна вещь не пропадала из вкладок
-    if (!out.length) out.push('Прочее');
-    return out;
-  };
+  // вкладки «Снаряжения» собираются сами по виду вещи (item-kind.js)
+  const invCatOf = e => Kind.cats(e, G.eqx(e));
   const invCats = L => {
     const m = new Map();
     L.forEach(e => invCatOf(e).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
-    return ['Оружие', 'Броня', 'Боеприпасы', 'Обвесы', 'Медицина', 'Зелья и эликсиры', 'Деньги', 'Прочее']
-      .filter(k => m.has(k))
-      .map(k => [k, m.get(k)]);
+    return Kind.CATS.filter(k => m.has(k)).map(k => [k, m.get(k)]);
   };
   // навык-универсал («Наука!», «Оружие!»): какие навыки он заполняет — по ним засчитываются требования других записей
   const isWild = s => /!\s*$/.test(String(s.name || ''));

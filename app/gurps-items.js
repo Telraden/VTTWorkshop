@@ -2,6 +2,7 @@ import { GURPS4 } from './gurps-core.js';
 import { Inv, icoTag } from './util.js';
 import { chCap } from './sys-ui.js';
 import { G$ } from './reg.js';
+import { Kind } from './item-kind.js';
 // GURPS: шаг очков навыка, подгонка по фигуре, прочность предметов, обвесы, пол и кукла по расе, классы АвПП, фоны листа
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из gurps-core.js (tools/split-tail.js).
 // Следующее число очков навыка при «+» и «−»: 1, 2, 4, далее +4; у универсального (Дж) — втрое: 3, 6, 12, далее +12
@@ -46,9 +47,8 @@ GURPS4.fit = (S, d, it) => {
 // приборы — Unliving) и 8 × ∛вес у цельных (клинки, топоры, щиты, дубины — Homogenous), округление вверх; ведущий может
 // поправить. ЗД: 10 у механизмов, 12 у цельных. Свое значение у предмета (hpMax, ht) важнее расчетного.
 GURPS4.objSolid = e => {
-  const W = e.weapons || [],
-    t = (e.tags || []).join(' ') + ' ' + (e.name || '');
-  if (/shield|щит/i.test(t)) return true;
+  const W = e.weapons || [];
+  if (Kind.shield(e)) return true;
   if (W.some(w => /^(Guns|Beam|Gunner|Liquid Projector)/.test(((w.defaults || []).find(x => x.type === 'skill') || {}).name || '')))
     return false;
   return W.length > 0 && !W.some(w => w.shots && !/^T/i.test(String(w.shots)));

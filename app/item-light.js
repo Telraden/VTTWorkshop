@@ -3,13 +3,13 @@ import { TS } from './table-state.js';
 import { Inv } from './util.js';
 import { GLight } from './gurps-light.js';
 import { gurpsy } from './sys-ui.js';
+import { Kind } from './item-kind.js';
 // Свет от предметов: факел, фонарь, лампа, свеча в руке персонажа (D&D 5.5e и PF2e: отметка «надето/в руках») дает его токену свет. Радиусы берутся из
 // текста самого предмета (SRD 5.2.1: «Bright Light in a 20-foot radius and Dim Light for an additional 20 feet»; PF2e: «sheds bright light in a 20-foot
 // radius (and dim light to the next 20 feet)», «dim light in a 10-foot radius»), футы переводятся в клетки по масштабу сцены на столе. Конус «Bullseye» не
 // считается (световые конусы стол не рисует). У GURPS радиуса света в данных нет: при схеме сцены «по таблице освещенности» (Basic Set, с. 574) факел, свеча и фонарик дают свой штраф; иначе свет задает ведущий вручную.
 // Свет самого токена («Зрение, свет и ауры») главнее света предметов.
 // VTT Workshop © Sardor Isakhodjaev
-const SRC = /torch|факел|lantern|фонар|lamp|ламп|candle|свеч/i;
 const BR = [/bright light in an? (\d+)[-‐ ]*(?:foot|feet|ft)[^.]*?radius/i, /bright light in an? (\d+)[-‐ ]*(?:foot|feet|ft) radius/i],
   DM = [
     /dim light for an additional (\d+)[-‐ ]*(?:foot|feet|ft)/i,
@@ -69,7 +69,7 @@ function of(ch) {
   let b = 0,
     d = 0;
   for (const e of ch.data.equip || []) {
-    if (!e.equipped || !SRC.test(String(e.name || ''))) continue;
+    if (!e.equipped || !Kind.light(e)) continue;
     const li = lib.find(x => x.id === e.id || x.name === e.name) || {},
       r = radii(li.desc || e.desc);
     if (!r) continue;

@@ -839,6 +839,58 @@ b`,
       ]);
       eq('Таблица нажатий: порядок срабатывания — по объявлению правил', log.join(' '), 'a b1 bc bc d free e a');
     }
+    // вид вещи из одного места (аудит 8, В7): данные и метки библиотеки, название — запасной путь
+    {
+      const { Kind } = await import('./item-kind.js');
+      const SG = await Sys.get('gurps4'),
+        SA = await Sys.get('avpp'),
+        g = n => SG.lib.equipment.find(e => e.name === n),
+        a = n => SA.lib.equipment.find(e => e.name === n),
+        X = e => GURPS4.eqx(e),
+        sh = e => Kind.shield(e, X(e));
+      eq(
+        'Вид вещи: щит — по защите щита, метке и группе; подвеска «…Щита», зелье защиты и «Target» — не щиты',
+        [
+          sh(g('Medium Shield')),
+          sh(a('Подвеска Агатового Щита')),
+          sh(a('Зелье защиты от темной магии')),
+          Kind.shield({ name: 'Target Pistol' }),
+          Kind.shield({ name: 'Защитный шлем' }),
+          Kind.shield({ name: 'Щит наемника' }),
+          Kind.shield({ name: 'Перчатки щитоносца', dr: [{ loc: 'hand', v: 2 }] }),
+        ],
+        [true, false, false, false, false, true, false]
+      );
+      eq(
+        'Вид вещи: вкладки «Снаряжения» — раздел «Оружие и доспехи» не делает точило и стрелы броней, «Снаряжение и зелья» не делает кирку зельем',
+        [
+          Kind.cats(a('Грубое точило')),
+          Kind.cats(a('Стрелы, 20 шт')),
+          Kind.cats(
+            a('Кирка шахтера') ||
+              a('Шахтерская кирка') || { name: 'Кирка', grp: 'Снаряжение и зелья / Снаряжение', tags: ['Снаряжение и зелья'] }
+          ),
+          Kind.cats(g('Potion: Healing')),
+          Kind.cats({ name: 'Шлем' }),
+          Kind.cats({ name: 'Бронзовый слиток' }),
+        ],
+        [['Прочее'], ['Боеприпасы'], ['Прочее'], ['Зелья и эликсиры'], ['Броня'], ['Прочее']]
+      );
+      eq(
+        'Вид вещи: расходник, сырье и услуга — точило тратится, ингредиент и ночлег не применяются, пастилка — расходник',
+        [
+          Kind.cons(a('Грубое точило')),
+          Kind.cons(a('Масло черноротика')),
+          Kind.craft(a('Масло черноротика')),
+          Kind.service(a('Ночлег в общем зале')),
+          Kind.mat(a('Ночлег в общем зале')),
+          Kind.cons(g('Pastille: Sleep')),
+          Kind.food(a('Кружка эля')),
+          Kind.drink(a('Кружка эля')),
+        ],
+        [true, false, true, true, false, true, true, true]
+      );
+    }
     // D&D: требования черт (D&D Free Rules 2024, глава «Feats»)
     {
       const S5 = await Sys.get('dnd2024'),

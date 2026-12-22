@@ -2,6 +2,7 @@ import { HTM, Inv, esc, icon } from './util.js';
 import { G$ } from './reg.js';
 import { icoSrc } from './icons.js';
 import { Wear } from './gurps-wear.js';
+import { Kind } from './item-kind.js';
 import { sysCap } from './sys-ui.js';
 // Лист GURPS и АвПП, блок «Снаряжение»: вкладки и автовкладки, контейнеры, деньги, вес, оружие и патроны
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из sheet-gurps.js (tools/split-inner.js): X — доступ к переменным исходного модуля.
@@ -126,10 +127,7 @@ function makeGEquip(X) {
         );
     const row = (e, dep = 0) => {
       const i = L.indexOf(e),
-        hasW =
-          (e.weapons || []).length ||
-          /armor|shield|доспех|щит|броня/i.test((e.tags || []).join(' ') + ' ' + (e.grp || '') + ' ' + (e.kind || '')) ||
-          (X.G.eqx(e).dr || []).length > 0;
+        hasW = Kind.weapon(e) || Kind.armor(e, X.G.eqx(e)) || Kind.shield(e, X.G.eqx(e));
       return (
         HTM`<tr draggable="true" data-gedrag="${i}" data-grec="e|${i}"${nested(e) ? ' class="inv-nest"' : ''} style="--dep:${dep}" data-tip="Перетащи, чтобы переставить или положить в контейнер. Правая кнопка — меню"><td>${e.icon && !/\.svg$/i.test(e.icon) ? `<img class="ico" src="${icoSrc(e.icon)}" alt="">` : X.G.iconOf(X.S, 'e', e)}<span data-tip="${esc(X.G.descOf(X.S, e) || X.G.codesRu(e.notes))}">${X.G.nameHtml(X.S, 'e', e)}</span>${X.G.Grade.tag(X.S, e)}${
           flatKid(e)
