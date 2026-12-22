@@ -6,7 +6,7 @@
 import { G$ } from './reg.js';
 import { $, HTM, askOk, cleanChar, clone, esc, icon, toast, toastUndo, uid } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { normQ } from './util-base.js';
 import { need } from './lazy.js';
 import { Chars } from './data-io.js';
@@ -530,7 +530,7 @@ export function makeImport(X) {
       Q = [];
     let skipAll = false,
       saved = 0;
-    const box = Rules.modal(
+    const box = Modal.open(
       HTM`<div class="hb-body"><h2>Загрузка персонажей</h2><p class="hb-prog muted" aria-live="polite">Подготовка…</p>\
         <progress class="hb-bar" max="${files.length}" value="0"></progress></div>`,
       'wide himpb'
@@ -705,7 +705,7 @@ export function makeImport(X) {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.hbopen) {
-        Rules.close();
+        Modal.close();
         try {
           return await go('char', { charId: b.dataset.hbopen, tab: 'sheet', char: null });
         } catch (err) {

@@ -206,7 +206,7 @@ async function open() {
     }</span><span class="row gap"><button type="button" class="btn ghost sm" data-ver="view">Посмотреть</button>` +
     `<button type="button" class="btn ghost sm" data-ver="back">Вернуть эту версию</button>` +
     `<button type="button" class="x" data-ver="del" data-tip="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     `<h2>История версий: ${esc(c.name || 'Без имени')}</h2>` +
       '<div class="row gap ver-new"><input id="verNote" placeholder="Заметка к версии (необязательно)" aria-label="Заметка к версии">' +
       `<button type="button" class="btn" data-ver="save">${icon('check')}Сохранить версию</button></div>` +
@@ -263,9 +263,8 @@ async function open() {
       await Chars.save(c);
       mem.set(id, { json: pack(c), sig: sigOf(c) });
       if (st.hist && st.hist.id === id) st.hist = null;
-      G$.Rules.close && G$.Rules.close();
-      const m = $('#mdl');
-      if (m) m.remove();
+      G$.Modal.close();
+      G$.Modal.close();
       toast('Версия возвращена');
       G$.render();
     }

@@ -15,10 +15,9 @@ const DF = { h: 'Трудное', vh: 'Очень трудное' };
 const CH = 120;
 function open(o) {
   const G = G$.GURPS4,
-    R = G$.Rules,
     S = o.S,
     d = o.d || (o.c && o.c.data);
-  if (!G || !R || !R.modal || !d || !S.lib) return;
+  if (!G || !d || !S.lib) return;
   const K = G.calc(d),
     lib = S.lib.spells || [],
     cs = G.classSpells ? G.classSpells(S, d) : null,
@@ -63,7 +62,7 @@ function open(o) {
     if (r.scl) sclCnt[r.scl] = (sclCnt[r.scl] || 0) + 1;
   });
   const title = o.title || (o.mode === 'pick' ? 'Заклинание на выбор' : o.pool ? 'Добавить в список' : 'Подбор заклинаний'),
-    box = R.modal(
+    box = G$.Modal.open(
       HTM`<h2>${esc(title)}</h2>\
         <div class="sb-top"><input type="search" class="sb-q" placeholder="Название, школа, вид…" aria-label="Поиск заклинаний"></div>\
         <div class="sb-tabs" role="tablist"></div>\
@@ -255,8 +254,7 @@ function open(o) {
     }
     const v = e.target.closest('[data-sbv]');
     if (v && !v.disabled) {
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       return o.done && o.done(v.dataset.sbv);
     }
     const tb = e.target.closest('[data-sbtech]');
@@ -293,8 +291,7 @@ function open(o) {
       return;
     }
     if (e.target.closest('.sb-ok')) {
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       if (o.close) o.close();
     }
   });

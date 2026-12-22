@@ -1,5 +1,5 @@
 import { Icons } from './icons.js';
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { $, $$, HTM, askText, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { later } from './lazy.js';
 // стол — ленивый модуль: вызов метода загружает его (lazy.js)
@@ -105,7 +105,7 @@ function makeEvents(X) {
     if (t.dataset.lnew) {
       const cur = X.book(),
         set = cur && (cur.kind === 'setting' ? cur : X.parentOf(cur));
-      const box = Rules.modal(
+      const box = Modal.open(
         HTM`<h2>Создать</h2><div class="sgrid tiles"><button type="button" class="sys" data-mk="setting">${icon('map')}<b>Новый мир</b>\
           <small>Мир: места, народы, боги, история. Внутри можно вести кампании.</small></button>${
             set
@@ -121,7 +121,7 @@ function makeEvents(X) {
       box.onclick = ev => {
         const m = ev.target.closest('[data-mk]');
         if (!m) return;
-        $('#mdl').remove();
+        Modal.close();
         const nb = X.newBook(m.dataset.mk, m.dataset.mkp);
         X.st.book = nb.id;
         X.st.home = false;
@@ -400,7 +400,7 @@ function makeEvents(X) {
         // кампания: встает внутрь сеттинга World of Warcraft, если он есть
         ['avpp', 'Азерот: в преддверии Пылающего похода — путеводитель АвПП 1.22e (кампания)', 'wow'],
       ];
-      const box = Rules.modal(
+      const box = Modal.open(
         HTM`<h2>Справочники миров</h2><p class="muted">Готовые справочники по мирам: люди, места, фракции, боги и события. Здесь можно вернуть удаленный справочник. Свои правки при обновлении сохраняются.</p>${STD.map(
           ([k, n]) =>
             HTM`<label class="chk"><input type="checkbox" value="${k}"${X.db.books.some(x => x.std === k) ? ' disabled' : ' checked'}>\
@@ -436,7 +436,7 @@ function makeEvents(X) {
           }
         }
         X.persist();
-        $('#mdl').remove();
+        Modal.close();
         toast('Добавлено книг: ' + n);
         if (!X.st.book && X.db.books[0]) X.st.book = X.db.books[0].id;
         return X.go(null);

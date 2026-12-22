@@ -18,7 +18,7 @@ async function open(i) {
   const L = ((await api.charList()) || []).filter(c => c.id !== ch.id);
   if (!L.length) return toast('Других персонажей нет: создай или импортируй второго', 'bad');
   const have = qtyOf(it),
-    box = G$.Rules.modal(
+    box = G$.Modal.open(
       HTM`<h2>Передать: ${esc(it.name || 'предмет')}</h2><label class="f">Кому<select data-igw="1">${L.map(
         c => `<option value="${esc(c.id)}">${esc(c.name || 'Без имени')}</option>`
       ).join(
@@ -43,7 +43,7 @@ async function open(i) {
     }
     await Chars.save(to);
     await Chars.save(ch);
-    box.closest('#mdl') && box.closest('#mdl').remove();
+    G$.Modal.shut(box);
     toast(`${ch.name || 'Персонаж'} → ${to.name || 'Персонаж'}: ${copy.name || 'предмет'}${copy.qty > 1 ? ' ×' + copy.qty : ''}`);
     if (G$.CampLog)
       G$.CampLog.add(

@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
-import { HTM, $, askText, clone, esc, h, icon, sign, toast, uid, askOk } from './util.js';
-import { dlgOpen, dlgClose, dlgBack } from './util-base.js';
+import { HTM, $, askText, clone, esc, icon, sign, toast, uid, askOk } from './util.js';
+import { Modal } from './modal.js';
 import { Sys } from './systems.js';
 import { Net } from './data-io.js';
 import { lazyMake } from './lazy.js';
@@ -210,119 +210,7 @@ const Rules = (() => {
     return '';
   }
 
-  // ---------- окно ----------
-  // окно: роль dialog и aria-modal, имя по заголовку, Tab внутри окна, фон недоступен, после закрытия фокус — туда,
-  // где он был при открытии (dlgOpen в util-base.js). Новое окно вместо открытого возвращает фокус туда же, куда вернуло бы прежнее
-  function modal(html, cls = '') {
-    const old = $('#mdl'),
-      back = old ? dlgBack(old) : undefined;
-    close(true);
-    const m = h('<div class="mdl" id="mdl"></div>');
-    m.innerHTML = `<div class="mdl-b ${cls}"><button type="button" class="x mdl-x" data-mclose="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button>${html}</div>`;
-    document.body.appendChild(m);
-    const box = m.firstElementChild;
-    dlgOpen(m, box, back ? { back } : {});
-    // фокус — в окно (читалка объявит его по заголовку); поле или кнопку окна потом фокусирует тот, кто его открыл
-    box.tabIndex = -1;
-    box.focus({ preventScroll: true });
-    m.addEventListener('pointerdown', e => {
-      if (e.target === m) close();
-    });
-    return m.firstElementChild;
-  }
-  // quiet — окно сменяется другим: фокус никуда не переносится
-  function close(quiet) {
-    const m = $('#mdl');
-    if (!m) return;
-    const a = m._anchor;
-    m.remove();
-    // малое окно возвращает фокус кнопке, которая его открыла: с клавиатуры можно продолжать с того же места
-    dlgClose(m, quiet === true ? false : a && a.isConnected ? a : null);
-  }
-  // ---------- малое окно у кнопки ----------
-  // Вместо большого окна посреди экрана: без затемнения, рядом с кнопкой, которая его открыла. Закрывается по Esc и
-  // щелчку мимо, не выше экрана (прокрутка внутри), на узком экране — лист снизу. Редкие настройки — в <details class="pop-more">.
-  let lastPt = null;
-  const PT_SEL = 'button, a, summary, input, select, textarea, [tabindex], [role="button"]';
-  document.addEventListener(
-    'pointerdown',
-    e => {
-      if (e.target.closest && !e.target.closest('#mdl'))
-        lastPt = { el: e.target.closest(PT_SEL) || e.target, x: e.clientX, y: e.clientY, t: Date.now() };
-    },
-    true
-  );
-  document.addEventListener(
-    'keydown',
-    e => {
-      const el = document.activeElement;
-      if ((e.key === 'Enter' || e.key === ' ') && el && el !== document.body && !el.closest('#mdl')) {
-        const r = el.getBoundingClientRect();
-        lastPt = { el, x: r.left, y: r.bottom, t: Date.now() };
-      }
-    },
-    true
-  );
-  // место кнопки, от которой откроется малое окно; запоминается сразу: после перерисовки самой кнопки уже может не быть
-  function popRect(anchor) {
-    const fresh = lastPt && Date.now() - lastPt.t < 5000 ? lastPt : null,
-      a = anchor || (fresh && fresh.el) || null;
-    let R = a && a.isConnected ? a.getBoundingClientRect() : null;
-    if (!R || (!R.width && !R.height)) {
-      const x = fresh ? fresh.x : innerWidth / 2,
-        y = fresh ? fresh.y : innerHeight / 3;
-      R = { left: x, right: x, top: y, bottom: y };
-    }
-    return { left: R.left, right: R.right, top: R.top, bottom: R.bottom, el: a && a.focus ? a : null };
-  }
-  // ставит окно под кнопкой (или над ней, если снизу не влезает), не выпуская за края экрана; на узком экране место задает CSS
-  function popPlace(box, R) {
-    if (!box || !box.isConnected) return;
-    if (innerWidth <= 600) {
-      box.style.left = box.style.top = '';
-      return;
-    }
-    const w = box.offsetWidth,
-      hh = box.offsetHeight,
-      M = 8,
-      x = Math.max(M, Math.min(R.left, innerWidth - w - M));
-    let y = R.bottom + 6;
-    if (y + hh > innerHeight - M) y = R.top - 6 - hh >= M ? R.top - 6 - hh : Math.max(M, innerHeight - hh - M);
-    box.style.left = Math.round(x) + 'px';
-    box.style.top = Math.round(y) + 'px';
-  }
-  function pop(html, cls = '', anchor) {
-    const R = popRect(anchor),
-      box = modal(html, ('pop ' + cls).trim()),
-      m = box.parentNode;
-    m.classList.add('mdl-pop');
-    m._anchor = R.el;
-    const place = () => popPlace(box, R);
-    place();
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(box);
-    box.addEventListener('toggle', place, true);
-    // Enter в поле — то же, что главная кнопка окна
-    box.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox' || e.target.type === 'search') return;
-      const ok = box.querySelector('.pop-act .btn:not(.ghost)');
-      if (ok) {
-        e.preventDefault();
-        e.target.dispatchEvent(new Event('change', { bubbles: true }));
-        ok.click();
-      }
-    });
-    const first = box.querySelector('[autofocus]') || box.querySelector('input:not([type=hidden]), select, textarea, button:not(.mdl-x)');
-    if (first) {
-      first.focus({ preventScroll: true });
-      if (first.select && first.type !== 'checkbox') first.select();
-    }
-    return box;
-  }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && $('#mdl')) {
-      close();
-      return;
-    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ')) {
       e.preventDefault();
       compendium(hdrQ());
@@ -331,7 +219,6 @@ const Rules = (() => {
   // строка поиска в шапке (вид «А», app-menu.js): Ctrl+Q и лупа открывают компендиум с набранным там текстом
   const hdrQ = () => (G$.MainMenu && G$.MainMenu.hdrQ ? G$.MainMenu.hdrQ() : '');
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-mclose]')) close();
     if (e.target.closest('#compBtn')) compendium(hdrQ());
   });
 
@@ -354,7 +241,7 @@ const Rules = (() => {
     const { e, S } = DRAG,
       C = ctxChar();
     DRAG = null;
-    const m = $('#mdl');
+    const m = Modal.cur();
     if (m) m.classList.remove('dragging');
     if (!e || !C || C.sys.id !== S.id) return;
     if (!['stunt', 'feature', 'rule', 'spell', 'item', 'trait', 'skill', 'technique'].includes(e.type))
@@ -562,9 +449,6 @@ const Rules = (() => {
     get catRu() {
       return catRu;
     },
-    get close() {
-      return close;
-    },
     get ctxChar() {
       return ctxChar;
     },
@@ -585,12 +469,6 @@ const Rules = (() => {
     },
     get loaded() {
       return loaded;
-    },
-    get modal() {
-      return modal;
-    },
-    get pop() {
-      return pop;
     },
     get packs() {
       return packs;
@@ -621,7 +499,7 @@ const Rules = (() => {
     }
     e.rules = e.rules || [];
     const names = elements(S).filter(x => x.ref !== packId + '/' + e.id && ['stunt', 'feature', 'rule', 'spell', 'item'].includes(x.type));
-    const box = modal(`<h2>Элемент: ${esc(p.name)}</h2><div class="hbf"></div>`, 'wide');
+    const box = Modal.open(`<h2>Элемент: ${esc(p.name)}</h2><div class="hbf"></div>`, 'wide');
     const ruleRow = (r, i) => {
       const kind = r.stat ? 'stat' : r.grant ? 'grant' : 'select';
       return HTM`<div class="hbr" data-ri="${i}"><select data-rk><option value="stat"${kind === 'stat' ? ' selected' : ''}>Бонус</option>\
@@ -767,13 +645,13 @@ const Rules = (() => {
         if (!(await askOk('Удалить элемент из пакета?'))) return;
         p.elements = p.elements.filter(x => x !== e);
         await persist();
-        close();
+        Modal.close();
         return back && back();
       }
       if (b.dataset.eok) {
         if (!e.name.trim()) return toast('Нужно название', 'bad');
         await persist();
-        close();
+        Modal.close();
         return back && back();
       }
     };
@@ -970,7 +848,7 @@ const Rules = (() => {
     // у GURPS и АвПП в заголовке этап: создание (стартовые лимиты) или игра (очки тратятся из заработанных)
     const G4 = S.engine === 'gurps4' && G$.GURPS4 && G$.GURPS4.phaseOf,
       phTxt = G4 ? G$.GURPS4.PHASE_RU[G$.GURPS4.phaseOf(d, c)] : '';
-    const box = modal(
+    const box = Modal.open(
       `<h2>Проверка правил${phTxt ? ` <small class="muted">· этап: ${esc(phTxt)}</small>` : ''}</h2><div class="chz"></div>`,
       'wide'
     );
@@ -1093,7 +971,7 @@ const Rules = (() => {
         return draw();
       }
       if (b.dataset.gostep) {
-        close();
+        Modal.close();
         G$.state.step = b.dataset.gostep;
         G$.state.tab = 'wizard';
         return G$.render();
@@ -1122,11 +1000,6 @@ const Rules = (() => {
   }
   return {
     catRu,
-    modal,
-    pop,
-    close,
-    popRect,
-    popPlace,
     load,
     list,
     sum,

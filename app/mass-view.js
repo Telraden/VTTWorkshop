@@ -1,5 +1,5 @@
 import { HTM, esc, icon, sign, toast } from './util.js';
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { CL, CLN, QE, QT, TERR, ADT, ST, ADM, LINES } from './mass-data.js';
 import {
   M,
@@ -241,7 +241,7 @@ function sideHTML(k, A, bs, B) {
     </label></section>`;
 }
 export function detachDialog(A) {
-  const box = Rules.modal(
+  const box = Modal.open(
     HTM`<h2>Выделить отряд из «${esc(A.name)}»</h2>
     <p class="small muted">Отряд станет отдельной армией: так силы делят между двумя сражениями или выделяют команду персонажа.</p>
       <div class="row gap">\
@@ -261,7 +261,7 @@ export function detachDialog(A) {
   const fin = N => {
     if (!N) return toast('Нечего выделять', 'bad');
     const all = sum(A, null).n + sum(N, null).n;
-    (box.closest('#mdl') || box).remove();
+    Modal.shut(box);
     save();
     M.draw();
     toast(`Создана армия «${N.name}»: ${sum(N, null).n} из ${all} элементов (${all ? Math.round((sum(N, null).n / all) * 100) : 0}%)`);
@@ -282,7 +282,7 @@ export const disbandPay = (u, n, home) => (home ? 0.2 * (u.raise || 0) * costMul
 export function disbandDialog(A, i) {
   const u = A.units[i],
     q = Math.max(0, Number(u.qty) || 0);
-  const box = Rules.modal(
+  const box = Modal.open(
     HTM`<h2>Распустить «${esc(u.n)}»</h2>
     <p class="small muted">По книге (с. 20): если элемент организованно распускают на своей территории и он два месяца и больше \
       демобилизуется там, где снаряжение и людей можно продать или пристроить, владелец возвращает 20% цены создания. Ту же скидку 20% можно взять на новый \
@@ -305,7 +305,7 @@ export function disbandDialog(A, i) {
     u.qty = q - k;
     if (!u.qty) A.units.splice(i, 1);
     A.disb = (Number(A.disb) || 0) + pay;
-    (box.closest('#mdl') || box).remove();
+    Modal.shut(box);
     save();
     M.draw();
     toast(`Распущено «${u.n}»: ${k}. Компенсация $${money(pay)}`);

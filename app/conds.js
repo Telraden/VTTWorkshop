@@ -977,7 +977,7 @@ const Conds = (() => {
         ['hour', 'Часов'],
         ['combat', 'До конца боя'],
       ];
-    const box = G$.Rules.pop(
+    const box = G$.Modal.pop(
       `<h2>Срок состояния</h2><label class="f">Когда кончается<select data-durk>${O.map(
         ([k, n]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${n}</option>`
       ).join(
@@ -1019,7 +1019,7 @@ const Conds = (() => {
   function pick(eng, onPick) {
     const st = { q: '' };
     // малое окно у кнопки: названия в два столбца, описание — в подсказке; «Подробнее» показывает описания в списке
-    const box = G$.Rules.pop(
+    const box = G$.Modal.pop(
       '<h2>Состояние</h2><input class="cnd-q" type="search" placeholder="Поиск: начни печатать, Enter — первое из списка" aria-label="Поиск состояния"><div class="cnd-p cnd-pc"></div><label class="chk pop-more-t"><input type="checkbox" data-cndfull><span>Подробнее: показать описания</span></label>',
       'pop-w'
     );
@@ -1052,7 +1052,7 @@ const Conds = (() => {
     box.onclick = e => {
       const b = e.target.closest('[data-cpk]');
       if (!b) return;
-      $('#mdl').remove();
+      G$.Modal.close();
       onPick(b.dataset.cpk);
     };
     draw();

@@ -506,7 +506,7 @@ const PSheet = (() => {
   function restDialog(k, hp) {
     const heal = Math.max(1, k.M.con) * k.lv;
     // малое окно у кнопки «Отдых»
-    const box = G$.Rules.pop(
+    const box = G$.Modal.pop(
       HTM`<h2>Ночной отдых</h2><p>За ночь (8 часов сна) и ежедневную подготовку восстановится:</p><ul class="p2-rest">\
         <li>ОЗ: до +${heal} (ТЕЛ ${Math.max(1, k.M.con)} × уровень ${k.lv}), сейчас не хватает ${hp.lost || 0}</li>\
         <li>ячейки заклинаний и очки фокуса</li><li>«утомлен» снимается; «обескровлен» и «обречен» уменьшаются на 1</li>\
@@ -611,7 +611,8 @@ const PSheet = (() => {
       if (ds.pr) {
         const st = statOf(ds.pr);
         if (!st) return;
-        if (['ac', 'cdc', 'spdc'].includes(ds.pr)) return P.rollDialog(st.name + ' (разбор, без броска: ' + st.v + ')', st.mods);
+        if (['ac', 'cdc', 'spdc'].includes(ds.pr))
+          return SysUi.get('pf2e').rollDialog(st.name + ' (разбор, без броска: ' + st.v + ')', st.mods);
         // теги броска для постоянных эффектов: спасбросок, инициатива, атака заклинанием, навык или проверка
         const tags = ds.pr.startsWith('save:')
           ? ['save']
@@ -622,13 +623,13 @@ const PSheet = (() => {
               : ds.pr.startsWith('sk:')
                 ? ['skill', 'chk']
                 : ['chk'];
-        return P.rollDialog(st.name, st.mods, { tags });
+        return SysUi.get('pf2e').rollDialog(st.name, st.mods, { tags });
       }
       if (ds.pstr) {
         const [i, j] = ds.pstr.split('|').map(Number),
           a = P.strikes(S, D, last || K())[i],
           m = a.map[j];
-        return P.rollDialog(
+        return SysUi.get('pf2e').rollDialog(
           `Удар: ${a.name}${j ? ` (${j + 1}-я атака)` : ''}`,
           [...a.mods, ...(m ? [{ label: 'Штраф за повторную атаку', type: 'untyped', v: m }] : [])],
           { tags: [a.range ? 'ratk' : 'atk'], dmg: a.dmg, dmgTitle: a.name, crit: a.crit, critNote: P.critNote(a) }

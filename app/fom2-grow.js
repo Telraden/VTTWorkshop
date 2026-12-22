@@ -2,7 +2,7 @@ import { reg } from './reg.js';
 import { HTM, $, esc, icon, toast, uid } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Campaign } from './campaign.js';
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Grow: () => Grow });
 // Развитие героя FoM2: вехи и прорывы (книга правил, глава «Развитие героев»)
@@ -38,7 +38,7 @@ const Grow = (() => {
     const D = c.data;
     D.advance = D.advance || [];
     const st = { kind: null, pick: 'swap', brk: 'main', key: false, restore: true, heal: true };
-    const box = Rules.modal('<h2>Развитие персонажа</h2><div class="grw"></div>', 'wide');
+    const box = Modal.open('<h2>Развитие персонажа</h2><div class="grw"></div>', 'wide');
     const v = () => FOM2.skills(S, D);
     const skSel = (id, list, sel) =>
       `<select data-g="${id}">${list.map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;

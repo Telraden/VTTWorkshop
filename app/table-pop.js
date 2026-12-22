@@ -1,4 +1,4 @@
-import { reg } from './reg.js';
+import { G$, reg } from './reg.js';
 import { esc, icon, uiIcon } from './util.js';
 // Стол: компактное окно рядом с кнопкой или токеном вместо большого окна поверх всего экрана.
 // Открывается у места нажатия, не выходит за край окна и не выше его (внутри — прокрутка), закрывается по Esc и щелчку мимо.
@@ -63,7 +63,7 @@ const onDown = e => {
   close();
 };
 const onKey = e => {
-  if (e.key !== 'Escape' || !cur || document.querySelector('#mdl')) return;
+  if (e.key !== 'Escape' || !cur || G$.Modal.on()) return;
   e.preventDefault();
   e.stopPropagation();
   close();

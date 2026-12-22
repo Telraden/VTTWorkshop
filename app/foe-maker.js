@@ -527,10 +527,8 @@ async function redraw() {
   if (w) w.innerHTML = await form();
 }
 async function open() {
-  const R = G$.Rules;
-  if (!R || !R.modal) return;
   last = null;
-  box = R.modal('<div class="fm-wrap"><p class="muted">Загрузка…</p></div>', 'wide');
+  box = G$.Modal.open('<div class="fm-wrap"><p class="muted">Загрузка…</p></div>', 'wide');
   await redraw();
   box.addEventListener('change', async e => {
     const t = e.target;
@@ -554,7 +552,7 @@ async function open() {
       return toast(`«${last.name}» на столе${sc ? ': сцена «' + sc + '»' : ''}`);
     }
     if (b.dataset.fmgo === 'sheet' && last) {
-      G$.Rules.close && G$.Rules.close();
+      G$.Modal.close();
       return G$.go('char', { charId: last.id, tab: 'sheet', char: null });
     }
     const r = await build();

@@ -503,10 +503,8 @@ const Gurps = (() => {
   }
   // выбор части набора: записи мастерской и библиотеки GURPS
   function pickPart(it) {
-    const R = G$.Rules;
-    if (!R || !R.modal) return;
     let pk = 'trait';
-    const box = R.modal(
+    const box = G$.Modal.open(
       HTM`<h2>Добавить в состав</h2><div class="row gap"><select class="gu-pk" aria-label="Вид записи">${KINDS.filter(([k]) => !PACK.has(k))
         .map(([k, n]) => `<option value="${k}">${n}</option>`)
         .join(
@@ -823,10 +821,8 @@ const Gurps = (() => {
   }
   const baseName = x => (x.description || x.name || '') + (x.specialization ? ` (${x.specialization})` : '');
   function pickBase() {
-    const R = G$.Rules;
-    if (!R || !R.modal) return;
     const kindName = { trait: 'черту', skill: 'навык', spell: 'заклинание', equip: 'предмет' }[kind];
-    const box = R.modal(
+    const box = G$.Modal.open(
       HTM`<h2>Взять за основу</h2><p class="small muted">Выбери ${kindName} из библиотеки: в мастерской появится ее копия, которую можно править.</p>\
         <input type="search" class="gu-bq" placeholder="Поиск по названию" aria-label="Поиск по названию"><ul class="gu-bl"></ul>`,
       'wide'
@@ -858,8 +854,7 @@ const Gurps = (() => {
       lib.items.unshift(n);
       cur = n.id;
       save();
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       draw();
     });
   }

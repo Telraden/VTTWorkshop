@@ -497,7 +497,7 @@ const { chromium } = require('playwright');
   // ---------- окно уровня: новые ячейки и заклинания ----------
   await p.evaluate(() => {
     state.char.data.hist = Array.from({ length: 2 }, () => ({ cls: 'wizard' }));
-    DND.levelUp(state.char, state.sys, () => VTT.render());
+    VTT.SysUi.get('dnd2024').levelUp(state.char, state.sys, () => VTT.render());
   });
   await W(500);
   const lv = await p.$eval('.dlv', x => x.innerText);

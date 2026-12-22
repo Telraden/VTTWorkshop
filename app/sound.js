@@ -1,7 +1,7 @@
 import { reg } from './reg.js';
 import { $, HTM, esc, icon, sfx, toast, uid, askOk } from './util.js';
 import { TS } from './table-state.js';
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { Net } from './data-io.js';
 import { Morph } from './ui-morph.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
@@ -967,7 +967,7 @@ const Sound = (() => {
       await api.kvSet(KEY, S);
     }
     await load();
-    mount($('.snd', Rules.modal('<div class="snd"></div>', 'wide')), true);
+    mount($('.snd', Modal.open('<div class="snd"></div>', 'wide')), true);
   }
   // поле зоны-триггера на столе: какой звук включить
   function zoneField(d) {

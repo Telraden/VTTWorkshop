@@ -98,11 +98,11 @@ const Shop = (() => {
     });
   }
   function open(S, c, it, add, after) {
-    const box = G$.Rules.modal(
+    const box = G$.Modal.open(
       `<h2>${esc(shown(S, it))}</h2><p class="muted">Цену можно поменять: торг, скидка, наценка.</p>${form(S, c, it)}`
     );
     bind(box, S, c, it, add, () => {
-      $('#mdl') && $('#mdl').remove();
+      G$.Modal.close();
       after && after();
     });
   }

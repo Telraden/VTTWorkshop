@@ -196,7 +196,7 @@ async function ask(min, skip) {
   if (!L.length) return;
   if (!L.some(ch => plan(ch, min, { place: 'normal', drink: true, slept: true }).length)) return;
   const ctx = { place: 'normal', drink: true, slept: true };
-  const box = G$.Rules && G$.Rules.modal && G$.Rules.modal('', 'wide rest-box');
+  const box = G$.Modal.open('', 'wide rest-box');
   if (!box) return;
   const draw = () => {
     const rows = L.map(ch => ({ ch, items: plan(ch, min, ctx) })).filter(r => r.items.length);
@@ -222,8 +222,7 @@ async function ask(min, skip) {
   });
   box.addEventListener('click', async e => {
     if (e.target.closest('[data-rcancel]')) {
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       return;
     }
     if (!e.target.closest('[data-rok]')) return;
@@ -241,8 +240,7 @@ async function ask(min, skip) {
       await Chars.save(r.ch);
       lines.push(`${r.ch.name}: ${out.join('; ')}`);
     }
-    const m = box.closest('#mdl');
-    if (m) m.remove();
+    G$.Modal.shut(box);
     if (!lines.length) return;
     if (G$.Chat) G$.Chat.add({ kind: 'sys', who: 'Отдых', text: `Прошло ${hm(min)}. ${lines.join(' · ')}`, vis: 'open' });
     toast('Отдых: ' + lines.length + ' перс.');

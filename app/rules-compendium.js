@@ -91,14 +91,14 @@ function makeCompendium(X) {
     if (old) old.remove();
     let box;
     if (opt.side) {
-      X.close();
+      G$.Modal.close();
       box = h(
         HTM`<aside id="cpSide" class="cp-side"><button type="button" class="x cp-x" data-cpx="1" data-tip="Закрыть панель" aria-label="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
           </aside>`
       );
       document.body.appendChild(box);
       document.body.classList.add('has-cpside');
-    } else box = X.modal(cpHTML, 'wide');
+    } else box = G$.Modal.open(cpHTML, 'wide');
     const E = () => cpPrep(X.elements(S));
     // типы записей у каждой системы свои: в списке и во вкладках остаются только те, что есть в этой системе
     {
@@ -905,7 +905,7 @@ function makeCompendium(X) {
       const e = E().find(x => x.ref === st.cur);
       if (!e) return;
       if (b.dataset.cplore) {
-        X.close();
+        G$.Modal.close();
         const onTable = typeof G$.state !== 'undefined' && G$.state.view === 'table';
         if (e.npc) {
           const nav = { view: 'chron', chronBook: e.npc.book, chronSec: 'cast', chronCur: 'n:' + e.npc.id };
@@ -964,12 +964,12 @@ function makeCompendium(X) {
       ev.dataTransfer.effectAllowed = 'copy';
       X.DRAG = { e: E().find(x => x.ref === b.dataset.cpe), S };
       setTimeout(() => {
-        const m = $('#mdl');
+        const m = G$.Modal.cur();
         if (m) m.classList.add('dragging');
       }, 0);
     });
     box.addEventListener('dragend', () => {
-      const m = $('#mdl');
+      const m = G$.Modal.cur();
       if (m) m.classList.remove('dragging');
       X.DRAG = null;
     });

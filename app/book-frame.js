@@ -249,7 +249,7 @@ function mkWin() {
       if (turn(e.key === 'PageDown' ? 1 : -1)) e.preventDefault();
       return;
     }
-    if (e.key === 'Escape' && !document.querySelector('#mdl')) {
+    if (e.key === 'Escape' && !G$.Modal.on()) {
       e.stopPropagation();
       // сначала закрывается открытое меню записи (правая кнопка), окно — следующим Esc
       const m = document.querySelector('.gx-menu');

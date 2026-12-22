@@ -238,7 +238,7 @@ function makeEvents(T) {
           return b && Number(b.v) <= 0 && t.xpv !== undefined && t.xpv !== '';
         }),
         xpSum = R ? beaten.reduce((n, t) => n + (R.xp(t.xpv, pl) || 0), 0) : 0;
-      const box = G$.Rules.modal(
+      const box = G$.Modal.open(
         `<h2>После боя</h2><p class="muted small">Раундов: ${e(C.round || 0)}. Противников: ${foes.length}, повержено: ${down}.</p>${
           R && beaten.length
             ? `<p><b>Опыт за побежденных: ${xpSum}</b> <small class="muted">(${beaten.length} с отметкой опыта; ${
@@ -261,7 +261,7 @@ function makeEvents(T) {
       box.addEventListener('click', async ev => {
         const xb = ev.target.closest('[data-aftxp]');
         if (xb) {
-          box.closest('#mdl') && box.closest('#mdl').remove();
+          G$.Modal.shut(box);
           return xpDialog(tField('[data-txp]') || TS.root, {
             n: Number(xb.dataset.aftxp) || 1,
             split: TS.sc.csys !== 'pf2e',
@@ -291,8 +291,8 @@ function makeEvents(T) {
         await T.travel.addHours(m / 60);
         bus.emit('timePass', { min: m, src: 'after', rested });
         toast(`Прошло: ${m >= 60 ? m / 60 + ' ч' : m + ' мин'}`);
-        G$.Rules.close && G$.Rules.close();
-        box.closest('#mdl') && box.closest('#mdl').remove();
+        G$.Modal.close();
+        G$.Modal.shut(box);
       });
     }
     // Бросок инициативы одного участника. FoM2 — выбранный навык; GURPS — базовая скорость (у статиста — из поля «поправка»);

@@ -171,15 +171,12 @@ const roll = expr => {
 // ---------- окна ----------
 const ask = (html, wide) =>
   new Promise(res => {
-    const R = G$.Rules;
-    if (!R || !R.modal) return res(null);
-    const box = R.modal(html, wide ? 'wide' : '');
+    const box = G$.Modal.open(html, wide ? 'wide' : '');
     let done = false;
     const fin = v => {
       if (done) return;
       done = true;
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       res(v);
     };
     box.addEventListener('click', e => {

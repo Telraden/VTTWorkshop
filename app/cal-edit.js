@@ -162,7 +162,7 @@ async function open(campId) {
   const S = B.sys ? await api.sysGet(B.sys).catch(() => null) : null,
     K0 = Campaign.calendarOf(S, campId),
     P = await presets();
-  const box = G$.Rules.modal(form(K0, P), 'wide cal-ed');
+  const box = G$.Modal.open(form(K0, P), 'wide cal-ed');
   const sum = () => {
     const r = parse(box),
       el = box.querySelector('[data-ce-sum]');
@@ -186,13 +186,13 @@ async function open(campId) {
       B.cal = r.K;
       G$.Lore.persist();
       toast('Календарь кампании сохранен. Открытые листы покажут его после перезагрузки листа');
-      return G$.Rules.close();
+      return G$.Modal.close();
     }
     if (e.target.closest('[data-ce-reset]')) {
       delete B.cal;
       G$.Lore.persist();
       toast('Кампания снова считает дни по календарю системы');
-      return G$.Rules.close();
+      return G$.Modal.close();
     }
   });
 }

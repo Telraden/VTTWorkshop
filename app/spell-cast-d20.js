@@ -208,7 +208,7 @@ function click(S, c, b) {
   }
   note(c, L.join('; '));
   if (atk) {
-    if (kind === 'pf2' && G$.PF2 && G$.PF2.rollDialog) G$.PF2.rollDialog(atk.t, atk.st.mods, { tags: ['atk'] });
+    if (kind === 'pf2') G$.SysUi.get('pf2e').rollDialog(atk.t, atk.st.mods, { tags: ['atk'] });
     else if (kind === 'dnd') {
       const f = G$.Conds ? G$.Conds.dnd(D, 'atk', '') : { mod: 0, adv: 0, why: [], fail: false };
       if (f.fail) toast('Автоматический провал: ' + f.why.join(', '), 'bad');

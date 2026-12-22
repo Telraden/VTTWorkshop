@@ -24,9 +24,7 @@ const byPath = (root, p) => p.reduce((n, i) => (n ? n.children[i] : null), root)
 
 // окно: src — узел с группами карточек (из .pkw-src или собранный из groups); pick(node) — что сделать с выбранной частью
 function show(title, src, pick) {
-  const R = G$.Rules;
-  if (!R || !R.modal) return null;
-  const box = R.modal(
+  const box = G$.Modal.open(
     `<h2>${esc(title)}</h2><input type="search" class="pkw-q" placeholder="Найти по названию" aria-label="Найти по названию" autocomplete="off" spellcheck="false"><div class="pkw-body"></div><p class="pkw-none muted" hidden>Ничего не нашлось. Попробуй другое слово.</p>`,
     'pkw-win wide'
   );
@@ -44,7 +42,7 @@ function show(title, src, pick) {
     e.stopPropagation();
     const p = pathOf(t, copy),
       orig = p && byPath(src, p);
-    R.close();
+    G$.Modal.close();
     if (orig) pick(orig);
   });
   // поиск: карточки по подписи, пустые группы прячутся

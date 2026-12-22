@@ -495,7 +495,7 @@ const Chron = (() => {
       // персонаж без кампании: выбрать кампанию его системы или завести новую
       if (ds.chbind) {
         const L = Lore.books().filter(x => x.kind === 'campaign' && (!x.sys || x.sys === c.system));
-        const box = G$.Rules.modal(
+        const box = G$.Modal.open(
           HTM`<h2>Привязать к кампании</h2><p class="muted">Персонаж «${esc(c.name || 'Без имени')}» попадет в хронику кампании: связи, летопись, долги.</p>${
             L.length
               ? `<div class="col gap ch-bindl">${L.map(x => `<button type="button" class="btn ghost" data-chb="${esc(x.id)}">${icon('u-campaign')}${esc(x.name)}</button>`).join('')}</div>`
@@ -515,7 +515,7 @@ const Chron = (() => {
           if (!K) return;
           c.campaign = K.name;
           c.campId = K.id;
-          G$.Rules.close();
+          G$.Modal.close();
           await saveC();
           toast(`«${c.name || 'Персонаж'}» в кампании «${K.name}»`);
           return charTab(root, c, saveC);

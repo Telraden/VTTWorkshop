@@ -308,7 +308,7 @@ const { chromium } = require('playwright');
       // с подмененным Math.random; запись в чат приходит позже (Chat.add ждет загрузки) — читается после паузы
       btns = [],
       run = async (rnd, min) => {
-        const w = () => new Promise(r => setTimeout(r, 60)),
+        const w = () => new Promise(r => setTimeout(r, 400)),
           s0 = new Set(VTT.Chat.msgs.map(m => m.id));
         VTT.bus.emit('timePass', { min });
         await w();

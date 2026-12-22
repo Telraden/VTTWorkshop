@@ -1404,7 +1404,7 @@ function sheetPdf(c, S, paper = false, land = false) {
   });
 }
 
-const helpOpen = () => void Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
+const helpOpen = () => void G$.Modal.open(`<h2>Справка</h2>${helpHTML()}`, 'wide');
 Act.add('help', { name: 'Сочетания клавиш и справка', kind: 'Действие', key: 'F1', run: helpOpen });
 // экран ведущего — ленивый модуль: действие загружает его само
 Act.add('gmscreen', {
@@ -1532,7 +1532,7 @@ document.addEventListener('click', async e => {
       return render();
     }
     if (b.dataset.act === 'dlevel')
-      return ENGINES[state.sys.engine].levelUp(state.char, state.sys, () => {
+      return (SysUi.of(state.sys).levelUp || ENGINES[state.sys.engine].levelUp)(state.char, state.sys, () => {
         snap(state.char);
         Chars.save(state.char);
         render();
@@ -1550,7 +1550,7 @@ document.addEventListener('click', async e => {
       const ch = state.char,
         EN = ENGINES[state.sys.engine],
         play = EN.phaseOf(ch.data, ch) === 'play',
-        box = Rules.modal(
+        box = G$.Modal.open(
           HTM`<h2>Этап: ${play ? 'игра' : 'создание'}</h2>${
             play
               ? HTM`<p>Стартовые лимиты не действуют. Повышение навыков и черт тратит <b>заработанные очки</b> (кнопка «+ очки» на листе; Basic Set, с. 290). Если очков не хватает, лист предложит добавить их. Новые недостатки, полученные в игре, очков не дают (с. 291).</p>
@@ -1577,7 +1577,7 @@ document.addEventListener('click', async e => {
         EN.setPhase(ch.data, to);
         snap(ch);
         await Chars.save(ch);
-        Rules.close();
+        G$.Modal.close();
         toast(to === 'play' ? 'Этап: игра' : 'Этап: создание');
         render();
       });

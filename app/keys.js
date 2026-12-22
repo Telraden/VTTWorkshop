@@ -183,12 +183,12 @@ document.addEventListener(
       })();
     }
     // новый персонаж: главная и окно выбора системы
-    if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyN' && !inField() && !document.querySelector('#mdl')) {
+    if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyN' && !inField() && !G$.Modal.on()) {
       e.preventDefault();
       return Act.run('char.new');
     }
     // мастер создания: следующий шаг (кнопка «… →» внизу шага)
-    if (mod && !e.altKey && e.key === 'Enter' && !document.querySelector('#mdl')) {
+    if (mod && !e.altKey && e.key === 'Enter' && !G$.Modal.on()) {
       const nx = document.querySelector('.wz-foot .btn[data-step]:not(.ghost)');
       if (nx && nx.offsetParent) {
         e.preventDefault();
@@ -196,7 +196,7 @@ document.addEventListener(
       }
     }
     // игрок на столе: «Закончить ход», если сейчас его ход (кнопка видна)
-    if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Enter' || e.key === 'PageDown') && !inField() && !document.querySelector('#mdl')) {
+    if (!mod && !e.altKey && !e.shiftKey && (e.key === 'Enter' || e.key === 'PageDown') && !inField() && !G$.Modal.on()) {
       const a = document.activeElement,
         fin = TS.player ? document.querySelector('.tb-ct-nav [data-tcnext]') : null;
       if (fin && fin.offsetParent && (!a || a === document.body || e.key === 'PageDown')) {

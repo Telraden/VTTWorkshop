@@ -90,9 +90,8 @@ function check(ch, extra = 0, why = '') {
 }
 // окно: поправка от обстоятельств и бросок; для выбранных токенов-персонажей стола или открытого листа
 function open(chars) {
-  const R = G$.Rules;
-  if (!R || !R.modal || !chars.length) return toast('Выбери персонажа GURPS или АвПП', 'bad');
-  const box = R.modal(
+  if (!chars.length) return toast('Выбери персонажа GURPS или АвПП', 'bad');
+  const box = G$.Modal.open(
     HTM`<h2>Проверка страха</h2><p class="small muted">Бросок Воли (выше 13 — считается 13). Черты учитываются сами: Бесстрашие, Пугливость, Боевые рефлексы, Боевой паралич, Невозмутимый.</p>\
       <label class="f">Обстоятельства<select data-frm>${[
         [0, 'без поправки'],
@@ -114,8 +113,7 @@ function open(chars) {
     const [v, n] = String(box.querySelector('[data-frm]').value).split('|'),
       x = Number(box.querySelector('[data-frx]').value) || 0;
     for (const c of chars) check(c, Number(v) + x, [Number(v) ? n : '', x ? 'еще ' + x : ''].filter(Boolean).join(', '));
-    const m = box.closest('#mdl');
-    if (m) m.remove();
+    G$.Modal.shut(box);
   });
 }
 const Fright = { check, open, TABLE, row };

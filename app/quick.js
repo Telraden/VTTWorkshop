@@ -4,6 +4,8 @@ import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast, escLayer }
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
 import { Sys } from './systems.js';
+// кнопки бросков листа и окна персонажа перетаскиваются на панель быстрых действий стола и из окна, где стол не загружен
+import './hot-drag.js';
 import { TS } from './table-state.js';
 import { LOC_SHORT } from './util-dice.js';
 import { atkRu, dmgRuShort } from './attack-util.js';

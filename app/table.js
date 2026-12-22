@@ -2143,7 +2143,7 @@ const Table = (() => {
       return null;
     }
     return new Promise(res => {
-      const box = G$.Rules.modal(
+      const box = G$.Modal.open(
         HTM`<h2>Библиотека токенов</h2><div class="tk-lib">${lib
           .map(
             t =>
@@ -2156,7 +2156,7 @@ const Table = (() => {
       box.onclick = e => {
         const b = e.target.closest('[data-tkp]');
         if (!b) return;
-        $('#mdl').remove();
+        G$.Modal.close();
         res(lib.find(x => x.id === b.dataset.tkp).png);
       };
     });

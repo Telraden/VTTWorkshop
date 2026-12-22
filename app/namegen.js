@@ -172,7 +172,7 @@ async function open() {
     libRow() +
     N.styles.map(row).join('') +
     `<div class="row gap"><button type="button" class="btn ghost sm" data-ngadd="1">${icon('plus')}Стиль</button><button type="button" class="btn ghost sm" data-ngreset="1">Вернуть встроенные</button></div>`;
-  const box = G$.Rules.modal(body(), 'wide ngm');
+  const box = G$.Modal.open(body(), 'wide ngm');
   const redraw = () => {
     const x = box.querySelector('.mdl-x');
     box.innerHTML = '';

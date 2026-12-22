@@ -367,13 +367,11 @@ function persist(ch) {
 }
 // ---------- окно выбора ресурса и цены ----------
 function pickSpend(c, rec, done) {
-  const R = G$.Rules;
-  if (!R || !R.modal) return;
   const D = c.data,
     cur = resOf(D, rec),
     pls = D.pools || [],
     opts = [['fp', 'ЕУ'], ...(D.res || []).map(r => [r.name, r.name])],
-    box = R.modal(
+    box = G$.Modal.open(
       HTM`<h2>Что тратить</h2><p class="small muted">После успешного броска ресурс списывается сам. Для заклинаний цена считается по книге (с навыком 15 и выше — меньше), для техник и навыков — число ниже.</p>\
         ${
           rec.tech || !pls.length
@@ -395,15 +393,12 @@ function pickSpend(c, rec, done) {
     }
     if (!res && n === '') delete rec.spend;
     else rec.spend = { ...(res ? { res } : {}), ...(n !== '' ? { n: Math.max(0, Number(n) || 0) } : {}) };
-    const m = box.closest('#mdl');
-    if (m) m.remove();
+    G$.Modal.shut(box);
     done();
   });
 }
 // окно «Пулы заклинаний»: названия и ресурсы; у каждого заклинания пул выбирается в строке или в окне ⚡
 function poolsDialog(c, done) {
-  const R = G$.Rules;
-  if (!R || !R.modal) return;
   const D = c.data,
     list = (D.pools = D.pools || []).map(p => ({ ...p })),
     opts = k =>
@@ -419,7 +414,7 @@ function poolsDialog(c, done) {
           )
           .join('')
       : '<p class="muted small">Пулов пока нет: все заклинания платятся по умолчанию — запасом сил класса, а без него ЕУ.</p>';
-  const box = R.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Пулы заклинаний</h2><p class="small muted">Пул — группа заклинаний с общим ресурсом. Например, «Классовые» — Мана, «Базовая магия» — ЕУ. Заклинание переносится в пул в своей строке или в окне ⚡. Свой выбор у отдельного заклинания важнее пула.</p>\
       <div class="sp-pools"></div><div class="row gap"><button type="button" class="btn ghost" data-padd>Добавить пул</button><button type="button" class="btn" data-pok>Готово</button></div>`
   );
@@ -451,8 +446,7 @@ function poolsDialog(c, done) {
       D.pools = list;
       for (const s of D.spells || []) if (s.pool && !list.some(p => p.id === s.pool)) delete s.pool;
       if (!list.length) delete D.pools;
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       done();
     }
   });

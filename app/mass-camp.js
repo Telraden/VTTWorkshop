@@ -35,13 +35,13 @@ async function pickCamp(what) {
   const cur = (TS.store && TS.store.camp) || '';
   if (L.length === 1) return L[0].id;
   return new Promise(res => {
-    const box = G$.Rules.modal(
+    const box = G$.Modal.open(
       HTM`<h2>${esc(what)}</h2><label class="f">Кампания<select data-mcsel="1">${L.map(b => `<option value="${esc(b.id)}"${b.id === cur ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label><div class="row gap"><button type="button" class="btn" data-mcok="1">Готово</button></div>`
     );
     box.addEventListener('click', e => {
       if (!e.target.closest('[data-mcok]')) return;
       const v = box.querySelector('[data-mcsel]').value;
-      box.closest('#mdl') && box.closest('#mdl').remove();
+      G$.Modal.shut(box);
       res(v);
     });
   });

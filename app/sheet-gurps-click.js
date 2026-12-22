@@ -462,7 +462,7 @@ function makeGClick(X) {
   on('gpts', b => {
     // малое окно у кнопки: число и причина в одном месте; журнал выдач — под «Подробнее»
     const log = Array.isArray(X.D.ptsLog) ? X.D.ptsLog : [],
-      box = G$.Rules.pop(
+      box = G$.Modal.pop(
         HTM`<h2>Выдать очки</h2><div class="pop-g"><label class="f">Сколько<input type="number" step="1" data-gpn value="" placeholder="впиши число"></label>              <label class="f">За что<input data-gpw value="Заработано" maxlength="80"></label></div>
           <div class="row gap pop-act"><button type="button" class="btn" data-gpok="1">${icon('check')}Выдать</button><span class="small muted">сейчас осталось ${X.calc().pts.left}</span></div>${G$.Improve ? G$.Improve.html(X.D, (X.C && X.C.name) || '') : ''}${
             log.length
@@ -485,7 +485,7 @@ function makeGClick(X) {
       if (!n) return toast('Впиши, сколько очков выдать (не ноль)', 'bad');
       const who = { name: (X.C && X.C.name) || 'Персонаж', system: (X.C && X.C.system) || 'gurps4', data: X.D };
       if (!(await askOk(PtsGrant.confirmText([who], n, why), 'Выдать'))) return;
-      G$.Rules.close();
+      G$.Modal.close();
       X.G.grantPts(X.D, n, why);
       toast(`Очки: ${n > 0 ? '+' : ''}${n} — ${why}`);
       if (G$.CampLog) G$.CampLog.add('xp', `${why}: ${n > 0 ? '+' : ''}${n} — ${who.name}`, { each: n, who: [who.name] });

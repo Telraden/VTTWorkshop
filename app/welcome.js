@@ -42,8 +42,7 @@ function tourEnd(done) {
 }
 async function tourStart() {
   if (tour) tourEnd();
-  const m = $('#mdl');
-  if (m) m.remove();
+  G$.Modal.close();
   if (G$.state.view !== 'home') await G$.go('home');
   const el = document.createElement('div');
   el.className = 'tour';
@@ -144,7 +143,7 @@ async function whatsNew(pick) {
           `<button type="button" class="wn-v${v === ver ? ' on' : ''}" data-wnv="${esc(v)}" aria-pressed="${v === ver}">${esc(v)}${v === cur ? ' <small>текущая</small>' : ''}</button>`
       )
       .join('');
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     `<div class="wn-m"><nav class="wn-side" aria-label="Версии"><div class="wn-sh">Все версии</div>${side()}</nav><div class="wn-main"><button type="button" class="btn ghost sm wn-tog" data-wnt="1" aria-expanded="true">${icon('update')}Все версии</button><div class="wn-body">${newsHtml(ver, N[ver] || []).replace(/h3>/g, 'h2>')}</div></div></div>`,
     'wn wide'
   );

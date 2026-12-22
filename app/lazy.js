@@ -75,6 +75,9 @@ export const LAZY = {
   gurpsWorkshop: { f: './gurps-workshop.js', with: ['./gurps-gcs.js', './gurps-gmx.js'], n: ['Gurps'] },
   texts: { f: './texts.js' },
   fom2Grow: { f: './fom2-grow.js' },
+  // окна «Уровень» D&D и «Бросок» PF2e (заглушки в SysUi: первый вызов загружает модуль)
+  levelDnd: { f: './level-dnd.js', ui: { dnd2024: ['levelUp'] } },
+  rollPf2: { f: './roll-pf2.js', ui: { pf2e: ['rollDialog'] } },
   // окна подбора заклинаний (GURPS и АвПП; D&D и PF2e) и список автокопий в настройках: только вызовы open и mount
   spellPick: { f: './spell-browse.js', g: ['SpellBrowse'] },
   spellPick5: { f: './spell-browse-d20.js', g: ['SpellBrowse5'] },

@@ -6,6 +6,7 @@ import { GURPS4 } from './engine-gurps.js';
 import { Campaign } from './campaign.js';
 import { Lore } from './lore.js';
 import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { Fresh, normQ } from './util-base.js';
 import { lazyMake } from './lazy.js';
 import { Chars, Trash, Kind } from './data-io.js';
@@ -185,7 +186,7 @@ async function home(v) {
     const S = B.sys ? await api.sysGet(B.sys) : null,
       K = Campaign.calendarOf(S, B.id),
       t0 = CAMP_CAL[B.id] || { ...K.start, h: K.start.h ?? 8 };
-    const box = Rules.modal(
+    const box = Modal.open(
       HTM`<h2>Дата в игре</h2><p><b>${esc(B.name)}</b></p><p class="muted">Общая дата для всех персонажей кампании. Время, прошедшее у одного, идет у всех.</p>
         <div class="row gap"><label class="f">День<input type="number" min="1" data-cd="d" value="${t0.d}" style="width:5rem"></label>\
         <label class="f">Месяц<select data-cd="m" style="min-width:9rem">${K.months
@@ -209,7 +210,7 @@ async function home(v) {
           stamp: Date.now(),
         };
       await setCampDate(B, t);
-      $('#mdl').remove();
+      Modal.close();
       toast(`Дата кампании «${B.name}»: ${Campaign.dateText(K, t)}`);
       render();
     };
@@ -530,7 +531,7 @@ async function home(v) {
   };
   const trashDlg = async () => {
     const l = await trashGet();
-    const box = Rules.modal(
+    const box = Modal.open(
       HTM`<h2>Корзина</h2><p class="muted">Удаленные персонажи хранятся ${TRASH_DAYS} дней (не больше ${TRASH_MAX}).</p>${
         l.length
           ? HTM`<ul class="htrash">${l
@@ -557,7 +558,7 @@ async function home(v) {
         await Chars.save(c);
         l.splice(Number(t.dataset.trback), 1);
         await trashPut(l);
-        $('#mdl').remove();
+        Modal.close();
         toast('Персонаж возвращен: ' + (c.name || 'без имени'));
         return render();
       }
@@ -566,13 +567,13 @@ async function home(v) {
         if (!x || !(await askOk(`Удалить «${x.c.name || 'Без имени'}» навсегда? Вернуть его будет нельзя.`, 'Удалить навсегда'))) return;
         l.splice(Number(t.dataset.trkill), 1);
         await trashPut(l);
-        $('#mdl').remove();
+        Modal.close();
         return l.length ? trashDlg() : render();
       }
       if (t.dataset.trall) {
         if (!(await askOk(`Удалить навсегда всех из корзины (${l.length})? Вернуть их будет нельзя.`, 'Удалить навсегда'))) return;
         await trashPut([]);
-        $('#mdl').remove();
+        Modal.close();
         return render();
       }
     };
@@ -703,7 +704,7 @@ async function home(v) {
   // окно выбора системы: новый персонаж (B — кампания, в которую он создается) или «Пустой бланк»
   const pickSys = (kind, B) => {
     const only = (B && B.sys) || '';
-    const box = Rules.modal(
+    const box = Modal.open(
       HTM`<h2>${kind === 'new' ? 'Новый персонаж' : 'Пустой бланк'}: система</h2><div class="sgrid tiles">${[
         ...sys.filter(x => !x.base),
         ...sys.filter(x => x.base && !sys.some(y => y.id === x.base)),
@@ -729,10 +730,10 @@ async function home(v) {
       // импорт сразу при создании (замечание автора 20.12.2026): те же «Импорт» и «Загрузить несколько», что на главной
       const im = ev.target.closest('[data-sysimp]'),
         ib = im && document.getElementById(im.dataset.sysimp);
-      if (im) return void ($('#mdl').remove(), ib && ib.click());
+      if (im) return void (Modal.close(), ib && ib.click());
       const t = ev.target.closest('[data-sysgo]');
       if (!t) return;
-      $('#mdl').remove();
+      Modal.close();
       return kind === 'new' ? newChar(t.dataset.sysgo, B, markFresh) : openBuilder(t.dataset.sysgo);
     };
   };

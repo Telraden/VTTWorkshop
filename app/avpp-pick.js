@@ -19,7 +19,6 @@ function startOf(X, set, elem) {
 function totemModal(o) {
   const { S, set, cur, done } = o,
     X = (S.lib || {}).setting,
-    R = G$.Rules,
     els = [...new Set(set.list.map(t => t.elem))],
     note = (((X || {}).rules || {}).startTotem || {}).note || '';
   const cards = els
@@ -33,15 +32,14 @@ function totemModal(o) {
           .join('')}</ul><p class="small muted">Изучаются позже, по ходу игры.</p></details></section>`;
     })
     .join('');
-  const box = R.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Тотем посвящения</h2><p class="small muted">${esc(note || 'Первый тотем шаман делает при посвящении и выбирает стихию.')}</p><div class="avp-grid">${cards}</div>`,
     'wide avp'
   );
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-avp-v]');
     if (!b) return;
-    const m = box.closest('#mdl');
-    if (m) m.remove();
+    G$.Modal.shut(box);
     done(b.dataset.avpV);
   });
 }
@@ -49,7 +47,6 @@ function totemModal(o) {
 // o: { S, K (класс), cur (индекс набора), done(index) }
 function setModal(o) {
   const { S, K, done } = o,
-    R = G$.Rules,
     sets = (K.spells || []).map((x, i) => [x, i]).filter(([x], i) => x.alt || (i === 0 && (K.spells || []).some(y => y.alt))),
     cur = String(o.cur || (sets[0] ? sets[0][1] : 0)),
     lib = (S.lib || {}).spells || [],
@@ -71,15 +68,14 @@ function setModal(o) {
         <button type="button" class="btn" data-avp-s="${i}">${String(i) === cur ? 'Выбрано' : 'Выбрать'}</button></section>`;
     })
     .join('');
-  const box = R.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Набор заклинаний: ${esc(K.name)}</h2><p class="small muted">Стартовые заклинания класса по путеводителю: один набор на выбор.</p><div class="avp-grid">${cards}</div>`,
     'wide avp'
   );
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-avp-s]');
     if (!b) return;
-    const m = box.closest('#mdl');
-    if (m) m.remove();
+    G$.Modal.shut(box);
     done(b.dataset.avpS);
   });
 }
@@ -89,7 +85,7 @@ function spellModal(o) {
 }
 // o: { S, d, set, cur, done(value) } — заклинание или тотем; o: { S, K, cur, done(index) } — набор заклинаний класса
 function open(o) {
-  if (!G$.Rules || !G$.Rules.modal || !o) return;
+  if (!o) return;
   if (o.K) return setModal(o);
   if (!o.set) return;
   return o.set.choose === 'totem' ? totemModal(o) : spellModal(o);

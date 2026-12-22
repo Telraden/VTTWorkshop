@@ -71,7 +71,7 @@ function chars() {
 async function ask(n) {
   const L = chars();
   if (!L.length || !G$.Shop) return;
-  const box = G$.Rules && G$.Rules.modal && G$.Rules.modal('', 'wide living-box');
+  const box = G$.Modal.open('', 'wide living-box');
   if (!box) return;
   const state = L.map(ch => {
     const S = G$.Sys.now(ch.system),
@@ -105,8 +105,7 @@ async function ask(n) {
     draw();
   });
   box.addEventListener('click', async e => {
-    const m = box.closest('#mdl');
-    if (e.target.closest('[data-lv-cancel]')) return m && m.remove();
+    if (e.target.closest('[data-lv-cancel]')) return G$.Modal.shut(box);
     if (!e.target.closest('[data-lv-ok]')) return;
     const lines = [];
     for (const r of state) {
@@ -120,7 +119,7 @@ async function ask(n) {
         await Chars.save(r.ch);
       }
     }
-    if (m) m.remove();
+    G$.Modal.shut(box);
     if (G$.Chat && lines.length)
       G$.Chat.add({ kind: 'sys', who: 'Стоимость жизни', text: `Месяцев: ${n}. ${lines.join(' · ')}`, vis: 'open' });
     toast('Стоимость жизни: ' + lines.length + ' перс.');

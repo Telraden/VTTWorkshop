@@ -35,7 +35,7 @@ const Icons = (() => {
   // окно выбора; manage = true — режим сортировки (перенос между разделами, удаление)
   function pick(onPick, opt = {}) {
     const st = { cat: opt.cat || '', q: '', sel: null };
-    const box = G$.Rules.modal(`<h2>${opt.manage ? 'Библиотека иконок' : 'Выбор иконки'}</h2><div class="ip"></div>`, 'wide');
+    const box = G$.Modal.open(`<h2>${opt.manage ? 'Библиотека иконок' : 'Выбор иконки'}</h2><div class="ip"></div>`, 'wide');
     const draw = () => {
       const C = cats(),
         q = st.q.trim().toLowerCase();
@@ -136,17 +136,17 @@ const Icons = (() => {
           st.sel = Sel.again(st.sel, b.dataset.ipi);
           return draw();
         }
-        $('#mdl').remove();
+        G$.Modal.close();
         return onPick && onPick('ico:' + b.dataset.ipi);
       }
       if (b.dataset.ipnone) {
-        $('#mdl').remove();
+        G$.Modal.close();
         return onPick && onPick('');
       }
       if (b.dataset.ipfile) {
         const d = await api.imgPick();
         if (d) {
-          $('#mdl').remove();
+          G$.Modal.close();
           onPick && onPick(d);
         }
         return;

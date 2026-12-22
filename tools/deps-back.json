@@ -7,7 +7,6 @@
   "Rules"
  ],
  "engine-pf2.js": [
-  "Rules",
   "Shop",
   "XpLevel",
   "state"

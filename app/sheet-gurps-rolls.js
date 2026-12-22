@@ -9,7 +9,7 @@ function makeGRolls(X) {
     const c = X.calc(),
       last = (typeof rollLog !== 'undefined' && rollLog[0] && /^Урон/.test(rollLog[0].title) && Number(rollLog[0].total)) || '';
     // малое окно у кнопки: сверху — то, что нужно каждый раз (урон, тип, место, СП), редкие поправки — под «Подробнее»
-    const box = G$.Rules.pop(
+    const box = G$.Modal.pop(
       HTM`<h2>Получить урон</h2><div class="pop-g"><label class="f" data-tip="Базовый урон: результат броска урона">Урон<input type="number" min="0" data-ij="dmg" value="${last}">\
         </label><label class="f">Тип урона<select data-ij="type">${Object.entries(X.DT)
           .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
@@ -86,7 +86,7 @@ function makeGRolls(X) {
       const o = get(),
         r = X.injury(o, c.hp);
       if (!r.inj) {
-        $('#mdl').remove();
+        G$.Modal.close();
         return toast('Урон не прошел броню');
       }
       const lines = X.G.hurt(X.S, X.D, r.inj, r.fat ? 'fp' : '') || [];
@@ -98,7 +98,7 @@ function makeGRolls(X) {
         lines.unshift(`${X.G.kdWhy(r)}: бросок ЗД 3d6 = ${mw.roll} против ${mw.tg} — ${X.G.kdWord(mw)}`);
         X.G.kdApply(X.D, mw);
       }
-      $('#mdl').remove();
+      G$.Modal.close();
       const sh = (G$.Conds.has(X.D, 'shock') || {}).n;
       toast(`Травма ${r.inj} ${r.fat ? 'ЕУ' : 'ЕЖ'}${sh && !r.fat ? ', шок −' + sh : ''}`);
       X.woundOut(lines);
@@ -111,7 +111,7 @@ function makeGRolls(X) {
     const sg = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '±0'),
       g = (G$.TechAuto ? G$.TechAuto.general(X.S, X.D, X.calc()) : []).find(x => x.id === id);
     if (!g) return toast('Техника уже недоступна', 'bad');
-    const box = G$.Rules.modal(
+    const box = G$.Modal.open(
       HTM`<h2>${esc(g.ru)}: вложить очки</h2><p class="muted small">${esc(g.phRu)} ${sg(g.mod)}${g.limit != null ? `, не выше навыка ${sg(g.limit)}` : ''}. От какого навыка покупать технику?</p><div class="g-defl">${g.items
         .map(
           a =>
@@ -125,7 +125,7 @@ function makeGRolls(X) {
       const r = G$.TechAuto.toBought(X.S, X.D, b.dataset.gtqadd);
       if (!r) return toast('Вложить очки нельзя', 'bad');
       (X.D.skills = X.D.skills || []).push(r);
-      G$.Rules.close();
+      G$.Modal.close();
       toast(
         `Техника «${X.G.ruName(X.S, 's', r) || r.name}» от «${X.G.ruName(X.S, 's', r.default.name) || r.default.name}»: ${r.points} оч.`
       );
@@ -147,7 +147,7 @@ function makeGRolls(X) {
         })
         .filter(o => o.r && o.r.lvl != null)
         .sort((a, b) => a.ru.localeCompare(b.ru, 'ru'));
-    const box = G$.Rules.modal(
+    const box = G$.Modal.open(
       HTM`<h2>Бросок по умолчанию</h2><p class="muted small">Навыки, которых нет на листе: уровень по умолчанию (Basic Set, с. 173). Поиск по-русски и по-английски.</p><input type="search" class="g-defq" placeholder="Начни печатать: Лазание, Climbing…" aria-label="Поиск навыка"><div class="g-defl"></div>`,
       'wide'
     );

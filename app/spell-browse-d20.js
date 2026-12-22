@@ -49,12 +49,11 @@ const fxOf = (E, pf, s) => {
   return [dice, (E.dmgRu && E.dmgRu(x.type)) || x.type].filter(Boolean).join(' ');
 };
 function open(o) {
-  const R = G$.Rules,
-    S = o.S,
+  const S = o.S,
     d = o.d || (o.c && o.c.data),
     pf = o.kind === 'pf2',
     E = pf ? G$.PF2 : G$.DND;
-  if (!R || !R.modal || !d || !S.lib || !E) return;
+  if (!d || !S.lib || !E) return;
   const lib = S.lib.spells || [],
     nameOf = s => {
       try {
@@ -86,7 +85,7 @@ function open(o) {
       .sort((a, b) => a.length - b.length || a.localeCompare(b))
       .slice(0, 40),
     maxLv = Math.max(...rows.map(r => r.lv));
-  const box = R.modal(
+  const box = G$.Modal.open(
     HTM`<h2>${esc(title)}</h2>\
       <div class="sb-top"><input type="search" class="sb-q" placeholder="Название, школа, метка…" aria-label="Поиск заклинаний"></div>\
       <div class="sb-tabs sb-lv" role="tablist"></div>\
@@ -235,8 +234,7 @@ function open(o) {
       return;
     }
     if (e.target.closest('.sb-ok')) {
-      const m = box.closest('#mdl');
-      if (m) m.remove();
+      G$.Modal.shut(box);
       if (o.close) o.close();
     }
   });

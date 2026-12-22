@@ -154,7 +154,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
     }</div>`;
   };
   // малое окно у строки записи: без затемнения, рядом с местом щелчка; редкие поля — под «Подробнее»
-  const R = G$.Rules && G$.Rules.popRect ? G$.Rules.popRect() : null;
+  const R = G$.Modal.rect();
   let more = !!(w.ru || w.desc);
   let mode = 'simple',
     txt = null,
@@ -164,7 +164,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   OV._big = big;
   document.body.appendChild(OV);
   if (big) dlgOpen(OV, OV, { label: 'Редактировать: ' + (Y.KNAME[k] || 'запись').toLowerCase() });
-  const place = () => R && OV && G$.Rules.popPlace(OV.firstElementChild, R);
+  const place = () => R && OV && G$.Modal.place(OV.firstElementChild, R);
   OV.addEventListener(
     'toggle',
     e => {

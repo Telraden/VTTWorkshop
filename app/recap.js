@@ -87,7 +87,7 @@ async function open(b) {
   const t0 = Number(d.since) || (cur && cur.t0) || 0;
   let since = t0 || day0.getTime();
   const text = await build(since);
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     '<h2>Итоги сессии: черновик</h2>' +
       `<div class="row gap wrap"><label class="f">Собирать с<input type="datetime-local" data-rcf="since" value="${local(since)}"></label>` +
       `<button type="button" class="btn ghost sm" data-rc="again" data-tip="Собрать заново с этого времени: правки в тексте пропадут">${icon('update')}Собрать заново</button></div>` +
@@ -143,8 +143,7 @@ async function open(b) {
           .join('');
       G$.Lore.save();
       await G$.Lore.flush();
-      const m = $('#mdl');
-      if (m) m.remove();
+      G$.Modal.close();
       toast(`Итоги сохранены: сессия ${x.n}`);
       // хроника открыта — показать сессию с сохраненным текстом
       if (st.view === 'chron') G$.go('chron', { chronBook: B.id, chronSec: 'sess', chronCur: x.id });

@@ -76,7 +76,7 @@ async function open(b, p, done) {
       <span class="row gap"><button type="button" class="btn ghost sm" data-lh="view">Посмотреть</button>\
       <button type="button" class="btn ghost sm" data-lh="back">Вернуть эту версию</button>\
       <button type="button" class="x" data-lh="del" data-tip="Удалить версию" aria-label="Удалить версию">×</button></span></li>`;
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     HTM`<h2>История версий: ${esc(p.title || 'Без названия')}</h2>\
       <div class="row gap ver-new"><input id="lhNote" placeholder="Заметка к версии (необязательно)" aria-label="Заметка к версии">\
       <button type="button" class="btn" data-lh="save">${icon('check')}Сохранить версию</button></div>\
@@ -119,9 +119,8 @@ async function open(b, p, done) {
       G$.Lore.persist();
       // записка партии: новая версия уходит игрокам (номер версии растет по отпечатку текста, party-notes.js)
       if (p.own && G$.PNotes) G$.PNotes.push();
-      G$.Rules.close && G$.Rules.close();
-      const m = document.querySelector('#mdl');
-      if (m) m.remove();
+      G$.Modal.close();
+      G$.Modal.close();
       toast('Версия возвращена');
       if (done) done();
     }

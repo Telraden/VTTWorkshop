@@ -285,7 +285,7 @@ const info = (tb, P) =>
   (P.bad.length ? ` <b class="rt-bad">Не разобраны строки: ${P.bad.join(', ')}.</b>` : '');
 async function open() {
   await load();
-  const box = G$.Rules.modal(html(), 'wide rtm');
+  const box = G$.Modal.open(html(), 'wide rtm');
   const redraw = () => {
     const x = box.querySelector('.mdl-x');
     box.innerHTML = '';

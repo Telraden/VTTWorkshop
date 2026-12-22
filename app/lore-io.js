@@ -1,4 +1,4 @@
-import { Rules } from './rules.js';
+import { Modal } from './modal.js';
 import { HTM, cleanHTML, esc, icon, toast, uid } from './util.js';
 import { Secrets } from './lore-secrets.js';
 import { RichEdit } from './rich-edit.js';
@@ -477,7 +477,7 @@ function pickBrowser(kind) {
 // окно импорта: откуда (папка, архив, файлы) и куда (новая книга или эта). X — набор лора (lore.js: db, PT, book, scrub, persist, st, go)
 function importDialog(X) {
   const cur = X.book && X.book();
-  const box = Rules.modal(
+  const box = Modal.open(
     HTM`<h2>Импорт Markdown</h2><p class="muted small">Заметки из Obsidian, выгрузка Notion (Markdown & CSV) или отдельные файлы .md. Папки становятся разделами и вложенными страницами, ссылки [[…]] и [текст](файл.md) — ссылками лора, картинки переносятся. Свойства в начале файла: title, aliases (другие имена), tags, category. Цитата «> **Секрет:** …» и выноска «> [!secret]» станут секретом.</p>\
       <fieldset class="lio-k"><legend>Откуда</legend><label class="chk"><input type="radio" name="lio-k" value="folder" checked><span>Папка (хранилище Obsidian)</span></label>\
       <label class="chk"><input type="radio" name="lio-k" value="zip"${window.api && api.loreMdPick ? '' : ' disabled'}><span>Архив .zip (выгрузка Notion)${window.api && api.loreMdPick ? '' : ' — в приложении для Windows'}</span></label>\
@@ -512,7 +512,7 @@ function importDialog(X) {
     const n = importInto(B, r.files, r.imgs || {}, X.PT);
     X.scrub(B);
     X.persist();
-    Rules.close();
+    Modal.close();
     toast(
       `Перенесено страниц: ${n}${B.cats.length > was ? `, разделов: ${B.cats.length - was}` : ''}${r.skipped ? `; пропущено файлов: ${r.skipped} (большие или сверх предела)` : ''}`
     );
@@ -524,7 +524,7 @@ function importDialog(X) {
 // окно выгрузки: books — что выгружать; where — папка сохранения
 function zipDialog(books, where) {
   const one = books.length === 1;
-  const box = Rules.modal(
+  const box = Modal.open(
     HTM`<h2>Лор в архив .zip</h2><p class="muted small">${one ? `Книга «${esc(books[0].name)}»` : `Книг: ${books.length}`}: каждая страница — файл Markdown со свойствами (название, другие имена, метки, раздел), папки — разделы и вложенность; рядом — файл книги .vttlore.json, его можно открыть в «Лоре» кнопкой «Из файла». Архив открывается в Obsidian как хранилище.</p>\
       <label class="chk"><input type="checkbox" data-lz="img" checked><span>С картинками (обложки и картинки в тексте)</span></label>\
       <label class="chk"><input type="checkbox" data-lz="pl"><span>Для игроков: без страниц ведущему, записок партии и закрытых секретов, без файла книги</span></label>\
@@ -539,7 +539,7 @@ function zipDialog(books, where) {
     if (!window.api || !api.loreZipSave) return toast('Архив сохраняется в приложении для Windows', 'bad');
     const r = await api.loreZipSave(name, E, where);
     if (!r) return;
-    Rules.close();
+    Modal.close();
     toast(`Архив сохранен: файлов ${r.n}`);
   };
 }

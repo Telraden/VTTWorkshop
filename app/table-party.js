@@ -93,7 +93,7 @@ function makeParty(T) {
       ['money', 'Деньги'],
       ['light', 'Свет'],
     ].filter(h => h[0] !== 'rsv' || R.some(r => r.rsv !== NONE));
-    G$.Rules.modal(
+    G$.Modal.open(
       HTM`<h2>Сводка отряда</h2><div class="tb-ov"><table class="g-sk"><tr>${H.map(h => `<th>${h[1]}</th>`).join('')}</tr>${R.map(
         r => `<tr data-tov="${esc(r.id)}">${H.map(h => `<td>${esc(r[h[0]])}</td>`).join('')}</tr>`
       ).join('')}</table></div>\

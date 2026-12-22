@@ -1,8 +1,9 @@
 import { TS, can } from './table-state.js';
 import { G$, reg } from './reg.js';
-import { HTM, alignTo, snapPx, $, $$, dmgMin, esc, gurpsHurt, icon, rollAny, rollConfirm, toast } from './util.js';
+import { HTM, alignTo, snapPx, $, $$, esc, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Vfx } from './table-vfx.js';
+import { fromButton } from './hot-drag.js';
 // Стол: панель быстрых действий внизу (как панель макросов Foundry). 10 наборов по 10 ячеек; клавиши 1…0 — ячейки текущего набора,
 // Shift+цифра или колесо мыши над панелью — набор. На ячейку перетаскивают кнопку броска с листа (в любом окне) или из окна персонажа,
 // атаку из панели токена, запись чата; правый щелчок — макрос (команды чата по строке), свой бросок, переименовать, значок, очистить.
@@ -30,9 +31,6 @@ const ICONS = [
   ['u-music', 'Звук'],
   ['u-potion', 'Зелье'],
 ];
-// кнопки бросков листа и окна персонажа, которые можно перетащить на панель
-const SRC =
-  'button[data-wroll], button[data-gdmg], button[data-roll], button[data-aroll], button[data-pr], button[data-qg], button[data-qd], button[data-qp], button[data-qr], button[data-tatk]';
 let H = null;
 async function load() {
   if (!H) H = (await api.kvGet(KEY, null)) || { set: 0, slots: {} };
@@ -45,100 +43,6 @@ function persist() {
   clearTimeout(saveT);
   saveT = setTimeout(() => api.kvSet(KEY, H), 150);
 }
-// ---------- что лежит в ячейке: из кнопки ----------
-const charHere = b => {
-  const w = b.closest('[data-qcid]');
-  if (w) return w.dataset.qcid;
-  const st = G$.state;
-  return st && st.view === 'char' && st.char ? st.char.id : '';
-};
-const label = b =>
-  String(b.title || b.innerText || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 40);
-function fromButton(b) {
-  const d = b.dataset,
-    cid = charHere(b);
-  if (d.wroll) {
-    let sp = null;
-    try {
-      sp = JSON.parse(d.wroll);
-    } catch (e) {
-      return null;
-    }
-    return { kind: 'roll', spec: sp, name: sp.title || label(b), charId: cid };
-  }
-  if (d.gdmg) {
-    const m = String(d.gdmg).match(/(\d+)d([+-]\d+)?(?:x(\d+))?/);
-    if (!m) return null;
-    const title = 'Урон: ' + (d.gdt || '');
-    return {
-      kind: 'roll',
-      name: title,
-      charId: cid,
-      spec: {
-        kind: 'expr',
-        title,
-        expr: m[3] ? `(${m[1]}d6${m[2] || ''})*${m[3]}` : `${m[1]}d6${m[2] || ''}`,
-        ...dmgMin(d.gdmg),
-        hurt: gurpsHurt(d.gdmg, 'torso'),
-      },
-    };
-  }
-  if (d.qg) {
-    const [t, n] = d.qg.split('|');
-    return { kind: 'quick', attrs: { qg: d.qg }, name: t, charId: cid, target: Number(n) };
-  }
-  if (d.qd) return { kind: 'quick', attrs: { qd: d.qd }, name: d.qd.split('|')[0], charId: cid };
-  if (d.qp) return { kind: 'quick', attrs: { qp: d.qp }, name: label(b) || d.qp, charId: cid };
-  // PF2e: проверки листа (восприятие, спасброски, навыки, инициатива) — то же окно модификаторов, что у листа
-  if (d.pr && /^(per|init|save:|sk:)/.test(d.pr)) {
-    const row = b.closest('tr, label, div'),
-      nm = row && row.querySelector('small, td, span') ? row.querySelector('small, td, span').textContent.trim() : '';
-    return {
-      kind: 'quick',
-      attrs: { qp: d.pr === 'init' ? 'per' : d.pr },
-      name: (nm || label(b) || d.pr).replace(/\s+[А-Я]$/, '').slice(0, 40),
-      charId: cid,
-    };
-  }
-  if (d.pr) return { kind: 'click', sel: `[data-pr="${d.pr}"]`, name: label(b) || d.pr, charId: cid };
-  if (d.qr !== undefined) return { kind: 'fom', skill: d.qr, name: d.qr || 'Навык +0', charId: cid };
-  if (d.roll) return { kind: 'fom', skill: d.roll, name: d.roll, charId: cid };
-  if (d.aroll) return { kind: 'click', sel: `[data-aroll="${d.aroll}"]`, name: label(b) || 'Атака', charId: cid };
-  if (d.tatk !== undefined && TS.sel) {
-    const tr = b.closest('tr, li, div');
-    return {
-      kind: 'tatk',
-      tid: TS.sel.id,
-      i: Number(d.tatk),
-      name: `${TS.sel.name || 'Токен'}: ${label(tr && tr.querySelector('b') ? tr.querySelector('b') : b)}`,
-    };
-  }
-  return null;
-}
-// перетаскивание кнопок бросков: кнопка становится перетаскиваемой при наведении (листы не правятся)
-document.addEventListener(
-  'mouseover',
-  e => {
-    const b = e.target.closest && e.target.closest(SRC);
-    if (b && !b.draggable) b.draggable = true;
-  },
-  true
-);
-document.addEventListener(
-  'dragstart',
-  e => {
-    const b = e.target.closest && e.target.closest(SRC);
-    if (!b || !e.dataTransfer) return;
-    const o = fromButton(b);
-    if (!o) return;
-    e.dataTransfer.setData('text/vtt-hot', JSON.stringify(o));
-    e.dataTransfer.effectAllowed = 'copy';
-  },
-  true
-);
 // ---------- выполнить ----------
 async function charName(id) {
   if (!id) return '';
@@ -262,7 +166,7 @@ function paint() {
 function editMacro(i, s) {
   const o = s && s.kind === 'macro' ? s : { kind: 'macro', name: 'Макрос', text: '' },
     CM = (G$.Chat && G$.Chat.CMDS) || [];
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     HTM`<h2>${s ? 'Изменить макрос' : 'Новый макрос'}</h2>\
       <label class="f">Название<input data-hm="name" value="${esc(o.name || '')}"></label>\
       <label class="f">Значок<select data-hm="icon"><option value="">по смыслу</option>${ICONS.map(([k, n]) => `<option value="${k}"${o.icon === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
@@ -276,12 +180,12 @@ function editMacro(i, s) {
     const text = v('text').trim();
     if (!text) return toast('Впиши хотя бы одну команду', 'bad');
     put(i, { kind: 'macro', name: v('name').trim() || 'Макрос', icon: v('icon'), text });
-    $('#mdl').remove();
+    G$.Modal.close();
   });
 }
 function editRoll(i, s) {
   const o = s && s.kind === 'roll' && s.spec.kind === 'expr' ? s : null;
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Свой бросок</h2><label class="f">Название<input data-hr="name" value="${esc(o ? o.name : 'Бросок')}"></label>\
       <label class="f">Кубы, например 2d6+3 или 1d20+5<input data-hr="expr" value="${esc(o ? o.spec.expr : '1d20')}"></label>\
       <div class="row gap"><button type="button" class="btn" data-hrok="1">Сохранить</button></div>`
@@ -292,7 +196,7 @@ function editRoll(i, s) {
       expr = $('[data-hr="expr"]', box).value.replace(/\s+/g, '');
     if (!/\d*d\d+/i.test(expr) && !/^\d+([+-]\d+)*$/.test(expr)) return toast('Кубы не распознаны: впиши, например, 2d6+3', 'bad');
     put(i, { kind: 'roll', name, spec: { kind: 'expr', expr, title: name } });
-    $('#mdl').remove();
+    G$.Modal.close();
   });
 }
 function editVfx(i, s) {
@@ -314,7 +218,7 @@ function editVfx(i, s) {
         )}</div>      ${radius ? HTM`<label class="f">Радиус, клеток<input type="number" min="0.5" max="12" step="0.5" data-hv="r" value="${st.r}"></label>` : ''}      <label class="chk small"><input type="checkbox" data-hv="quick"${st.quick === false ? '' : ' checked'}><span>Клавиша ячейки применяет сразу: куда наведена мышь (у луча — от выбранного токена)</span></label>      <label class="f">Название<input data-hv="name" value="${esc(s && s.kind === 'vfx' && s.name !== nm0 ? s.name : '')}" placeholder="${esc(nm())}"></label>`;
   };
   const nm0 = s && s.kind === 'vfx' ? `${Vfx.ELEM[o.el][0]} · ${(Vfx.KINDS.find(k => k[0] === o.k) || ['', ''])[1].split(' · ')[0]}` : '';
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Эффект в ячейке ${KEYS[i]}</h2><p class="small muted">Включает инструмент «Эффекты». Дальше щелчок по карте; у струи, луча и снаряда — протяжка.</p><div class="hv-b"></div><div class="row gap"><button type="button" class="btn" data-hvok="1">Сохранить</button></div>`
   );
   draw(box);
@@ -340,11 +244,11 @@ function editVfx(i, s) {
       quick: $('[data-hv="quick"]', box).checked,
     };
     put(i, { kind: 'vfx', vfx: v, name: $('[data-hv="name"]', box).value.trim() || nm(), icon: s && s.icon });
-    $('#mdl').remove();
+    G$.Modal.close();
   });
 }
 function rename(i, s) {
-  const box = G$.Rules.modal(
+  const box = G$.Modal.open(
     HTM`<h2>Ячейка ${KEYS[i]}</h2><label class="f">Название<input data-hn="name" value="${esc(s.name || '')}"></label>\
       <label class="f">Значок<select data-hn="icon"><option value="">по смыслу</option>${ICONS.map(([k, n]) => `<option value="${k}"${s.icon === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
       <div class="row gap"><button type="button" class="btn" data-hnok="1">Сохранить</button></div>`
@@ -352,7 +256,7 @@ function rename(i, s) {
   box.addEventListener('click', e => {
     if (!e.target.closest('[data-hnok]')) return;
     put(i, { ...s, name: $('[data-hn="name"]', box).value.trim() || s.name, icon: $('[data-hn="icon"]', box).value });
-    $('#mdl').remove();
+    G$.Modal.close();
   });
 }
 function put(i, s) {
@@ -515,7 +419,7 @@ document.addEventListener('keydown', e => {
   if (!m) return;
   const a = document.activeElement;
   if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
-  if (document.querySelector('#mdl')) return;
+  if (G$.Modal.on()) return;
   const i = (Number(m[1]) + 9) % 10;
   e.preventDefault();
   if (e.shiftKey) return setSet(0, i);
