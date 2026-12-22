@@ -97,9 +97,9 @@ function makeTokCfg(T) {
     const B = W.el.querySelector('.tkc-b'),
       top = B.scrollTop,
       P = T.tokParts(t);
-    B.innerHTML = body(t);
+    B.morphHTML = body(t);
     B.scrollTop = top;
-    W.el.querySelector('.tkc-f').innerHTML = TS.player
+    W.el.querySelector('.tkc-f').morphHTML = TS.player
       ? ''
       : `${P.mook}<span class="sp"></span><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать со стола</button>`;
   }

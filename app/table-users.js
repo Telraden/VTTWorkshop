@@ -65,7 +65,7 @@ async function refresh() {
   }
   const h = html();
   el.hidden = !h;
-  if (el.innerHTML !== h) el.innerHTML = h;
+  if (el.innerHTML !== h) el.morphHTML = h;
 }
 function stop() {
   clearInterval(timer);
@@ -83,7 +83,7 @@ function mount() {
     el.addEventListener('click', e => {
       if (e.target.closest('[data-tufold]')) {
         TS.ui.usersFold = !TS.ui.usersFold;
-        el.innerHTML = html();
+        el.morphHTML = html();
       }
     });
     el.addEventListener('contextmenu', e => {

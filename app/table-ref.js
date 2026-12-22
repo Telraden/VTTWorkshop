@@ -199,7 +199,7 @@ function read(pid) {
       X = Math.max(0, Math.min(innerWidth - Math.min(W, 120), g.x != null ? g.x : Math.round((innerWidth - W) / 2))),
       Y = Math.max(0, Math.min(innerHeight - 60, g.y != null ? g.y : 70));
     w.style.cssText = `left:${X}px;top:${Y}px;width:${W}px;height:${H}px;z-index:70`;
-    w.innerHTML = `<header class="qw-h"><button type="button" class="x" data-jrback data-tip="Назад к прочитанному" aria-label="Назад">‹</button><button type="button" class="x" data-jrfwd data-tip="Вперед" aria-label="Вперед">›</button><b class="qw-nm"></b><small class="muted jr-cat"></small><span class="sp"></span><button type="button" class="x jr-tg" data-jrlist="1" data-tip="Список страниц" aria-label="Список страниц">${icon('u-compendium')}</button>${
+    w.morphHTML = `<header class="qw-h"><button type="button" class="x" data-jrback data-tip="Назад к прочитанному" aria-label="Назад">‹</button><button type="button" class="x" data-jrfwd data-tip="Вперед" aria-label="Вперед">›</button><b class="qw-nm"></b><small class="muted jr-cat"></small><span class="sp"></span><button type="button" class="x jr-tg" data-jrlist="1" data-tip="Список страниц" aria-label="Список страниц">${icon('u-compendium')}</button>${
       TS.player
         ? ''
         : `<button type="button" class="x" data-trfgo="" data-tip="Открыть в «Лоре»" aria-label="Открыть в «Лоре»">${icon('u-lore')}</button>`

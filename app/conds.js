@@ -1025,7 +1025,7 @@ const Conds = (() => {
     );
     const draw = () => {
       const q = st.q.toLowerCase();
-      $('.cnd-p', box).innerHTML = list(eng)
+      $('.cnd-p', box).morphHTML = list(eng)
         .filter(d => !q || smartHit(d.name, q) || (d.name + ' ' + d.desc).toLowerCase().includes(q))
         .map(
           d =>

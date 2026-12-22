@@ -152,10 +152,10 @@ function makeMini(T) {
     if (!own) W.tab = 'desc';
     const el = W.el;
     el.querySelector('.mns-nm').textContent = (T.shownName ? T.shownName(t) : t.name) || 'Токен';
-    el.querySelector('.mns-cls').innerHTML = ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
+    el.querySelector('.mns-cls').morphHTML = ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
     const pic = (ch && ch.portrait) || t.img || '';
-    el.querySelector('.mns-pic').innerHTML = pic ? `<img src="${esc(pic)}" alt="">` : icon('character');
-    el.querySelector('.mns-tabs').innerHTML = own
+    el.querySelector('.mns-pic').morphHTML = pic ? `<img src="${esc(pic)}" alt="">` : icon('character');
+    el.querySelector('.mns-tabs').morphHTML = own
       ? [
           ['sheet', 'Лист'],
           ['desc', 'Описание'],
@@ -167,7 +167,7 @@ function makeMini(T) {
           .join('')
       : '<button type="button" role="tab" class="tkc-tab on" aria-selected="true">Описание</button>';
     // вид листа — маленький переключатель в шапке окна (одна строка вкладок вместо двух)
-    el.querySelector('.mns-hm').innerHTML =
+    el.querySelector('.mns-hm').morphHTML =
       own && W.tab === 'sheet' && ch
         ? `<select class="mns-msel" data-mnsmodesel="1" aria-label="Вид листа" data-tip="${esc(MODES.find(x => x[0] === m)[2])}">${MODES.map(
             ([k, n]) => `<option value="${k}"${m === k ? ' selected' : ''}>${n}</option>`
@@ -180,7 +180,7 @@ function makeMini(T) {
       top = B.scrollTop;
     Morph.html(B, html); // точечно (ui-morph.js)
     B.scrollTop = top;
-    el.querySelector('.mns-f').innerHTML = `${
+    el.querySelector('.mns-f').morphHTML = `${
       ch && own ? `<button type="button" class="btn ghost sm" data-mnsfull="tab">${icon('sheet')}Полный лист</button>` : ''
     }${
       own && T.tokCfg && can('look', t)

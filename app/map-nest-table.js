@@ -123,7 +123,7 @@ async function render() {
             : '');
   const C = MapNest.chain(all, m.id),
     kids = MapNest.children(all, m.id);
-  el.innerHTML = `<div class="tb-nest-cr" aria-label="Вложенность карт">${C.map((x, i) =>
+  el.morphHTML = `<div class="tb-nest-cr" aria-label="Вложенность карт">${C.map((x, i) =>
     i === C.length - 1
       ? `<b>${esc(x.name)}</b>`
       : `<button type="button" class="tb-nest-c" data-nsgo="${esc(x.id)}">${esc(x.name)}</button>`

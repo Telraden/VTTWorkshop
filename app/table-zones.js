@@ -540,7 +540,7 @@ function makeZones(T) {
         return HTM`<tr><td>${esc(x.t.name || x.ch.name)}</td><td>${c.kind === 'gurps' ? c.v : sign(c.v)}</td><td><b>${total}</b>\
           </td><td class="${/провал/.test(res) ? 'bad' : ''}">${res}</td></tr>`;
       });
-      $('.gr-out', box).innerHTML =
+      $('.gr-out', box).morphHTML =
         `<table class="g-sk"><tr><th>Кто</th><th>Значение</th><th>Бросок</th><th>Итог</th></tr>${rows.join('')}</table>`;
     });
   }

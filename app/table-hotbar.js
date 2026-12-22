@@ -160,7 +160,7 @@ function html() {
 let host = null;
 function paint() {
   if (!host || !host.isConnected || !H) return;
-  host.innerHTML = html();
+  host.morphHTML = html();
 }
 // ---------- окна правки ----------
 function editMacro(i, s) {
@@ -205,7 +205,7 @@ function editVfx(i, s) {
   const nm = () => `${Vfx.ELEM[st.el][0]} · ${(Vfx.KINDS.find(k => k[0] === st.k) || [])[1].split(' · ')[0]}`;
   const draw = box => {
     const radius = !(Vfx.ranged(st.k) || Vfx.hold(st.k));
-    box.querySelector('.hv-b').innerHTML =
+    box.querySelector('.hv-b').morphHTML =
       HTM`<label class="f">Эффект<select data-hv="k">${Vfx.KINDS.map(([k, n]) => `<option value="${k}"${st.k === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>      <div class="tb-vel" role="group" aria-label="Стихия">${Object.entries(
         Vfx.ELEM
       )

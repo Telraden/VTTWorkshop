@@ -1073,7 +1073,7 @@ function makePanels(T) {
     const el = $('.tb-fl', TS.root);
     if (!el) return;
     const F = floors();
-    el.innerHTML =
+    el.morphHTML =
       F.length > 1
         ? HTM`<button type="button" class="tb-ib" data-tflgo="1" data-tip="Этаж выше" aria-label="Этаж выше"${floorNext(1) ? '' : ' disabled'}>▲</button>\
           <span class="small" data-tip="${esc(TS.sc.stack)}">этаж ${Number(TS.sc.floor) || 0}</span><button type="button" class="tb-ib" data-tflgo="-1" data-tip="Этаж \
@@ -1675,7 +1675,7 @@ function makePanels(T) {
       const x = one(A, 'a'),
         y = one(D, 'b'),
         df = x.score - y.score;
-      $('[data-vsout]', box).innerHTML = HTM`<p>${esc(x.nm)}: ${esc(x.txt)}</p><p>${esc(y.nm)}: ${esc(y.txt)}</p><p><b>${
+      $('[data-vsout]', box).morphHTML = HTM`<p>${esc(x.nm)}: ${esc(x.txt)}</p><p>${esc(y.nm)}: ${esc(y.txt)}</p><p><b>${
         df === 0 ? 'Ничья' : 'Победа: ' + esc(df > 0 ? x.nm : y.nm) + ', разница ' + Math.abs(df)
       }</b>\
         </p>`;

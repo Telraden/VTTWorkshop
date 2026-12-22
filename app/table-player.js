@@ -100,7 +100,7 @@ function makePlayer(T) {
       el.appendChild(box);
     }
     if (box._h !== html) {
-      box.innerHTML = box._h = html;
+      box.morphHTML = box._h = html;
       // на узком экране лента шире окна: тот, кто ходит, всегда виден (сама лента мышью не листается)
       const on = box.querySelector('.pl-rib-i.on');
       if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
@@ -119,7 +119,7 @@ function makePlayer(T) {
     const html = cu.img
       ? `<img src="${esc(cu.img)}" alt="">`
       : HTM`<div class="pl-curtain-t"><h1>${esc(cu.text || (TS.sc && TS.sc.name) || '')}</h1></div>`;
-    if (box._h !== html) box.innerHTML = box._h = html;
+    if (box._h !== html) box.morphHTML = box._h = html;
   }
   // Последний открытый бросок крупной плашкой в окне игроков на несколько секунд. Бросок приходит событием «vtt-roll»
   // (кубы, журнал, атаки со стола); показываются только броски с видимостью «Открыто» — «Только мастеру» и «Вслепую» нет.
@@ -151,7 +151,7 @@ function makePlayer(T) {
       box.setAttribute('aria-live', 'polite');
       el.appendChild(box);
     }
-    box.innerHTML = HTM`<small>${esc(r.title)}</small><b>${esc(r.total == null ? '' : String(r.total))}</b>${r.text ? `<span>${esc(r.text)}</span>` : ''}`;
+    box.morphHTML = HTM`<small>${esc(r.title)}</small><b>${esc(r.total == null ? '' : String(r.total))}</b>${r.text ? `<span>${esc(r.text)}</span>` : ''}`;
     box.hidden = false;
     if (r.parts && G$.RollFx && G$.RollFx.dice3d) G$.RollFx.dice3d({ parts: r.parts, who: r.title, total: r.total });
     clearTimeout(box._t);

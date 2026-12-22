@@ -994,7 +994,7 @@ function makeInput(T) {
         TS.measure = null;
         save();
         const sb = $('.tb-sub', TS.root);
-        if (sb) sb.innerHTML = subBar();
+        if (sb) sb.morphHTML = subBar();
         return draw();
       }
       // GURPS и АвПП: штраф за дальность с линейки — в корзину модификаторов (как линейка GURPS Game Aid); прежний заменяется

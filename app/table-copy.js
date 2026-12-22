@@ -91,7 +91,7 @@ async function open() {
   const fill = async () => {
     const c = o.querySelector('[data-tcpc]').value,
       L = await TableStore.campScenes(c);
-    list.innerHTML = L.length
+    list.morphHTML = L.length
       ? L.map(
           s =>
             `<label class="tcp-row">${thumb(s)}<input type="checkbox" value="${esc(s.id)}"><span><b>${esc(s.name || 'Сцена')}</b><small>${
@@ -100,7 +100,7 @@ async function open() {
         ).join('')
       : '<p class="muted small">В этой кампании пока нет сцен.</p>';
     const M = await TableStore.mooksGet(c);
-    mk.innerHTML = M.length
+    mk.morphHTML = M.length
       ? M.map(
           m =>
             `<label class="tcp-row tcp-mrow"><input type="checkbox" value="${esc(m.id)}"><span><b>${esc(m.name || 'Заготовка')}</b></span></label>`

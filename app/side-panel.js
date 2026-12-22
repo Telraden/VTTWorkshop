@@ -158,7 +158,7 @@ function initSide({ state, go, render, TABS }) {
       document.body.append(x);
     }
     x.className = 'ch-side' + (mode === 'info' ? ' ch-pop' : ''); // описание — карточка-попап по центру, панель персонажа — справа
-    x.innerHTML = html();
+    x.morphHTML = html();
   }
   const open = m => {
     mode = m;

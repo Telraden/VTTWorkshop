@@ -107,7 +107,7 @@ function showBubble(t, lines) {
   bubble = document.createElement('div');
   bubble.className = 'turn-note';
   bubble.setAttribute('role', 'status');
-  bubble.innerHTML =
+  bubble.morphHTML =
     `<b>${esc(t.name || 'Токен')}: ход</b>` + lines.map(([s, hot]) => `<span${hot ? ' class="hot"' : ''}>${esc(s)}</span>`).join('');
   document.body.appendChild(bubble);
   const w = bubble.offsetWidth,

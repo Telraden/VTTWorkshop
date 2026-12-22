@@ -1010,7 +1010,7 @@ const Table = (() => {
     if ((t === 'sound') !== (was === 'sound')) panel();
     if (TS.drag && TS.drag.poly) TS.drag = null;
     const sb = $('.tb-sub', TS.root);
-    if (sb) sb.innerHTML = subBar();
+    if (sb) sb.morphHTML = subBar();
     // «Цель» — подрежим группы «Токены»: подсвечена группа
     const grp = t === 'target' ? 'select' : t;
     $$('[data-ttool]', TS.root).forEach(b => b.classList.toggle('on', b.dataset.ttool === grp));
@@ -1351,7 +1351,7 @@ const Table = (() => {
     ];
     // элементы ведущего у игрока не рисуются (права — can() в table-state.js)
     const GM = !TS.player;
-    TS.root.innerHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}${TS.ui.left ? ' l-open' : ''}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
+    TS.root.morphHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}${TS.ui.left ? ' l-open' : ''}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
       <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" data-tip="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню" aria-label="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
       ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" data-tip="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
@@ -1896,7 +1896,7 @@ const Table = (() => {
         box.addEventListener('change', e => pickScene(e.target.value));
       }
       const lead = plList.find(s => s.id === (lastGM && lastGM.lead)) || {};
-      box.innerHTML = HTM`<small>Сцена</small><select data-plscn="1" aria-label="Сцена в окне игроков"><option value="">Где все: ${esc(lead.name || '—')}</option>${plList
+      box.morphHTML = HTM`<small>Сцена</small><select data-plscn="1" aria-label="Сцена в окне игроков"><option value="">Где все: ${esc(lead.name || '—')}</option>${plList
         .filter(s => s.id !== lead.id)
         .map(s => `<option value="${esc(s.id)}"${TS.plPick && TS.plPick.id === s.id ? ' selected' : ''}>${esc(s.name)}</option>`)
         .join('')}</select>`;
@@ -2077,7 +2077,7 @@ const Table = (() => {
     o = document.createElement('div');
     o.id = 'handout';
     o.className = 'handout';
-    o.innerHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${esc(h.img)}" alt="">` : ''}\
+    o.morphHTML = HTM`<div class="ho-b"><button type="button" class="x ho-x" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button><h2>${esc(h.title || '')}</h2>${h.img ? `<img src="${esc(h.img)}" alt="">` : ''}\
       <div \
       class="ho-t">${cleanHTML(h.html || '')}</div>\
       </div>`;

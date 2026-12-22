@@ -17,7 +17,7 @@ export function sceneRules(X, on, NEXT) {
   on('tvfxel', b => {
     TS.vfx = TS.vfx || { k: 'cone', el: 'fire', r: 2 };
     TS.vfx.el = b.dataset.tvfxel;
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return;
   });
   // активный слой (как в Roll20): выбор сбрасывается, выбирать можно только объекты этого слоя
@@ -203,17 +203,17 @@ export function sceneRules(X, on, NEXT) {
   on('twm', b => {
     TS.wallMode = b.dataset.twm;
     TS.wallStart = null;
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return;
   });
   on('tms', b => {
     TS.mShape = b.dataset.tms;
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return;
   });
   on('tmsn', b => {
     TS.mSnap = b.dataset.tmsn;
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return;
   });
   // пауза игры (как в Foundry): у игроков стоит движение и двери, у всех надпись по центру
@@ -237,13 +237,13 @@ export function sceneRules(X, on, NEXT) {
   on('tmclr', b => {
     TS.sc.templates = [];
     X.save();
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return X.draw();
   });
   on('tdm', b => {
     TS.drawMode = b.dataset.tdm;
     TS.drag = null;
-    $('.tb-sub', TS.root).innerHTML = X.subBar();
+    $('.tb-sub', TS.root).morphHTML = X.subBar();
     return;
   });
   // все стены сцены разом (двери и окна — те же стены: sc.walls); Ctrl+Z возвращает одним шагом

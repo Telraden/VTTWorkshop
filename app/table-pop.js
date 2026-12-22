@@ -141,7 +141,7 @@ function fill(html) {
   if (!cur) return null;
   const b = cur.el.querySelector('.tb-pop-b'),
     was = new Set([...b.querySelectorAll('details[open] > summary')].map(x => x.textContent));
-  b.innerHTML = html;
+  b.morphHTML = html;
   b.querySelectorAll('details > summary').forEach(x => was.has(x.textContent) && (x.parentElement.open = true));
   place();
   return b;

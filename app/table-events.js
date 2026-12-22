@@ -848,7 +848,7 @@ function makeEvents(T) {
         TS.vfx = TS.vfx || { k: 'burst', el: 'fire', r: 2 };
         TS.vfx[k === 'vfxk' ? 'k' : 'el'] = v;
       }
-      $('.tb-sub', TS.root).innerHTML = subBar();
+      $('.tb-sub', TS.root).morphHTML = subBar();
       return;
     }
     if (t.id === 'tbFog') {

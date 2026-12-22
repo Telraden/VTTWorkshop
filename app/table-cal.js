@@ -319,11 +319,11 @@ function makeTableCal(T) {
     // поле в фокусе не перерисовывается под рукой: правка дойдет по change
     const f = document.activeElement;
     if (f && b.contains(f) && f.tagName === 'INPUT' && f.type !== 'checkbox') return;
-    b.innerHTML = body();
+    b.morphHTML = body();
     b.scrollTop = top;
     // без кампании — маленькое окно с одной подсказкой (без пустой сетки и нижней строки)
     W.el.classList.toggle('tcal-none', !data);
-    W.el.querySelector('.tcal-f').innerHTML = !data
+    W.el.querySelector('.tcal-f').morphHTML = !data
       ? ''
       : GM()
         ? `<button type="button" class="btn ghost sm" data-tcalundo="1"${undo.length ? '' : ' disabled'}>Вернуть</button><span class="sp"></span><small class="muted">Щелчок по дню — события этого дня</small>`

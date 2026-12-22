@@ -25,7 +25,7 @@ function paint() {
   const el = TS.root && TS.root.querySelector('.tb-snav');
   if (!el) return;
   el.hidden = !TS.ui.snav;
-  if (TS.ui.snav) el.innerHTML = html();
+  if (TS.ui.snav) el.morphHTML = html();
 }
 function go(s) {
   if (!s) return;

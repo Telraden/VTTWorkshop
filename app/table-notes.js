@@ -50,7 +50,7 @@ function makeNotes(T) {
     }
     if (L._key !== key) {
       L._key = key;
-      L.innerHTML = N.map(
+      L.morphHTML = N.map(
         n =>
           HTM`<button type="button" class="tb-pin${n.gm ? ' gm' : ''}${n.lore ? ' lore' : ''}" data-tnote="${esc(n.id)}"${n.lore ? '' : ` data-tip="${esc(n.title || 'Заметка')}${n.gm ? ' (видит только ведущий)' : ''}"`}>${icon(n.lore ? 'u-lore' : 'u-pin')}<span>${esc(n.title || 'Заметка')}</span></button>`
       ).join('');
@@ -158,7 +158,7 @@ function makeNotes(T) {
         const r = G$.Lore.read(n.lore.book, n.lore.page, 'players');
         if (!lb.isConnected) return;
         if (!r) return lb.remove();
-        lb.innerHTML = HTM`<h4>${esc(r.title)}</h4>${r.html.replace(/<a [^>]*>([^<]*)<\/a>/g, '$1')}`;
+        lb.morphHTML = HTM`<h4>${esc(r.title)}</h4>${r.html.replace(/<a [^>]*>([^<]*)<\/a>/g, '$1')}`;
       });
     if (fresh) {
       const i = box.querySelector('[data-tnf="title"]');
