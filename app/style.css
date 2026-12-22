@@ -294,7 +294,7 @@ body[data-sheet] { background: var(--sh-bg); }
 .race.on { border-color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac); background: color-mix(in srgb, var(--ac) 10%, var(--pan2)); }
 .wz-s.on { border-color: var(--ac); color: var(--tx); } .wz-s.ok span { background: var(--ok); color: var(--on-ac); }
 .seg button.on, .ted-seg button.on { background: var(--ac); color: var(--on-ac); }
-.top .btn.ghost { color: var(--c-text); border-color: var(--c-line-strong); }
+.top .btn.ghost { color: var(--c-text); }
 .top .btn.ghost:hover { background: var(--c-panel-3); }
 .w-name, .w-rs { background: var(--ac); color: var(--on-ac); }
 .w-del { background: var(--badf); }
@@ -1063,7 +1063,6 @@ body.exported .shead { display: none; }
 @media (min-width: 1340px) { .srail { top: calc(var(--top-h, 3.1rem) + 2.2rem); } }
 @media (max-width: 1250px) { .top .btn[data-act="edit"], .top .btn[data-act="editsave"] { font-size: 0; gap: 0; } .top .btn[data-act="edit"] .i { margin: 0; } }
 tr[data-invdrag] { cursor: grab; } tr[data-invdrag].dropto > td { box-shadow: inset 0 2px 0 var(--ac); } .inv-sort { margin: .3rem 0; justify-content: flex-end; }
-.sh-pins { display: inline-flex; gap: .3rem; flex-wrap: wrap; align-items: center; } .sh-pins button { padding: .2rem .55rem; background: color-mix(in srgb, var(--ac) 10%, var(--pan)); border: 1px solid color-mix(in srgb, var(--ac) 50%, var(--ln)); border-radius: var(--r-md); color: var(--tx); cursor: pointer; font-size: .8rem; } .sh-pins button:hover { border-color: var(--ac); } .sh-pins small { font-size: .8rem; opacity: .7; }
 .pal-q { width: 100%; margin: .2rem 0 .4rem; padding: .3rem .5rem; } .pal-g { margin: 0 0 .25rem !important; } .ted-l .pal-g > summary { font: 600 .88rem var(--font-ui, inherit); color: var(--tx); margin: 0; padding: .25rem 0; } .pal-g > summary small { color: var(--mu); font-weight: 400; } .pal-g .pal { margin: .2rem 0 .4rem; } .pal-i[hidden], .pal-g[hidden] { display: none; }
 .sh-res > .i { width: 1.05rem; height: 1.05rem; color: var(--ac); } .sh-rl button .i { width: .95rem; height: .95rem; align-self: center; opacity: .85; }
 .ico-lead { display: inline-flex; align-items: center; gap: .35rem; } .ico-lead > .i, .ico-only > .i { width: 1.05em; height: 1.05em; flex: none; } .ico-only { display: inline-grid; place-items: center; min-width: 2rem; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1135,7 +1134,6 @@ body.exported.has-bg .w { background: color-mix(in srgb, var(--sh-panel, #0e1a26
 .ch-side.ch-pop { top: 0; left: 0; right: 0; bottom: 0; margin: auto; height: fit-content; width: min(560px, calc(100vw - 24px)); max-height: min(70vh, 640px); border-color: var(--c-turquoise); box-shadow: 0 0 0 100vmax rgba(2, 6, 10, .45), 0 18px 50px rgba(0, 0, 0, .6); }
 .ch-pop .chs-body h3 { font-size: 1.2rem; }
 
-.sh-pins button { display: inline-flex; gap: .4rem; align-items: baseline; } .sh-pins button b { color: var(--ac); }
 
 .help-l { margin: .2rem 0 .8rem; padding-left: 1.2rem; display: grid; gap: .3rem; } #helpBtn { font-weight: 700; }
 /* корзина модификаторов: кнопка «±0 к броску» — в верхней строке (css/ux-0043-a11y.css), панель открывается рядом */
@@ -3069,12 +3067,12 @@ img.g-art.mat-venom { --mat-f: sepia(0.5) saturate(1.3) hue-rotate(60deg) bright
 
 /* ============================================================================================
    МАТЕРИАЛ (0.037c): полупрозрачное стекло с отражением, кромками и глубиной по всему приложению.
-   Включено по умолчанию (body.mat); «Удобства → Плоское оформление» выключает. Все рисуется векторами
+   Основа вида «Дневник» и подложка трех видов оформления (css/ux-look.css); выключателя нет (22.12.2026). Все рисуется векторами
    и CSS — четко при любом масштабе и разрешении. Цвета — прозрачные белый и черный поверх темы,
    стекло берет оттенок темы (--c-panel-1), поэтому подходит к любой схеме, в том числе светлой.
    Слои: фон (глубина, свечения) → блоки (стекло) → панели у краев → плавающие окна (стекло выше всех).
    ============================================================================================ */
-body.mat {
+body {
   /* мелкое зерно: чтобы стекло не было «пластиковым» */
   --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.05'/%3E%3C/svg%3E");
   /* крупные затемнения фона: неровная глубина, без швов (одна картинка на весь экран) */
@@ -3100,7 +3098,7 @@ body.mat {
   --shadow-2: var(--mat-drop-2);
   --shadow-3: var(--mat-drop-3);
 }
-[data-theme='light'] body.mat {
+[data-theme='light'] body {
   --glass: color-mix(in srgb, var(--c-panel-1, #ffffff) 70%, transparent);
   --glass-2: color-mix(in srgb, var(--c-panel-2, #f3f6f7) 66%, transparent);
   --glass-float: color-mix(in srgb, var(--c-panel-1, #ffffff) 82%, transparent);
@@ -3116,7 +3114,7 @@ body.mat {
 }
 
 /* --- фон приложения: глубина за стеклом — свечения холодных тонов, неровность, зерно, затемнение краев --- */
-body.mat:not(.has-bg):not(.f-shbg) {
+body:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain), var(--tex-mottle),
     radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #34d6c8) 16%, transparent) 0%, transparent 70%),
     radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #6d93ff) 15%, transparent) 0%, transparent 70%),
@@ -3126,7 +3124,7 @@ body.mat:not(.has-bg):not(.f-shbg) {
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: fixed;
 }
-[data-theme='light'] body.mat:not(.has-bg):not(.f-shbg) {
+[data-theme='light'] body:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain),
     radial-gradient(60% 50% at 12% 8%, color-mix(in srgb, var(--c-turquoise, #09706a) 12%, transparent) 0%, transparent 70%),
     radial-gradient(55% 45% at 88% 22%, color-mix(in srgb, var(--c-mana, #3352c8) 10%, transparent) 0%, transparent 70%),
@@ -3135,7 +3133,7 @@ body.mat:not(.has-bg):not(.f-shbg) {
 }
 
 /* --- блоки страницы: стекло над фоном --- */
-body.mat :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
+body :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
   background-color: var(--glass);
   background-image: var(--glass-reflect), var(--tex-grain);
   border-color: var(--glass-line);
@@ -3143,19 +3141,19 @@ body.mat :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, 
   box-shadow: var(--glass-edge), var(--mat-drop-1);
 }
 /* блок внутри блока — светлее стекло */
-body.mat :is(.blk, .card, .home > section) :is(.blk, .card) {
+body :is(.blk, .card, .home > section) :is(.blk, .card) {
   background-color: var(--glass-2);
 }
 /* заголовок блока — гравировка; под ним — линия-скол стекла */
-body.mat :is(.blk, .home > section) > h2 {
+body :is(.blk, .home > section) > h2 {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--c-turquoise, #34d6c8) 12%, transparent);
 }
-[data-theme='light'] body.mat :is(.blk, .home > section) > h2 {
+[data-theme='light'] body :is(.blk, .home > section) > h2 {
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 /* --- панели у краев (шапка, стол, Картограф, полоски вкладок) --- */
-body.mat :is(.top, .tb-l, .tb-r, .tb-side, .tb-bar, .tb-tabs, .mm-tools, .srail, .tb-sub) {
+body :is(.top, .tb-l, .tb-r, .tb-side, .tb-bar, .tb-tabs, .mm-tools, .srail, .tb-sub) {
   /* панели у краев почти непрозрачны: на них много мелкого текста и кнопок */
   background-color: color-mix(in srgb, var(--c-panel-1, #18232b) 94%, transparent);
   background-image: var(--glass-reflect), var(--tex-grain);
@@ -3164,7 +3162,7 @@ body.mat :is(.top, .tb-l, .tb-r, .tb-side, .tb-bar, .tb-tabs, .mm-tools, .srail,
 }
 
 /* --- плавающие окна: стекло выше всех, глубокая тень, яркая кромка --- */
-body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+body :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
   background-color: var(--glass-float);
   background-image: var(--glass-reflect), var(--tex-grain);
   border-color: var(--glass-line);
@@ -3175,7 +3173,7 @@ body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .t
    backdrop-filter сделал бы его рамкой для закрепленных внутри элементов */
 /* слой размытия — только у элементов, которые и так позиционированы (шапка, панели стола, заметки, плитки лора):
    без isolation и без смены position, чтобы меню внутри не оказывались под соседними блоками */
-body.mat :is(.top, .tb-l, .tb-side, .srail, .tb-sub, .tb-note, .jpage, .lr-tile)::before {
+body :is(.top, .tb-l, .tb-side, .srail, .tb-sub, .tb-note, .jpage, .lr-tile)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -3185,61 +3183,61 @@ body.mat :is(.top, .tb-l, .tb-side, .srail, .tb-sub, .tb-note, .jpage, .lr-tile)
   pointer-events: none;
 }
 /* самостоятельные окна у края экрана — размытие прямо на них (внутри них закрепленных элементов нет) */
-body.mat :is(.cp-side, .ch-side, .tray, .qwin, .dice, .rt-side) {
+body :is(.cp-side, .ch-side, .tray, .qwin, .dice, .rt-side) {
   backdrop-filter: blur(22px) saturate(1.4);
 }
-body.mat .mdl {
+body .mdl {
   backdrop-filter: blur(4px) saturate(0.85);
 }
 
 /* --- кнопки: выпуклое стекло с бликом; при нажатии вдавливаются --- */
-body.mat .btn:not(.ghost):not(.x) {
+body .btn:not(.ghost):not(.x) {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0, rgba(255, 255, 255, 0.08) 46%, rgba(0, 0, 0, 0.06) 54%, rgba(0, 0, 0, 0.16) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 10px color-mix(in srgb, var(--ac, #34d6c8) 22%, transparent);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
 }
-body.mat .btn.ghost {
+body .btn.ghost {
   background-color: color-mix(in srgb, var(--c-panel-2, #1f2c35) 55%, transparent);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
   border-color: var(--glass-line);
   border-top-color: var(--glass-line-top);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
-body.mat .btn:not(:disabled):active,
-body.mat .btn.ghost:not(:disabled):active {
+body .btn:not(:disabled):active,
+body .btn.ghost:not(:disabled):active {
   background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.04));
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.2);
   transform: translateY(1px);
 }
-[data-theme='light'] body.mat .btn:not(.ghost):not(.x) {
+[data-theme='light'] body .btn:not(.ghost):not(.x) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 2px 8px color-mix(in srgb, var(--ac, #0b7d75) 22%, transparent);
 }
-[data-theme='light'] body.mat .btn.ghost {
+[data-theme='light'] body .btn.ghost {
   background-color: rgba(255, 255, 255, 0.6);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%, rgba(10, 30, 40, 0.04));
   box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.12);
 }
 /* выбранная вкладка или переключатель — вдавлены в стекло */
-body.mat :is(.seg, .tabs-bar) button.on,
-body.mat [role='tab'][aria-selected='true'] {
+body :is(.seg, .tabs-bar) button.on,
+body [role='tab'][aria-selected='true'] {
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
 /* --- поля ввода: утоплены, темное стекло --- */
-body.mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):not(:focus) {
+body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):not(:focus) {
   box-shadow: var(--mat-recess);
 }
 
 /* --- значения-«плитки» на листе: маленькие линзы с бликом --- */
-body.mat :is(.stat, .attr, .g-at, .p2-at, .d-at) {
+body :is(.stat, .attr, .g-at, .p2-at, .d-at) {
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 45%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* печать и экспорт — без стекла */
 @media print {
-  body.mat,
-  body.mat * {
+  body,
+  body * {
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
@@ -3249,27 +3247,30 @@ body.mat :is(.stat, .attr, .g-at, .p2-at, .d-at) {
 /* без анимаций и на слабом компьютере размытие можно отключить «Плоским оформлением» */
 
 /* стол: кнопки на карте — стеклянные, панель быстрых действий — стеклянная полка с гнездами */
-body.mat .tb-ib {
+body .tb-ib {
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.14));
   border-top-color: rgba(255, 255, 255, 0.18);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
-body.mat .tb-ib.on,
-body.mat .tb-ib.tg.f-on {
+body .tb-ib.on {
+  border-top-color: rgba(255, 255, 255, 0.18);
+}
+body .tb-ib.on,
+body .tb-ib.tg.f-on {
   box-shadow: inset 0 0 0 1px var(--ac), inset 0 0 12px color-mix(in srgb, var(--ac) 30%, transparent), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
-body.mat .tb-hot {
+body .tb-hot {
   background-image: var(--glass-reflect), var(--tex-grain);
   border-top-color: rgba(255, 255, 255, 0.18);
   box-shadow: var(--glass-edge), var(--mat-drop-2);
   backdrop-filter: blur(14px) saturate(1.3);
 }
 /* пустая ячейка — гнездо, утопленное в полку; занятая — выпуклая плитка с бликом */
-body.mat .hot-s {
+body .hot-s {
   background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.05));
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.2), 0 1px 0 rgba(255, 255, 255, 0.05);
 }
-body.mat .hot-s.on {
+body .hot-s.on {
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.16));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 2px 5px rgba(0, 0, 0, 0.4);
 }
@@ -3278,7 +3279,7 @@ body.mat .hot-s.on {
    HQ (0.037c): тонкая отделка поверх стекла — угловые орнаменты, двойная кромка, гравированные
    заголовки, свечение кнопок и полей. Все векторное: четко на любом экране и масштабе.
    ============================================================================================ */
-body.mat {
+body {
   --orn-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --orn-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --orn-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
@@ -3289,7 +3290,7 @@ body.mat {
   --orn-s-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%23cfe9f5%27%20stroke-opacity%3D%270.3%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.21%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%23cfe9f5%27%20fill-opacity%3D%270.24%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --orn-pos: left top, right top, left bottom, right bottom;
 }
-[data-theme='light'] body.mat {
+[data-theme='light'] body {
   --orn-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --orn-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%200)%20scale(-1%201)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --orn-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(0%2040)%20scale(1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.5%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.40%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
@@ -3300,7 +3301,7 @@ body.mat {
   --orn-s-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate(40%2040)%20scale(-1%20-1)%27%20fill%3D%27none%27%20stroke%3D%27%232b6f86%27%20stroke-opacity%3D%270.32%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2.5%2026%20V6%20Q2.5%202.5%206%202.5%20H26%27%20stroke-width%3D%271.2%27%2F%3E%3Cpath%20d%3D%27M6.5%2018%20V9%20Q6.5%206.5%209%206.5%20H18%27%20stroke-width%3D%27.8%27%20stroke-opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M26%202.5%20q4%200%205%203%20q-3%201%20-5%20-1%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M2.5%2026%20q0%204%203%205%20q1%20-3%20-1%20-5%27%20stroke-width%3D%27.9%27%2F%3E%3Cpath%20d%3D%27M11.5%2011.5%20l2%20-2%20l2%202%20l-2%202%20z%27%20fill%3D%27%232b6f86%27%20fill-opacity%3D%270.26%27%20stroke-width%3D%27.6%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 }
 /* заголовки окон и блоков: гравировка и линия-скол, которая гаснет к краю */
-body.mat :is(.mdl-b > h2, .ch-side h2, .cp-side h2, .blk > h2, .home > section > h2) {
+body :is(.mdl-b > h2, .ch-side h2, .cp-side h2, .blk > h2, .home > section > h2) {
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--c-turquoise, #34d6c8) 55%, transparent) 0, color-mix(in srgb, var(--c-turquoise, #34d6c8) 12%, transparent) 45%, transparent 85%);
   background-repeat: no-repeat;
   background-position: left bottom;
@@ -3308,34 +3309,34 @@ body.mat :is(.mdl-b > h2, .ch-side h2, .cp-side h2, .blk > h2, .home > section >
   padding-bottom: 0.4rem;
   letter-spacing: 0.01em;
 }
-body.mat .cp-side h2,
-body.mat .ch-side h2 {
+body .cp-side h2,
+body .ch-side h2 {
   background-color: transparent;
 }
 /* кнопки: свечение по наведению, кромка ярче */
-body.mat .btn:not(.ghost):not(.x):not(:disabled):hover {
+body .btn:not(.ghost):not(.x):not(:disabled):hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px color-mix(in srgb, var(--ac, #34d6c8) 35%, transparent), 0 4px 16px color-mix(in srgb, var(--ac, #34d6c8) 35%, transparent);
 }
-body.mat .btn.ghost:not(:disabled):hover {
+body .btn.ghost:not(:disabled):hover {
   border-color: color-mix(in srgb, var(--ac, #34d6c8) 55%, var(--glass-line));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px color-mix(in srgb, var(--ac, #34d6c8) 18%, transparent), 0 3px 12px color-mix(in srgb, var(--ac, #34d6c8) 18%, transparent);
 }
 /* поля в фокусе: мягкое свечение вокруг утопленного поля */
-body.mat :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):focus {
+body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']), select, textarea):focus {
   box-shadow: var(--mat-recess), 0 0 0 1px color-mix(in srgb, var(--c-focus, #8ff3ea) 60%, transparent), 0 0 14px color-mix(in srgb, var(--c-focus, #8ff3ea) 25%, transparent);
 }
 /* значки в кнопках и меню — тонкая тень, чтобы стояли над стеклом */
-body.mat :is(.btn, .tb-ib, .hot-s, .chs-list button) .i {
+body :is(.btn, .tb-ib, .hot-s, .chs-list button) .i {
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45));
 }
 /* полосы прокрутки: стеклянный бегунок */
-body.mat ::-webkit-scrollbar-thumb {
+body ::-webkit-scrollbar-thumb {
   background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 /* экраны с высокой плотностью: кромки в один физический пиксель */
 @media (min-resolution: 1.5dppx) {
-  body.mat :is(.blk, .mdl-b, .ch-side, .cp-side, .tray, .qwin, .card) {
+  body :is(.blk, .mdl-b, .ch-side, .cp-side, .tray, .qwin, .card) {
     border-width: 0.5px;
   }
 }
@@ -3345,62 +3346,38 @@ body.mat ::-webkit-scrollbar-thumb {
    Сдержанно: рамка — только у модальных окон, плашка — только у их заголовка, фон — в темной теме,
    фактура под стеклом блоков еле заметна. Все в высоком разрешении и уменьшается браузером — четко на любом экране.
    ============================================================================================ */
-body.mat {
-  /* фактура под стеклом — по выбору в «Удобствах» (body[data-tex]); без нее — только тонкое зерно */
+body {
+  /* под стеклом — тонкое зерно (фактуры на выбор убраны 22.12.2026) */
   --hq-tex: var(--tex-grain);
   --hq-tex-size: 180px 180px;
 }
-body.mat[data-tex='slate'] {
-  --hq-tex: url('assets/ui/hq/tex-slate.webp');
-  --hq-tex-size: 760px 760px;
-}
-body.mat[data-tex='frost'] {
-  --hq-tex: url('assets/ui/hq/tex-frost.webp');
-  --hq-tex-size: 512px 512px;
-}
-body.mat[data-tex='leather'] {
-  --hq-tex: url('assets/ui/hq/tex-leather.webp');
-  --hq-tex-size: 384px 384px;
-}
-body.mat[data-tex='metal'] {
-  --hq-tex: url('assets/ui/hq/tex-metal.webp');
-  --hq-tex-size: 512px 512px;
-}
-body.mat[data-tex='linen'] {
-  --hq-tex: url('assets/ui/hq/tex-linen.webp');
-  --hq-tex-size: 256px 256px;
-}
-body.mat[data-tex='mist'] {
-  --hq-tex: url('assets/ui/hq/tex-mist.webp');
-  --hq-tex-size: 900px 900px;
-}
 /* фон приложения в темной теме: рисунок, вуаль для спокойствия и зерно */
-:root:not([data-theme='light']):not(.ui-own-bg) body.mat:not(.has-bg):not(.f-shbg) {
+:root:not([data-theme='light']):not(.ui-own-bg) body:not(.has-bg):not(.f-shbg) {
   background-image: var(--tex-grain), radial-gradient(120% 95% at 50% 45%, rgba(4, 9, 15, 0.55) 0%, rgba(4, 9, 15, 0.25) 60%, rgba(0, 0, 0, 0.35) 100%), url('assets/ui/hq/bg-app.webp');
   background-size: 180px 180px, 100% 100%, cover;
   background-position: 0 0, center, center;
   background-repeat: repeat, no-repeat, no-repeat;
   background-attachment: fixed;
 }
-/* фактура сланца под стеклом блоков и окон — светом и тенью поверх цвета темы */
-body.mat :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
+/* зерно под стеклом блоков и окон — светом и тенью поверх цвета темы */
+body :is(.blk, .home > section, .card, .jpage, .lr-tile, .mm-blk, .mm-card, .tb-note) {
   background-image: var(--glass-reflect), var(--hq-tex);
   background-size: 100% 100%, 100% 100%, var(--hq-tex-size);
   background-repeat: no-repeat, no-repeat, repeat;
 }
-body.mat :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .rt-side) {
+body :is(.mdl-b, .tray, .dice, .qwin, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .rt-side) {
   background-image: var(--glass-reflect), var(--hq-tex);
   background-size: 100% 100%, 100% 100%, var(--hq-tex-size);
   background-repeat: no-repeat, no-repeat, repeat;
 }
 /* рамка модального окна: рисованный металл с углами, тонко (планка ~4px, угол ~28px) */
-body.mat .mdl-b {
+body .mdl-b {
   border-image: url('assets/ui/hq/frame-window.webp') 290 / 29px / 6px stretch;
 }
 /* заголовок модального окна на рисованной плашке (темная тема): концы с орнаментом, середина тянется.
    Плашка одной высоты (--plate-h), текст по центру по вертикали, поля слева и справа равные (--plate-pad);
    заголовок в одну строку, длинный — с многоточием (целиком — в подсказке) */
-:root:not([data-theme='light']) body.mat .mdl-b > h2 {
+:root:not([data-theme='light']) body .mdl-b > h2 {
   border: 0 solid transparent;
   border-image: url('assets/ui/hq/title-bar.webp') 0 440 fill / 0 38px / 0 stretch;
   background: none;
@@ -3419,7 +3396,7 @@ body.mat .mdl-b {
   font-size: 1rem;
 }
 /* полка быстрых действий на столе: рисованная рамка с ромбами по бокам */
-body.mat .tb-hot {
+body .tb-hot {
   border: 1px solid transparent;
   border-image: url('assets/ui/hq/frame-button.webp') 252 330 / 29px 38px / 3px 6px stretch;
   padding-left: 30px;
@@ -3427,7 +3404,7 @@ body.mat .tb-hot {
 }
 /* полка быстрых действий: верх и низ рамки вместе — вся высота картинки (срез 252 из 504), поэтому рамка
    ровная, только когда ее верх и низ (29 px) вместе с выносом равны высоте полки: ячейка 40 + 2×6 + 2×1 + 2×2 = 58 */
-body.mat .tb-hot {
+body .tb-hot {
   border-image-width: 29px 38px;
   border-image-outset: 2px 4px;
   padding: 6px 36px;
@@ -3462,7 +3439,7 @@ body.mat .tb-hot {
 }
 /* рамка окна: толщина рисунка (--frame) и отступ текста от него (--frame-gap) — одно правило на все стороны,
    чтобы текст не налезал на рамку и стоял ровно: сверху = снизу, слева = справа */
-body.mat .mdl-b {
+body .mdl-b {
   --frame: 20px;
   --frame-gap: 8px;
   --plate-h: 32px;
@@ -3472,10 +3449,10 @@ body.mat .mdl-b {
   padding: calc(var(--frame) + var(--frame-gap));
 }
 /* крестик закрытия — по центру плашки заголовка, справа на том же отступе от рамки */
-body.mat .mdl-b > .mdl-x {
+body .mdl-b > .mdl-x {
   right: calc(var(--frame) + var(--frame-gap));
 }
-:root:not([data-theme='light']) body.mat .mdl-b > .mdl-x {
+:root:not([data-theme='light']) body .mdl-b > .mdl-x {
   top: calc(var(--frame) + var(--frame-gap) + var(--plate-h) / 2);
   transform: translateY(-50%);
 }
@@ -3485,7 +3462,7 @@ body.mat .mdl-b > .mdl-x {
    вправо-вниз и своей светлой кромкой (эффект толщины). Слой — тенью box-shadow: не меняет разметку
    и не перехватывает щелчки. Текст на прозрачном — с мягкой тенью, чтобы читался.
    ============================================================================================ */
-body.mat {
+body {
   --glass: color-mix(in srgb, var(--c-panel-1, #18232b) 68%, transparent);
   --glass-float: color-mix(in srgb, var(--c-panel-1, #18232b) 70%, transparent);
   --glass-2: color-mix(in srgb, var(--c-panel-2, #1f2c35) 55%, transparent);
@@ -3495,27 +3472,27 @@ body.mat {
   --double-1: 5px 6px 0 -1px var(--pane-2), 5px 6px 0 0 var(--pane-2-edge);
   --double-2: 8px 9px 0 -1px var(--pane-2), 8px 9px 0 0 var(--pane-2-edge);
 }
-[data-theme='light'] body.mat {
+[data-theme='light'] body {
   --glass: color-mix(in srgb, var(--c-panel-1, #ffffff) 66%, transparent);
   --glass-float: color-mix(in srgb, var(--c-panel-1, #ffffff) 74%, transparent);
   --pane-2: rgba(255, 255, 255, 0.42);
   --pane-2-edge: rgba(10, 60, 80, 0.14);
 }
-body.mat :is(.blk, .home > section, .jpage, .mm-blk, .mm-card) {
+body :is(.blk, .home > section, .jpage, .mm-blk, .mm-card) {
   box-shadow: var(--glass-edge), var(--double-1), var(--mat-drop-1);
 }
 /* вложенные блоки — без второго слоя */
-body.mat :is(.blk, .home > section, .card) :is(.blk, .card) {
+body :is(.blk, .home > section, .card) :is(.blk, .card) {
   box-shadow: var(--glass-edge);
 }
-body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
+body :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
   box-shadow: var(--glass-edge), var(--double-2), var(--mat-drop-3);
 }
 /* текст на прозрачном стекле: мягкая тень под буквами (только темная тема) */
-:root:not([data-theme='light']) body.mat :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) {
+:root:not([data-theme='light']) body :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
-:root:not([data-theme='light']) body.mat :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) :is(input, select, textarea) {
+:root:not([data-theme='light']) body :is(.blk, .home > section, .mdl-b, .tray, .qwin, .ch-side, .cp-side) :is(input, select, textarea) {
   text-shadow: none;
 }
 /* 0.038e: подсказка пустого списка не липнет к рамке; кнопки карточки не сжимаются и не вылезают за нее на узком экране;
@@ -3592,8 +3569,8 @@ body.mat :is(.mdl-b, .tray, .qwin, .dice, .rt-side, .tb-pop, .ipop) {
 @media (max-width: 600px) { .pl-bar > button span { display: none; } }
 /* рамки ячеек полки — целый физический пиксель (table-hotbar.js, snap) */
 .tb-hot .hot-s, .tb-hot .hot-bsk { border-width: var(--hot-b, 1px); }
-.tb-hot, body.mat .tb-hot { border-width: var(--hot-b, 1px); gap: var(--hot-gap, 4px); }
-body.mat .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-pad, 36px); }
+.tb-hot, body .tb-hot { border-width: var(--hot-b, 1px); gap: var(--hot-gap, 4px); }
+body .tb-hot { padding-left: var(--hot-pad, 36px); padding-right: var(--hot-pad, 36px); }
 .tb-hot .hot-bsk { min-width: var(--hot-bsk, 46px); width: var(--hot-bsk, 46px); padding: 0; }
 /* сворачиваемые группы навыков (лист GURPS) */
 .g-skt .g-grp-t, .g-tq-t .g-grp-t { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -3732,7 +3709,7 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   color: var(--tx);
 }
 /* светлое приложение, темный лист: стекло листа темное */
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main {
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main {
   /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
   --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
   --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
@@ -3751,21 +3728,21 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   --mat-drop-3: 0 6px 14px rgba(0, 0, 0, 0.42), 0 34px 90px rgba(0, 0, 0, 0.6);
   --mat-recess: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.16), 0 1px 0 rgba(255, 255, 255, 0.06);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main :is(.blk, .home > section) > h2 {
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main :is(.blk, .home > section) > h2 {
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in srgb, var(--ac) 12%, transparent);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .blk { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .blk :is(input, select, textarea) { text-shadow: none; }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .blk { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); }
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .blk :is(input, select, textarea) { text-shadow: none; }
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 0 rgba(0, 0, 0, 0.4), 0 3px 10px color-mix(in srgb, var(--ac) 22%, transparent);
 }
-[data-theme='light'] body.mat[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .btn.ghost {
+[data-theme='light'] body[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main .btn.ghost {
   background-color: color-mix(in srgb, var(--pan2) 55%, transparent);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 /* темное приложение, светлый лист: стекло листа светлое */
-:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main {
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main {
   /* правила листа, что берут цвета приложения (--c-panel-1, --c-text…), — тоже из темы листа */
   --c-panel-1: var(--sh-panel); --c-panel-2: var(--sh-panel-2); --c-panel-3: var(--sh-panel-2); --c-line: var(--sh-line); --c-line-strong: var(--sh-frame);
   --c-text: var(--sh-text); --c-text-2: var(--sh-text-2); --c-text-3: var(--sh-text-2);
@@ -3784,12 +3761,12 @@ tr:hover > td > .cs-pin, [data-csrow]:hover .cs-pin, .cs-pin:focus-visible { opa
   --mat-drop-3: 0 6px 14px rgba(10, 30, 40, 0.12), 0 30px 80px rgba(10, 30, 40, 0.2);
   --mat-recess: inset 0 1px 2px rgba(10, 30, 40, 0.14), inset 0 0 0 1px rgba(10, 30, 40, 0.06), 0 1px 0 rgba(255, 255, 255, 0.9);
 }
-:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main :is(.blk, .home > section) > h2 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
-:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .blk { text-shadow: none; }
-:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main :is(.blk, .home > section) > h2 { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9); }
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .blk { text-shadow: none; }
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .btn:not(.ghost):not(.x) {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 2px 8px color-mix(in srgb, var(--ac) 22%, transparent);
 }
-:root:not([data-theme='light']) body.mat:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .btn.ghost {
+:root:not([data-theme='light']) body:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) main .btn.ghost {
   background-color: rgba(255, 255, 255, 0.6);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%, rgba(10, 30, 40, 0.04));
   box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(10, 30, 40, 0.12);

@@ -886,6 +886,28 @@ app.whenReady().then(() => {
       return n;
     });
   };
+  // Копия файла персонажа до переноса данных (app/char-schema.js): запись с другим номером схемы (макет c.schema,
+  // данные c.data.schema), чем у файла на диске, — прежний файл один раз кладется в DATA/schema-backup как
+  // <id>.s<макет>-<данные>.json. Номер файла на диске помнится, чтобы не читать файл при каждой записи.
+  const schemaSeen = new Map(),
+    schemaOf = c => `s${(c && Number(c.schema)) || 0}-${(c && c.data && Number(c.data.schema)) || 0}`;
+  const schemaKeep = (id, c) => {
+    const now = schemaOf(c),
+      p = path.join(CHARS, id + '.json');
+    try {
+      let was = schemaSeen.get(id);
+      if (was === undefined && fs.existsSync(p)) was = schemaOf(readJSON(p));
+      if (was !== undefined && was !== now) {
+        const dir = path.join(DATA, 'schema-backup'),
+          to = path.join(dir, `${id}.${was}.json`);
+        fs.mkdirSync(dir, { recursive: true });
+        if (!fs.existsSync(to)) fs.copyFileSync(p, to);
+      }
+    } catch (er) {
+      /* копия не удалась: запись персонажа важнее */
+    }
+    schemaSeen.set(id, now);
+  };
   ipcMain.handle('char:save', (e, c) => {
     // урезанная копия чужого стола (у игрока в сетевой игре) на диск не пишется
     if (!c || c._netSlim) return null;
@@ -903,6 +925,7 @@ app.whenReady().then(() => {
           return { updated: cur.updated || '', rev: Number(cur.rev) || 0, stale: true };
         }
         c.updated = new Date().toISOString();
+        schemaKeep(id, c);
         writeJSON(path.join(CHARS, id + '.json'), c);
         // счетчик свежести — после записи: другое окно, перечитав раньше, получило бы прежний файл и считало бы себя
         // свежим (аудит «с пристрастием», п. 10)
@@ -937,6 +960,7 @@ app.whenReady().then(() => {
         files = [];
       for (const c of chars) {
         c.updated = now;
+        schemaKeep(safeId(c.id), c);
         files.push({ p: path.join(CHARS, safeId(c.id) + '.json'), t: ext(JSON.stringify(c)) });
       }
       for (const o of ops)

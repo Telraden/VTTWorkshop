@@ -1,6 +1,7 @@
 import { G$, reg } from './reg.js';
 import { toast } from './util.js';
 import { sysCap, capOf } from './sys-ui.js';
+import { Schema } from './char-schema.js';
 // Партия кампании (по мотивам «Партии» PF2e в Foundry): состав (персонажи, которых добавили в партию сами игроки
 // или ведущий) и общий инвентарь. Хранится отдельно от сцен — ключ «party», по записи на кампанию
 // (ключ записи — id книги кампании, '' — без кампании). Токен «Партия» на любой сцене кампании открывает ту же партию.
@@ -20,21 +21,36 @@ function of(camp) {
   const p = (data[k] = data[k] || {});
   p.members = Array.isArray(p.members) ? p.members : [];
   p.stash = Array.isArray(p.stash) ? p.stash : [];
-  // общий инвентарь: устаревшие названия предметов АвПП заменяются, когда система загружена (один раз на запись)
-  const G = G$.GURPS4;
-  if (G && G.renameList && sysCap(G._S, 'renames') && G._S.lib && p.nameMig !== 1) {
-    G.renameList(
-      G._S,
-      p.stash.filter(e => e && e.it && capOf(e.sys, 'renames')).map(e => e.it)
-    );
-    p.nameMig = 1;
-  }
-  // деньги АвПП разделены на 10 (0.042g): цены вещей общего инвентаря — один раз
-  if (G && G.coinDiv && sysCap(G._S, 'coins') && G._S.lib && p.coinMig !== 1) {
-    p.stash.filter(e => e && e.it && capOf(e.sys, 'coins')).forEach(e => G.coinDiv(G._S, e.it));
-    p.coinMig = 1;
-  }
+  // разовые переносы общего инвентаря — по номеру схемы p.schema (char-schema.js; шаги ниже)
+  Schema.up('party', p, G$.GURPS4);
   return p;
+}
+// Переносы общего инвентаря (документ 'party'): ждут (ready), пока загружена система с нужным признаком (АвПП).
+{
+  const cap = k => G => !!(G && G._S && G._S.lib && sysCap(G._S, k));
+  // устаревшие названия предметов АвПП
+  Schema.add('party', {
+    id: 'names',
+    legacy: p => p.nameMig === 1,
+    ready: cap('renames'),
+    run(p, G) {
+      G.renameList(
+        G._S,
+        p.stash.filter(e => e && e.it && capOf(e.sys, 'renames')).map(e => e.it)
+      );
+      p.nameMig = 1;
+    },
+  });
+  // деньги АвПП разделены на 10 (0.042g): цены вещей общего инвентаря
+  Schema.add('party', {
+    id: 'coins10',
+    legacy: p => p.coinMig === 1,
+    ready: cap('coins'),
+    run(p, G) {
+      p.stash.filter(e => e && e.it && capOf(e.sys, 'coins')).forEach(e => G.coinDiv(G._S, e.it));
+      p.coinMig = 1;
+    },
+  });
 }
 // перенос общего инвентаря из прежнего места (стол, до 0.038a) — один раз
 function adopt(old) {

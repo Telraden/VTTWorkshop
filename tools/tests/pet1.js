@@ -356,6 +356,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'pets-shots');
     c.id = 'old' + Date.now();
     c.name = 'Прежний';
     delete c.migPets;
+    delete c.schema; // файл прежней версии: номера схемы нет
     delete c.petIds;
     c.tpl.screen.pages = c.tpl.screen.pages.filter(pg => !pg.items.some(i => i.type === 'pets'));
     await api.charSave(c);

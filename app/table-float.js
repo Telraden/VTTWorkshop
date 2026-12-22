@@ -24,11 +24,14 @@ function show(f) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1200);
 }
+let seq = 0;
 // текст над токеном: у себя сразу, игрокам — со сценой
 function float(t, text, color) {
   if (!t || !text || !TS.sc) return;
   const f = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    // номер по счетчику, а не случайный: всплывающий текст не должен сдвигать очередь бросков (сценарии сверяют броски
+    // с эталоном при постоянном зерне, а текст теперь идет после каждого урона — аудит 8, В10)
+    id: Date.now().toString(36) + '-' + (seq = (seq + 1) % 46656).toString(36),
     tid: t.id,
     text: String(text).slice(0, 40),
     color,

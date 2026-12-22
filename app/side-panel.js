@@ -16,7 +16,6 @@ import {
   sheetTheme,
   shrinkImg,
   themeCard,
-  toast,
   escLayer,
   extBtn,
 } from './util.js';
@@ -165,6 +164,13 @@ function initSide({ state, go, render, TABS }) {
     mode = m;
     draw();
   };
+  // панель «Оформление листа» — действие палитры Ctrl+K (на листе персонажа)
+  G$.Act.add('sheet.look', {
+    name: 'Оформление листа: фон и схема',
+    kind: 'Персонаж',
+    when: () => state.view === 'char' && !!c(),
+    run: () => open('look'),
+  });
   // палитра картинки фона («Оригинал» или наш «Холодная») — строка в панели «Оформление листа» под заголовком «Фон листа»;
   // видна, когда фон — картинка (своя из набора или «Авто» по классу и расе), у градиентов и «Нет» ее нет;
   // у встроенного фона без холодного варианта (классы, кроме паладина, — с 11.12.2026) ее тоже нет
@@ -238,9 +244,10 @@ function initSide({ state, go, render, TABS }) {
     }
     if (ds.sdact === 'shop' || ds.sdact === 'comp' || ds.sdact === 'dice') {
       close();
-      const id = { comp: '#compBtn', dice: '#trayBtn' }[ds.sdact],
-        x = id ? $(id) : $('[data-shopgo]');
-      return x ? x.click() : toast('Лавка открывается с листа персонажа', 'bad');
+      if (ds.sdact === 'shop') return G$.Act.run('shop');
+      if (ds.sdact === 'comp') return G$.Act.run('compendium');
+      const x = $('#trayBtn');
+      return x && x.click();
     }
     if (ds.sdtheme) {
       c().theme = ds.sdtheme;

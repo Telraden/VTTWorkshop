@@ -221,19 +221,6 @@ const coldGlow = sh => [...String(sh).matchAll(COLD)].some(([, r, g, b]) => +b >
     ok('«Кованый» без деталей: полка без уголков', L.hot && !/svg|url\(/.test(L.hot.bg), L.hot && L.hot.bg.slice(0, 80));
     await q.context().close();
   }
-  // «Старый интерфейс» — прежняя рисованная рамка полки (картинка остается только для него)
-  {
-    const q = await open(1440, 'dark', 'forged');
-    await q.evaluate(() => {
-      VTT.Qol.set('oldUi', true);
-      VTT.go('table');
-    });
-    await q.waitForTimeout(900);
-    const L = await look(q);
-    ok('«Старый интерфейс»: класс old-ui', /\bold-ui\b/.test(L.cls), L.cls);
-    ok('«Старый интерфейс»: прежняя рамка полки', L.hot && /frame-button\.webp/.test(L.hot.bi), L.hot && L.hot.bi);
-    await q.context().close();
-  }
 
   if (process.argv.includes('--shots')) {
     fs.mkdirSync(SHOTS, { recursive: true });

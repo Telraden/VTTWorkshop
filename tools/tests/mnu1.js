@@ -189,12 +189,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
     'меню: отдельного подраздела «Игроки» нет (игроки за столом — в «Провести игру»)',
     !(await p.evaluate(() => VTT.MainMenu.subsOf('play').some(x => x.k === 'players')))
   );
-  await p.evaluate(() => VTT.Qol.set('oldUi', true));
-  await p.evaluate(() => VTT.go('net'));
-  await p.waitForTimeout(700);
-  np = await netPart();
-  ok('старый интерфейс: экран сети целиком', !np.data && np.vis.includes('host') && np.vis.includes('join'), JSON.stringify(np));
-  await p.evaluate(() => VTT.Qol.set('oldUi', false));
   await p.evaluate(() => VTT.go('home'));
   await p.waitForSelector('.mnu-h');
 
@@ -424,42 +418,27 @@ fs.mkdirSync(SHOTS, { recursive: true });
     modes.join(',') === 'tab:А — меню поверх экрана,bar:Б — полоса разделов',
     modes.join(',')
   );
-  ok('в настройках отдельный флажок «Старый интерфейс»', await p.$('input[data-qset="oldUi"]'));
-  await p.check('input[data-qset="oldUi"]');
-  await p.evaluate(() => VTT.go('home'));
-  await p.waitForSelector('.home .h-main', { timeout: 5000 }).catch(() => null);
-  ok(
-    'старый интерфейс: прежняя главная с блоками «Главное» и «Инструменты», без разделов меню',
-    (await p.$('.home .h-main')) && (await p.$('#hTools')) && !(await p.$('.mnu-h')) && (await p.$('#ctabs'))
-  );
-  ok('старый интерфейс: ни кнопки «Меню», ни полосы разделов', !(await p.isVisible('#menuBtn')) && !(await p.isVisible('#mnuBar')));
-  await p.evaluate(() => VTT.go('char', { charId: 'mnu-1', tab: 'sheet' }));
-  await p.waitForTimeout(900);
-  await blur();
-  await p.keyboard.press('Tab');
-  await p.waitForTimeout(200);
-  ok('старый интерфейс: Tab меню не открывает', !(await menu()));
-  await p.reload();
-  await p.waitForTimeout(1200);
-  await p.evaluate(() => VTT.go('home'));
-  await p.waitForTimeout(700);
-  ok('старый интерфейс сохраняется после перезапуска', (await p.$('.home .h-main')) && !(await p.$('.mnu-h')));
-  await p.evaluate(() => VTT.Qol.set('oldUi', false));
-  await p.waitForSelector('.mnu-h', { timeout: 3000 }).catch(() => null);
-  ok('выключение без перезапуска: снова главная-меню и кнопка «Меню»', (await p.$('.mnu-h')) && (await p.isVisible('#menuBtn')));
-  // настройки прежних сборок: флажок oldUi (38b0aa3b) без вида меню и вид 'old' пробной сборки
+  ok('флажка «Старый интерфейс» в настройках нет (убран 22.12.2026)', !(await p.$('input[data-qset="oldUi"]')));
+  // настройки прежних сборок: флажок oldUi и вид 'old' пробной сборки — обычное меню
   const leg = [];
   for (const saved of [{ oldUi: true }, { uiMode: 'old' }]) {
     await p.evaluate(v => api.kvSet('qol', v), saved);
     await p.reload();
     await p.waitForTimeout(1000);
-    leg.push(await p.evaluate(() => [VTT.Qol.get('oldUi'), VTT.Qol.get('uiMode'), document.body.classList.contains('old-ui')].join('/')));
+    await p.evaluate(() => VTT.go('home'));
+    await p.waitForSelector('.mnu-h', { timeout: 3000 }).catch(() => null);
+    leg.push(
+      await p.evaluate(() =>
+        [VTT.Qol.get('uiMode'), document.body.classList.contains('old-ui'), !!document.querySelector('.mnu-h')].join('/')
+      )
+    );
   }
-  ok('сохраненный «Старый интерфейс» прежних сборок остается старым', leg.join(',') === 'true/tab/true,true/tab/true', leg.join(','));
-  await p.evaluate(() => {
-    VTT.Qol.set('oldUi', false);
-    VTT.Qol.set('uiMode', 'tab');
-  });
+  ok(
+    'сохраненный «Старый интерфейс» прежних сборок открывается обычным меню',
+    leg.join(',') === 'tab/false/true,tab/false/true',
+    leg.join(',')
+  );
+  await p.evaluate(() => VTT.Qol.set('uiMode', 'tab'));
 
   // ---------- вид «А»: полоса разделов ----------
   await p.evaluate(() => VTT.Qol.set('uiMode', 'bar'));

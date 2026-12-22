@@ -320,12 +320,8 @@ function makeGInv(X) {
     !K.W(a).length &&
     ATT_RX.test(`${(a.tags || []).join(' ')} ${a.name} ${a.ru || ''} ${a.grp || ''}`);
   function attach(K, a, w) {
-    const L = K.L;
-    a.att = true;
-    a.inside = Inv.id(w);
+    Inv.attach(K.L, a, w);
     delete a.hand;
-    L.splice(L.indexOf(a), 1);
-    L.splice(L.indexOf(w) + 1, 0, a);
     toast(`Прикреплено к «${K.nm(w)}»: ${K.nm(a)}`);
   }
   // снять обвес: остается в инвентаре рядом с оружием (там же, где оружие)
@@ -489,12 +485,7 @@ function makeGInv(X) {
       A = (multi.size ? [...multi] : [sel]).map(i => L[i]).filter(Boolean);
     if (!A.length) return false;
     const nm = K.nm(A[0]);
-    A.forEach(x => {
-      if (!L.includes(x)) return;
-      Inv.atts(L, x).forEach(a => L.splice(L.indexOf(a), 1));
-      Inv.kids(L, x).forEach(k => (k.inside = x.inside || ''));
-      L.splice(L.indexOf(x), 1);
-    });
+    A.forEach(x => Inv.remove(L, x));
     sel = -1;
     multi.clear();
     commit();
@@ -610,12 +601,10 @@ function makeGInv(X) {
     }
     const bx = L.find(x => Inv.id(x) === zone);
     if (!bx || bx === e) return false;
-    for (let y = bx, n = 0; y && n < 8; y = Inv.parent(L, y), n++)
-      if (y === e) return (toast('Нельзя положить контейнер в самого себя', 'bad'), false);
-    e.inside = zone;
-    bx.box = true;
-    // вещь, убранная в сумку, снимается (кольцо в рюкзаке не надето)
-    if (e.worn === true) e.worn = false;
+    const r = Inv.into(L, e, bx);
+    if (r === 'loop') return (toast(Inv.LOOP, 'bad'), false);
+    // уже лежит в этой сумке: надетое все равно снимается (кольцо в рюкзаке не надето)
+    if (r === 'same' && e.worn === true) e.worn = false;
     toast(`В «${K.nm(bx)}»: ${K.nm(e)}`);
     return true;
   }

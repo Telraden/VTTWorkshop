@@ -1,4 +1,7 @@
 import { G$, reg } from './reg.js';
+import { Schema } from './char-schema.js';
+import { Act } from './actions.js';
+import './tpl-migrate.js';
 import { Flags } from './ui-flags.js'; // классы-флаги вместо :has() в стилях
 import {
   HTM,
@@ -56,10 +59,9 @@ import { need, needIn, needSheet, lazyInit, lazyMake } from './lazy.js'; // ре
 import './pets-add.js';
 // Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
 // файл персонажа не меняется.
-const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, pins: {}, cid: null };
+const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, cid: null };
 G$.UI = UI;
-const uiSave = () =>
-  api.kvSet('ui-view', { dense: UI.dense, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold, pins: UI.pins });
+const uiSave = () => api.kvSet('ui-view', { dense: UI.dense, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold });
 G$.uiSave = uiSave;
 const uiApply = () => document.body.classList.toggle('dense', !!UI.dense);
 const uiFlip = (map, key, id) => {
@@ -74,7 +76,6 @@ const uiFlip = (map, key, id) => {
 reg(
   {
     APP: () => APP,
-    homeBtn: () => homeBtn,
     calKeyOf: () => calKeyOf,
     ENGINES: () => ENGINES,
     SH: () => SH,
@@ -335,7 +336,7 @@ async function render() {
   if (state.view === 'table') {
     setTheme(null);
     crumbs(['Стол']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv wide tbwrap" id="cv"></div>';
     // игрок в сетевой игре: стол ведущего с правами игрока (свои сцены вернутся, когда он отключится)
     const ns = G$.Net && G$.Net.status && G$.Net.status();
@@ -356,7 +357,7 @@ async function render() {
   if (state.view === 'lore') {
     setTheme(null);
     crumbs(['Лор']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const o = { book: state.loreBook, page: state.lorePage };
     state.loreBook = state.lorePage = null;
@@ -365,7 +366,7 @@ async function render() {
   if (state.view === 'chron') {
     setTheme(null);
     crumbs(['Лор', 'Хроника']);
-    topAct('<button type="button" class="btn ghost" data-go="lore">Лор</button>' + homeBtn());
+    topAct('<button type="button" class="btn ghost" data-go="lore">Лор</button>');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cur = state.chronCur;
     state.chronCur = null;
@@ -374,14 +375,14 @@ async function render() {
   if (state.view === 'net') {
     setTheme(null);
     crumbs(['Сетевая игра']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv" id="cv"></div>';
     return Net.open($('#cv'));
   }
   if (state.view === 'mass') {
     setTheme(null);
     crumbs(['Массовый бой']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
     return needIn(cv, 'mass', ({ Mass }) => Mass.open(cv));
@@ -389,7 +390,7 @@ async function render() {
   if (state.view === 'tokens') {
     setTheme(null);
     crumbs(['Мастерская токенов']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const tf = state.tokFor;
     state.tokFor = null;
@@ -400,7 +401,7 @@ async function render() {
   if (state.view === 'maps') {
     setTheme(null);
     crumbs(['Картограф']);
-    topAct('<button type="button" class="btn ghost" data-go="table">Стол</button>' + homeBtn());
+    topAct('<button type="button" class="btn ghost" data-go="table">Стол</button>');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
     return needIn(cv, 'maps', ({ Maps }) => Maps.open(cv));
@@ -408,7 +409,7 @@ async function render() {
   if (state.view === 'gurps') {
     setTheme(null);
     crumbs(['Мастерская GURPS']);
-    topAct(homeBtn());
+    topAct('');
     v.innerHTML = '<div class="cv wide" id="cv"></div>';
     const cv = $('#cv');
     return needIn(cv, 'gurpsWorkshop', ({ Gurps }) => Gurps.open(cv));
@@ -550,27 +551,6 @@ function tplMigrateBuiltin(c, S) {
   c.tplRev = rev;
 }
 const PAGE_RENAME = { Основа: 'Карточка', 'Журнал и время': 'Журнал' };
-// Блок «Очки» GURPS и АвПП — сразу под атрибутами, а не в самом низу листа (решение автора 14.12.2026). Разово: в своем
-// экранном макете персонажа блок, стоящий последним на вкладке (так он встает, когда его добавляют или он остался от прежнего
-// вида), переносится под атрибуты; блок, который поставили выше конца вкладки, остается на месте. Нетронутые встроенные макеты
-// обновляет tplMigrateBuiltin (system.json, tplRev 3).
-function ptsMigrate(c) {
-  const t = c.tpl && c.tpl.screen;
-  if (c.migPts || !t || t.mode !== 'grid') return;
-  c.migPts = true;
-  for (const pg of t.pages || []) {
-    const L = pg.items || [],
-      a = L.find(i => i.type === 'gurps.attrs'),
-      pt = L.find(i => i.type === 'gurps.points');
-    if (!a || !pt) continue;
-    const y = a.y + a.h;
-    if (pt.y <= y || L.some(i => i !== pt && i.y >= pt.y)) continue;
-    L.forEach(i => {
-      if (i !== pt && i.y >= y) i.y += pt.h;
-    });
-    Object.assign(pt, { x: 0, y, w: t.cols || 12 });
-  }
-}
 function ensureTpl(c, S) {
   c.tpl = c.tpl || {};
   for (const k of ['screen', 'print']) if (!c.tpl[k]) c.tpl[k] = defaultTpl(S, k);
@@ -580,28 +560,10 @@ function ensureTpl(c, S) {
   // названия разделов листа (решение автора 14.12.2026): «Основа» → «Карточка», «Журнал и время» → «Журнал».
   // После сверки с прежними макетами — подписи прежних видов (S.prevTemplates) остаются со старыми названиями
   for (const k of ['screen', 'print']) for (const p of (c.tpl[k] && c.tpl[k].pages) || []) p.title = PAGE_RENAME[p.title] || p.title;
-  ptsMigrate(c);
-  // страница «Спутники» у прежних персонажей (разово), у самого спутника ее нет (pets.js)
-  Pets.tplFix(c, S);
-  // 0.04: журнал в экранном шаблоне становится книгой, рядом календарь
-  const t = c.tpl.screen;
-  if (t && !c.mig04) {
-    c.mig04 = true;
-    const has = t.pages.some(p => p.items.some(i => i.type === 'calendar'));
-    for (const p of t.pages)
-      for (const it of p.items)
-        if (it.type === 'fom2.journal') {
-          it.type = 'journalBook';
-          it.p = it.p || {};
-          if (!has && t.mode === 'grid') {
-            p.items.forEach(x => {
-              if (x !== it && x.y >= it.y) x.y += 4;
-            });
-            it.y += 4;
-            p.items.push({ id: uid(), type: 'calendar', x: it.x, y: it.y - 4, w: it.w, h: 4, p: {} });
-          }
-        }
-  }
+  // у самого спутника страницы «Спутники» нет (pets.js)
+  Pets.tplFix(c);
+  // разовые переносы прежнего макета — по номеру схемы c.schema (char-schema.js; шаги ниже)
+  Schema.up('layout', c, S);
 }
 function library(S, kind, onApply, afterSave) {
   return {
@@ -1195,17 +1157,6 @@ async function charView0(v) {
     if (!hd && prev && prev.head) prev.head.remove();
     if (hd) {
       const el = h(hd);
-      // свои ярлыки: кнопку листа можно перетащить в шапку; ярлык помнит вкладку и подпись, а нажимает живую кнопку листа
-      const pins = UI.pins[c.id] || [];
-      el.insertAdjacentHTML(
-        'beforeend',
-        `<span class="sh-pins" data-tip="Сюда можно перетащить любую кнопку листа">${pins
-          .map(
-            (x, i) =>
-              `<button type="button" draggable="true" data-pin="${i}" data-tip="${esc(x.label)} — ярлык. Правый щелчок или перетаскивание из шапки убирает его"><span>${esc(x.text)}</span>${x.val ? `<b>${esc(x.val)}</b>` : ''}</button>`
-          )
-          .join('')}${pins.length ? '' : '<small class="muted">+ ярлык: перетащи кнопку листа</small>'}</span>`
-      );
       // узкий экран: шапка свернута до портрета, имени и очков (по умолчанию); «▾» разворачивает, выбор помнится
       const nm = el.querySelector('.sh-nm');
       if (nm)
@@ -1453,16 +1404,26 @@ function sheetPdf(c, S, paper = false, land = false) {
   });
 }
 
+const helpOpen = () => void Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
+Act.add('help', { name: 'Сочетания клавиш и справка', kind: 'Действие', key: 'F1', run: helpOpen });
+// экран ведущего — ленивый модуль: действие загружает его само
+Act.add('gmscreen', {
+  name: 'Экран ведущего',
+  kind: 'Действие',
+  key: 'Ctrl+G',
+  when: () => !/[?&]player=/.test(location.search),
+  run: async () => (await need('gmscreen')).GmScreen.toggle(),
+});
 document.addEventListener('keydown', e => {
   if (e.key === 'F1') {
     e.preventDefault();
-    Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
+    helpOpen();
   }
 });
 async function systems(v) {
   setTheme(null);
   crumbs(['Системы и пакеты']);
-  topAct(homeBtn());
+  topAct('');
   const l = await api.sysList();
   v.innerHTML = HTM`<section class="blk"><h2>Системы</h2><div class="clist">${l
     .map(
@@ -1500,7 +1461,7 @@ async function systems(v) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.id === 'helpBtn') return void Rules.modal(`<h2>Справка</h2>${helpHTML()}`, 'wide');
+  if (b.id === 'helpBtn') return helpOpen();
   if (b.id === 'navBack') return navStep(-1);
   if (b.id === 'navFwd') return navStep(1);
   if (b.id === 'navUp') {
@@ -1689,7 +1650,6 @@ if (new URLSearchParams(location.search).get('player')) {
           hideTabs: v.hideTabs || [],
           sheetTabs: v.sheetTabs || {},
           fold: v.fold || {},
-          pins: v.pins || {},
         });
       uiApply();
     }),
@@ -1780,10 +1740,6 @@ function tableCrumbs() {
 }
 // кампания сменилась на самом столе (список «Кампания» во вкладке «Сцены»)
 document.addEventListener('change', e => e.target.matches && e.target.matches('[data-tcamp]') && setTimeout(tableCrumbs, 50));
-// кнопка «Home» справа в шапке экранов — только в «Старом интерфейсе»: в новом на Home ведут логотип и меню (решение автора 14.12.2026: без дублей)
-function homeBtn() {
-  return G$.Qol && G$.Qol.get('oldUi') ? '<button type="button" class="btn ghost" data-go="home">Home</button>' : '';
-}
 // счетчик опыта в шапке персонажа (FoM2, PF2e)
 document.addEventListener('change', async e => {
   const t = e.target;

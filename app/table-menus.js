@@ -7,6 +7,13 @@ import { SIDES, sideDef, sideName } from './token-side.js';
 // Поля и кнопки в них те же, что в боковой панели (те же data-атрибуты), поэтому разбирают их обычные обработчики стола.
 // T — доступ к состоянию и функциям стола. VTT Workshop © Sardor Isakhodjaev
 function makeMenus(T) {
+  // ход в бою без кнопки на экране: «Следующий» (tcnext) и «Назад» (tcprev) — клавиши PageDown и PageUp
+  // (table-input.js) и «Закончить ход» игрока по сети (net.js)
+  T.combatStep = (k = 'tcnext') => {
+    const btn = document.createElement('button');
+    btn.dataset[k] = '1';
+    return T.onClick({ target: btn, preventDefault() {}, stopPropagation() {} });
+  };
   const { chars } = TS;
   // прямоугольник токена на экране
   function tokRect(t) {

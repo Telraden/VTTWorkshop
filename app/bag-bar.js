@@ -500,13 +500,10 @@ function moveTo(M, e, to) {
     toast(`При себе: ${M.nm(e)}`);
     return true;
   }
-  const b = L.find(x => Inv.id(x) === to);
-  if (!b || b === e || Inv.parent(L, e) === b) return false;
-  for (let y = b, n = 0; y && n < 8; y = Inv.parent(L, y), n++)
-    if (y === e) return (toast('Нельзя положить сумку в саму себя', 'bad'), false);
-  e.inside = Inv.id(b);
-  b.box = true;
-  if (e.worn === true) e.worn = false;
+  const b = L.find(x => Inv.id(x) === to),
+    r = b ? Inv.into(L, e, b) : 'same';
+  if (r === 'loop') return (toast('Нельзя положить сумку в саму себя', 'bad'), false);
+  if (r !== 'ok') return false;
   toast(`В «${M.nm(b)}»: ${M.nm(e)}`);
   return true;
 }
@@ -523,9 +520,7 @@ async function delSel() {
   const before = JSON.stringify(L),
     nm = M.nm(e),
     k = sel.k;
-  Inv.atts(L, e).forEach(a => L.splice(L.indexOf(a), 1));
-  Inv.kids(L, e).forEach(x => (x.inside = e.inside || ''));
-  L.splice(L.indexOf(e), 1);
+  Inv.remove(L, e);
   sel = null;
   persist(c);
   const el = W.get(k);

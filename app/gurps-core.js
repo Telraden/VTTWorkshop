@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { HTM, Inv, esc, uid } from './util.js';
 import { COL_RU, sclRu, spRu } from './spell-cols.js';
 import { sysCap } from './sys-ui.js';
+import { Schema } from './char-schema.js';
 import { makeArt } from './gurps-art.js';
 import { makeLib } from './gurps-lib.js';
 import { Limbs } from './gurps-limbs.js';
@@ -417,15 +418,8 @@ const GURPS4 = (() => {
         delete t.grp;
       }
     });
-    if (d.tplMig !== 3 && GURPS4.migrateTpl && GURPS4._S && GURPS4._S.lib) GURPS4.migrateTpl(GURPS4._S, d);
-    // черты расы и класса без метки шаблона у прежних персонажей АвПП — по данным расы и класса (GURPS4.markOrigin)
-    if (d.tplMark !== 1 && d.origin && GURPS4.markOrigin && sysCap(GURPS4._S, 'classes')) GURPS4.markOrigin(GURPS4._S, d);
-    // навыки шаблона класса АвПП: заметка из названия — в заметку, «Рассекатель чар, одноручный» (GURPS4.fixClassSkills)
-    if (d.skMig !== 1 && GURPS4.fixClassSkills && sysCap(GURPS4._S, 'classes')) GURPS4.fixClassSkills(GURPS4._S, d);
-    if (d.nameMig !== 1 && GURPS4.migrateNames && GURPS4._S && GURPS4._S.lib) GURPS4.migrateNames(GURPS4._S, d);
-    if (d.coinMig !== 1 && sysCap(GURPS4._S, 'coins')) GURPS4.migrateCoins(GURPS4._S, d);
-    // разовая поправка веса вещей АвПП, у которых в данных был вес 0 (решение автора 14.12.2026): только нетронутый вес
-    if ((d.wtMig || 0) < WT_VER && sysCap(GURPS4._S, 'classes')) GURPS4.migrateWeights(d);
+    // разовые переносы прежних данных — по номеру схемы d.schema (char-schema.js; шаги — gurps-sys.js)
+    Schema.up('gurps', d, GURPS4._S);
     // комплекты доспехов АвПП — частями по слотам фигуры (gurps-armor-parts.js; решение автора 15.12.2026). Без флага:
     // проверка дешевая, а комплект может прийти и позже (стартовый набор, ремесло, старая копия из сети)
     if (GURPS4.Parts && GURPS4._S && GURPS4._S.lib && sysCap(GURPS4._S, 'classes')) GURPS4.Parts.splitAll(GURPS4._S, d);

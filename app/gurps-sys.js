@@ -2,6 +2,7 @@ import { GURPS4, WT_VER } from './gurps-core.js';
 import { HTM, clone, esc, icon, uid } from './util.js';
 import { sysCap } from './sys-ui.js';
 import { G$ } from './reg.js';
+import { Schema } from './char-schema.js';
 import * as GNames from './gurps-names.js';
 // GURPS: общий интерфейс систем — полоски токена, деньги, «взять», переименования и переносы данных АвПП, проверки, быстрый лист
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из gurps-core.js (tools/split-tail.js).
@@ -284,3 +285,24 @@ GURPS4.usageRu = (s, S) => {
   if (!S || !/[A-Za-z]{3}/.test(t)) return t;
   return t.replace(/[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g, w => GURPS4.ruName(S, 's', w) || w);
 };
+
+// ---------- переносы прежних данных персонажа GURPS и АвПП (char-schema.js, документ 'gurps', номер — d.schema) ----------
+// Порядок шагов не меняется, новый шаг — в конец. Расчет знает только последнюю загруженную систему (GURPS4._S), а не
+// систему персонажа, поэтому шаг сеттинга ждет (ready), пока загружена система без нужного признака: у персонажа GURPS
+// перенос остается на первом таком шаге — проверка дешевая, а персонаж АвПП не будет помечен пройденным по чужой системе.
+{
+  const lib = S => !!(S && S.lib),
+    cap = k => S => lib(S) && sysCap(S, k);
+  Schema.add('gurps', { id: 'tplTraits', legacy: d => d.tplMig === 3, ready: lib, run: (d, S) => GURPS4.migrateTpl(S, d) });
+  Schema.add('gurps', {
+    id: 'tplMark',
+    legacy: d => d.tplMark === 1,
+    ready: cap('classes'),
+    skip: (S, d) => !d.origin,
+    run: (d, S) => GURPS4.markOrigin(S, d),
+  });
+  Schema.add('gurps', { id: 'classSkills', legacy: d => d.skMig === 1, ready: cap('classes'), run: (d, S) => GURPS4.fixClassSkills(S, d) });
+  Schema.add('gurps', { id: 'names', legacy: d => d.nameMig === 1, ready: cap('renames'), run: (d, S) => GURPS4.migrateNames(S, d) });
+  Schema.add('gurps', { id: 'coins10', legacy: d => d.coinMig === 1, ready: cap('coins'), run: (d, S) => GURPS4.migrateCoins(S, d) });
+  Schema.add('gurps', { id: 'weights2', legacy: d => (d.wtMig || 0) >= WT_VER, ready: cap('classes'), run: d => GURPS4.migrateWeights(d) });
+}

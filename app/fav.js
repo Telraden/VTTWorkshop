@@ -4,11 +4,15 @@ import { $, $$, esc, toast } from './util.js';
 // Отмеченные броски собраны в блоке «Избранное» над листом (на первой вкладке листа) и в плавающем окне персонажа на столе.
 // Хранится по персонажам в kv «favs»: { id персонажа: [{ k, name, val, tab, hot }] } — файл персонажа не меняется.
 // k — устойчивый ключ кнопки (название броска из ее данных), hot — то же действие в виде ячейки панели быстрых действий
-// (Hotbar.fromButton): им бросок повторяется там, где листа нет. Родственный механизм — ярлыки в шапке листа (ui-common.js).
+// (Hotbar.fromButton): им бросок повторяется там, где листа нет.
+// Ярлыки шапки листа (прежний второй механизм: kv «ui-view» → pins, кнопку перетаскивали в шапку) слиты с «Избранным»
+// (решение автора 22.12.2026): прежние ярлыки переносятся сами, один раз (версия хранилища F._v). Ярлык с ключом броска
+// переносится сразу; ярлык без ключа ждет в F._pend, пока откроют его вкладку листа: там его кнопка находится по подписи.
 // VTT Workshop © Sardor Isakhodjaev
 reg({ Fav: () => Fav });
 const KEY = 'favs',
-  MAX = 12,
+  MAX = 24,
+  VER = 2,
   SEL = '#cv .sheet button.roll';
 let F = {};
 const ready = api
@@ -16,6 +20,7 @@ const ready = api
   .then(v => {
     if (v && typeof v === 'object') F = v;
   })
+  .then(() => pinsIn())
   .catch(() => {});
 const persist = () => api.kvSet(KEY, F);
 const cid = () => {
@@ -23,6 +28,50 @@ const cid = () => {
   return st && st.view === 'char' && st.tab === 'sheet' && st.char ? st.char.id : '';
 };
 const list = id => F[id] || [];
+// ---------- перенос прежних ярлыков шапки ----------
+async function pinsIn() {
+  if (F._v >= VER) return;
+  const v = await api.kvGet('ui-view', null).catch(() => null),
+    P = (v && v.pins) || {};
+  for (const [id, L] of Object.entries(P))
+    for (const p of Array.isArray(L) ? L : []) {
+      // ключ ярлыка — название броска из данных кнопки или «dmg:тип урона»
+      const k = !p.key ? '' : p.key.startsWith('dmg:') ? 'g:' + p.key.slice(4) : 'w:' + p.key,
+        to = (F[id] = F[id] || []);
+      if (!k) ((F._pend = F._pend || {})[id] = F._pend[id] || []).push({ tab: p.tab || '', label: p.label || '', text: p.text || '' });
+      else if (!to.some(x => x.k === k) && to.length < MAX)
+        to.push({ k, name: String(p.text || p.label || 'Бросок').slice(0, 40), val: p.val || '', tab: p.tab || '', hot: null });
+    }
+  F._v = VER;
+  persist();
+}
+// подпись кнопки, как ее запоминал ярлык: первая ячейка строки, подсказка и текст без чисел
+const pinLab = b => {
+  const tr = b.closest('tr'),
+    c0 = tr && tr.cells[0] && tr.cells[0] !== b.closest('td') ? tr.cells[0].innerText : '';
+  return (c0 + ' | ' + (b.title || b.dataset.tip || '') + ' | ' + b.innerText)
+    .replace(/[-+−]?\d+([.,]\d+)?/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+// ярлыки без ключа: на своей вкладке листа кнопка ищется по подписи; не нашлась — ярлык не переносится
+function pinsPend(id) {
+  const P = F._pend && F._pend[id];
+  if (!P) return false;
+  const tab = curTab(),
+    L = (F[id] = F[id] || []);
+  const rest = P.filter(p => {
+    if (p.tab && p.tab !== tab) return true;
+    const b = $$(SEL).find(x => sig(x) && pinLab(x) === p.label);
+    if (b && !L.some(x => x.k === sig(b)) && L.length < MAX) L.push(record(b));
+    return false;
+  });
+  if (rest.length) F._pend[id] = rest;
+  else delete F._pend[id];
+  if (!Object.keys(F._pend).length) delete F._pend;
+  if (!L.length) delete F[id];
+  return rest.length !== P.length;
+}
 // ключ кнопки: по данным броска, а не по числам на ней
 function sig(b) {
   const d = b.dataset;
@@ -149,9 +198,9 @@ function paint() {
   }
   busy = true;
   try {
-    const L = list(id);
     // числа и ячейки быстрых действий — с живых кнопок этой вкладки
-    let dirty = false;
+    let dirty = pinsPend(id);
+    const L = list(id);
     const keys = new Map(L.map(x => [x.k, x]));
     $$(SEL).forEach(b => {
       const k = sig(b),

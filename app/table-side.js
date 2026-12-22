@@ -412,16 +412,8 @@ function makeSide(T) {
       return true;
     }
     if (d.tactnew) {
-      await G$.go('home');
-      const b = await new Promise(r => {
-        const t0 = Date.now(),
-          f = () =>
-            document.querySelector('[data-pick="new"]') || Date.now() - t0 > 3000
-              ? r(document.querySelector('[data-pick="new"]'))
-              : setTimeout(f, 100);
-        f();
-      });
-      if (b) b.click();
+      // новый персонаж — сразу в кампанию стола
+      await G$.Act.run('char.new', { camp: TS.store.camp });
       return true;
     }
     if (d.tactup) {
@@ -452,18 +444,6 @@ function makeSide(T) {
       if (d.on === '0' && M.includes(id)) M.splice(M.indexOf(id), 1);
       await Party.save();
       render('actors');
-      return true;
-    }
-    // создать или импортировать персонажа — на главной (там выбор системы и кампании)
-    if (d.tactnew || d.tactimp) {
-      const camp = TS.store.camp;
-      await G$.go('home');
-      setTimeout(() => {
-        const q = d.tactimp
-          ? document.getElementById('imp')
-          : (camp && document.querySelector(`[data-hnew="${camp}"]`)) || document.querySelector('[data-pick="new"]');
-        if (q) q.click();
-      }, 150);
       return true;
     }
     if (d.tactacc) {
@@ -533,15 +513,8 @@ function makeSide(T) {
       if (k === 'net') G$.go('net');
       if (k === 'home') G$.go('home');
       if (k === 'cal') CalEdit.open(TS.store.camp);
-      if (k === 'help') document.getElementById('helpBtn') && document.getElementById('helpBtn').click();
-      if (k === 'tour' || k === 'new') {
-        const q = document.createElement('button');
-        q.dataset.qol = k === 'tour' ? 'tour' : 'whatsnew';
-        q.hidden = true;
-        document.body.appendChild(q);
-        q.click();
-        q.remove();
-      }
+      if (k === 'help') G$.Act.run('help');
+      if (k === 'tour' || k === 'new') G$.Qol.run(k === 'tour' ? 'tour' : 'whatsnew');
       return true;
     }
     if (d.tjlore) {

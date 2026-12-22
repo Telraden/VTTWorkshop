@@ -191,8 +191,7 @@
     font-size: 1.1rem;
   }
   .shead.sh-min > .sh-rs,
-  .shead.sh-min > .sh-rl,
-  .shead.sh-min > .sh-pins {
+  .shead.sh-min > .sh-rl {
     display: none;
   }
   /* 15.12.2026: раскрытая шапка — не больше 45% высоты экрана, лишнее прокручивается внутри нее */
@@ -207,7 +206,7 @@
     gap: 0.5rem;
     padding-block: var(--pad-box-sm);
   }
-  .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-pins, .sh-ptsw),
+  .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-ptsw),
   .shead.sh-auto > .sh-nm > :not(b),
   .shead.sh-auto .sh-res > .i,
   .shead.sh-auto .sh-rs > :is(.sh-rest, .sh-res:nth-child(n + 3)),

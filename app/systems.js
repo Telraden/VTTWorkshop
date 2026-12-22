@@ -24,9 +24,16 @@ const Sys = (() => {
     cache = {},
     wait = {};
   const eng = S => (S && ENG[S.engine]) || null;
+  // Расчет GURPS и АвПП знает систему только как «текущую» (GURPS4._S: переносы прежних данных, признаки сеттинга).
+  // Прежде ее ставила лишь загрузка библиотеки, и после GURPS персонаж АвПП считался по чужой системе (аудит 8):
+  // теперь текущая — та, которую только что взяли из реестра для работы с персонажем
+  const use = S => {
+    if (S && S.engine === 'gurps4' && S.lib) GURPS4._S = S;
+    return S;
+  };
   // система с загруженной библиотекой (один раз на запуск)
   function get(id) {
-    if (cache[id]) return Promise.resolve(cache[id]);
+    if (cache[id]) return Promise.resolve(use(cache[id]));
     if (!wait[id])
       wait[id] = (async () => {
         const S = await api.sysGet(id);
@@ -34,12 +41,12 @@ const Sys = (() => {
         const E = eng(S);
         if (E && E.lib) await E.lib(S);
         cache[id] = S;
-        return S;
+        return use(S);
       })().catch(() => null);
     return wait[id];
   }
   // без ожидания: если еще не загружена — начинает загрузку и возвращает null
-  const now = (id, then) => cache[id] || (get(id).then(S => S && then && then()), null);
+  const now = (id, then) => use(cache[id]) || (get(id).then(S => S && then && then()), null);
   function bars(ch, then) {
     const S = now(ch.system, then),
       E = eng(S);

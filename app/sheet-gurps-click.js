@@ -338,15 +338,9 @@ function makeGClick(X) {
     }
     if (b.dataset.gedet !== undefined) {
       const L = X.D.equip,
-        a = L[Number(b.dataset.gedet)],
-        p = a && Inv.parent(L, a);
+        a = L[Number(b.dataset.gedet)];
       if (!a) return;
-      delete a.att;
-      a.inside = p ? p.inside || '' : '';
-      if (p) {
-        L.splice(L.indexOf(a), 1);
-        L.splice(L.indexOf(p) + 1, 0, a);
-      }
+      Inv.detach(L, a);
       toast('Снято: ' + (X.G.ruName(X.S, 'e', a) || a.name) + '. Надеть обратно — перетащить на оружие');
       return X.save(true);
     }

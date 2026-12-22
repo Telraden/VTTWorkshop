@@ -1,5 +1,6 @@
 /* global Highlight */
 import { G$ } from './reg.js';
+import { Act } from './actions.js';
 import { syncMark, toast } from './util.js';
 import { Sheet } from './sheet.js';
 import { TS } from './table-state.js';
@@ -184,12 +185,7 @@ document.addEventListener(
     // новый персонаж: главная и окно выбора системы
     if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyN' && !inField() && !document.querySelector('#mdl')) {
       e.preventDefault();
-      return Promise.resolve(G$.go('home')).then(() =>
-        setTimeout(() => {
-          const b = document.querySelector('[data-pick="new"]');
-          if (b) b.click();
-        }, 60)
-      );
+      return Act.run('char.new');
     }
     // мастер создания: следующий шаг (кнопка «… →» внизу шага)
     if (mod && !e.altKey && e.key === 'Enter' && !document.querySelector('#mdl')) {
@@ -215,4 +211,5 @@ document.addEventListener(
   },
   true
 );
+Act.add('find', { name: 'Найти на экране', kind: 'Действие', key: 'Ctrl+F', run: open });
 export const Find = { open, close };

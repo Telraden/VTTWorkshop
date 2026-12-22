@@ -1,5 +1,5 @@
 import { G$ } from './reg.js';
-import { HTM, esc, toast, uid, clone, askOk, askText, roll3d6, escLayer } from './util.js';
+import { HTM, Inv, esc, toast, uid, clone, askOk, askText, roll3d6, escLayer } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
 import { GURPS4 } from './engine-gurps.js';
 import { bsEnrich } from './gurps-bs.js';
@@ -710,13 +710,9 @@ function recMenu(ev, el, S, c, save) {
     if (a === 'del') {
       const nm = G.ruName(S, LK[k], rec) || rec.name;
       if (!(await askOk(`Убрать «${nm}»?`))) return;
-      if (k === 'e') {
-        const id = rec.id || rec.uid;
-        // обвесы уходят с предметом, содержимое контейнера перекладывается туда, где он лежал
-        for (let j = L.length - 1; j >= 0; j--) if (L[j].inside === id && L[j].att) L.splice(j, 1);
-        L.forEach(x => x.inside === id && (x.inside = rec.inside || ''));
-      }
-      L.splice(L.indexOf(rec), 1);
+      // предмет: обвесы уходят с ним, содержимое контейнера остается там, где он лежал (util-inv.js)
+      if (k === 'e') Inv.remove(L, rec);
+      else L.splice(L.indexOf(rec), 1);
       toast('Убрано: ' + nm);
       return save();
     }

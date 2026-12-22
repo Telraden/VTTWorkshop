@@ -1,4 +1,5 @@
 import { G$, reg } from './reg.js';
+import { Act } from './actions.js';
 import { HTM, Dice, dmgMin, esc, h, icon, roll, rollAny, sign, toast, escLayer } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Conds } from './conds.js';
@@ -331,6 +332,7 @@ const Quick = (() => {
       draw();
     }
   }
+  Act.add('quick', { name: 'Быстрый лист сбоку', kind: 'Действие', key: 'Ctrl+B', run: () => toggle() });
   document.addEventListener('click', e => {
     if (e.target.closest('#quickBtn')) toggle();
   });

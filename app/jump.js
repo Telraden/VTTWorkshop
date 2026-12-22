@@ -15,40 +15,16 @@ function close() {
   if (box) box.remove();
   box = null;
 }
-// нажать сочетание клавиш за пользователя: действие выполняется тем же кодом, что и по клавише
-const press = (code, key, mods = { ctrlKey: true }) =>
-  setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true, ...mods })), 30);
-const click = (sel, ms = 60) => setTimeout(() => document.querySelector(sel) && document.querySelector(sel).click(), ms);
+// привычный порядок общих действий в палитре; прочие — следом, как объявлены
+const ORDER = ['char.new', 'compendium', 'quick', 'gmscreen', 'find', 'help', 'theme'];
 // действия: везде, оформление и по месту (лист персонажа)
 function actions() {
-  const Q = G$.Qol,
-    v = typeof G$.state !== 'undefined' ? G$.state.view : '',
-    out = [
-      { name: 'Новый персонаж', kind: 'Действие', go: () => (G$.go('home'), click('[data-pick="new"]', 150)) },
-      { name: 'Компендиум', kind: 'Действие', key: 'Ctrl+Q', go: () => press('KeyQ', 'q') },
-      { name: 'Быстрый лист сбоку', kind: 'Действие', key: 'Ctrl+B', go: () => press('KeyB', 'b') },
-      { name: 'Экран ведущего', kind: 'Действие', key: 'Ctrl+G', go: () => press('KeyG', 'g') },
-      { name: 'Найти на экране', kind: 'Действие', key: 'Ctrl+F', go: () => press('KeyF', 'f') },
-      { name: 'Сочетания клавиш и справка', kind: 'Действие', key: 'F1', go: () => press('F1', 'F1', {}) },
-      { name: 'Светлая или темная тема', kind: 'Оформление', go: () => click('#appTheme') },
-    ];
-  if (Q) {
-    out.push({
-      name: Q.get('flat') ? 'Объемное оформление (стекло)' : 'Плоское оформление',
-      kind: 'Оформление',
-      go: () => Q.set('flat', !Q.get('flat')),
-    });
-    for (const [t, n] of [
-      ['', 'без фактуры'],
-      ['slate', 'сланец'],
-      ['frost', 'иней'],
-      ['leather', 'кожа'],
-      ['metal', 'шлифованный металл'],
-      ['linen', 'холст'],
-      ['mist', 'туман'],
-    ])
-      out.push({ name: 'Фактура под стеклом: ' + n, kind: 'Оформление', go: () => Q.set('tex', t) });
-  }
+  const v = typeof G$.state !== 'undefined' ? G$.state.view : '',
+    // общие действия — из реестра (actions.js): то же выполняют кнопки, клавиши и меню
+    ord = a => ORDER.indexOf(a.id) + 1 || ORDER.length + 1,
+    out = G$.Act.list()
+      .sort((a, b) => ord(a) - ord(b))
+      .map(a => ({ name: a.name, kind: a.kind || 'Действие', key: a.key, go: () => G$.Act.run(a.id) }));
   // окно приложения (app/win-frame.js): только в приложении, текущий режим не предлагается
   const W = window.vttWin;
   if (W && Array.isArray(W.MODES))
@@ -61,10 +37,11 @@ function actions() {
           go: () => W.set(m.id),
         });
   if (v === 'char')
-    out.unshift(
-      { name: 'Добавить в лист из компендиума', kind: 'Персонаж', go: () => G$.Rules && G$.Rules.compendium('', '', { side: true }) },
-      { name: 'Оформление листа: фон и схема', kind: 'Персонаж', go: () => (click('[data-chside]'), click('[data-sdgo="look"]', 250)) }
-    );
+    out.unshift({
+      name: 'Добавить в лист из компендиума',
+      kind: 'Персонаж',
+      go: () => G$.Rules && G$.Rules.compendium('', '', { side: true }),
+    });
   return out;
 }
 async function collect() {

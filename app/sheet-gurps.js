@@ -285,12 +285,7 @@ const GSheet = (() => {
   };
   // вид инвентаря (хранится у персонажа): вкладка, размер надписей s|m|l, число столбцов 1–3
   // убрать предмет: обвесы уходят с ним, содержимое контейнера перекладывается туда, где лежал контейнер
-  const dropItem = x => {
-    const L = D.equip;
-    Inv.atts(L, x).forEach(a => L.splice(L.indexOf(a), 1));
-    Inv.kids(L, x).forEach(k => (k.inside = x.inside || ''));
-    L.splice(L.indexOf(x), 1);
-  };
+  const dropItem = x => Inv.remove(D.equip, x);
   const invView = () => {
     const v = (D.invView = D.invView || {});
     if (!['s', 'm', 'l'].includes(v.fs)) v.fs = 'm';
@@ -1259,39 +1254,25 @@ const GSheet = (() => {
               tag
             ))
         ) {
-          it.att = true;
-          it.inside = Inv.id(tg);
-          L.splice(L.indexOf(it), 1);
-          L.splice(L.indexOf(tg) + 1, 0, it);
+          Inv.attach(L, it, tg);
           toast('Прикреплено к ' + (G.ruName(S, 'e', tg) || tg.name));
           return save(true);
         }
       }
-      const inside = x => {
-        for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === it) return true;
-        return false;
-      };
       if (row) {
-        const tg = L[Number(row.dataset.gedrag)];
-        if (!tg || tg === it) return;
-        const par = Inv.parent(L, tg);
-        if (par && inside(par)) return toast('Нельзя положить контейнер в самого себя', 'bad');
-        it.inside = tg.inside || '';
-        L.splice(L.indexOf(it), 1);
-        L.splice(L.indexOf(tg), 0, it);
+        const r = Inv.before(L, it, L[Number(row.dataset.gedrag)]);
+        if (r === 'loop') return toast(Inv.LOOP, 'bad');
+        if (r !== 'ok') return;
       } else {
         const id0 = bin.dataset.gebin,
           away = id0 === '!away',
-          id = away ? '' : id0,
-          bx = id && L.find(x => Inv.id(x) === id);
+          id = away ? '' : id0;
         if (!id) {
           it.equipped = !away;
           if (away) it.worn = false;
           else delete it.stored;
         }
-        if (bx && inside(bx)) return toast('Нельзя положить контейнер в самого себя', 'bad');
-        it.inside = id || '';
-        if (bx) bx.box = true;
+        if (Inv.toBin(L, it, id) === 'loop') return toast(Inv.LOOP, 'bad');
       }
       return save(true);
     };
@@ -1380,12 +1361,7 @@ const GSheet = (() => {
         return save(false);
       }
       if (t.dataset.gein !== undefined && live) {
-        const it = D.equip[t.dataset.gein];
-        it.inside = t.value;
-        if (t.value) {
-          const bx = D.equip.find(x => Inv.id(x) === t.value);
-          if (bx) bx.box = true;
-        }
+        Inv.put(D.equip, t.dataset.gein, t.value);
         return save(true);
       }
       // СЛ лука или арбалета у предмета (Basic Set, с. 270); пусто — СЛ стрелка

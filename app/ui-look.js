@@ -5,8 +5,7 @@
 //   «Детали оформления» (уголки, царапины, чернила; только у «Кованого») → body.deco, по умолчанию вкл;
 //   акцент — 'gold' (по умолчанию) или 'teal' → body.acc-teal.
 // Хранится в localStorage (vtt:look, vtt:lookDeco, vtt:lookAcc): kv приложения читается позже первой отрисовки.
-// Стили — css/ux-look.css. «Старый интерфейс» (body.old-ui), «Плоское оформление» (нет body.mat) и
-// prefers-reduced-transparency учитываются там же, в селекторах: Qol ставит свои классы позже этого скрипта.
+// Стили — css/ux-look.css; prefers-reduced-transparency учитывается там же.
 // Строку выбора в Настройках рисует qol.js (вызывает uiLook.set / uiLook.setDeco / uiLook.setAcc).
 // VTT Workshop © Sardor Isakhodjaev
 (function () {

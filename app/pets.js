@@ -221,19 +221,19 @@ const builtinPage = S => {
   for (const t of (S && S.templates) || []) for (const p of t.pages || []) if ((p.items || []).some(i => i.type === 'pets')) return p;
   return { id: 'pets', title: PAGE, items: [{ id: 'pets1', type: 'pets', x: 0, y: 0, w: 12, h: 12, p: {} }] };
 };
-// Разово (c.migPets): у экранного макета со вкладками без блока «Спутники» появляется страница «Спутники» — после
-// «Снаряжения» («Инвентаря»), иначе перед «Журналом», иначе в конце. Убранная потом страница не возвращается.
-// У самого спутника страницы нет (вложенных спутников нет).
-function tplFix(c, S) {
-  const t = c && c.tpl && c.tpl.screen;
+// У самого спутника страницы «Спутники» нет (вложенных спутников нет).
+const hasPets = p => (p.items || []).some(i => i.type === 'pets');
+function tplFix(c) {
+  const t = c && c.pet && c.tpl && c.tpl.screen;
   if (!t || t.mode !== 'grid' || !Array.isArray(t.pages)) return;
-  const has = p => (p.items || []).some(i => i.type === 'pets');
-  if (c.pet) {
-    t.pages = t.pages.filter(p => !has(p) || (p.items || []).length > 1);
-    t.pages.forEach(p => (p.items = (p.items || []).filter(i => i.type !== 'pets')));
-    return;
-  }
-  if (c.migPets) return;
+  t.pages = t.pages.filter(p => !hasPets(p) || (p.items || []).length > 1);
+  t.pages.forEach(p => (p.items = (p.items || []).filter(i => i.type !== 'pets')));
+}
+// Разовый перенос (char-schema.js, шаг petsPage): у экранного макета со вкладками без блока «Спутники» появляется страница
+// «Спутники» — после «Снаряжения» («Инвентаря»), иначе перед «Журналом», иначе в конце. Убранная потом страница не возвращается.
+function tplAdd(c, S) {
+  const t = c.tpl.screen,
+    has = hasPets;
   c.migPets = true;
   if (t.pages.length < 2 || t.pages.some(has)) return;
   const src = builtinPage(S),
@@ -495,6 +495,7 @@ const Pets = {
   idsOf,
   refresh,
   tplFix,
+  tplAdd,
   strip,
   hotkey,
   openPage,

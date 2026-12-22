@@ -894,14 +894,13 @@ const skinSheet = (id, colors) => {
 // Вид оформления «Кованый», «Тихий» или «Мягкий» с золотым акцентом (ui-look.js): лист с темой по умолчанию
 // («Морская ночь» или «Как приложение») и без своих цветов — в тех же цветах, тема листа 'forged' или 'forged-light'
 // (assets/tokens/sheet-themes.css). Тему, выбранную пользователем (c.themeSet), это не трогает; бирюзовый акцент,
-// «Старый интерфейс», своя раскраска приложения и «Дневник» — прежняя «Морская ночь» (решение автора 14.12.2026).
+// своя раскраска приложения и «Дневник» — прежняя «Морская ночь» (решение автора 14.12.2026).
 const lookGold = () => {
   const b = document.body,
     h = document.documentElement;
   return (
     !!b &&
     /\blook-(forged|quiet|soft)\b/.test(b.className) &&
-    !b.classList.contains('old-ui') &&
     !b.classList.contains('acc-teal') &&
     !h.classList.contains('ui-mine') &&
     !h.dataset.skin
@@ -1466,13 +1465,12 @@ function uiVars() {
   UI_KEYS.forEach(([k]) => (o[k] = cs.getPropertyValue('--c-' + k).trim()));
   return o;
 }
-document.addEventListener('click', e => {
-  if (e.target.closest('#appTheme')) {
-    appTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
-    applyUiColors(uiEffective());
-    if (typeof G$.render === 'function' && typeof G$.state !== 'undefined' && G$.state.view === 'char') G$.render();
-  }
-});
+const themeFlip = () => {
+  appTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  applyUiColors(uiEffective());
+  if (typeof G$.render === 'function' && typeof G$.state !== 'undefined' && G$.state.view === 'char') G$.render();
+};
+document.addEventListener('click', e => e.target.closest('#appTheme') && themeFlip());
 reg({ USER_THEMES: () => USER_THEMES }, { USER_THEMES: v => (USER_THEMES = v) });
 export {
   sheetThemeMenu,
@@ -1502,6 +1500,7 @@ export {
   UI_KEYS,
   USER_THEMES,
   appTheme,
+  themeFlip,
   applyColors,
   applyFont,
   applyUiColors,

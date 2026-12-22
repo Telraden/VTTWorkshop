@@ -24,15 +24,15 @@ body[data-sheet='diary-a'].has-bg::after {
   display: none;
 }
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
-:root[data-theme='light'][data-skin='diary-a'] body.mat:not([data-sheet]),
-body[data-sheet='diary-a'].mat #view {
+:root[data-theme='light'][data-skin='diary-a'] body:not([data-sheet]),
+body[data-sheet='diary-a'] #view {
   --hq-tex: url('../assets/diary/a/page.webp');
   --hq-tex-size: 512px 512px;
   --glass-reflect: linear-gradient(rgba(255, 246, 228, 0.5), rgba(255, 246, 228, 0.42));
 }
 /* уголки на блоках */
-:root[data-skin='diary-a'] body.mat:not([data-sheet]) :is(.blk, .home > section),
-body[data-sheet='diary-a'].mat #view .blk {
+:root[data-skin='diary-a'] body:not([data-sheet]) :is(.blk, .home > section),
+body[data-sheet='diary-a'] #view .blk {
   background-image:
     url('../assets/diary/a/corner-tl.webp'), url('../assets/diary/a/corner-tr.webp'), url('../assets/diary/a/corner-bl.webp'),
     url('../assets/diary/a/corner-br.webp'), var(--glass-reflect), var(--hq-tex);
@@ -102,15 +102,15 @@ body[data-sheet='diary-b'].has-bg::after {
   display: none;
 }
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
-:root[data-theme='light'][data-skin='diary-b'] body.mat:not([data-sheet]),
-body[data-sheet='diary-b'].mat #view {
+:root[data-theme='light'][data-skin='diary-b'] body:not([data-sheet]),
+body[data-sheet='diary-b'] #view {
   --hq-tex: url('../assets/diary/b/page.webp');
   --hq-tex-size: 512px 512px;
   --glass-reflect: linear-gradient(rgba(244, 249, 253, 0.5), rgba(244, 249, 253, 0.42));
 }
 /* уголки на блоках */
-:root[data-skin='diary-b'] body.mat:not([data-sheet]) :is(.blk, .home > section),
-body[data-sheet='diary-b'].mat #view .blk {
+:root[data-skin='diary-b'] body:not([data-sheet]) :is(.blk, .home > section),
+body[data-sheet='diary-b'] #view .blk {
   background-image:
     url('../assets/diary/b/corner-tl.webp'), url('../assets/diary/b/corner-tr.webp'), url('../assets/diary/b/corner-bl.webp'),
     url('../assets/diary/b/corner-br.webp'), var(--glass-reflect), var(--hq-tex);
@@ -180,15 +180,15 @@ body[data-sheet='diary-c'].has-bg::after {
   display: none;
 }
 /* блоки и окна на бумаге: фактура страницы, светлее фона */
-:root[data-theme='light'][data-skin='diary-c'] body.mat:not([data-sheet]),
-body[data-sheet='diary-c'].mat #view {
+:root[data-theme='light'][data-skin='diary-c'] body:not([data-sheet]),
+body[data-sheet='diary-c'] #view {
   --hq-tex: url('../assets/diary/c/page.webp');
   --hq-tex-size: 512px 512px;
   --glass-reflect: linear-gradient(rgba(250, 249, 246, 0.5), rgba(250, 249, 246, 0.42));
 }
 /* уголки на блоках */
-:root[data-skin='diary-c'] body.mat:not([data-sheet]) :is(.blk, .home > section),
-body[data-sheet='diary-c'].mat #view .blk {
+:root[data-skin='diary-c'] body:not([data-sheet]) :is(.blk, .home > section),
+body[data-sheet='diary-c'] #view .blk {
   background-image:
     url('../assets/diary/c/corner-tl.webp'), url('../assets/diary/c/corner-tr.webp'), url('../assets/diary/c/corner-bl.webp'),
     url('../assets/diary/c/corner-br.webp'), var(--glass-reflect), var(--hq-tex);
@@ -326,8 +326,8 @@ body[data-sheet='diary-c'] #view .sheet :is(.g-at > .roll, .d-a > .roll, .d-a > 
 
 /* узкий экран: уголки мельче, ленточка не мешает кнопкам */
 @media (max-width: 600px) {
-  :root[data-skin^='diary-'] body.mat .blk,
-  body[data-sheet^='diary-'].mat #view .blk {
+  :root[data-skin^='diary-'] body .blk,
+  body[data-sheet^='diary-'] #view .blk {
     background-size:
       20px auto,
       20px auto,

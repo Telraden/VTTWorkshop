@@ -509,10 +509,6 @@ body[data-mnuc='gold'] {
   display: inline-flex;
   order: -1;
 }
-/* «Старый интерфейс» (Удобства): без кнопки «Меню» */
-body.old-ui #menuBtn {
-  display: none;
-}
 
 /* ---------- счетчики на разделах и подразделах ---------- */
 .mnu-cnt {
@@ -736,8 +732,7 @@ body.ui-row1 #topAct.ta-ic > .btn.f-ic .badge {
   font-size: 0.8rem;
 }
 /* шапка не просвечивает: под ней при прокрутке идет лист, мелкий текст сквозь значки читался (аудит 6) */
-body header.top,
-body.mat header.top {
+body header.top {
   background-color: var(--c-panel-1, var(--pan));
 }
 body.ui-row1 header.top > .mnu-bmore {

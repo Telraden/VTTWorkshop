@@ -1173,19 +1173,19 @@ button.wv-tb:hover {
   color: var(--wv-text);
 }
 /* плашки бросков (Воля, Восприятие…) и ярлыки — ячейки «Ведьмака»: темная клетка, тонкая рамка, число золотом */
-#view.sh-wv .shead :is(.sh-rl, .sh-pins) button {
+#view.sh-wv .shead .sh-rl button {
   background: var(--wv-cell);
   border: 1px solid var(--wv-line);
   color: var(--wv-text);
 }
-#view.sh-wv .shead :is(.sh-rl, .sh-pins) button:hover {
+#view.sh-wv .shead .sh-rl button:hover {
   background: var(--wv-cell-hi);
   border-color: var(--wv-gold-dim);
 }
-#view.sh-wv .shead :is(.sh-rl, .sh-pins) button b {
+#view.sh-wv .shead .sh-rl button b {
   color: var(--wv-gold-2);
 }
-#view.sh-wv .shead :is(.sh-rl, .sh-pins) button .i {
+#view.sh-wv .shead .sh-rl button .i {
   color: var(--wv-gold);
 }
 #view.sh-wv .shead .sh-fold {
@@ -1266,10 +1266,10 @@ button.wv-tb:hover {
   color: var(--wv-text-2);
 }
 /* «Кованый» в светлой теме кладет на блоки бумагу (ux-look.css): в виде «Новый» блоки остаются темными, уголки и царапины — поверх */
-:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .sheet.wv .blk {
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco .sheet.wv .blk {
   background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
 }
-:root[data-theme='light']:not([data-skin]) body.look-forged.deco.mat:not(.old-ui) .sheet.wv .blk .blk {
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco .sheet.wv .blk .blk {
   background-image: var(--deco-scratch);
 }
 

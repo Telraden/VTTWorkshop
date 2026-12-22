@@ -3,7 +3,7 @@
 //   frame-window.webp — рамка окна для border-image: углы и ровные планки (средние вставки убраны — не вычурно)
 //   title-bar.webp    — плашка заголовка: обрезана по рисунку, концы с орнаментом для 3-частной нарезки
 //   frame-button.webp — рамка полки быстрых действий, обрезана по рисунку
-//   tex-slate.webp    — фактура сланца (по выбору, «Удобства → Фактура сланца»): светом и тенью поверх цвета темы
+//   (фактура сланца tex-slate.webp больше не выпускается: фактуры под стеклом убраны 22.12.2026)
 // Запуск: node tools/ui-hq-import.js
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -139,7 +139,6 @@ const data = f => 'data:image/webp;base64,' + fs.readFileSync(path.join(SRC, f))
   save('frame-window.webp', res.frame);
   save('title-bar.webp', res.title);
   save('frame-button.webp', res.button);
-  save('tex-slate.webp', res.tex);
   console.log('нарезка рамки окна:', res.frameSlice);
   await b.close();
 })();

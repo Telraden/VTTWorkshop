@@ -4,6 +4,18 @@ import { Rules } from './rules.js';
 import { Sheet } from './sheet.js';
 import { trAlt, trEntry, trHtml } from './tr-view.js';
 import { Chars } from './data-io.js';
+import { themeFlip } from './util-themes.js';
+import { Act } from './actions.js';
+// лавка рядом с листом: кнопки листа, меню и боковая панель
+Act.add('shop', { run: () => void Rules.compendium('', 'item', { side: true }) });
+// общие действия палитры Ctrl+K, которые выполняют длинные модули (rules.js, util-themes.js)
+Act.add('compendium', {
+  name: 'Компендиум',
+  kind: 'Действие',
+  key: 'Ctrl+Q',
+  run: () => Rules.compendium(G$.MainMenu && G$.MainMenu.hdrQ ? G$.MainMenu.hdrQ() : ''),
+});
+Act.add('theme', { name: 'Светлая или темная тема', kind: 'Оформление', run: themeFlip });
 // Общие обработчики интерфейса: высота верхней строки, значки у действий, ярлыки в шапке листа, всплывающие описания,
 // меню вкладок листа и сворачивание блоков, ввод числа в счетчик. Не зависят от системы и экрана.
 // VTT Workshop © Sardor Isakhodjaev. Вынесено из app.js: приложение передает свои имена одним объектом.
@@ -329,144 +341,6 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
         if (!q) q = requestAnimationFrame(run);
       }).observe(view, { childList: true, subtree: true });
   }
-  // Ярлыки в шапке листа. Подпись кнопки листа: первая ячейка ее строки, подсказка и текст — без чисел, чтобы ярлык находил
-  // ту же кнопку после изменения значений.
-  {
-    const lab = b => {
-      const tr = b.closest('tr'),
-        c0 = tr && tr.cells[0] && tr.cells[0] !== b.closest('td') ? tr.cells[0].innerText : '';
-      return (c0 + ' | ' + (b.title || '') + ' | ' + b.innerText)
-        .replace(/[-+−]?\d+([.,]\d+)?/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    };
-    // Название ярлыка: название броска из данных кнопки, иначе первая ячейка строки, подпись над кнопкой или подсказка.
-    // Число или кубы самой кнопки идут отдельно — ярлык выглядит как встроенные броски шапки: «Уклонение 8».
-    const isVal = t => /^[-+−]?\d+([.,]\d+)?$|^\d*d\d*/i.test(t);
-    const short = b => {
-      const tr = b.closest('tr'),
-        c0 = tr && tr.cells[0] && tr.cells[0] !== b.closest('td') ? tr.cells[0].innerText : '',
-        own = (b.innerText || '').replace(/\s+/g, ' ').trim(),
-        box = b.parentElement,
-        cap = box && box.children.length <= 3 ? (box.querySelector('small') || {}).innerText || '' : '';
-      let wr = '';
-      try {
-        wr = b.dataset.wroll ? String(JSON.parse(b.dataset.wroll).title || '') : '';
-      } catch (e) {
-        wr = '';
-      }
-      // в таблице оружия название — первая строка первой ячейки (русское имя); у кнопки урона добавляется «урон»
-      const row = c0.split('\n')[0].trim(),
-        base = row || wr || cap || b.dataset.gdt || '',
-        name = (base && b.dataset.gdt ? base + ': урон' : base) || (isVal(own) ? '' : own) || b.title || 'кнопка';
-      return name.replace(/\s+/g, ' ').trim().slice(0, 28);
-    };
-    const valOf = b => {
-      const own = (b.innerText || '').replace(/\s+/g, ' ').trim();
-      return isVal(own) ? own.slice(0, 12) : '';
-    };
-    const all = () => $$('#cv .sheet button.roll, #cv .sheet button.btn');
-    // устойчивый ключ кнопки: название броска из ее данных (не зависит от чисел и от того, как подписана строка)
-    const keyOf = b => {
-      try {
-        return b.dataset.wroll ? String(JSON.parse(b.dataset.wroll).title || '') : b.dataset.gdt ? 'dmg:' + b.dataset.gdt : '';
-      } catch (e) {
-        return '';
-      }
-    };
-    let drag = null;
-    document.addEventListener('dragstart', e => {
-      const t = e.target;
-      if (!t.closest) return;
-      if (t.dataset && t.dataset.pin !== undefined) return void (drag = { out: Number(t.dataset.pin) });
-      const b = t.closest('#cv .sheet button.roll, #cv .sheet button.btn');
-      if (!b || !UI.cid) return;
-      const tab = $('.stabs .stab.on');
-      drag = {
-        pin: { tab: tab ? tab.dataset.ptab : '', label: lab(b), text: short(b), val: valOf(b), key: keyOf(b), idx: all().indexOf(b) },
-      };
-      e.dataTransfer.setData('text/plain', 'pin');
-      e.dataTransfer.effectAllowed = 'copy';
-    });
-    document.addEventListener('dragover', e => {
-      if (drag && drag.pin && e.target.closest && e.target.closest('.shead')) e.preventDefault();
-    });
-    document.addEventListener('drop', e => {
-      if (!drag || !drag.pin || !(e.target.closest && e.target.closest('.shead'))) return;
-      e.preventDefault();
-      const l = (UI.pins[UI.cid] = UI.pins[UI.cid] || []);
-      // одинаковым считается ярлык той же кнопки: вкладка, ключ броска и название (подпись без чисел у разных кнопок совпадает)
-      const same = x =>
-        x.tab === drag.pin.tab && (x.key || '') === (drag.pin.key || '') && x.text === drag.pin.text && x.label === drag.pin.label;
-      if (!l.some(same)) l.push(drag.pin);
-      if (l.length > 10) l.shift();
-      drag = null;
-      uiSave();
-      render();
-    });
-    const unpin = i => {
-      const l = UI.pins[UI.cid] || [];
-      l.splice(i, 1);
-      if (!l.length) delete UI.pins[UI.cid];
-      uiSave();
-      render();
-    };
-    document.addEventListener('dragend', e => {
-      if (drag && drag.out !== undefined) {
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        if (!(el && el.closest('.shead'))) unpin(drag.out);
-      }
-      drag = null;
-    });
-    document.addEventListener('contextmenu', e => {
-      const b = e.target.closest && e.target.closest('[data-pin]');
-      if (!b) return;
-      e.preventDefault();
-      unpin(Number(b.dataset.pin));
-    });
-    document.addEventListener('click', e => {
-      const pb = e.target.closest && e.target.closest('[data-pin]');
-      if (!pb || !UI.cid) return;
-      const pin = (UI.pins[UI.cid] || [])[Number(pb.dataset.pin)];
-      if (!pin) return;
-      const cur = $('.stabs .stab.on'),
-        back = cur ? cur.dataset.ptab : '',
-        to = pin.tab && pin.tab !== back ? $(`.stabs .stab[data-ptab="${pin.tab}"]`) : null;
-      if (to) to.click();
-      // поиск кнопки: по ключу броска, по подписи, а после переименования — по месту на вкладке (ярлык тогда обновляется)
-      const L = all();
-      let b =
-        (pin.key && (L.find(x => keyOf(x) === pin.key && lab(x) === pin.label) || L.find(x => keyOf(x) === pin.key))) ||
-        L.find(x => lab(x) === pin.label && short(x) === pin.text) ||
-        (isVal(pin.text || '') ? L.find(x => lab(x) === pin.label) : null);
-      if (!b && pin.idx >= 0 && L[pin.idx]) {
-        b = L[pin.idx];
-        Object.assign(pin, { label: lab(b), text: short(b), val: valOf(b), key: keyOf(b) });
-        uiSave();
-        pb.innerHTML = `<span>${esc(pin.text)}</span>${pin.val ? `<b>${esc(pin.val)}</b>` : ''}`;
-        toast('Ярлык обновлен: «' + pin.text + '»');
-      }
-      // ярлык из прежней версии хранил только число: название и число берутся с живой кнопки
-      if (b && (valOf(b) !== (pin.val || '') || isVal(pin.text || ''))) {
-        pin.val = valOf(b);
-        if (isVal(pin.text || '')) {
-          pin.text = short(b);
-          pb.innerHTML = `<span>${esc(pin.text)}</span><b></b>`;
-        }
-        uiSave();
-        const vb = pb.querySelector('b');
-        if (vb) vb.textContent = pin.val;
-      }
-      if (!b) toast('Кнопка «' + pin.text + '» на листе не нашлась: ярлык можно убрать правым щелчком', 'bad');
-      else b.click();
-      // вернуться на прежнюю вкладку (после возможной перерисовки листа)
-      if (to && back)
-        setTimeout(() => {
-          const bk = $(`.stabs .stab[data-ptab="${back}"]`);
-          if (bk && !bk.classList.contains('on')) bk.click();
-        }, 30);
-    });
-  }
   // всплывающее описание: у элемента с непустым data-tip оно показывается при наведении (и по фокусу с клавиатуры)
   {
     let tip = null,
@@ -593,7 +467,7 @@ function initUi({ UI, go, render, state, uiFlip, uiSave }) {
       return toast('Схема листа: ' + wt.textContent.trim());
     }
     if (e.target.closest && e.target.closest('[data-tokgo]') && state.char) return void go('tokens', { tokFor: state.char.id });
-    if (e.target.closest && e.target.closest('[data-shopgo]')) return void Rules.compendium('', 'item', { side: true });
+    if (e.target.closest && e.target.closest('[data-shopgo]')) return void G$.Act.run('shop');
     const m = $('.stabs-m[open]');
     if (m && !m.contains(e.target)) m.open = false;
     const hd =

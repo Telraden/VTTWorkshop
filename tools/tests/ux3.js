@@ -26,11 +26,13 @@ const { chromium } = require('playwright');
     };
   });
   ok('палитра: действия есть, у «Компендиума» подписано Ctrl+Q', pal.comp && pal.newc, JSON.stringify(pal));
-  await p.keyboard.type('иней');
+  // действие палитры выполняется по Enter (фактуры под стеклом убраны 22.12.2026 — проверяется смена темы)
+  await p.keyboard.type('темная тема');
   await p.waitForTimeout(300);
   await p.keyboard.press('Enter');
   await p.waitForTimeout(500);
-  ok('палитра: «Фактура под стеклом: иней» включает фактуру', (await p.evaluate(() => document.body.dataset.tex)) === 'frost');
+  ok('палитра: «Светлая или темная тема» переключает тему', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'light');
+  await p.evaluate(() => VTT.Act.run('theme'));
   // всплывающее сообщение: под шапкой, не у нижнего края
   await p.evaluate(async () => (await import('./util.js')).toast('Проверка сообщения'));
   await p.waitForTimeout(500);

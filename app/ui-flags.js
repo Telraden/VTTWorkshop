@@ -58,7 +58,6 @@ const NODE = [
   ['.clist', 'f-c9', ':scope > .citem:nth-of-type(9)'],
   ['.dir-i', 'f-act', ':scope > .tb-actor'],
   ['.w', 'f-te', ':scope > .w-in > .blk.g-tech-empty'],
-  ['.sh-pins', 'f-btn', 'button'],
   ['#view > section.blk', 'f-hk', '.hk'],
   ['.tb-ib.tg', 'f-on', ':scope > input:checked'],
   ['.top', 'f-ch', "#topAct [data-act='choices']"],

@@ -68,6 +68,9 @@ const { chromium } = require('playwright');
     state.tableCamp = c;
   }, camp);
   await step('table', () => p.click('[data-mnuhsec="play"]').then(() => p.click('#mmhPane [data-go2="table"]')));
+  // при кампаниях стол с главной спрашивает кампанию (с 0.050b)
+  if (await p.waitForSelector('.prep-pick', { timeout: 1500 }).catch(() => null))
+    await step('camp pick', () => p.click(`.prep-pick [data-prep="${camp}"]`));
   await p.waitForTimeout(900);
   if (await p.$('[data-tcamp]')) await step('camp', () => p.selectOption('[data-tcamp]', camp).catch(() => {}));
   await step('left', () => p.click('[data-tui="left"]'));

@@ -93,21 +93,6 @@ const LOOKS = ['forged', 'quiet', 'soft'];
     await p.mouse.up();
     ok('нажатие вдавливает (внутренняя тень)', /inset/.test(act || ''), act);
   } else ok('обычная кнопка на главной', false);
-  // «Старый интерфейс» и «Плоское оформление» — прежний вид
-  await p.evaluate(() => VTT.Qol.set('oldUi', true));
-  await p.waitForTimeout(500);
-  const shOld = await css(blkSel, 'boxShadow');
-  ok('«Старый интерфейс»: прежний второй контур', / 5px 6px /.test(shOld || ''), shOld);
-  const accOld = await p.evaluate(() => getComputedStyle(document.body).getPropertyValue('--c-turquoise').trim());
-  ok('«Старый интерфейс»: прежняя раскраска', accOld.toLowerCase() !== '#d6b24c', accOld);
-  await p.evaluate(() => VTT.Qol.set('oldUi', false));
-  await p.evaluate(() => VTT.Qol.set('flat', true));
-  await p.waitForTimeout(300);
-  ok(
-    '«Плоское оформление»: деталей нет (нет body.mat — правила деталей не действуют)',
-    !(await p.evaluate(() => document.body.classList.contains('mat')))
-  );
-  await p.evaluate(() => VTT.Qol.set('flat', false));
   // своя раскраска не заменяется
   await p.evaluate(async () => {
     const U = await import('./util.js');

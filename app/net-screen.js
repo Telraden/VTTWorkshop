@@ -54,8 +54,7 @@ export function makeNetScreen(I, X) {
         <div class="f"><span>Твой цвет</span>${colorPick('gmColor', okCol(P.gmColor) || COLORS[0][0])}</div>
         <details class="net-more"><summary>Порт</summary><label class="f">Порт<input data-netf="port" type="number" min="1024" max="65535" value="${esc(P.port || 30777)}"></label>\
         <p class="muted small">Обычно менять не нужно. Для прямого подключения через интернет этот порт пробрасывают на роутере.</p></details>
-        <div class="row gap"><button type="button" class="btn" data-net="host"${I.busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button>\
-        ${G$.Qol && G$.Qol.get('oldUi') ? '<button type="button" class="btn ghost" data-net="prep">Подготовка</button>' : ''}</div></section>`;
+        <div class="row gap"><button type="button" class="btn" data-net="host"${I.busy ? ' disabled' : ''}>${icon('u-play')}Запустить игру</button></div></section>`;
     const t = H.tunnel,
       camp = H.campId && camps().find(b => b.id === H.campId),
       def = (H.perms && H.perms.def) || {},
@@ -167,9 +166,9 @@ export function makeNetScreen(I, X) {
       H = I.st.host,
       cards = H.on ? hostHtml() : C.on ? clientHtml() : hostHtml() + clientHtml();
     // часть экрана из общего меню (app-menu.js, подразделы «Играть»): «Провести игру» (с игроками за столом), «Подключиться» —
-    // показывается только она (решение автора 13.12.2026); без части и в «Старом интерфейсе» — весь экран, как раньше
+    // показывается только она (решение автора 13.12.2026); без части — весь экран
     const S = G$.state,
-      part = S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') ? S.netPart || '' : '',
+      part = S && S.view === 'net' ? S.netPart || '' : '',
       // у выбранной части нет своей панели в нынешнем положении игры — пояснение, что делать
       miss =
         part === 'players' && !H.on
@@ -188,7 +187,7 @@ export function makeNetScreen(I, X) {
         ['join', 'Подключиться'],
       ],
       tabs =
-        S && S.view === 'net' && G$.Qol && !G$.Qol.get('oldUi') && !(C.on && !H.on && !part)
+        S && S.view === 'net' && !(C.on && !H.on && !part)
           ? `<div class="net-parts" role="tablist" aria-label="Части экрана сетевой игры">${PARTS.map(
               ([k, n]) =>
                 `<button type="button" class="tab${k === part ? ' on' : ''}" role="tab" data-netgo="${k}" aria-selected="${k === part}" tabindex="${k === part ? 0 : -1}">${n}</button>`

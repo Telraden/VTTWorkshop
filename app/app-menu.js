@@ -7,8 +7,8 @@
 // раздел лора, бестиарий, компендиум, таблицы, лавку, книгу заклинаний, книгу профессий. Своих функций у меню нет.
 // Главная — это же меню, открытое на месте (home.js зовет MainMenu.homeHtml / homeMount): раздел «Персонажи» со списком,
 // у остальных разделов — плитки подразделов. Игрок в сетевой игре видит урезанное меню (PLAYER ниже).
-// Цвет выбранного — акцент оформления («Удобства» → «Акцент»: золото по умолчанию, бирюза; window.uiLook.getAcc),
-// без модуля оформления и в «Старом интерфейсе» — Qol menuColor; body[data-mnuc], токены — assets/tokens/menu.css.
+// Цвет выбранного — акцент оформления («Удобства» → «Акцент»: золото по умолчанию, бирюза; window.uiLook.getAcc);
+// body[data-mnuc], токены — assets/tokens/menu.css.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon, h, HTM } from './util.js';
@@ -29,8 +29,6 @@ const SECS = [
   ['comp', 'Компендиум', 'u-compendium'],
   ['tools', 'Инструменты', 'u-builder-item'],
 ];
-// «Старый интерфейс» в «Удобствах»: меню выключено, главная прежняя (home.js)
-const oldUi = () => !!Qol.get('oldUi');
 // игрок в сетевой игре (подключен к ведущему и сам игру не ведет)
 const isPlayer = () => {
   const N = G$.Net && G$.Net.status && G$.Net.status();
@@ -274,9 +272,7 @@ function subsOf(sec) {
         n: 'Корзина',
         run: async () => {
           await homeCamp(G$.homeState.camp || '');
-          const b = await waitEl('#hTrash', 1500);
-          if (b) b.click();
-          else toast('Корзина пуста: удаленных персонажей нет.');
+          await G$.Act.run('trash');
         },
       },
     ].filter(Boolean);
@@ -346,8 +342,7 @@ function subsOf(sec) {
         run: async () => {
           if (!c) return R().compendium('', 'item');
           await charTab(c, 'sheet');
-          const b = await waitEl('[data-shopgo]', 2500);
-          return b ? b.click() : R().compendium('', 'item');
+          return G$.Act.run('shop');
         },
       },
       {
@@ -366,8 +361,7 @@ function subsOf(sec) {
         homeSec = 'tools';
         keepSec();
         await toHome();
-        const b = await waitEl('[data-pick="builder"]');
-        if (b) b.click();
+        await G$.Act.run('char.blank');
       },
     };
     const tok = { k: 'tokens', n: 'Конструктор токенов', go2: 'tokens', run: () => go('tokens') };
@@ -580,7 +574,7 @@ function draw(focus) {
   }
 }
 async function open() {
-  if (isOpen() || oldUi()) return;
+  if (isOpen()) return;
   if (G$.Lore && G$.Lore.ensure) await G$.Lore.ensure().catch(() => null);
   if (!roster) await loadRoster();
   else void loadRoster().then(() => draw());
@@ -710,7 +704,7 @@ addEventListener(
     if (e.key === 'Tab' && e.shiftKey && !mod) kbNav = true;
     if (e.key !== 'Tab' || mod || e.shiftKey || e.defaultPrevented) return;
     // на главной меню уже открыто на месте: Tab ходит по странице как обычно (первой — «Перейти к содержимому»)
-    if (oldUi() || (st() && st().view === 'home') || tabBlocked()) return void (kbNav = true);
+    if ((st() && st().view === 'home') || tabBlocked()) return void (kbNav = true);
     e.preventDefault();
     e.stopImmediatePropagation();
     open();
@@ -844,7 +838,7 @@ document.addEventListener('keydown', e => {
 // и сводка персонажа. На узком экране разделы уходят в панель из 5 кнопок внизу, «Еще» открывает меню целиком.
 // Меню поверх экрана по Tab работает и здесь. Щелчок по разделу ведет на его главный экран; у «Компендиума» и «Инструментов»
 // своего экрана нет — главная с плитками этого раздела.
-const barOn = () => !oldUi() && Qol.get('uiMode') !== 'tab';
+const barOn = () => Qol.get('uiMode') !== 'tab';
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
 const BN = [
   ['hero', 'Персонаж', 'character'],
@@ -974,7 +968,7 @@ async function barPaint() {
   // строка поиска — в обоих видах меню; в «Старом интерфейсе» и на узком экране — только лупа. Строка занимает
   // только свободное место шапки: где его мало, остается лупа в рамке (ux-menu.css, @container)
   if (Bar.q) {
-    Bar.q.hidden = oldUi() || narrow();
+    Bar.q.hidden = narrow();
     // лупа #compBtn — частью строки, пока строка видна; иначе — снова отдельной кнопкой на прежнем месте
     const cb = $('#compBtn');
     if (cb && !Bar.q.hidden && cb.parentNode !== Bar.q) Bar.q.append(cb);
@@ -1071,7 +1065,7 @@ function barFit() {
   if (!Bar.act || !t) return;
   let more = Bar.more;
   const kids = [...t.children],
-    fit = !oldUi() && !narrow();
+    fit = !narrow();
   kids.forEach(k => k.classList.remove('mnu-ovh'));
   t.classList.remove('ta-ic');
   document.body.classList.toggle('ui-fit', fit);
@@ -1080,7 +1074,7 @@ function barFit() {
   barIcons(kids, fit);
   if (fit) t.classList.add('ta-ic');
   // узкий экран (решение автора 17.12.2026, аудит 6): шапка — одним рядом, лишнее в «⋯» в конце ряда
-  if (!oldUi() && narrow()) return row1Fit(t, kids);
+  if (narrow()) return row1Fit(t, kids);
   document.body.classList.remove('ui-row1');
   hdrBtns().forEach(k => k.classList.remove('mnu-ovh'));
   if (!fit) {
@@ -1217,9 +1211,9 @@ const MainMenu = {
   isPlayer,
   barSync,
 };
-// переключение «Старого интерфейса» без перезапуска: меню закрывается, главная перерисовывается
+// смена вида меню без перезапуска: меню закрывается, главная перерисовывается
 Qol.onChange(k => {
-  if (k !== 'oldUi' && k !== 'uiMode') return;
+  if (k !== 'uiMode') return;
   close();
   barSync();
   if (st() && st().view === 'home') G$.render();

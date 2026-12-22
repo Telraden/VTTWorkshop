@@ -705,14 +705,10 @@ async function applyTurn(e) {
   if (!open || !onTable)
     return toast(`${e.name || 'Игрок'} закончил ход — открой сцену «${sc.name || 'Сцена'}», чтобы передать ход дальше`);
   if (T.kit && T.kit.side && T.kit.side.show) T.kit.side.show('combat', { keepFold: true });
-  setTimeout(() => {
-    // двойное «Закончить ход»: к этому моменту ход мог уже уйти дальше
-    if (sc.combat.active !== tk.id) return;
-    const b = document.querySelector('[data-tcnext], [data-tcnext2]');
-    if (!b) return toast(`${e.name || 'Игрок'} закончил ход — передай ход кнопкой «Следующий»`);
-    b.click();
-    toast(`${e.name || 'Игрок'} закончил ход`);
-  }, 60);
+  // ход передает сам стол (то же действие, что у кнопки «Следующий» и PageDown), а не нажатие кнопки по таймеру
+  if (!T.kit || !T.kit.combatStep) return toast(`${e.name || 'Игрок'} закончил ход — передай ход кнопкой «Следующий»`);
+  await T.kit.combatStep('tcnext');
+  toast(`${e.name || 'Игрок'} закончил ход`);
 }
 // ход игрока токеном: свой токен (если не запрещено) или токен партии (если разрешено); на любой сцене стола
 function moveToken(e) {

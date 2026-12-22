@@ -28,6 +28,49 @@ const PAD_ONLY = process.argv.includes('--pad');
 const PAD_KINDS = ['у рамки', 'за рамкой'];
 // виды оформления: по умолчанию «Кованый»; SCW_LOOKS=forged,quiet,soft — все три
 const LOOKS = (process.env.SCW_LOOKS || 'forged').split(',');
+// сверка стилей до и после правки CSS: SCW_STYLES=<папка> — на каждом экране пишется вычисленный стиль видимых элементов;
+// две папки (прежняя версия на другом порту через VTT_URL и новая) сравнивает tools/tests/style-diff.js
+const STYLES = process.env.SCW_STYLES || '';
+if (STYLES) fs.mkdirSync(STYLES, { recursive: true });
+function styleDump() {
+  const P = (
+    'display position float color background-color background-image background-size background-position background-repeat ' +
+    'border-top-color border-right-color border-bottom-color border-left-color border-top-width border-right-width border-bottom-width border-left-width ' +
+    'border-top-style border-right-style border-bottom-style border-left-style border-image-source border-top-left-radius border-top-right-radius ' +
+    'border-bottom-left-radius border-bottom-right-radius box-shadow text-shadow outline-style outline-color outline-width opacity visibility ' +
+    'font-family font-size font-weight font-style line-height letter-spacing text-transform text-align text-decoration-line white-space ' +
+    'padding-top padding-right padding-bottom padding-left margin-top margin-right margin-bottom margin-left gap flex-direction flex-wrap ' +
+    'align-items justify-content grid-template-columns overflow-x overflow-y z-index transform filter backdrop-filter mask-image cursor ' +
+    'min-height max-width min-width max-height box-sizing content'
+  ).split(' ');
+  const dict = new Map(),
+    els = [];
+  const id = s => (dict.has(s) || dict.set(s, dict.size), dict.get(s));
+  const norm = v => v.replace(/http:\/\/localhost:\d+\//g, '/');
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('svg') && el.tagName !== 'svg') continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) continue;
+    const one = ps => {
+      const c = getComputedStyle(el, ps);
+      return P.map(p => norm(c.getPropertyValue(p))).join('\u0001');
+    };
+    const pe = [];
+    for (const ps of ['::before', '::after']) {
+      const c = getComputedStyle(el, ps).content;
+      pe.push(c && c !== 'none' && c !== 'normal' ? id(one(ps)) : -1);
+    }
+    const par = el.parentElement;
+    els.push([
+      el.tagName.toLowerCase() + (el.id ? '#' + el.id.replace(/\d+$/, 'N') : '') + '.' + [...el.classList].sort().join('.'),
+      par ? par.tagName.toLowerCase() + '.' + [...par.classList].sort().join('.') : '',
+      id(one(null)),
+      pe[0],
+      pe[1],
+    ]);
+  }
+  return { P, dict: [...dict.keys()], els };
+}
 
 // замер в странице
 function scan() {
@@ -259,6 +302,13 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       for (const x of rd) add(W, th, lab, 'полная перерисовка', x);
       redraw0 = r0 + rd.length;
       await shot(th, lab);
+      if (STYLES)
+        try {
+          const nm = `${W}-${th}-${lab.replace(/[^a-zA-Z0-9а-яА-Я_-]+/g, '_')}`;
+          fs.writeFileSync(path.join(STYLES, nm + '.json'), JSON.stringify(await p.evaluate(styleDump)));
+        } catch (e) {
+          add(W, th, lab, 'стили не записаны', e.message.slice(0, 120));
+        }
     };
     await p.goto((process.env.VTT_URL || 'http://localhost:8765/index.html') + '?dbg=1');
     await p.evaluate(() => localStorage.clear());
@@ -309,6 +359,14 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       const th = LOOKS.length > 1 ? tm + '-' + lk : tm;
       await p.evaluate(([t, l]) => (localStorage.setItem('vtt:appTheme', t), localStorage.setItem('vtt:look', l)), [tm, lk]);
       await p.reload();
+      // SCW_SKIN=diary-a — раскраска «Дневник» (у нее свой вид поверх вида оформления)
+      if (process.env.SCW_SKIN) {
+        await p.evaluate(async k => {
+          const { UI_PRESETS } = await import('./util-themes.js');
+          for (const t of ['dark', 'light']) localStorage.setItem('vtt:uiColors:' + t, JSON.stringify(UI_PRESETS[k][t]));
+        }, process.env.SCW_SKIN);
+        await p.reload();
+      }
       await WAIT(1400);
       await prep();
       redraw0 = await p.evaluate(() => (window.__vttRedraw || []).length).catch(() => 0);

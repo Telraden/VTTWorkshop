@@ -1189,9 +1189,7 @@ function makeInput(T) {
     // ход в бою: PageDown — следующий (завершить ход), PageUp — ход назад; Ctrl+PageDown/PageUp остаются за вкладками
     if ((e.key === 'PageDown' || e.key === 'PageUp') && !e.ctrlKey && !e.metaKey && !TS.player && TS.sc.combat && TS.sc.combat.on) {
       e.preventDefault();
-      const btn = document.createElement('button');
-      btn.dataset[e.key === 'PageDown' ? 'tcnext' : 'tcprev'] = '1';
-      return T.onClick({ target: btn, preventDefault() {}, stopPropagation() {} });
+      return T.combatStep(e.key === 'PageDown' ? 'tcnext' : 'tcprev');
     }
     // отмена и повтор правок сцены: токены, стены, рисунки, свет, туман
     if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyZ' || e.code === 'KeyY') && !TS.player) {

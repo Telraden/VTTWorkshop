@@ -91,7 +91,7 @@ function about(v) {
   const { APP, TABS, UI, crumbs, topAct, uiApply, uiSave } = G$;
   setTheme(null);
   crumbs(['Настройки']);
-  topAct(G$.homeBtn ? G$.homeBtn() : '');
+  topAct('');
   const dark = document.documentElement.dataset.theme !== 'light',
     cur = uiColors() || {},
     vals = uiVars();
@@ -381,7 +381,7 @@ function about(v) {
     if (b.dataset.openlog && api.logRead) logWin();
     if (b.dataset.upd && G$.Updates && G$.Updates.onClick(b)) return;
   };
-  // новый интерфейс: группы слева, сворачиваемые блоки, поиск (settings-ui.js); «Старый интерфейс» — прежняя лента
+  // новый интерфейс: группы слева, сворачиваемые блоки, поиск (settings-ui.js)
   SetUi.layout(v);
 }
 let UI_THEMES = [];

@@ -21,11 +21,6 @@ const DEF = {
   sheetText: 100,
   noAnim: null,
   bigConds: false,
-  // плоское оформление: без фактуры, граней и теней (по умолчанию — объемное)
-  flat: false,
-  // фактура под стеклом окон и блоков: '' — нет, slate, frost, leather, metal, linen, mist (slate: true — прежний флажок сланца)
-  tex: '',
-  slate: false,
   tourDone: false,
   seenVer: '',
   // звуки бросков: стук кубов при каждом броске, грустная труба при провале (assets/sfx)
@@ -62,38 +57,13 @@ const DEF = {
   // прибавки к урону GURPS и АвПП переводятся в кубики: +4 → +1к, +7 → +2к (необязательное правило B269, как в GMentor; gurps-items.js)
   dieAdds: true,
   rulesMode: 'soft',
-  // цвет выбранного раздела общего меню (app-menu.js): бирюза темы или золото, как в «Ведьмаке 3» (решение автора 13.12.2026)
-  // без модуля оформления (ui-look.js) и в «Старом интерфейсе»; иначе цвет — акцент оформления (vtt:lookAcc)
-  menuColor: 'gold',
   // вид меню (app-menu.js; решения автора 13–14.12.2026): 'tab' — «А», меню поверх экрана по Tab и кнопке «Меню» (по умолчанию),
   // 'bar' — «Б», постоянная полоса разделов вместо шапки. Меню поверх экрана по Tab открывается и при «Б».
   // uiModePick — вид выбран самим пользователем (до 14.12.2026 по умолчанию была полоса: невыбравшим ставится «А»)
   uiMode: 'tab',
   uiModePick: false,
-  // «Старый интерфейс»: прежняя главная (блоки «Главное» и «Инструменты»), без общего меню; сильнее вида меню
-  oldUi: false,
 };
 const Q = { ...DEF };
-// варианты фактуры (app/assets/ui/hq/tex-*.webp: tools/ui-tex-gen.js, сланец — tools/ui-hq-import.js)
-const TEX = [
-  ['', 'Нет'],
-  ['slate', 'Сланец'],
-  ['frost', 'Иней'],
-  ['leather', 'Кожа'],
-  ['metal', 'Шлифованный металл'],
-  ['linen', 'Холст'],
-  ['mist', 'Туман'],
-];
-// пояснения к фактурам (что видно под стеклом)
-const TEX_H = {
-  '': '',
-  slate: 'Темный камень с тонкими прожилками',
-  frost: 'Морозные узоры по краям',
-  leather: 'Тиснение старой кожи',
-  metal: 'Тонкие полосы шлифовки',
-  linen: 'Плетение грубой ткани',
-  mist: 'Мягкие пятна тумана',
-};
 const acts = {},
   subs = [];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0));
@@ -115,14 +85,9 @@ function apply() {
   de.classList.toggle('no-anim', still());
   document.body.classList.toggle('big-conds', !!Q.bigConds);
   document.body.classList.toggle('no-rollfx', Q.rollColors === false);
-  document.body.classList.toggle('mat', !Q.flat);
-  const tex = Q.tex || (Q.slate ? 'slate' : '');
-  if (tex) document.body.dataset.tex = tex;
-  else delete document.body.dataset.tex;
-  document.body.classList.toggle('old-ui', !!Q.oldUi);
-  document.body.classList.toggle('ui-bar', !Q.oldUi && Q.uiMode === 'bar');
-  // цвет меню и полосы — акцент оформления (window.uiLook, золото по умолчанию); без модуля оформления — прежний «Цвет меню»
-  const acc = !Q.oldUi && window.uiLook && window.uiLook.getAcc ? window.uiLook.getAcc() : Q.menuColor;
+  document.body.classList.toggle('ui-bar', Q.uiMode === 'bar');
+  // цвет меню и полосы — акцент оформления (window.uiLook, золото по умолчанию)
+  const acc = window.uiLook && window.uiLook.getAcc ? window.uiLook.getAcc() : 'gold';
   if (acc === 'gold') document.body.dataset.mnuc = 'gold';
   else delete document.body.dataset.mnuc;
   de.style.setProperty('--qol-sheet', String(clamp(Q.sheetText, 80, 140) / 100));
@@ -156,11 +121,8 @@ const ready = api
   .kvGet(KEY, null)
   .then(v => {
     if (v && typeof v === 'object') for (const k of Object.keys(DEF)) if (v[k] !== undefined) Q[k] = v[k];
-    // пробная сборка до 14.12.2026 хранила «Старый интерфейс» как вид меню 'old'
-    if (Q.uiMode === 'old') {
-      Q.oldUi = true;
-      Q.uiMode = 'tab';
-    }
+    // «Старый интерфейс» убран (решение автора 22.12.2026): прежний вид меню 'old' — обычное меню
+    if (Q.uiMode === 'old') Q.uiMode = 'tab';
     // буквы поменялись местами (решение автора 14.12.2026): кто вид меню сам не выбирал, получает новый вид по умолчанию
     if (!Q.uiModePick) Q.uiMode = 'tab';
     apply();
@@ -172,20 +134,18 @@ if (typeof matchMedia === 'function') {
   if (mq.addEventListener) mq.addEventListener('change', apply);
 }
 // ---------- разметка настроек ----------
-// акцент: цвет выбранного в меню и полосе, у главной кнопки и выделения — одна настройка модуля оформления (uiLook.setAcc);
-// без модуля — прежний «Цвет меню» (Qol menuColor)
+// акцент: цвет выбранного в меню и полосе, у главной кнопки и выделения — одна настройка модуля оформления (uiLook.setAcc)
 function accHtml() {
-  const L = window.uiLook,
-    look = !Q.oldUi && L && L.setAcc,
-    cur = look ? L.getAcc() : Q.menuColor || 'gold';
+  const L = window.uiLook;
+  if (!L || !L.setAcc) return '';
   return choice(
-    look ? 'data-qacc="1"' : 'data-qset="menuColor"',
+    'data-qacc="1"',
     'Акцент',
     [
       ['gold', 'Золото (по умолчанию)', 'Выбранный раздел меню, главные кнопки, выделение и ползунки — золотом'],
       ['teal', 'Бирюза', 'То же бирюзой: спокойнее, в тон холодной основе'],
     ],
-    cur
+    L.getAcc()
   );
 }
 // окно выбора вида с превью (pick-win.js): снимки главной в каждом виде и текущей теме (tools/look-previews.js);
@@ -517,14 +477,6 @@ function settingsHtml() {
     chk('bigConds', 'Крупные значки состояний', 'Значки состояний на токенах и в списках в полтора раза крупнее') +
     '<p class="muted small">Состояния отличаются еще и рисунком значка.</p>' +
     '<h3>Оформление</h3>' +
-    chk('flat', 'Плоское оформление', 'Без стекла, граней и теней у окон и кнопок: проще и легче для слабого компьютера') +
-    choice(
-      'data-qset="tex"',
-      'Фактура под стеклом окон',
-      TEX.map(([v, n]) => [v, n, TEX_H[v] || '']),
-      Q.tex || (Q.slate ? 'slate' : ''),
-      'Еле заметный рисунок под стеклом окон и блоков; текст поверх читается'
-    ) +
     choice(
       'data-qset="uiMode"',
       'Вид меню',
@@ -538,7 +490,6 @@ function settingsHtml() {
       ],
       Q.uiMode === 'bar' ? 'bar' : 'tab'
     ) +
-    chk('oldUi', 'Старый интерфейс', 'Прежняя главная с блоками «Главное» и «Инструменты», без общего меню: вид меню не действует') +
     lookHtml() +
     accHtml() +
     '<h3>Ход в бою</h3>' +

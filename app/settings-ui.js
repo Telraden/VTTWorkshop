@@ -110,7 +110,6 @@ function chunks(v) {
 const sysBlock = () =>
   `<section class="blk" id="sysSet"><h2>Системы и пакеты</h2><p class="muted">Установленные системы, пакеты правил и папка своих правил: поставить, обновить, убрать.</p><button type="button" class="btn" data-go="systems">${icon('package')}Открыть «Системы и пакеты»</button></section>`;
 function layout(v) {
-  if (G$.Qol && G$.Qol.get('oldUi')) return;
   v.insertAdjacentHTML('beforeend', sysBlock());
   const C = chunks(v),
     open = rd(KO, {}),

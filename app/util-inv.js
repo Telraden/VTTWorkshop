@@ -179,28 +179,83 @@ Inv.bind = (root, get, save, keys = {}) => {
     clear();
     if (!it || (!row && !bin)) return;
     e.preventDefault();
-    const inside = x => {
-      for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === it) return true;
-      return false;
-    };
-    if (row) {
-      const tg = L[Number(row.dataset.invdrag)];
-      if (!tg || tg === it) return;
-      const par = Inv.parent(L, tg);
-      if (par && inside(par)) return toast('Нельзя положить контейнер в самого себя', 'bad');
-      it.inside = tg.inside || '';
-      L.splice(L.indexOf(it), 1);
-      L.splice(L.indexOf(tg), 0, it);
-    } else {
-      const id = bin.dataset.invbin,
-        bx = id && L.find(x => Inv.id(x) === id);
-      if (bx && inside(bx)) return toast('Нельзя положить контейнер в самого себя', 'bad');
-      it.inside = id || '';
-      if (bx) bx.box = true;
-    }
-    save();
+    const r = row ? Inv.before(L, it, L[Number(row.dataset.invdrag)]) : Inv.toBin(L, it, bin.dataset.invbin);
+    if (r === 'loop') return toast(Inv.LOOP, 'bad');
+    if (r === 'ok') save();
   });
 };
+// ---------- операции над списком вещей (аудит 8, В8) ----------
+// Одна реализация для всех видов инвентаря (прежнее «Снаряжение», вид «Инвентарь», сумки, окно правки, листы D&D и
+// PF2e): вид только рисует, спрашивает и сообщает, а список меняют эти функции. Они ничего не показывают и не сохраняют.
+// x — это e или лежит в e (на любой глубине): защита от «контейнер в самого себя»
+Inv.within = (L, x, e) => {
+  for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === e) return true;
+  return false;
+};
+// положить e в контейнер box. Ответ: 'ok', 'same' (уже там, или это сама вещь), 'loop' (контейнер в самого себя)
+// Вещь, убранная в сумку, снимается (кольцо в рюкзаке не надето); явно снятая и не заданная — как были.
+Inv.into = (L, e, box) => {
+  if (!box || box === e || Inv.parent(L, e) === box) return 'same';
+  if (Inv.within(L, box, e)) return 'loop';
+  e.inside = Inv.id(box);
+  box.box = true;
+  if (e.worn === true) e.worn = false;
+  return 'ok';
+};
+// вынуть из контейнера: вещь лежит «на себе», не надета
+Inv.out = (L, e) => {
+  if (!Inv.inBox(L, e)) return false;
+  e.inside = '';
+  return true;
+};
+// встать в списке перед вещью tg, в тот же контейнер. Ответ: 'ok', 'same', 'loop'
+Inv.before = (L, e, tg) => {
+  if (!tg || tg === e) return 'same';
+  const par = Inv.parent(L, tg);
+  if (par && Inv.within(L, par, e)) return 'loop';
+  e.inside = tg.inside || '';
+  L.splice(L.indexOf(e), 1);
+  L.splice(L.indexOf(tg), 0, e);
+  return 'ok';
+};
+// убрать вещь из списка: обвесы уходят с ней, содержимое контейнера остается там, где лежал контейнер.
+// Ответ — убранные записи (вещь и ее обвесы), пусто — вещи в списке не было
+Inv.remove = (L, e) => {
+  if (!L.includes(e)) return [];
+  const gone = [...Inv.atts(L, e), e];
+  gone.forEach(x => L.splice(L.indexOf(x), 1));
+  const id = Inv.id(e);
+  L.forEach(k => k.inside === id && (k.inside = e.inside || ''));
+  return gone;
+};
+// обвес (прицел, глушитель): прикрепить к вещи w — встает сразу за ней; снять — остается рядом, там же, где вещь
+Inv.attach = (L, a, w) => {
+  a.att = true;
+  a.inside = Inv.id(w);
+  L.splice(L.indexOf(a), 1);
+  L.splice(L.indexOf(w) + 1, 0, a);
+};
+Inv.detach = (L, a) => {
+  const p = Inv.parent(L, a);
+  delete a.att;
+  a.inside = p ? p.inside || '' : '';
+  if (p) {
+    L.splice(L.indexOf(a), 1);
+    L.splice(L.indexOf(p) + 1, 0, a);
+  }
+  return p;
+};
+// бросить вещь на раздел: метка контейнера или пусто («на себе»). Надетое в этом виде не меняется (листы D&D и PF2e,
+// прежнее «Снаряжение» GURPS): так было и до общих операций
+Inv.toBin = (L, e, id) => {
+  const bx = id ? L.find(x => Inv.id(x) === id) : null;
+  if (bx && Inv.within(L, bx, e)) return 'loop';
+  e.inside = id || '';
+  if (bx) bx.box = true;
+  return 'ok';
+};
+Inv.LOOP = 'Нельзя положить контейнер в самого себя';
+// поле «где лежит» в режиме правки: v — метка контейнера или пусто («на себе»)
 Inv.put = (L, i, v) => {
   const it = L[i];
   it.inside = v;

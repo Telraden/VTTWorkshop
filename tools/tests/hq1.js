@@ -97,13 +97,6 @@ const { chromium } = require('playwright');
     '390 bar: строки нет, «Компендиум» в нижней панели',
     !(await m.isVisible('#hdrQ')) && (await m.isVisible('#mnuBnav [data-mnubar="comp"]'))
   );
-  // «Старый интерфейс» — прежняя кнопка
-  await p.evaluate(() => VTT.Qol.set('oldUi', true));
-  await p.waitForTimeout(700);
-  ok(
-    '«Старый интерфейс»: строки нет, лупа отдельной кнопкой',
-    !(await p.isVisible('#hdrQ')) && (await p.isVisible('#compBtn')) && !(await p.$('#hdrSearch #compBtn'))
-  );
   ok('без ошибок страницы', !errs.length, errs.join(' | '));
   console.log(`\nhq1: ${n - bad} из ${n}`);
   await b.close();

@@ -18,14 +18,14 @@
 
 /* --- система просит меньше прозрачности (Windows: «Эффекты прозрачности» выкл.): сплошные подложки --- */
 @media (prefers-reduced-transparency: reduce) {
-  body.mat {
+  body {
     --glass: var(--c-panel-1);
     --glass-2: var(--c-panel-2);
     --glass-float: var(--c-panel-1);
     --pane-2: var(--c-panel-2);
   }
-  body.mat *,
-  body.mat *::before {
+  body *,
+  body *::before {
     backdrop-filter: none !important;
   }
 }
@@ -52,26 +52,26 @@
 
 /* --- содержимое плотнее стекла (так советуют Apple HIG и NN/g): таблицы листа и длинный текст на своей подложке,
        стекло остается рамкой вокруг --- */
-body.mat .blk :is(table.g-sk, .cp-props),
-body.mat :is(.cp-r, .lr-page) {
+body .blk :is(table.g-sk, .cp-props),
+body :is(.cp-r, .lr-page) {
   background-color: color-mix(in srgb, var(--c-panel-1) 62%, transparent);
 }
-body.mat .blk table.g-sk {
+body .blk table.g-sk {
   border-radius: 6px;
 }
 
 /* --- навигация тише содержимого (Linear): значки боковой ленты листа приглушены, пока на них не наведут --- */
-body.mat .srail button:not(.on):not(:hover) {
+body .srail button:not(.on):not(:hover) {
   opacity: 0.72;
 }
 
 /* палитра Ctrl+K и всплывающее сообщение — плотные: под ними чужой текст, он не должен просвечивать */
-body.mat .jp-b,
-body.mat .toast {
+body .jp-b,
+body .toast {
   background-color: color-mix(in srgb, var(--c-panel-1) 96%, transparent);
   backdrop-filter: blur(18px) saturate(1.3);
 }
-body.mat .jp {
+body .jp {
   backdrop-filter: blur(3px);
 }
 
@@ -99,10 +99,6 @@ body.mat .jp {
   margin-bottom: 0.5rem;
 }
 
-/* шапка листа: постоянная подсказка «+ ярлык…» не показывается — объяснение есть во всплывающей подсказке области ярлыков */
-.shead .sh-pins > small.muted {
-  display: none;
-}
 /* узкий экран, все системы: ряд бросков в шапке — одна прокручиваемая строка с затуханием по правому краю */
 @media (max-width: 700px) {
   .shead {
@@ -126,9 +122,6 @@ body.mat .jp {
   .shead .sh-rl > * {
     flex: 0 0 auto;
     white-space: nowrap;
-  }
-  .shead .sh-pins:not(.f-btn) {
-    display: none;
   }
 }
 @media (max-width: 700px) {
@@ -852,9 +845,6 @@ select:where(:not([multiple], [size])) {
   white-space: normal;
 }
 /* «Настройки» — значок в верхней строке; на главной старого интерфейса вместо него кнопка с подписью в той же строке */
-body.old-ui[data-view='home'] #setBtn {
-  display: none;
-}
 /* «±0 к броску»: в верхней строке рядом с кубами, а не поверх листа и панелей слева */
 header.top #bskBtn {
   position: static;

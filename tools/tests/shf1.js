@@ -115,15 +115,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
     const saved = await p.evaluate(i => api.charLoad(i), id);
     ok('выбор «Морской ночи» самим пользователем запомнен (themeSet)', saved.themeSet === 1, pk ? 'панель' : 'напрямую');
     ok('выбранная самим пользователем «Морская ночь» остается', (await look()).sheet === 'sea-night');
-    // «Старый интерфейс» — прежняя тема
-    await p.evaluate(async i => {
-      const c = await api.charLoad(i);
-      delete c.themeSet;
-      await api.charSave(c);
-    }, id);
-    await p.evaluate(() => document.body.classList.add('old-ui'));
-    await open();
-    ok('«Старый интерфейс»: «Морская ночь»', (await look()).sheet === 'sea-night');
     await p.close();
   }
   ok('нет ошибок страницы', !errs.length, errs.slice(0, 3).join(' | '));

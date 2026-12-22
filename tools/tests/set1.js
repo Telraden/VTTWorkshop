@@ -27,23 +27,11 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
         .map(x => x.dataset && Object.keys(x.dataset).join('+').replace('qacc', 'qset') + ':' + (x.id || x.type || x.tagName))
         .sort()
     );
-  await p.evaluate(() => VTT.Qol.set('oldUi', true));
-  await p.evaluate(() => VTT.go('about'));
-  await p.waitForTimeout(1500);
-  const before = await fields();
-  ok('старый интерфейс: прежняя лента без групп', !(await p.$('.set-wrap')) && (await p.$('#qolSet')));
-  await p.evaluate(() => VTT.Qol.set('oldUi', false));
-  await p.evaluate(() => VTT.go('home'));
   await p.evaluate(() => VTT.go('about'));
   await p.waitForSelector('.set-wrap');
   await p.waitForTimeout(1500);
   const after = await fields();
-  const miss = before.filter((x, i) => before.indexOf(x) === i && before.filter(y => y === x).length > after.filter(y => y === x).length);
-  ok(
-    'ничего не потеряно: число полей и кнопок то же',
-    before.length === after.length && !miss.length,
-    before.length + ' / ' + after.length + ' ' + miss.join(',')
-  );
+  ok('поля и кнопки настроек на месте', after.length > 100, String(after.length));
   const tabs = await p.$$eval('.set-tabs [role="tab"]:not([hidden])', l => l.map(x => x.textContent));
   ok(
     'группы: Вид, Звук, Листы и броски, Стол, Системы и пакеты, Данные, Помощь, О программе',
@@ -100,7 +88,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
     vis.includes('Звук') && (await p.$('[data-setk="Звук"][open]')),
     vis.join(',')
   );
-  await p.fill('[data-setq]', 'старый интерфейс');
+  await p.fill('[data-setq]', 'вид меню');
   await p.waitForTimeout(200);
   ok('поиск по подписи поля находит «Вид меню и оформление»', await p.isVisible('[data-setk="Оформление"]'));
   await p.fill('[data-setq]', 'щщщщ');

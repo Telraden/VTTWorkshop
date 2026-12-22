@@ -272,30 +272,30 @@
 [data-theme='light'] .tb-c .tb-hot {
   background-color: color-mix(in srgb, var(--c-panel-1) 95%, transparent);
 }
-[data-theme='light'] body.mat .tb-c .tb-ib {
+[data-theme='light'] body .tb-c .tb-ib {
   border-top-color: var(--c-line);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 1px 4px rgba(10, 30, 40, 0.22);
 }
-[data-theme='light'] body.mat .tb-c :is(.tb-ib.on, .tb-ib.tg.f-on) {
+[data-theme='light'] body .tb-c :is(.tb-ib.on, .tb-ib.tg.f-on) {
   box-shadow:
     inset 0 0 0 1px var(--ac),
     0 1px 4px rgba(10, 30, 40, 0.22);
 }
-[data-theme='light'] body.mat .tb-c .tb-hot {
+[data-theme='light'] body .tb-c .tb-hot {
   border-top-color: var(--c-line);
   box-shadow: 0 2px 10px rgba(10, 30, 40, 0.22);
 }
-[data-theme='light'] body.mat .tb-c .hot-s {
+[data-theme='light'] body .tb-c .hot-s {
   box-shadow: inset 0 1px 3px rgba(10, 30, 40, 0.16);
 }
-[data-theme='light'] body.mat .tb-c .hot-s.on {
+[data-theme='light'] body .tb-c .hot-s.on {
   box-shadow:
     inset 0 1px 0 #fff,
     0 1px 3px rgba(10, 30, 40, 0.18);
 }
-[data-theme='light'] body.mat .tb-c :is(.btn, .tb-ib, .hot-s) .i {
+[data-theme='light'] body .tb-c :is(.btn, .tb-ib, .hot-s) .i {
   filter: none;
 }
 

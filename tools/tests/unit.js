@@ -744,6 +744,55 @@ b`,
         [true, false, false, false]
       );
     }
+    // общие операции над списком вещей (аудит 8, В8): одна реализация для всех видов инвентаря
+    {
+      const mk = () => [
+        { id: 'bag', name: 'Рюкзак', box: true },
+        { id: 'pouch', name: 'Кошель', box: true, inside: 'bag' },
+        { id: 'ring', name: 'Кольцо', worn: true },
+        { id: 'gun', name: 'Винтовка' },
+        { id: 'scope', name: 'Прицел', att: true, inside: 'gun' },
+        { id: 'coin', name: 'Монета', inside: 'pouch' },
+      ];
+      let L = mk();
+      const by = id => L.find(x => x.id === id);
+      eq('Инвентарь: рюкзак в свой же кошель не кладется', [Inv.into(L, by('bag'), by('pouch')), by('bag').inside || ''], ['loop', '']);
+      eq(
+        'Инвентарь: вещь в саму себя и туда, где уже лежит',
+        [Inv.into(L, by('bag'), by('bag')), Inv.into(L, by('coin'), by('pouch'))],
+        ['same', 'same']
+      );
+      eq(
+        'Инвентарь: надетое кольцо, убранное в рюкзак, снимается',
+        [Inv.into(L, by('ring'), by('bag')), by('ring').inside, by('ring').worn],
+        ['ok', 'bag', false]
+      );
+      eq('Инвентарь: вынуть из контейнера', [Inv.out(L, by('ring')), by('ring').inside, Inv.out(L, by('ring'))], [true, '', false]);
+      eq(
+        'Инвентарь: убрать кошель — монета остается в рюкзаке, где лежал кошель',
+        [Inv.remove(L, by('pouch')).map(x => x.id), by('coin').inside, L.map(x => x.id)],
+        [['pouch'], 'bag', ['bag', 'ring', 'gun', 'scope', 'coin']]
+      );
+      eq(
+        'Инвентарь: убрать винтовку — прицел уходит с ней',
+        [Inv.remove(L, by('gun')).map(x => x.id), L.map(x => x.id), Inv.remove(L, { id: 'нет' })],
+        [['scope', 'gun'], ['bag', 'ring', 'coin'], []]
+      );
+      L = mk();
+      Inv.detach(L, by('scope'));
+      eq(
+        'Инвентарь: снятый прицел лежит рядом с винтовкой',
+        [by('scope').att, by('scope').inside, L.map(x => x.id).slice(3, 5)],
+        [undefined, '', ['gun', 'scope']]
+      );
+      Inv.attach(L, by('scope'), by('gun'));
+      eq('Инвентарь: прицел прикреплен и считается обвесом', [Inv.isAtt(L, by('scope')), Inv.atts(L, by('gun')).length], [true, 1]);
+      eq(
+        'Инвентарь: встать перед вещью в ее контейнере, контейнер перед своим содержимым — нельзя',
+        [Inv.before(L, by('ring'), by('coin')), by('ring').inside, Inv.before(L, by('bag'), by('coin')), Inv.toBin(L, by('bag'), 'pouch')],
+        ['ok', 'pouch', 'loop', 'loop']
+      );
+    }
     // D&D: требования черт (D&D Free Rules 2024, глава «Feats»)
     {
       const S5 = await Sys.get('dnd2024'),

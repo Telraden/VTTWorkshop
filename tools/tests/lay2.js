@@ -74,6 +74,7 @@ const ok = (name, v, x = '') => {
     const last = Math.max(...pg.items.map(i => i.y + i.h));
     pt.y = last + 2;
     delete c.migPts;
+    delete c.schema; // файл прежней версии: номера схемы нет
     await api.charSave(c);
     const c2 = JSON.parse(JSON.stringify(c));
     c2.id = id + 'b';

@@ -51,6 +51,7 @@ const { chromium } = require('playwright');
       },
     ];
     delete d.nameMig;
+    delete d.schema; // файл прежней версии: номера схемы нет, флаг переноса не стоит
     GURPS4.calc(d);
     const n = d.equip.map(e => e.name);
     const html = GURPS4.Craft ? '' : '';
