@@ -3,6 +3,7 @@ import { cvFont } from './util.js';
 import { rangeModBy } from './combat.js';
 import { gurpsy } from './sys-ui.js';
 import { cellCenter, cellCorner } from './grid-snap.js';
+import { Terrain } from './terrain.js';
 // Стол: линейка и шаблоны областей (линия, круг, квадрат, конус, луч), расстояния по сетке, привязка, поиск токена, света и стены под курсором.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makeRuler(T) {
@@ -118,6 +119,8 @@ function makeRuler(T) {
         `${d} кл. · ${m} ${TS.sc.grid.unitName}` +
         (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '') +
         (pc && pc.rough ? ' · трудная местность' : '') +
+        (pc && pc.slope ? ` · склон +${pc.slope}` : '') +
+        (pc && pc.climb ? ` · лазание ${climbFt(pc.climb)} фт` : '') +
         (t.shape === 'line' && rangeYd(m) != null
           ? ` · дальность ${(v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v))(rangeModBy(rangeYd(m), TS.sc.rangeTable || ''))}`
           : '');
@@ -150,11 +153,38 @@ function makeRuler(T) {
     }
     return Math.max(a, b);
   }
+  // GURPS и АвПП, сцена с рельефом: склон на пути токена (23.12.2026). Крутизна шага — перепад земли к длине шага по земле.
+  // До 1 фута на ярд (1:3) — не в счет (Basic Set, с. 402: разницу в фут не учитывают; с. 351: пологие холмы — обычная скорость);
+  // до ярда на ярд (1:1, круче лестницы не бывает: ступень 8 дюймов, с. 403) — +1 очко движения за клетку, вверх и вниз,
+  // как лестница (с. 387; с. 351: крутые холмы — половина пути); круче — это лазание (с. 349), очков движения не стоит,
+  // линейка пишет высоту в футах: «обычная гора» в бою — фут в секунду, Лазание+5. Пороги 1:3 и 1:1 выведены, в книге их нет.
+  const SLOPE = [1 / 3, 1];
+  const slopeOn = () => gurpsy(TS.sc.csys) && Terrain.on(TS.sc) && !(Terrain.grid(TS.sc) || { flat: 1 }).flat;
+  // 0 — ровно, 1 — склон, иначе { climb: высота в единицах сцены }
+  function slopeOf(xa, ya, xb, yb) {
+    const run = (Math.hypot(xb - xa, yb - ya) / cell()) * (Number(TS.sc.grid.unit) || 1),
+      dh = Math.abs(Terrain.at(TS.sc, xb, yb) - Terrain.at(TS.sc, xa, ya)),
+      k = run > 0 ? dh / run : 0;
+    return k <= SLOPE[0] + 1e-6 ? 0 : k <= SLOPE[1] + 1e-6 ? 1 : { climb: dh };
+  }
+  const climbFt = h => {
+    const u = String(TS.sc.grid.unitName || '');
+    return Math.round(/фт|ft|фут/i.test(u) ? h : /ярд|yd/i.test(u) ? h * 3 : h * 3.281);
+  };
   // путь токена с трудной местностью: клетка внутри рисунка «Трудная местность» стоит вдвое.
   // Шаги идут по клеткам (по прямой к цели), цена шага — по правилу диагоналей сцены; «по прямой» — длина отрезков внутри клеток
   function pathCells(x1, y1, x2, y2) {
-    const R = (TS.sc.drawings || []).filter(d => d.rough && d.type !== 'text');
-    if (!R.length) return { n: cellsD(x2 - x1, y2 - y1), rough: 0 };
+    const R = (TS.sc.drawings || []).filter(d => d.rough && d.type !== 'text'),
+      SL = slopeOn();
+    if (!R.length && !SL) return { n: cellsD(x2 - x1, y2 - y1), rough: 0 };
+    let slope = 0,
+      climb = 0;
+    const sl = (xa, ya, xb, yb, len) => {
+      const v = SL ? slopeOf(xa, ya, xb, yb) : 0;
+      if (v === 1) return ((slope += len), len);
+      if (v) climb += v.climb;
+      return 0;
+    };
     const c = cell(),
       m = (TS.sc.grid || {}).diag || 'cheb',
       hard = (x, y) => R.some(d => T.inShape(d, x, y)),
@@ -167,11 +197,13 @@ function makeRuler(T) {
         k = Math.max(1, Math.ceil(L * 8));
       for (let i = 0; i < k; i++) {
         const u = (i + 0.5) / k,
-          h = hard(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u);
-        n += (L / k) * (h ? 2 : 1);
+          h = hard(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u),
+          ua = i / k,
+          ub = (i + 1) / k;
+        n += (L / k) * (h ? 2 : 1) + sl(x1 + (x2 - x1) * ua, y1 + (y2 - y1) * ua, x1 + (x2 - x1) * ub, y1 + (y2 - y1) * ub, L / k);
         rough += h ? 1 : 0;
       }
-      return { n, rough };
+      return { n, rough, slope: Math.round(slope * 10) / 10, climb };
     }
     const k = Math.round(Math.max(Math.abs(dx), Math.abs(dy)));
     let px = 0,
@@ -185,12 +217,12 @@ function makeRuler(T) {
       if (dg) diag++;
       // 1-2-1: каждая вторая диагональ стоит 2
       const base = dg && m === 'alt' && diag % 2 === 0 ? 2 : 1;
-      n += base * (h ? 2 : 1);
+      n += base * (h ? 2 : 1) + sl(x1 + px * c, y1 + py * c, x1 + cx * c, y1 + cy * c, 1);
       rough += h ? 1 : 0;
       px = cx;
       py = cy;
     }
-    return { n, rough };
+    return { n, rough, slope, climb };
   }
   const mSnapPt = (x, y, e) => {
     if ((e && e.shiftKey) || TS.mSnap === 'none') return [x, y];
