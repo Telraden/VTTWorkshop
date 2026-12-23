@@ -150,6 +150,9 @@ contextBridge.exposeInMainWorld('api', {
   winSet: inv('win:set'),
   winFull: inv('win:full'),
   winOverlay: o => ipcRenderer.send('win:overlay', o),
+  // место курсора над окном без рамки, пока шапка спрятана (top-hide.js): область перетаскивания мышь странице не отдает
+  winWatch: on => ipcRenderer.send('win:watch', !!on),
+  onWinCursor: cb => ipcRenderer.on('win:cursor', (_, p) => cb(p)),
   onWinState: cb => ipcRenderer.on('win:state', (_, s) => cb(s)),
   dataStale: inv('data:stale'),
   onAppKey: cb => ipcRenderer.on('app:key', (_, k) => cb(k)),

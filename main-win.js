@@ -269,5 +269,43 @@ module.exports = function makeWin(X) {
     }
   });
 
+  // Курсор над окном без рамки: пустое место шапки тянет окно, и движение мыши над ним Windows странице не отдает.
+  // Пока шапка спрятана (страница просит win:watch), место курсора опрашивается здесь и уходит странице — только у окна
+  // в фокусе и только рядом с шапкой (и один раз — когда курсор от нее ушел). null — курсор не над шапкой
+  const NEAR = 240;
+  ipcMain.on('win:watch', (e, on) => {
+    const w = fromWC(e.sender);
+    if (!w || w.isDestroyed()) return;
+    clearInterval(w._wfWatch);
+    w._wfWatch = null;
+    if (!on || !w._wfFrameless) return;
+    let key = '',
+      place = '';
+    const tick = () => {
+      if (w.isDestroyed()) return clearInterval(w._wfWatch);
+      if (w.isFullScreen()) return;
+      const b = w.getContentBounds(),
+        c = screen.getCursorScreenPoint(),
+        x = c.x - b.x,
+        y = c.y - b.y,
+        at = [b.x, b.y, b.width].join(),
+        moved = place && place !== at; // окно тянут: курсор едет вместе с ним
+      place = at;
+      if (moved) return;
+      const near = w.isFocused() && x >= 0 && x < b.width && y >= 0 && y < Math.min(NEAR, b.height),
+        z = w.webContents.getZoomFactor() || 1,
+        k = near ? x + ',' + y : 'off';
+      if (k === key) return;
+      key = k;
+      w.webContents.send('win:cursor', near ? { x: x / z, y: y / z } : null);
+    };
+    w._wfWatch = setInterval(tick, 60);
+    if (!w._wfWatchEnd) {
+      w._wfWatchEnd = true;
+      w.on('closed', () => clearInterval(w._wfWatch));
+      w.webContents.on('did-navigate', () => clearInterval(w._wfWatch));
+    }
+  });
+
   return { make, opts, track, setMode, frameless, mode: modeNow, state };
 };

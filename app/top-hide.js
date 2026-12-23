@@ -69,6 +69,7 @@ export function initTopHide({ UI, uiSave }) {
     last = 0,
     homeT = 0,
     slideT = 0,
+    watch = false, // оболочка сообщает место курсора
     inT = 0,
     outT = 0,
     tabKey = 0; // когда нажимали Tab: фокус с клавиатуры показывает шапку
@@ -79,11 +80,6 @@ export function initTopHide({ UI, uiSave }) {
   btn.className = 'top-fold';
   btn.innerHTML = icon('u-chevron-up') + icon('u-chevron-down');
   top.append(btn);
-  // верх окна без рамки тянет окно и не отдает движение мыши странице: пока шапка спрятана, узкая полоса у края его не тянет
-  const edge = document.createElement('i');
-  edge.className = 'top-edge';
-  edge.setAttribute('aria-hidden', 'true');
-  body.append(edge);
 
   const sticky = () => getComputedStyle(top).position === 'sticky';
   // сколько можно спрятать: все, что выше строки вкладок. Нет своей строки вкладок (окно игроков, стол на телефоне) — ничего
@@ -107,7 +103,7 @@ export function initTopHide({ UI, uiSave }) {
     top.style.marginTop = fold ? -h + 'px' : '';
     top.style.top = h && !peek ? -h + 'px' : '';
     root.style.setProperty('--top-h', top.offsetHeight - h + 'px');
-    edge.hidden = !h || peek;
+    if (watch !== !!h && api.winWatch) api.winWatch((watch = !!h));
   };
   // сдвиг закончился: место строки вкладок — оболочке (tabs.js), снятый класс — повод win-frame.js перемерить кнопки окна
   const slide = () => {
@@ -161,27 +157,35 @@ export function initTopHide({ UI, uiSave }) {
     clearTimeout(inT);
     inT = z ? setTimeout(() => hidden() && !top.inert && setPeek(true), z === 'edge' ? 150 : 200) : 0;
   };
-  document.addEventListener(
-    'pointermove',
-    e => {
-      if (e.pointerType === 'touch') return;
-      const t = e.target,
-        on = !!t.closest && !!t.closest('.top');
-      if (peek) {
-        zone = '';
-        return void (on ? stay() : leave());
-      }
-      // на вкладке, «+» и ярлыке группы шапка не выезжает: они ушли бы из-под курсора
-      if (!on || e.buttons || !hidden() || t.closest('.top-fold')) return enter('');
-      enter(e.clientY <= EDGE ? 'edge' : t === top || t.matches('.tabs') ? 'bar' : '');
-    },
-    { passive: true }
-  );
-  root.addEventListener('mouseleave', e => {
+  // курсор над узлом t (null — не над страницей) на высоте y
+  const hover = (t, y, press) => {
+    const on = !!t && !!t.closest && !!t.closest('.top');
+    if (peek) {
+      zone = '';
+      return on ? stay() : leave();
+    }
+    // на вкладке, «+» и ярлыке группы шапка не выезжает: они ушли бы из-под курсора
+    if (!on || press || !hidden() || t.closest('.top-fold')) return enter('');
+    enter(y <= EDGE ? 'edge' : t === top || t.matches('.tabs') ? 'bar' : '');
+  };
+  document.addEventListener('pointermove', e => e.pointerType !== 'touch' && void hover(e.target, e.clientY, e.buttons), { passive: true });
+  // Окно без рамки: над пустым местом шапки мышь забирает Windows, странице место курсора сообщает оболочка (main-win.js, win:watch)
+  const shell = () => !!api.winWatch && root.classList.contains('wf-hidden');
+  let down = false; // нажата кнопка мыши или тянут вкладку
+  for (const ev of ['pointerdown', 'dragstart']) addEventListener(ev, () => (down = true), true);
+  for (const ev of ['pointerup', 'dragend', 'blur']) addEventListener(ev, () => (down = false), true);
+  if (api.onWinCursor)
+    api.onWinCursor(c => {
+      if (!shell()) return;
+      if (!c) return hover(null, 0, false);
+      const wco = parseFloat(root.style.getPropertyValue('--wco-r')) || 0;
+      // над кнопками Windows «Свернуть», «Развернуть», «Закрыть» шапка не выезжает, но и не уходит
+      hover(document.elementFromPoint(c.x, c.y), c.y, down || c.x > innerWidth - wco);
+    });
+  root.addEventListener('mouseleave', () => {
+    if (shell()) return;
     enter('');
-    // окно без рамки: над пустым местом шапки мышь забирает Windows, для страницы это «ушла», хотя курсор на шапке
-    const inBar = e.clientY > EDGE && e.clientY < top.getBoundingClientRect().bottom && e.clientX > 0 && e.clientX < innerWidth;
-    if (!(inBar && root.classList.contains('wf-hidden'))) leave();
+    leave();
   });
   // фокус на спрятанной кнопке шапки: поле — всегда, кнопка — только по Tab (окно, закрываясь, само возвращает ей фокус)
   document.addEventListener('keydown', e => (tabKey = e.key === 'Tab' ? performance.now() : 0), true);

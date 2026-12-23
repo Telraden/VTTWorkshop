@@ -1430,8 +1430,6 @@ body.top-folded .top-fold .i + .i { display: block; }
 /* шапка, показанная наведением, — поверх панелей экрана, но под окнами */
 body.top-peek .top { z-index: 59; box-shadow: var(--shadow-2); }
 body.top-peek .bsk { z-index: 58; }
-.top-edge { position: fixed; inset: 0 0 auto; height: 6px; pointer-events: none; -webkit-app-region: no-drag; app-region: no-drag; }
-.top-edge[hidden] { display: none; }
 /* группы вкладок */
 .tab-g { align-self: center; margin: 0 2px 2px 6px; padding: .12rem .55rem; border: 0; border-radius: 999px; background: var(--g); color: #041015; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .tab-g.fold { opacity: .85; }
