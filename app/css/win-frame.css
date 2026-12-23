@@ -51,5 +51,12 @@ html.wf-hidden.wf-blur .top > * {
 }
 /* вкладки вторым рядом шапки: под кнопками Windows их нет — ряд и его линия до правого края окна */
 html.wf-hidden.wf-tabs2 .top > .tabs {
-  margin-right: calc(-1 * (var(--wco-r, 138px) + var(--pad-box, 8px)));
+  margin-right: calc(var(--fold-w, 0px) - var(--wco-r, 138px) - var(--pad-box, 8px));
+}
+/* вкладки первым рядом (остальная шапка спрятана): вкладки и «Свернуть меню» — левее кнопок Windows */
+html.wf-hidden:not(.wf-tabs2) .top > .tabs {
+  margin-right: var(--fold-w, 0px);
+}
+html.wf-hidden:not(.wf-tabs2) .top > .top-fold {
+  right: calc(var(--wco-r, 138px) + var(--pad-box, 8px));
 }

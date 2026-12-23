@@ -54,14 +54,14 @@ export const makeRow1 = ({ Bar, $, qFit, barMenu }) => {
     const more = moreEl();
     // «⋯» — в конце ряда значков, перед полосой вкладок
     if (top) {
-      const tb = [...top.children].find(k => k.matches('.tabs'));
+      const tb = [...top.children].find(k => k.matches('.tabs, .top-fold'));
       if (tb ? more.nextElementSibling !== tb : more !== top.lastElementChild) tb ? tb.before(more) : top.append(more);
     }
     more.hidden = true;
     qFit();
     if (!top) return barMenu(false);
     const row = () =>
-      [...top.children].filter(k => !k.matches('.tabs, .mnu-bmore[hidden]') && k.getClientRects().length && k.offsetWidth > 0);
+      [...top.children].filter(k => !k.matches('.tabs, .top-fold, .mnu-bmore[hidden]') && k.getClientRects().length && k.offsetWidth > 0);
     const base = $('#menuBtn', top) || row()[0];
     const wrapped = () => {
       const y = base.getBoundingClientRect().top;

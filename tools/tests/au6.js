@@ -237,7 +237,9 @@ const W = ms => new Promise(r => setTimeout(r, ms));
     const hd = await q.evaluate(() => {
       const H = document.querySelector('header.top'),
         mb = document.getElementById('menuBtn').getBoundingClientRect(),
-        row = [...document.querySelectorAll('header.top > button, header.top > .mnu-bmore, #topAct > *')].filter(e => e.offsetWidth > 0),
+        row = [...document.querySelectorAll('header.top > button:not(.top-fold), header.top > .mnu-bmore, #topAct > *')].filter(
+          e => e.offsetWidth > 0
+        ),
         bg = getComputedStyle(H).backgroundColor,
         a = (/rgba\([^)]*,\s*([\d.]+)\)/.exec(bg) || [0, 1])[1];
       return {

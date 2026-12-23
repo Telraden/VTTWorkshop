@@ -792,6 +792,7 @@ async function initTabs(a) {
 export const Tabs = {
   initTabs,
   paint,
+  rect: reportRect,
   sync,
   keep,
   open,

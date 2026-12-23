@@ -106,7 +106,7 @@ const { chromium } = require('playwright');
     '390: кнопки шапки в один ряд, спрятанное — в «⋯», страница не шире экрана',
     (await m.evaluate(() => {
       const mb = document.querySelector('#menuBtn').getBoundingClientRect();
-      const row = [...document.querySelectorAll('header.top > button, header.top > .mnu-bmore, #topAct > *')].filter(
+      const row = [...document.querySelectorAll('header.top > button:not(.top-fold), header.top > .mnu-bmore, #topAct > *')].filter(
         e => e.offsetWidth > 0
       );
       return document.body.classList.contains('ui-row1') && row.every(e => Math.abs(e.getBoundingClientRect().top - mb.top) < 14);

@@ -6,6 +6,7 @@ import { trAlt, trEntry, trHtml } from './tr-view.js';
 import { Chars } from './data-io.js';
 import { themeFlip } from './util-themes.js';
 import { Act } from './actions.js';
+import { initTopHide } from './top-hide.js';
 // лавка рядом с листом: кнопки листа, меню и боковая панель
 Act.add('shop', { run: () => void Rules.compendium('', 'item', { side: true }) });
 // общие действия палитры Ctrl+K, которые выполняют длинные модули (rules.js, util-themes.js)
@@ -245,46 +246,8 @@ function makeInfo(state) {
 function initUi({ UI, go, render, state, uiFlip, uiSave }) {
   const INFO = makeInfo(state);
   reg({ InfoPop: () => INFO });
-  // высота верхней строки — в переменную --top-h: под ней прилипают шапка листа и вкладки, даже когда строка перенеслась на узком окне
-  {
-    const top = $('.top');
-    // При прокрутке вниз шапка уезжает вверх, остается строка вкладок; при прокрутке вверх возвращается.
-    // Место в потоке не меняется (сдвиг через sticky top), поэтому страница не прыгает.
-    let min = false,
-      last = 0;
-    const hid = () => {
-      const tabs = top.querySelector('.tabs');
-      return min && tabs ? Math.max(0, top.offsetHeight - tabs.offsetHeight - 1) : 0;
-    };
-    const fit = () => {
-      const h = hid();
-      top.style.top = h ? -h + 'px' : '';
-      document.documentElement.style.setProperty('--top-h', top.offsetHeight - h + 'px');
-    };
-    const set = v => {
-      if (v === min) return;
-      min = v;
-      document.body.classList.toggle('top-min', v);
-      fit();
-    };
-    if (top && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(top);
-    if (top) {
-      addEventListener(
-        'scroll',
-        () => {
-          const y = scrollY,
-            d = y - last;
-          if (y < 60) set(false);
-          else if (d > 8) set(true);
-          else if (d < -8) set(false);
-          if (Math.abs(d) > 8 || y < 60) last = y;
-        },
-        { passive: true }
-      );
-      // фокус с клавиатуры на скрытой кнопке шапки возвращает ее (вкладки не в счет: они и так видны)
-      top.addEventListener('focusin', e => e.target.closest('.tabs') || set(false));
-    }
-  }
+  // высота шапки в --top-h, шапка при прокрутке, показ по наведению, «Свернуть меню» — top-hide.js
+  initTopHide({ UI, uiSave });
   // всплывающее описание: у элемента с непустым data-tip оно показывается при наведении (и по фокусу с клавиатуры)
   {
     let tip = null,

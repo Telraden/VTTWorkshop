@@ -57,13 +57,13 @@ import './win-float-adapters.js';
 import { Pets } from './pets.js';
 import { need, needIn, needSheet, lazyInit, lazyMake } from './lazy.js'; // редкие функции и большие экраны (стол) — при первом вызове
 import './pets-add.js';
-// Вид интерфейса: плотность, скрытые вкладки персонажа, скрытые вкладки листа и свернутые блоки (по персонажам). Хранится в kv «ui-view»,
-// файл персонажа не меняется.
-const UI = { dense: true, hideTabs: [], sheetTabs: {}, fold: {}, cid: null };
+// Вид интерфейса: плотность, свернутая шапка, скрытые вкладки персонажа и листа, свернутые блоки. Хранится в kv «ui-view», не в персонаже.
+const UI = { dense: true, topFold: false, hideTabs: [], sheetTabs: {}, fold: {}, cid: null };
 G$.UI = UI;
-const uiSave = () => api.kvSet('ui-view', { dense: UI.dense, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold });
+const uiSave = () =>
+  api.kvSet('ui-view', { dense: UI.dense, topFold: UI.topFold, hideTabs: UI.hideTabs, sheetTabs: UI.sheetTabs, fold: UI.fold });
 G$.uiSave = uiSave;
-const uiApply = () => document.body.classList.toggle('dense', !!UI.dense);
+const uiApply = () => (document.body.classList.toggle('dense', !!UI.dense), G$.TopHide && G$.TopHide.sync());
 const uiFlip = (map, key, id) => {
   const l = (map[key] = map[key] || []),
     i = l.indexOf(id);
@@ -1647,6 +1647,7 @@ if (new URLSearchParams(location.search).get('player')) {
       if (v)
         Object.assign(UI, {
           dense: v.dense !== false,
+          topFold: v.topFold === true,
           hideTabs: v.hideTabs || [],
           sheetTabs: v.sheetTabs || {},
           fold: v.fold || {},
