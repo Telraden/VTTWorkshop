@@ -357,8 +357,10 @@ body[data-mnuc='gold'] {
 }
 .mnu-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  /* все плитки одного размера, во всех рядах (решение автора 23.12.2026) */
+  grid-auto-rows: 1fr;
+  gap: 8px;
 }
 .mnu-tile {
   display: flex;
@@ -367,9 +369,9 @@ body[data-mnuc='gold'] {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  /* плитка — одно название (подпись — только где названия мало): невысокая, без пустого места */
-  min-height: 56px;
-  padding: 12px 16px;
+  /* плитка — одно название, пояснение (если есть) — в подсказке */
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: var(--r-md, 10px);
   border: 1px solid var(--ln);
   background: color-mix(in srgb, var(--pan) 85%, transparent);
@@ -382,11 +384,6 @@ body[data-mnuc='gold'] {
 }
 .mnu-tile b {
   font-size: 15px;
-}
-.mnu-tile small {
-  color: var(--mu);
-  font-size: 13px;
-  line-height: 1.35;
 }
 /* вкладки кампаний — подразделы «Персонажей» */
 .home.mnuh .ctabs.mnu-subs {

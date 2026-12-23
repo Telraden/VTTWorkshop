@@ -783,7 +783,7 @@ function tilesHtml(sec) {
     nm = (SECS.find(x => x[0] === sec) || [])[1];
   return `<h2 class="sr-only">${esc(nm)}</h2><div class="mnu-tiles">${L.map(
     s =>
-      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}><b>${esc(s.n)}${cntHtml(cntOf(sec, s.k))}</b>${s.h ? `<small>${esc(s.h)}</small>` : ''}</button>`
+      `<button type="button" class="mnu-tile" ${tileAttr(s) || `data-mnusub="${esc(sec + '|' + s.k)}"`}${s.h ? ` data-tip="${esc(s.h)}"` : ''}><b>${esc(s.n)}${cntHtml(cntOf(sec, s.k))}</b></button>`
   ).join('')}</div>`;
 }
 // у разделов со своими экранами (Персонаж, Стол, Мир, Сеть) плиток-посредников нет: щелчок сразу открывает первый
