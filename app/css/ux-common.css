@@ -545,9 +545,34 @@ select option {
 .qw-h [data-wdtab] {
   flex: none;
 }
-/* окно не прыгает по ширине, когда появляется или пропадает полоса прокрутки страницы (открыли окно, раскрыли блок); у стола страница не листается */
-html:not(.h-tb) {
-  scrollbar-gutter: stable;
+/* Правый край окна (23.12.2026): содержимое не прыгает по ширине, когда появляется или пропадает полоса прокрутки
+   страницы, а фон, шапка и линия вкладок всегда доходят до края. scrollbar-gutter: stable здесь нельзя: место под полосу
+   браузер ничем не рисует, и на короткой странице справа видна пустая темная полоса. Пока прокрутки нет, ее место
+   (--sb-gap, ставит ui-flags.js) занимают поля самих блоков; у стола страница не листается — там оно не нужно. */
+@media screen {
+  html:not(.h-tb) {
+    --gut-r: var(--sb-gap, 0px);
+  }
+  body:not(.exported) {
+    padding-right: var(--gut-r, 0px);
+  }
+  header.top {
+    margin-right: calc(-1 * var(--gut-r, 0px));
+    border-right: var(--gut-r, 0px) solid transparent;
+    /* нижняя линия — на всю ширину, вместе с правым полем; цвет — как у border-color шапки */
+    border-image: linear-gradient(var(--glass-line, var(--c-line)), var(--glass-line, var(--c-line))) 1 / 0 0 1px;
+  }
+  header.top > .tabs {
+    border-image: linear-gradient(var(--c-line), var(--c-line)) 1 / 1px 0 0 / 0 calc(var(--fold-w, 0px) + var(--gut-r, 0px)) 0 0;
+  }
+  .bbar {
+    margin-right: var(--gut-r, 0px);
+  }
+}
+@media screen and (min-width: 1100px) {
+  body.has-cpside header.top {
+    margin-right: calc(400px - var(--gut-r, 0px));
+  }
 }
 /* кнопки, которые по правилам «не положены», остаются доступными: только приглушены */
 [data-off='1'],

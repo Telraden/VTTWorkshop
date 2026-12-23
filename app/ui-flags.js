@@ -5,6 +5,7 @@
 //   body и main — что сейчас на экране (лист, шапка листа, стол, мастер, «О программе»);
 //   сами блоки — что у них внутри (значок в кнопке, раскрытые <details>, число плиток и т. п.).
 // Наведение и фокус (интерфейс стола гаснет без наведения, подсказка стола) — по событиям мыши и фокуса.
+// Здесь же --sb-gap на html — место под полосу прокрутки страницы, пока самой полосы нет (gap()).
 // Стили — style.css и css/*.css (классы f-* и h-*). scan(root) — разметить готовое поддерево сразу (файл листа).
 // VTT Workshop © Sardor Isakhodjaev
 
@@ -121,9 +122,31 @@ function onMut(recs) {
   if (pg) page();
 }
 
+// Место под полосу прокрутки страницы: ее ширина, пока полосы нет, и 0, когда она видна. Поля берут его из --gut-r
+// (ux-common.css), поэтому содержимое стоит, а фон и шапка доходят до края окна. Наблюдатель размера срабатывает
+// в том же кадре, до отрисовки. Ширина полосы меряется заново при resize: от масштаба она в CSS-пикселях разная.
+function gap() {
+  let w = 0;
+  const meas = () => {
+    const e = document.createElement('div');
+    e.style.cssText = 'position:absolute;top:-99px;width:50px;height:50px;overflow:scroll;visibility:hidden';
+    // ширина дробная (масштаб Windows 125%, масштаб окна): по вложенному блоку, а не по целому clientWidth; округление
+    // вверх — рамка шапки отбрасывает неполный пиксель экрана
+    H.append(e);
+    w = Math.ceil((50 - e.appendChild(document.createElement('div')).getBoundingClientRect().width) * 1000) / 1000;
+    e.remove();
+  };
+  const set = () => H.style.setProperty('--sb-gap', (innerWidth - H.clientWidth > 2 ? 0 : w) + 'px');
+  meas();
+  set();
+  new ResizeObserver(set).observe(H);
+  addEventListener('resize', () => (meas(), set()));
+}
+
 function start() {
   const B = document.body;
   mirror();
+  gap();
   scan(B);
   page();
   new MutationObserver(onMut).observe(B, {
