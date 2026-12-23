@@ -214,7 +214,7 @@ function makeFx(T) {
     if (!w || !CAP[w.kind]) return;
     seed();
     // помещения (замкнутые стены и потолки, table-vision.js): погода рисуется на отдельной канве и вырезается по их маске
-    const IM = T.indoorMask && T.indoorMask(),
+    const IM = !TS.d3 && T.indoorMask && T.indoorMask(),
       dt = last ? Math.min(0.1, (now - last) / 1000) : 0,
       { d, b } = zone(),
       c = IM ? wxCanvas() : TS.ctx;
@@ -228,7 +228,7 @@ function makeFx(T) {
     c.closePath();
     c.clip();
     // зоны «без погоды» (под крышей): вырезаются из области погоды
-    const roof = (TS.sc.drawings || []).filter(z => z.znowx && z.type !== 'text');
+    const roof = (TS.d3 ? [] : TS.sc.drawings || []).filter(z => z.znowx && z.type !== 'text');
     if (roof.length) {
       c.beginPath();
       c.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);

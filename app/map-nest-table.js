@@ -187,6 +187,7 @@ function mount() {
       cv._nest = true;
       cv.addEventListener('pointermove', e => {
         const r = cv.getBoundingClientRect();
+        if (TS.d3) return void (cur = { x: TS.mouseW ? TS.mouseW[0] : 0, y: TS.mouseW ? TS.mouseW[1] : 0, t: TS.mouseW ? Date.now() : 0 });
         cur = { x: (e.clientX - r.left - TS.view.x) / TS.view.s, y: (e.clientY - r.top - TS.view.y) / TS.view.s, t: Date.now() };
       });
     }

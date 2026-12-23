@@ -8,6 +8,7 @@ import { TableProps } from './table-props.js';
 import { floorTex, wallTex, pattern } from './wall-mats.js';
 import { sideColor } from './token-side.js';
 import { Facing } from './table-facing.js';
+import { drawBars } from './table-bars.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 // цвет метки: #rrggbb → [r, g, b]; чужое значение — бирюзовый
@@ -51,22 +52,26 @@ function makeDraw(T) {
   let viewR = null;
   function drawNow() {
     if (!TS.cv || !TS.sc) return;
+    // 3D (map-3d-table.js): кадр собирает 3D-сцена, а эта же функция рисует ей разметку земли (pass — точек холста на точку)
+    const D3 = TS.d3;
+    if (D3 && !D3.pass) return (D3.paint(drawNow), T.fx.kick());
     const W = TS.cv.clientWidth,
       H = TS.cv.clientHeight,
-      dpr = window.devicePixelRatio || 1;
+      dpr = D3 ? D3.pass : window.devicePixelRatio || 1;
     if (TS.cv.width !== W * dpr || TS.cv.height !== H * dpr) {
       TS.cv.width = W * dpr;
       TS.cv.height = H * dpr;
     }
     TS.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     TS.ctx.fillStyle = '#05080a';
-    TS.ctx.fillRect(0, 0, W, H);
+    if (D3) TS.ctx.clearRect(0, 0, W, H);
+    else TS.ctx.fillRect(0, 0, W, H);
     TS.ctx.setTransform(dpr * TS.view.s, 0, 0, dpr * TS.view.s, dpr * TS.view.x, dpr * TS.view.y);
     // видимая часть сцены в координатах сцены: токены за краем экрана не рисуются (drawToken)
     viewR = [-TS.view.x / TS.view.s, -TS.view.y / TS.view.s, (W - TS.view.x) / TS.view.s, (H - TS.view.y) / TS.view.s];
     TS.ctx.fillStyle = TS.sc.bg || '#0d1418';
-    TS.ctx.fillRect(0, 0, TS.sc.w, TS.sc.h);
-    const m = TS.sc.map && T.img(TS.sc.map);
+    if (!D3) TS.ctx.fillRect(0, 0, TS.sc.w, TS.sc.h);
+    const m = !D3 && TS.sc.map && T.img(TS.sc.map);
     if (m) TS.ctx.drawImage(m, 0, 0, TS.sc.w, TS.sc.h);
     drawGrid();
     // высоты рельефа цветом, пока выбрана кисть «Рельеф» (terrain-table.js)
@@ -246,7 +251,7 @@ function makeDraw(T) {
       TS.ctx.drawImage(TS.fogC, 0, 0, TS.sc.w, TS.sc.h);
       TS.ctx.globalAlpha = 1;
       // цветовое зрение (table-vision.js, buildMono): серая картинка там, где видно только темным зрением; холодный оттенок у ночного
-      if (TS.monoC) {
+      if (TS.monoC && !D3) {
         TS.ctx.globalCompositeOperation = 'saturation';
         TS.ctx.globalAlpha = TS.player || TS.preview ? 1 : 0.8;
         TS.ctx.drawImage(TS.monoC, 0, 0, TS.sc.w, TS.sc.h);
@@ -283,7 +288,7 @@ function makeDraw(T) {
       TS.ctx.stroke();
       TS.ctx.restore();
     }
-    T.fx.over();
+    if (!D3) T.fx.over();
     T.fog.drawCursor();
     if (T.ter) T.ter.cursor();
     // зажатый Alt (как в Foundry): у ведущего подсвечиваются все токены с именами, скрытые — пунктиром
@@ -407,6 +412,7 @@ function makeDraw(T) {
         requestAnimationFrame(draw);
       } else TS.pingAt = null;
     }
+    if (D3) return;
     drawPause();
     T.fx.kick();
   }
@@ -945,8 +951,13 @@ function makeDraw(T) {
   function drawToken(t, over) {
     if ((t.hidden || layerOf(t, true) === 'gm') && TS.player) return;
     // обстановка: стол, шкаф, сундук… — картинкой по материалу
+    // 3D: G — разметка земли (кольца, стрелка, прицел; портрет стоит фигуркой), K — карточка фигурки (портрет, полоски, значки)
+    const D3 = TS.d3,
+      K = !!(D3 && D3.card),
+      G = !!(D3 && !K && D3.stands(t));
     if (t.prop) {
       const [px, py] = T.tc(t);
+      if (G) return TableProps.frame(TS.ctx, t, px, py, T.cell());
       return TableProps.draw(TS.ctx, t, px, py, T.cell());
     }
     // вещь на полу — плитка со значком предмета
@@ -956,7 +967,7 @@ function makeDraw(T) {
     }
     const s = t.size * T.cell();
     // токен целиком за краем экрана — пропустить: запас на кольца, полоски, имя и значки (полтора размера и 120 точек экрана)
-    if (viewR) {
+    if (viewR && !K) {
       const [qx, qy] = T.tc(t),
         m = s * 1.5 + 120 / TS.view.s;
       if (qx + m < viewR[0] || qx - m > viewR[2] || qy + m < viewR[1] || qy - m > viewR[3]) return;
@@ -975,19 +986,27 @@ function makeDraw(T) {
         if (P) {
           Facing.arcPath(TS.ctx, P, cx, cy, s / 2, pad, 0, 360);
           TS.ctx.closePath();
-        } else TS.ctx.arc(cx, cy, s / 2 - 2 + pad, 0, 7);
+        } else if (K)
+          TS.ctx.roundRect(cx - s * 0.4 - pad, t.y + s * 0.02 - pad, s * 0.8 + 2 * pad, s * 0.96 + 2 * pad, [
+            s * 0.36,
+            s * 0.36,
+            s * 0.05,
+            s * 0.05,
+          ]);
+        else TS.ctx.arc(cx, cy, s / 2 - 2 + pad, 0, 7);
       };
-    if (P) {
+    if (G) {
+      /* портрет — на фигурке */
+    } else if (P) {
       const k = Math.min(s / im.width, s / im.height);
       TS.ctx.drawImage(im, cx - (im.width * k) / 2, cy - (im.height * k) / 2, im.width * k, im.height * k);
     } else {
-      TS.ctx.beginPath();
-      TS.ctx.arc(cx, cy, s / 2 - 2, 0, 7);
+      outline(0);
       TS.ctx.closePath();
       TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#33306e');
       TS.ctx.fill();
     }
-    if (P) {
+    if (P || G) {
       /* форма уже нарисована */
     } else if (im) {
       TS.ctx.save();
@@ -1023,9 +1042,9 @@ function makeDraw(T) {
     // пока токен не повернули — ровное серое кольцо. Линия тонкая и одной толщины на экране при любом масштабе: 1,5 точки, отступ 3 точки
     const ringPad = 4 / TS.view.s,
       ringW = 3.5 / TS.view.s,
-      ringOn = Facing.ringOn(t);
+      ringOn = !K && Facing.ringOn(t);
     if (ringOn) Facing.ring(TS.ctx, t, cx, cy, P ? s / 2 : s / 2 - 2, ringPad, ringW, P);
-    if (Facing.has(t)) {
+    if (!K && Facing.has(t)) {
       const c = TS.ctx,
         f = Facing.f(t),
         vs = Math.min(1, TS.view.s);
@@ -1066,16 +1085,16 @@ function makeDraw(T) {
       c.stroke();
     }
     const own = t.charId && TS.netOwners && TS.netOwners[t.charId];
-    if (own) {
+    if (own && !K) {
       const [r, g, b] = rgbOf(own);
       TS.ctx.lineWidth = 2 / Math.min(1, TS.view.s);
       TS.ctx.strokeStyle = `rgba(${r},${g},${b},0.95)`;
       outline(2 / Math.min(1, TS.view.s) + (P ? 1 : 0));
       TS.ctx.stroke();
     }
-    Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s, TS.view.s);
+    if (!G) Conds.drawOn(TS.ctx, Conds.eng(ch ? ch.system : TS.sc.csys), ch ? ch.data : t, cx, t.y, s, TS.view.s);
     // маневр GURPS — подпись под токеном
-    if (((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {
+    if (!G && ((t.man && MAN[t.man]) || t.reload) && !(TS.player && TS.sc.manVis === 'gm')) {
       // в окне игроков маневр можно показывать без подробностей (настройка сцены, как в GURPS Game Aid):
       // без вида тотальной атаки и защиты или с финтом, показанным как обычная атака
       const mv = TS.player ? TS.sc.manVis : '',
@@ -1109,11 +1128,11 @@ function makeDraw(T) {
     const word = T.hpWord(t),
       seg = word || !T.hpSeg ? null : T.hpSeg(t),
       bars = word || seg != null || foeHid(t) ? [] : barsShown(t);
-    if (word) T.drawWord(t, word, cx, s);
+    if (word && !G) T.drawWord(t, word, cx, s);
     // деления «примерного здоровья» у игрока — тонкая полоска внизу токена
     const bh = Math.max(2 / TS.view.s, Math.min(s * 0.09, 5 / TS.view.s)),
       bbot = t.y + s - bh - Math.max(1.5 / TS.view.s, s * 0.04);
-    if (seg != null) {
+    if (seg != null && !G) {
       const bw = s * 0.8,
         gap = Math.max(1, s * 0.02),
         sw = (bw - gap * 3) / 4,
@@ -1125,7 +1144,16 @@ function makeDraw(T) {
     }
     // полоски ресурсов — под токеном (под кругом обзора), сверху вниз: хиты, ЕУ, запасы сил. Размер постоянный на экране;
     // на крупном токене в полоске название и «сейчас/всего» из листа. Игрок видит числа только у персонажей, у статистов — полосу
-    drawBars(t, bars, cx, cy + s / 2 + (ringOn ? ringPad + ringW : 2 / TS.view.s), s);
+    // на карточке 3D-фигурки полоски — над портретом
+    if (!G)
+      drawBars(
+        bars,
+        cx,
+        K ? t.y - (bars.length * 14 + 17) / TS.view.s : cy + s / 2 + (ringOn ? ringPad + ringW : 2 / TS.view.s),
+        s,
+        barNums(t)
+      );
+    if (K) return TS.ctx.restore();
     // выбран вместе с другими (рамка, Shift+щелчок): пунктирное кольцо
     if (!TS.player && (TS.multi || []).includes(t)) {
       TS.ctx.setLineDash([6 / TS.view.s, 4 / TS.view.s]);
@@ -1161,7 +1189,7 @@ function makeDraw(T) {
     }
     // высота над полом: значок в правом верхнем углу (летит, на балконе, в яме)
     const el = Number(t.elev) || 0;
-    if (el) {
+    if (el && !G) {
       const fs = Math.max(11, s * 0.17),
         txt = `${el > 0 ? '▲' : '▼'}${Math.abs(el)}`;
       TS.ctx.font = `600 ${fs}px ${cvFont()}`;
@@ -1174,65 +1202,6 @@ function makeDraw(T) {
       TS.ctx.fillText(txt, t.x + s - w / 2 + 2, t.y + fs / 2);
     }
     TS.ctx.restore();
-  }
-  // полоски ресурсов токена от верхнего края y0 вниз; возвращает нижний край (или y0, если полосок нет)
-  function drawBars(t, bars, cx, y0, s) {
-    if (!bars.length) return y0;
-    const c = TS.ctx,
-      u = 1 / TS.view.s,
-      // подписи и числа — когда токен на экране не меньше 40 точек; иначе узкие полоски без текста
-      big = s * TS.view.s >= 40,
-      nums = barNums(t),
-      bh = (big ? 12 : 4) * u,
-      gap = (big ? 2 : 1.5) * u,
-      bw = big ? Math.max(s * 0.9, 72 * u) : s * 0.8,
-      bx = cx - bw / 2;
-    let y = y0 + 2 * u;
-    for (const b of bars) {
-      const max = Number(b.max) || 0,
-        v = Number(b.v) || 0,
-        k = Math.max(0, Math.min(1, v / Math.max(1, max)));
-      c.fillStyle = 'rgba(4,10,14,.82)';
-      c.fillRect(bx, y, bw, bh);
-      c.fillStyle = b.color;
-      c.fillRect(bx, y, bw * k, bh);
-      if (big) {
-        c.strokeStyle = 'rgba(233,239,241,.28)';
-        c.lineWidth = 1 * u;
-        c.strokeRect(bx, y, bw, bh);
-        c.font = `700 ${9.5 * u}px ${cvFont()}`;
-        c.textBaseline = 'middle';
-        c.lineJoin = 'round';
-        c.lineWidth = 2.5 * u;
-        c.strokeStyle = 'rgba(0,0,0,.85)';
-        c.fillStyle = '#ffffff';
-        const ty = y + bh / 2 + 0.5 * u,
-          num = nums ? `${v}/${max}` : '',
-          nw = num ? c.measureText(num).width : 0,
-          room = bw - 8 * u - (nw ? nw + 6 * u : 0);
-        let lab = String(b.n || '');
-        if (lab && c.measureText(lab).width > room) lab = labelFitW(lab, room);
-        if (lab) {
-          c.textAlign = 'left';
-          c.strokeText(lab, bx + 4 * u, ty);
-          c.fillText(lab, bx + 4 * u, ty);
-        }
-        if (num) {
-          c.textAlign = lab ? 'right' : 'center';
-          const nx = lab ? bx + bw - 4 * u : cx;
-          c.strokeText(num, nx, ty);
-          c.fillText(num, nx, ty);
-        }
-      }
-      y += bh + gap;
-    }
-    return y;
-  }
-  // текст под ширину room с многоточием (шрифт уже выставлен); не помещается и одна буква — пусто
-  function labelFitW(txt, room) {
-    const m = x => TS.ctx.measureText(x).width;
-    for (let n = txt.length - 1; n > 0; n--) if (m(txt.slice(0, n).trimEnd() + '…') <= room) return txt.slice(0, n).trimEnd() + '…';
-    return '';
   }
   function tokenBars(t) {
     const ch = t.charId && TS.chars[t.charId];
@@ -1269,6 +1238,8 @@ function makeDraw(T) {
     return gm || !!t.charId;
   }
 
+  // для 3D-вида стола (map-3d-table.js)
+  Object.assign(T, { drawNow, drawToken, drawPause });
   return { draw, drawNow, bbox, wallShapePts, drawingAt, seesToken, seesPoint, doorMarks, doorAt, tokenBars };
 }
 export { makeDraw };

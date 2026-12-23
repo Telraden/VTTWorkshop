@@ -15,8 +15,9 @@ function makeMStage(X) {
     cv.oncontextmenu = e => e.preventDefault();
     cv.onwheel = e => {
       e.preventDefault();
-      const [mx, my] = X.toMap(e),
-        k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      const k = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      if (X.m3d.on) return X.m3d.zoom(k);
+      const [mx, my] = X.toMap(e);
       X.view.s = Math.max(0.002, Math.min(64, X.view.s * k));
       const s = X.svgEl(),
         r = s.getBoundingClientRect();
@@ -29,6 +30,8 @@ function makeMStage(X) {
     let lastDown = null;
     cv.onpointerdown = e => {
       const p = X.toMap(e),
+        // что под мышью: в 3D разметка карты лежит под объемным видом, ее элемент находит луч (mapmaker-3d.js)
+        tg = X.m3d.on ? X.m3d.target(p) : e.target,
         now = Date.now(),
         dbl = !!lastDown && now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
       lastDown = dbl ? null : { t: now, x: e.clientX, y: e.clientY };
@@ -39,7 +42,7 @@ function makeMStage(X) {
         return;
       }
       if (e.button !== 0) return;
-      const hitId = ((e.target.closest && e.target.closest('[data-id]')) || {}).dataset?.id;
+      const hitId = ((tg.closest && tg.closest('[data-id]')) || {}).dataset?.id;
       // двойной щелчок по предмету с вложенной картой — открыть ее
       if (dbl && !X.draft) {
         const L1 = hitId ? X.findItem(hitId) : null,
@@ -53,18 +56,18 @@ function makeMStage(X) {
       }
       if (X.tool === 'select') {
         // двойной щелчок по контуру выбранной фигуры — новая точка
-        if (dbl && e.button === 0 && !(e.target.closest && e.target.closest('[data-vtx], [data-vh]')) && insertOnContour(p)) return;
+        if (dbl && e.button === 0 && !(tg.closest && tg.closest('[data-vtx], [data-vh]')) && insertOnContour(p)) return;
         // щелчок рядом с контуром выбранной фигуры (снаружи) не снимает выбор: первый щелчок двойного
         if (
           !hitId &&
           X.sel &&
           e.button === 0 &&
-          !(e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]')) &&
+          !(tg.closest && tg.closest('[data-vtx], [data-vins], [data-vh]')) &&
           insertOnContour(p, true)
         )
           return;
         // точки выбранной линии или области
-        const vt = e.target.closest && e.target.closest('[data-vtx], [data-vins], [data-vh]'),
+        const vt = tg.closest && tg.closest('[data-vtx], [data-vins], [data-vh]'),
           cur = X.sel && X.findItem(X.sel);
         if (vt && cur && cur.pts) {
           const L = X.layerOf(X.sel);
@@ -298,6 +301,7 @@ function makeMStage(X) {
     cv.onpointermove = e => {
       const p = X.toMap(e);
       if (X.drag && X.drag.pan) {
+        if (X.m3d.on) return X.m3d.drag(X.drag, e);
         X.view.x = X.drag.vx - (e.clientX - X.drag.sx) / X.view.s;
         X.view.y = X.drag.vy - (e.clientY - X.drag.sy) / X.view.s;
         X.setView();

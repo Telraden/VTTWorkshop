@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, scr } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, esc, icon } from './util.js';
 import { Pop } from './table-pop.js';
@@ -19,8 +19,10 @@ function makeMenus(T) {
   function tokRect(t) {
     const r = TS.cv.getBoundingClientRect(),
       s = (Number(t.size) || 1) * T.cell() * TS.view.s,
-      x = r.left + TS.view.x + t.x * TS.view.s,
-      y = r.top + TS.view.y + t.y * TS.view.s;
+      h = ((Number(t.size) || 1) * T.cell()) / 2,
+      q = scr(t.x + h, t.y + h, h),
+      x = r.left + q[0] - s / 2,
+      y = r.top + q[1] - s / 2;
     return { left: x, top: y, right: x + s, bottom: y + s };
   }
   // события окна идут в обработчики стола; after — перерисовать окно после действия

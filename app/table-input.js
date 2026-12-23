@@ -1,4 +1,4 @@
-import { TS, clampZoom, dropToken, netOwn, can, myChar } from './table-state.js';
+import { TS, clampZoom, dropToken, netOwn, can, myChar, panView } from './table-state.js';
 import { G$ } from './reg.js';
 import { $, askOk, toast, uid } from './util.js';
 import { MAN, MOVE_RU, manYards, rangeModBy } from './combat.js';
@@ -770,11 +770,7 @@ function makeInput(T) {
       TS.drag.box[3] = y;
       return draw();
     }
-    if (TS.drag.pan) {
-      TS.view.x = TS.drag.vx + e.clientX - TS.drag.sx;
-      TS.view.y = TS.drag.vy + e.clientY - TS.drag.sy;
-      return draw();
-    }
+    if (TS.drag.pan) return panView(TS.drag, e) || draw();
     if (TS.drag.measure) {
       const [a, b] = mSnapPt(x, y, e);
       TS.measure[2] = a;
@@ -1159,8 +1155,9 @@ function makeInput(T) {
       }
     }
     const r = TS.cv.getBoundingClientRect(),
-      mx = e.clientX - r.left,
-      my = e.clientY - r.top,
+      // в 3D масштаб — к середине экрана
+      mx = TS.d3 ? r.width / 2 : e.clientX - r.left,
+      my = TS.d3 ? r.height / 2 : e.clientY - r.top,
       k = e.deltaY < 0 ? 1.12 : 1 / 1.12,
       ns = clampZoom(TS.view.s * k);
     TS.view.x = mx - ((mx - TS.view.x) * ns) / TS.view.s;

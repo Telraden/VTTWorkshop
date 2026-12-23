@@ -1,245 +1,286 @@
-// 3D-вид карты (map-3d.js, map-3d-height.js, map-3d-table.js), 1440 и 390: рельеф из областей Картографа (горы выше суши,
-// вода ниже), окно 3D из Картографа и со стола, наклон, поворот, масштаб кнопками и клавишами, Esc и «Обычный вид»
-// возвращают обычный вид, кнопка «3D» на столе не открывает окно сама. Игроку: скрытый токен и токен в тумане не попадают
-// в метки, туман ложится на картинку, маршрут партии — только пока партия в пути.
-// Снимки — tools/tests/out/m3d1-*.png. Запуск (нужен сервер на 8765): node tools/tests/m3d1.js
+// 3D карт и стола (map-3d*.js, mapmaker-3d.js), 1440 и 390. Картограф: переключатель «3D» на холсте, поднятые предметы и стены,
+// перенос предмета мышью, кисть высоты поднимает землю, новая область рисуется в 3D, обратно в обычный вид. Стол: 3D по кнопке
+// (само не включается), ход фигуркой с привязкой к сетке, выбор цели, линейка с подписью, дверь щелчком, поворот правой кнопкой,
+// низкие и полные стены. Игрок: скрытый токен, токен и стены в тумане не показываются. Сетка высот мира — как прежде.
+// Снимки — tools/tests/out/m3d1-*.png. Запуск (нужен сервер на 8765): node tools/tests/m3d1.js [1440|390]
 const { chromium } = require('playwright');
 const O = __dirname + '/out/';
 require('fs').mkdirSync(O, { recursive: true });
+const only = Number(process.argv[2]) || 0;
+async function run(b, w, h) {
+  const res = [],
+    errs = [],
+    tag = String(w),
+    ok = (name, cond, info = '') => {
+      res.push(!!cond);
+      console.log(cond ? 'OK  ' : 'FAIL', `${tag}: ${name}`, cond ? '' : info);
+    };
+  const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage();
+  p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
+  p.on('console', m => m.type() === 'error' && errs.push('console: ' + m.text()));
+  p.on('dialog', d => d.accept());
+  await p.goto('http://localhost:8765/index.html');
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
+  await p.evaluate(() => VTT.go('maps'));
+  await p.waitForSelector('[data-mmnew="battle"]');
+  // ---------- сетка высот мира ----------
+  const H = await p.evaluate(async () => {
+    const { heightOf, heightArr } = await import('./map-3d-height.js');
+    const box = (kind, x, y, a, c) => ({ id: kind, t: 'area', kind, smooth: false, pts: [[x, y], [x + a, y], [x + a, y + c], [x, y + c]] }); // prettier-ignore
+    const M = { id: 'w', kind: 'world', w: 3000, h: 2000, cell: 50, layers: [{ id: 'l', items: [box('land', 400, 300, 2400, 1400), box('mountains', 700, 500, 900, 700), box('water', 2000, 900, 500, 400)] }] }; // prettier-ignore
+    const g = heightOf(M, VTT.Maps.areaD),
+      a = heightArr(g),
+      at = (x, y) => a[Math.round((y / M.h) * (g.h - 1)) * g.w + Math.round((x / M.w) * (g.w - 1))];
+    return { w: g.w, h: g.h, kb: g.d.length / 1024, land: at(1900, 1500), mnt: at(1150, 850), lake: at(2250, 1100) };
+  });
+  ok('сетка высот мала, горы выше суши, озеро ниже', H.w <= 192 && H.kb < 60 && H.mnt > H.land && H.land > H.lake, JSON.stringify(H));
+  // ---------- Картограф ----------
+  await p.evaluate(() => (VTT.askText = async () => 'Бой 3D'));
+  await p.click('[data-mmnew="battle"]');
+  await p.waitForSelector('.mm-cv [data-m3d]');
+  await p.evaluate(async () => {
+    const { Parts } = await import('./util.js');
+    const D = VTT.Maps._dbg(),
+      M = D.M,
+      L = M.layers[0],
+      c = M.cell,
+      add = (id, src, x, y, z) => L.items.push({ id, t: 'asset', src, x: c * x, y: c * y, size: c * z, rot: 0 });
+    add('tree', 'kits/nature/top/trees/01.webp', 5, 4, 4);
+    add('roof', 'kits/nature/top/roofs/01.webp', 24, 14, 6);
+    add('table', 'kits/humans/top/furniture/01.webp', 19, 13, 2);
+    add('chair', 'props/wood/chair.webp', 9, 9, 1);
+    L.items.push({ id: 'wl', t: 'line', kind: 'wall', smooth: false, closed: true, width: 6, pts: [[c * 12, c * 8], [c * 21, c * 8], [c * 21, c * 16], [c * 12, c * 16]] }); // prettier-ignore
+    L.items.push({ id: 'dr', t: 'door', x: c * 16.5, y: c * 16 });
+    M.ter3d = true;
+    D.paintNow();
+    await Parts.save('maps', 'maps', D.store);
+    document.querySelector('[data-mmfit]').click();
+  });
+  ok('кнопка «3D» на холсте, само 3D не включено', !(await p.$('.m3d-cv')));
+  await p.click('.mm-cv [data-m3d]');
+  await p.waitForFunction(() => VTT.Maps.m3d._st() && VTT.Maps.m3d._st().W.count().objs === 4, null, { timeout: 15000 }).catch(() => null);
+  await p.waitForTimeout(500);
+  const c1 = await p.evaluate(() => VTT.Maps.m3d._st() && VTT.Maps.m3d._st().W.count());
+  ok('в 3D стоят стены, дверь и четыре предмета', c1 && c1.objs === 4 && c1.walls > 20, JSON.stringify(c1));
+  // точка экрана предмета или места карты
+  const pt = (x, y, up = 0) =>
+    p.evaluate(
+      ([x, y, up]) => {
+        const s = VTT.Maps.m3d._st().S,
+          r = s.el.getBoundingClientRect(),
+          c = VTT.Maps._dbg().M.cell,
+          q = s.project(x * c, y * c, up * c);
+        return [r.left + q[0], r.top + q[1]];
+      },
+      [x, y, up]
+    );
+  const it = id => p.evaluate(id => { const M = VTT.Maps._dbg().M, i = M.layers.flatMap(L => L.items).find(q => q.id === id); return i && [i.x / M.cell, i.y / M.cell]; }, id); // prettier-ignore
+  const dragTo = async (a, b2, o = {}) => {
+    await p.mouse.move(...a);
+    await p.mouse.down({ button: o.button || 'left' });
+    await p.mouse.move((a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2);
+    await p.mouse.move(...b2);
+    if (o.mid) await o.mid();
+    await p.mouse.up({ button: o.button || 'left' });
+    await p.waitForTimeout(250);
+  };
+  await p.click('[data-mmt="select"]');
+  await p.waitForTimeout(300);
+  // сначала выбрать: строка инструмента при выборе меняет высоту, и на узком экране холст сдвигается
+  await p.mouse.click(...(await pt(24, 14, 2)));
+  await p.waitForTimeout(700);
+  await dragTo(await pt(24, 14, 2), await pt(24, 6, 2));
+  const rf = await it('roof');
+  ok('дом перенесен за крышу туда, куда показала мышь', rf && Math.abs(rf[0] - 24) < 1 && Math.abs(rf[1] - 6) < 1.2, JSON.stringify(rf));
+  ok('перенесенный дом выбран', (await p.evaluate(() => VTT.Maps._dbg().sel)) === 'roof');
+  await p.keyboard.press('Control+z');
+  await p.waitForTimeout(300);
+  const rf2 = await it('roof');
+  ok('отмена вернула дом', rf2 && Math.abs(rf2[1] - 14) < 0.01, JSON.stringify(rf2));
+  // высота: прямоугольник поднимает землю
+  await p.click('[data-mmt="height"]');
+  await p.waitForTimeout(150);
+  await dragTo(await pt(3, 13), await pt(8, 18));
+  await p.waitForTimeout(400);
+  const gh = await p.evaluate(() => { const D = VTT.Maps._dbg(), s = VTT.Maps.m3d._st().S, c = D.M.cell; return { up: s.hAt(5.5 * c, 15.5 * c) / c, out: s.hAt(26 * c, 2 * c) / c, elev: D.M.layers.reduce((n, L) => n + Object.keys(L.elev || {}).length, 0) }; }); // prettier-ignore
+  ok('инструмент «Высота» поднял землю в 3D', gh.elev > 40 && gh.up > 0.3 && Math.abs(gh.out) < 0.2, JSON.stringify(gh));
+  // новая фигура
+  const n0 = await p.evaluate(() => VTT.Maps._dbg().M.layers.reduce((n, L) => n + L.items.length, 0));
+  await p.evaluate(() => (VTT.Maps._dbg().opt.shape = 'rect'));
+  await p.click('[data-mmt="area"]');
+  await p.evaluate(() => (VTT.Maps._dbg().opt.shape = 'rect'));
+  await dragTo(await pt(10, 3), await pt(14, 6));
+  const ar = await p.evaluate(() => { const M = VTT.Maps._dbg().M, L = M.layers.flatMap(q => q.items), a = L.filter(q => q.t === 'area').pop(); return { n: L.length, x: a && Math.min(...a.pts.map(q => q[0])) / M.cell, y: a && Math.max(...a.pts.map(q => q[1])) / M.cell }; }); // prettier-ignore
+  ok(
+    'область нарисована в 3D на своем месте',
+    ar.n === n0 + 1 && Math.abs(ar.x - 10) < 0.6 && Math.abs(ar.y - 6) < 0.6,
+    JSON.stringify(ar)
+  );
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: O + `m3d1-${tag}-maps.png` });
+  // поворот правой кнопкой
+  const y0 = await p.evaluate(() => VTT.Maps.m3d._st().S.v.yaw);
+  await dragTo(await pt(15, 12), [(await pt(15, 12))[0] + 80, (await pt(15, 12))[1]], { button: 'right' });
+  const y1 = await p.evaluate(() => VTT.Maps.m3d._st().S.v.yaw);
+  ok('правая кнопка повернула карту', Math.abs(y1 - y0) > 0.2, y0 + ' ' + y1);
+  await p.click('.mm-cv [data-m3d]');
+  ok(
+    'обычный вид вернулся',
+    !(await p.$('.m3d-cv')) && (await p.$eval('.mm-cv [data-m3d]', x => x.getAttribute('aria-pressed'))) === 'false'
+  );
+  // ---------- стол ----------
+  await p.evaluate(() => (localStorage.removeItem('vtt:3d'), document.querySelector('[data-mmex="table"]').click()));
+  await p.waitForSelector('.tb-c .tb-3d [data-m3d]', { timeout: 15000 });
+  await p.waitForTimeout(500);
+  const S0 = await p.evaluate(async () => {
+    const { TS } = await import('./table-state.js');
+    const { Map3DTable } = await import('./map-3d-table.js');
+    window.__TS = TS;
+    window.__M = Map3DTable;
+    const c = TS.sc.grid.size,
+      t = (id, x, y, o = {}) => ({ id, name: id, x: c * x, y: c * y, size: 1, ...o });
+    TS.sc.fog = false;
+    TS.sc.tokens.push(t('Воин', 14, 10, { hp: { v: 7, max: 12 } }), t('Враг', 18, 10, { side: 'enemy', hp: { v: 3, max: 9 } }), t('Тайный', 3, 9, { hidden: true }), t('Летун', 9, 6, { size: 2, elev: 2 })); // prettier-ignore
+    VTT.Table.kit.draw();
+    return { on: Map3DTable.isOn(), obj3: (TS.sc.obj3 || []).length, map3: !!TS.sc.map3, ter: !!(TS.sc.ter && TS.sc.ter.on) };
+  });
+  ok(
+    'стол открыт в обычном виде, сцена знает предметы, рельеф и картинку для 3D',
+    !S0.on && S0.obj3 === 4 && S0.map3 && S0.ter,
+    JSON.stringify(S0)
+  );
+  await p.click('.tb-3d [data-m3d]');
+  await p.waitForFunction(() => __M.isOn() && __M._st().P.ids().length === 4, null, { timeout: 15000 }).catch(() => null);
+  await p.waitForTimeout(700);
+  const S1 = await p.evaluate(() => ({ c: __M._st().W.count(), ids: __M._st().P.ids() }));
+  ok('ведущему стоят четыре фигурки, стены и предметы', S1.ids.length === 4 && S1.c.objs === 4 && S1.c.walls > 20, JSON.stringify(S1));
+  const sp = (x, y, up = 0) =>
+    p.evaluate(
+      ([x, y, up]) => {
+        const s = __M._st().S,
+          r = s.el.getBoundingClientRect(),
+          c = __TS.sc.grid.size,
+          q = s.project(x * c, y * c, up * c);
+        return [r.left + q[0], r.top + q[1]];
+      },
+      [x, y, up]
+    );
+  const tk = id => p.evaluate(id => { const t = __TS.sc.tokens.find(q => q.id === id), c = __TS.sc.grid.size; return [t.x / c, t.y / c]; }, id); // prettier-ignore
+  // близко к комнате: на узком экране фигурки иначе мельче мыши
+  await p.evaluate(() => {
+    const c = __TS.sc.grid.size,
+      cv = __TS.cv;
+    __TS.view.s = Math.min(cv.clientWidth, cv.clientHeight * 1.2) / (c * (cv.clientWidth < 500 ? 17 : 12));
+    __TS.view.x = cv.clientWidth * (cv.clientWidth < 500 ? 0.58 : 0.5) - 16.5 * c * __TS.view.s;
+    __TS.view.y = cv.clientHeight / 2 - (cv.clientWidth < 500 ? 14 : 12) * c * __TS.view.s;
+    VTT.Table.kit.draw();
+  });
+  await p.waitForTimeout(400);
+  let lifted = false,
+    say = 0;
+  await dragTo(await sp(14.5, 10.5, 0.4), await sp(16.5, 12.5, 0.4), {
+    mid: async () => {
+      await p.waitForTimeout(200);
+      [lifted, say] = await p.evaluate(() => [
+        __M._st().P.at('Воин').g.position.y > __M._st().S.hAt(__TS.sel.x, __TS.sel.y) + 10,
+        __M._st().say.length,
+      ]);
+      await p.screenshot({ path: O + `m3d1-${tag}-drag.png` });
+    },
+  });
+  const a1 = await tk('Воин');
+  ok('фигурка перенесена и встала на клетку', a1[0] === 16 && a1[1] === 12, JSON.stringify(a1));
+  ok('пока ее несут, она приподнята и виден путь с подписью', lifted && say > 0, lifted + ' ' + say);
+  // цель
+  await p.evaluate(() => VTT.Table.kit.setTool('target'));
+  await p.mouse.click(...(await sp(18.5, 10.5, 0.4)));
+  await p.waitForTimeout(150);
+  ok('щелчок по фигурке отмечает цель', await p.evaluate(() => (__TS.tgts || []).includes('Враг')));
+  // линейка
+  let ms = { m: [] };
+  await p.evaluate(() => VTT.Table.kit.setTool('measure'));
+  await dragTo(await sp(13.5, 13.5), await sp(19.5, 13.5), {
+    mid: async () => {
+      await p.waitForTimeout(200);
+      ms = await p.evaluate(() => ({ m: (__TS.measure || []).map(v => v / __TS.sc.grid.size), say: __M._st().say.map(q => q[2]) }));
+    },
+  });
+  ok('линейка меряет шесть клеток', ms.m.length === 4 && Math.abs(ms.m[2] - ms.m[0] - 6) < 0.01, JSON.stringify(ms));
+  await p.evaluate(() => ((__TS.measure = null), VTT.Table.kit.setTool('select')));
+  // дверь
+  const door = () => p.evaluate(() => !!__TS.sc.walls.find(q => q.door).open);
+  await p.mouse.click(...(await sp(16.5, 16, 0.25)));
+  await p.waitForTimeout(600);
+  ok('щелчок по двери открыл ее', await door());
+  await p.waitForTimeout(300);
+  // стены
+  const top = () => p.evaluate(() => { const w = __TS.sc.walls.find(q => !q.door), s = __M._st().S, c = __TS.sc.grid.size; let hi = 0; s.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.type === 'BoxGeometry') { const m = o.matrix.clone(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); hi = Math.max(hi, m.elements[13] + Math.hypot(m.elements[4], m.elements[5], m.elements[6]) / 2); } } }); return hi / c; }); // prettier-ignore
+  const lo = await top();
+  await p.click('.tb-3d [data-m3="walls"]');
+  await p.waitForTimeout(400);
+  const hi = await top();
+  ok('кнопка «Низкие стены» возвращает стенам полную высоту', hi > lo + 0.4, lo + ' ' + hi);
+  await p.screenshot({ path: O + `m3d1-${tag}-table.png` });
+  await p.click('.tb-3d [data-m3="walls"]');
+  // поворот правой кнопкой и вид сверху
+  const v0 = await p.evaluate(() => ({ ...__M._st().S.v }));
+  await dragTo(await sp(15.5, 13.5), [(await sp(15.5, 13.5))[0] + 90, (await sp(15.5, 13.5))[1] - 20], { button: 'right' });
+  const v1 = await p.evaluate(() => ({ ...__M._st().S.v }));
+  ok(
+    'правая кнопка поворачивает и наклоняет',
+    Math.abs(v1.yaw - v0.yaw) > 0.2 && v1.pitch !== v0.pitch && v1.cx === v0.cx,
+    JSON.stringify([v0, v1])
+  );
+  await dragTo(await sp(16.5, 12.5, 0.4), await sp(14.5, 11.5, 0.4));
+  const a2 = await tk('Воин');
+  ok('после поворота фигурка ходит туда, куда показывает мышь', a2[0] === 14 && a2[1] === 11, JSON.stringify(a2));
+  await p.click('.tb-3d [data-m3="top"]');
+  await p.waitForTimeout(300);
+  ok('вид сверху', await p.evaluate(() => __M._st().S.v.pitch > 1.5 && Math.abs(__M._st().S.v.yaw) < 0.01));
+  await p.screenshot({ path: O + `m3d1-${tag}-top.png` });
+  await p.click('.tb-3d [data-m3="top"]');
+  // ---------- игрок ----------
+  const pl = await p.evaluate(async () => {
+    const T = VTT.Table.kit,
+      wait = ms => new Promise(r => setTimeout(r, ms));
+    __TS.sc.fog = true;
+    __TS.preview = true;
+    __TS.dirtyVis = true;
+    Object.assign(
+      __TS.sc.tokens.find(t => t.id === 'Воин'),
+      { pc: true }
+    );
+    T.draw();
+    await wait(900);
+    const st = __M._st(),
+      out = { ids: st.P.ids().sort(), shown: st.W.shown(), all: st.W.count().walls };
+    __TS.player = true;
+    out.hidden = __M.seen(__TS.sc.tokens.find(t => t.id === 'Тайный'));
+    __TS.player = false;
+    __TS.preview = false;
+    __TS.sc.fog = false;
+    __TS.dirtyVis = true;
+    T.draw();
+    await wait(400);
+    out.back = [st.P.ids().length, st.W.shown()];
+    return out;
+  });
+  ok('глазами игроков: виден свой и враг в комнате, летун за стеной — нет', pl.ids.includes('Воин') && pl.ids.includes('Враг') && !pl.ids.includes('Летун'), JSON.stringify(pl)); // prettier-ignore
+  ok('скрытый токен игроку не показан', pl.hidden === false);
+  ok('без тумана все вернулось', pl.back[0] === 4 && pl.back[1] === pl.all, JSON.stringify(pl));
+  await p.click('.tb-3d [data-m3d]');
+  await p.waitForTimeout(300);
+  ok('обычный вид стола вернулся', !(await p.$('.m3d-cv')) && (await p.evaluate(() => !__TS.d3 && !document.querySelector('.d3-on'))));
+  const box = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+  ok('нет прокрутки вбок', box);
+  ok('ошибок на странице нет', !errs.length, errs.slice(0, 5).join(' | '));
+  return res;
+}
 (async () => {
   const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }),
-    res = [];
-  const ok = (name, cond, info = '') => {
-    res.push(!!cond);
-    console.log(cond ? 'OK  ' : 'FAIL', name, info);
-  };
-  for (const [w, h] of [
-    [1440, 900],
-    [390, 800],
-  ]) {
-    const errs = [],
-      tag = String(w),
-      p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage();
-    p.on('pageerror', e => errs.push(e.message));
-    p.on('console', m => m.type() === 'error' && errs.push('console: ' + m.text()));
-    p.on('dialog', d => d.accept());
-    await p.goto('http://localhost:8765/index.html');
-    await p.evaluate(() => localStorage.clear());
-    await p.reload();
-    await p.waitForTimeout(1500);
-    await p.evaluate(() => document.querySelector('#wnCard') && document.querySelector('#wnCard').remove());
-    // ---------- карта мира: остров суши, на нем горы и озеро ----------
-    await p.evaluate(() => VTT.go('maps'));
-    await p.waitForTimeout(800);
-    await p.evaluate(() => (VTT.askText = async () => 'Остров'));
-    await p.click('[data-mmnew="world"]');
-    await p.waitForTimeout(1200);
-    const H = await p.evaluate(async () => {
-      const { Parts } = await import('./util.js');
-      const { heightOf, heightArr } = await import('./map-3d-height.js');
-      const D = VTT.Maps._dbg(),
-        M = D.M,
-        L = M.layers[0];
-      const box = (kind, x, y, w2, h2) =>
-        L.items.push({
-          id: 'm3' + kind + Math.random().toString(36).slice(2),
-          t: 'area',
-          kind,
-          smooth: false,
-          pts: [
-            [x, y],
-            [x + w2, y],
-            [x + w2, y + h2],
-            [x, y + h2],
-          ],
-        });
-      box('land', 400, 300, 2400, 1400);
-      box('mountains', 700, 500, 900, 700);
-      box('water', 2000, 900, 500, 400);
-      await Parts.save('maps', 'maps', D.store);
-      const hg = heightOf(M, VTT.Maps.areaD),
-        a = heightArr(hg),
-        at = (x, y) => a[Math.round((y / M.h) * (hg.h - 1)) * hg.w + Math.round((x / M.w) * (hg.w - 1))];
-      return {
-        w: hg.w,
-        h: hg.h,
-        kb: hg.d.length / 1024,
-        sea: at(150, 150),
-        land: at(1900, 1500),
-        mnt: at(1150, 850),
-        lake: at(2250, 1100),
-      };
-    });
-    ok(`${tag}: сетка высот не больше 192 по длинной стороне и меньше 60 КБ`, H.w <= 192 && H.h <= 192 && H.kb < 60, JSON.stringify(H));
-    ok(`${tag}: горы выше суши, суша выше озера и моря`, H.mnt > H.land && H.land > H.lake && H.land > H.sea, JSON.stringify(H));
-    // ---------- 3D из Картографа ----------
-    ok(`${tag}: у Картографа кнопка «3D»`, !!(await p.$('[data-mmex="3d"]')));
-    await p.click('[data-mmex="3d"]');
-    await p.waitForSelector('.m3d-cv', { timeout: 15000 }).catch(() => null);
-    await p.waitForTimeout(800);
-    const gl = await p.evaluate(() => {
-      const c = VTT.Map3D._cur();
-      if (!c || !c.dbg) return null;
-      const cv = document.querySelector('.m3d-cv');
-      return { relief: !!c.dbg.hs, w: cv.clientWidth, h: cv.clientHeight, dlg: document.querySelector('.m3d').getAttribute('role') };
-    });
-    ok(`${tag}: окно 3D открылось с рельефом`, gl && gl.relief && gl.w > 200 && gl.h > 150, JSON.stringify(gl));
-    ok(`${tag}: окно 3D — диалог`, gl && gl.dlg === 'dialog');
-    // картинка не пустая: разные цвета в кадре
-    const px = await p.evaluate(() => {
-      const c = VTT.Map3D._cur().dbg;
-      c.R.render(c.scene, c.cam);
-      const g = c.R.getContext(),
-        n = new Uint8Array(4 * 64),
-        set = new Set();
-      for (let i = 0; i < 8; i++) {
-        g.readPixels(
-          Math.round((g.drawingBufferWidth * (i + 0.5)) / 8),
-          Math.round(g.drawingBufferHeight / 2),
-          1,
-          1,
-          g.RGBA,
-          g.UNSIGNED_BYTE,
-          n
-        );
-        set.add(n.slice(0, 3).join(','));
-      }
-      return set.size;
-    });
-    ok(`${tag}: в 3D-кадре есть картинка (разные цвета)`, px >= 3, 'цветов ' + px);
-    const v0 = await p.evaluate(() => ({ ...VTT.Map3D._cur().dbg.v }));
-    await p.click('[data-m3="down"]');
-    await p.click('[data-m3="left"]');
-    await p.click('[data-m3="in"]');
-    const v1 = await p.evaluate(() => ({ ...VTT.Map3D._cur().dbg.v }));
-    ok(`${tag}: кнопки наклоняют, поворачивают и приближают`, v1.pitch < v0.pitch && v1.yaw > v0.yaw && v1.dist < v0.dist);
-    await p.focus('.m3d-c');
-    await p.keyboard.press('ArrowRight');
-    await p.keyboard.press('-');
-    const v2 = await p.evaluate(() => ({ ...VTT.Map3D._cur().dbg.v }));
-    ok(`${tag}: стрелки и «−» работают с клавиатуры`, v2.yaw < v1.yaw && v2.dist > v1.dist);
-    // мышь: перетаскивание поворачивает
-    const cb = await p.$eval('.m3d-cv', x => x.getBoundingClientRect().toJSON());
-    await p.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2);
-    await p.mouse.down();
-    await p.mouse.move(cb.x + cb.width / 2 + 80, cb.y + cb.height / 2 + 20, { steps: 4 });
-    await p.mouse.up();
-    const v3 = await p.evaluate(() => ({ ...VTT.Map3D._cur().dbg.v }));
-    ok(`${tag}: перетаскивание мышью поворачивает`, Math.abs(v3.yaw - v2.yaw) > 0.1);
-    await p.click('[data-m3="reset"]');
-    await p.screenshot({ path: O + `m3d1-${tag}-maps.png` });
-    const bar = await p.evaluate(() => {
-      const r = document.querySelector('[data-m3="close"]').getBoundingClientRect();
-      return r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.top >= 0;
-    });
-    ok(`${tag}: «Обычный вид» на экране`, bar);
-    await p.keyboard.press('Escape');
-    await p.waitForTimeout(300);
-    ok(`${tag}: Esc закрыл 3D, Картограф на месте`, !(await p.$('.m3d-o')) && (await p.evaluate(() => VTT.state.view)) === 'maps');
-    // ---------- на стол: сцена с сеткой высот, кнопка «3D» ----------
-    await p.evaluate(() => VTT.Maps._dbg() && document.querySelector('[data-mmex="table"]').click());
-    await p.waitForTimeout(3000);
-    const sc = await p.evaluate(async () => {
-      const { TS } = await import('./table-state.js');
-      return { hg: !!(TS.sc && TS.sc.hgt && TS.sc.hgt.d), mapId: !!(TS.sc && TS.sc.mapId) };
-    });
-    ok(`${tag}: сцена со стола получила рельеф (sc.hgt)`, sc.hg && sc.mapId, JSON.stringify(sc));
-    await p.waitForTimeout(800);
-    ok(`${tag}: на столе кнопка «3D», окно само не открыто`, !!(await p.$('.tb-3d [data-m3d]')) && !(await p.$('.m3d-o')));
-    // токены: свой, чужой видимый, скрытый; партия с маршрутом
-    await p.evaluate(async () => {
-      const { TS } = await import('./table-state.js');
-      const c = TS.sc.grid.size;
-      TS.sc.tokens.push(
-        { id: 'm3a', name: 'Видимый', x: c * 20, y: c * 12, size: 1 },
-        { id: 'm3b', name: 'Скрытый', x: c * 24, y: c * 12, size: 1, hidden: true },
-        {
-          id: 'm3p',
-          name: 'Партия',
-          x: c * 10,
-          y: c * 10,
-          size: 1,
-          party: true,
-          tv: {
-            members: [],
-            route: [
-              [c * 30, c * 20],
-              [c * 40, c * 14],
-            ],
-            on: false,
-          },
-        }
-      );
-    });
-    await p.click('.tb-3d [data-m3d]');
-    await p.waitForSelector('.m3d-cv', { timeout: 15000 }).catch(() => null);
-    await p.waitForTimeout(600);
-    const gm = await p.evaluate(() => {
-      const c = VTT.Map3D._cur();
-      return c && c.dbg ? { relief: !!c.dbg.hs, marks: c.dbg.marks(), routes: c.dbg.routes() } : null;
-    });
-    ok(`${tag}: ведущему — рельеф, все три токена и маршрут`, gm && gm.relief && gm.marks === 3 && gm.routes === 1, JSON.stringify(gm));
-    ok(
-      `${tag}: кнопка «3D» нажата, пока окно открыто`,
-      (await p.$eval('.tb-3d [data-m3d]', x => x.getAttribute('aria-pressed'))) === 'true'
-    );
-    await p.screenshot({ path: O + `m3d1-${tag}-table.png` });
-    await p.click('[data-m3="close"]');
-    await p.waitForTimeout(300);
-    ok(
-      `${tag}: «Обычный вид» закрыл 3D`,
-      !(await p.$('.m3d-o')) && (await p.$eval('.tb-3d [data-m3d]', x => x.getAttribute('aria-pressed'))) === 'false'
-    );
-    // ---------- игрок: без скрытого, в тумане, маршрут — только в пути ----------
-    const pl = await p.evaluate(async () => {
-      const { TS } = await import('./table-state.js');
-      const { Map3DTable } = await import('./map-3d-table.js');
-      const T = VTT.Table && VTT.Table.kit;
-      const was = {
-        player: TS.player,
-        fogOn: Object.getOwnPropertyDescriptor(T, 'fogOn'),
-        sees: Object.getOwnPropertyDescriptor(T, 'seesToken'),
-      };
-      TS.player = true;
-      const out = {};
-      const seen = () =>
-        TS.sc.tokens
-          .filter(Map3DTable.seen)
-          .map(t => t.name)
-          .sort()
-          .join(',');
-      out.noFog = seen();
-      // туман включен, токен «Видимый» вне обзора
-      Object.defineProperty(T, 'fogOn', { get: () => () => true, configurable: true });
-      Object.defineProperty(T, 'seesToken', { get: () => t => t.id !== 'm3a', configurable: true });
-      out.fog = seen();
-      Object.defineProperty(T, 'fogOn', { get: () => () => false, configurable: true });
-      await Map3DTable.show();
-      await new Promise(r => setTimeout(r, 600));
-      const c = VTT.Map3D._cur();
-      out.routesIdle = c && c.dbg ? c.dbg.routes() : -1;
-      VTT.Map3D.close();
-      TS.sc.tokens.find(t => t.id === 'm3p').tv.on = true;
-      await Map3DTable.show();
-      await new Promise(r => setTimeout(r, 600));
-      const c2 = VTT.Map3D._cur();
-      out.routesOn = c2 && c2.dbg ? c2.dbg.routes() : -1;
-      out.marksOn = c2 && c2.dbg ? c2.dbg.marks() : -1;
-      VTT.Map3D.close();
-      Object.defineProperty(T, 'fogOn', was.fogOn);
-      Object.defineProperty(T, 'seesToken', was.sees);
-      TS.player = was.player;
-      return out;
-    });
-    ok(`${tag}: игрок без тумана не видит скрытый токен`, pl.noFog === 'Видимый,Партия', JSON.stringify(pl));
-    ok(`${tag}: игрок в тумане не видит токен вне обзора`, pl.fog === 'Партия', pl.fog);
-    ok(`${tag}: игроку маршрут — только пока партия в пути`, pl.routesIdle === 0 && pl.routesOn === 1, JSON.stringify(pl));
-    ok(`${tag}: игроку видимые метки без скрытого`, pl.marksOn === 2, String(pl.marksOn));
-    ok(`${tag}: без ошибок на странице`, !errs.length, errs.slice(0, 3).join(' | '));
-    await p.context().close();
-  }
+    all = (await Promise.all([[1440, 900], [390, 800]].filter(q => !only || q[0] === only).map(q => run(b, ...q).catch(e => (console.log('FAIL', q[0], e.message), [false]))))).flat(); // prettier-ignore
   await b.close();
-  const n = res.filter(Boolean).length;
-  console.log(`\nm3d1: ${n} из ${res.length}`);
-  process.exit(n === res.length ? 0 : 1);
+  console.log(`${all.filter(Boolean).length}/${all.length}`);
+  process.exit(all.every(Boolean) ? 0 : 1);
 })();

@@ -1,4 +1,4 @@
-import { TS } from './table-state.js';
+import { TS, scr } from './table-state.js';
 import { HTM, $, esc, icon, toast, uid } from './util.js';
 import { G$ } from './reg.js';
 import { LorePv } from './lore-pv.js';
@@ -58,8 +58,9 @@ function makeNotes(T) {
     for (const n of N) {
       const b = L.querySelector(`[data-tnote="${CSS.escape(n.id)}"]`);
       if (!b) continue;
-      b.style.left = Math.round(r.left - c.left + TS.view.x + n.x * TS.view.s) + 'px';
-      b.style.top = Math.round(r.top - c.top + TS.view.y + n.y * TS.view.s) + 'px';
+      const q = scr(n.x, n.y);
+      b.style.left = Math.round(r.left - c.left + q[0]) + 'px';
+      b.style.top = Math.round(r.top - c.top + q[1]) + 'px';
     }
   }
   // страница лора заметки: { b, p } или null
@@ -108,8 +109,9 @@ function makeNotes(T) {
     (L ? L.parentElement : TS.root).appendChild(box);
     const r = TS.cv.getBoundingClientRect(),
       c = box.parentElement.getBoundingClientRect(),
-      px = r.left - c.left + TS.view.x + n.x * TS.view.s,
-      py = r.top - c.top + TS.view.y + n.y * TS.view.s;
+      q = scr(n.x, n.y),
+      px = r.left - c.left + q[0],
+      py = r.top - c.top + q[1];
     box.style.left = Math.max(8, Math.min(c.width - 300, px + 18)) + 'px';
     box.style.top = Math.max(8, Math.min(c.height - 260, py - 10)) + 'px';
     box.addEventListener('pointerdown', e => e.stopPropagation());

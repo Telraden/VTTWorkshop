@@ -593,7 +593,7 @@ function makeMSvg(X) {
           elevSVG(L, m) +
           dungeonSVG(L, m, 'over') +
           L.items
-            .filter(it => gm || !GM_ONLY.has(it.t))
+            .filter(it => (gm || !GM_ONLY.has(it.t)) && !(o.skip && o.skip(it)))
             .map(it => itemSVG(it, m, o.edit, nums))
             .join('');
         const attrs = o.inkscape ? ` inkscape:groupmode="layer" inkscape:label="${esc(L.name)}"` : ` data-layer="${L.id}"`;

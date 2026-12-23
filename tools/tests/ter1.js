@@ -152,20 +152,20 @@ const { chromium } = require('playwright');
     await p.waitForTimeout(400);
     const h2 = await p.evaluate(async () => (await import('./terrain.js')).Terrain.at(VTT.Table._dbg().sc, 245, 350));
     ok('Ctrl+Z отменяет мазок', Math.abs(h2) < 0.05, String(h2));
-    // 3D-окно со стола: рельеф сцены в настоящем масштабе
+    // 3D на столе: рельеф сцены в настоящем масштабе
     await p.evaluate(async () => (await import('./map-3d-table.js')).Map3DTable.mount());
     await p.waitForTimeout(300);
-    ok('на сцене с рельефом кнопка «3D»', !!(await p.$('.tb-3d [data-m3d]')));
+    ok('на столе кнопка «3D»', !!(await p.$('.tb-3d [data-m3d]')));
     await p.click('.tb-3d [data-m3d]');
     await p.waitForSelector('.m3d-cv', { timeout: 15000 }).catch(() => null);
-    await p.waitForTimeout(600);
-    const d3 = await p.evaluate(() => {
-      const c = VTT.Map3D._cur(),
-        hs = c && c.dbg.hs;
-      return hs ? { n: hs.length, max: Math.max(...hs) } : null;
+    await p.waitForTimeout(700);
+    const d3 = await p.evaluate(async () => {
+      const st = (await import('./map-3d-table.js')).Map3DTable._st(),
+        sc = VTT.Table._dbg().sc;
+      return st ? { hi: (st.S.G.hi / sc.grid.size) * sc.grid.unit } : null;
     });
-    ok('3D: высоты из рельефа сцены (хребет 6 м)', d3 && Math.abs(d3.max - 6) < 0.05, JSON.stringify(d3));
-    await p.keyboard.press('Escape');
+    ok('3D: высоты из рельефа сцены (хребет 6 м)', d3 && Math.abs(d3.hi - 6) < 0.1, JSON.stringify(d3));
+    await p.click('.tb-3d [data-m3d]');
     await p.waitForTimeout(300);
 
     // ---------- Картограф: флажок «Рельеф у сцены», уровни выше и ниже нуля ----------

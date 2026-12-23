@@ -1,6 +1,6 @@
 import { G$, reg, bus } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
-import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can } from './table-state.js';
+import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can, worldOf } from './table-state.js';
 import { pubOf } from './table-pub.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
@@ -736,7 +736,7 @@ const Table = (() => {
   function bigToFile(sc) {
     if (!(window.api && window.api.imgExt)) return;
     const cur = TS.store.curtain,
-      slots = [[sc, 'map'], ...(sc.tokens || []).map(t => [t, 'img']), ...(cur ? [[cur, 'img']] : [])];
+      slots = [[sc, 'map'], [sc, 'map3'], ...(sc.tokens || []).map(t => [t, 'img']), ...(cur ? [[cur, 'img']] : [])];
     for (const [o, k] of slots) {
       const v = o[k];
       if (typeof v !== 'string' || v.length < BIG_IMG || !v.startsWith('data:image/') || bigPend.has(v)) continue;
@@ -991,10 +991,7 @@ const Table = (() => {
     el.hidden = !(empty && TS.tool === 'select');
   }
   // ---------- ввод ----------
-  const toWorld = e => {
-    const r = TS.cv.getBoundingClientRect();
-    return [(e.clientX - r.left - TS.view.x) / TS.view.s, (e.clientY - r.top - TS.view.y) / TS.view.s];
-  };
+  const toWorld = worldOf;
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl } = makeRuler(T);
   T.inTpl = inTpl;

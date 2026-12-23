@@ -103,12 +103,15 @@ function calc(m, areaD, o) {
   c2.width = W;
   c2.height = H;
   const g2 = c2.getContext('2d', { willReadFrequently: true });
+  // под размытым — четкое: у края карты размывать не с чем, и углы иначе проседают
+  g2.drawImage(c, 0, 0);
   g2.filter = `blur(${Math.max(1, N / 90).toFixed(1)}px)`;
   g2.drawImage(c, 0, 0);
   const px = g2.getImageData(0, 0, W, H).data;
   // доли гор и холмов — размыты сильнее: склон от подножия к вершине, а не плато
+  g2.filter = 'none';
+  g2.drawImage(c, 0, 0);
   g2.filter = `blur(${Math.max(2, N / 24).toFixed(1)}px)`;
-  g2.clearRect(0, 0, W, H);
   g2.drawImage(c, 0, 0);
   const pm = g2.getImageData(0, 0, W, H).data;
   // уровни «Высоты»: клетки в полклетки карты, у каждой клетки — наибольший уровень среди видимых слоев
@@ -178,4 +181,25 @@ function heightArr(hg) {
     return null;
   }
 }
-export { heightOf, heightArr, metersOf, KH };
+// рельеф карты без высот сцены (горы и холмы Картографа) — только вид: самая высокая точка — 6% ширины карты
+function reliefFn(hg, W, H) {
+  const a = heightArr(hg);
+  if (!a) return null;
+  const { w, h } = hg,
+    top = Math.max(W, H) * 0.06,
+    base = a[0];
+  let flat = true;
+  for (let i = 1; i < a.length && flat; i++) flat = Math.abs(a[i] - base) < 0.02;
+  if (flat) return null;
+  return (x, y) => {
+    const fx = Math.max(0, Math.min(w - 1.001, (x / W) * w - 0.5)),
+      fy = Math.max(0, Math.min(h - 1.001, (y / H) * h - 0.5)),
+      i = Math.floor(fx),
+      j = Math.floor(fy),
+      p = fx - i,
+      q = fy - j,
+      k = j * w + i;
+    return ((a[k] * (1 - p) + a[k + 1] * p) * (1 - q) + (a[k + w] * (1 - p) + a[k + w + 1] * p) * q) * top;
+  };
+}
+export { heightOf, heightArr, reliefFn, metersOf, KH };

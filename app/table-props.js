@@ -138,6 +138,13 @@ function draw(c, t, cx, cy, cell) {
     }
   }
   c.restore();
+  frame(c, t, cx, cy, cell);
+}
+// рамка выбранного предмета
+function frame(c, t, cx, cy, cell) {
+  const [w, h] = dims(t.prop, cell),
+    a = ((Number(t.face) || 0) * Math.PI) / 180,
+    k = 1 / TS.view.s;
   if (t === TS.sel) {
     c.save();
     c.strokeStyle = '#5ee8dc';
@@ -243,5 +250,10 @@ function at(x, y, cell) {
     return Math.abs(lx) <= Math.max(w, cell * 0.3) / 2 && Math.abs(ly) <= Math.max(h, cell * 0.3) / 2;
   });
 }
-const TableProps = { draw, flipSync, at, KIT_OF };
+// картинка предмета в нынешнем виде и какой это вид: { im, top } (3D поднимает предмет — map-3d-table.js)
+const look = t => {
+  const top = (t.prop.view || (TS.sc && TS.sc.propView) || 'art') === 'top';
+  return { top, im: top ? (t.prop.top ? tex(t.prop.top) : null) : img(t.prop) };
+};
+const TableProps = { look, dims, frame, draw, flipSync, at, KIT_OF };
 export { TableProps };

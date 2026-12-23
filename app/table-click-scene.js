@@ -3,6 +3,12 @@ import { $, askOk, askText, clone, imgX, toast, uid } from './util.js';
 import { Enc } from './table-enc.js';
 import { G$ } from './reg.js';
 import { PHASES } from './table-sky.js';
+// другая картинка сцены: предметы и рельеф прежней карты в 3D к ней не относятся
+const dropMap3 = sc => {
+  delete sc.map3;
+  sc.obj3 = [];
+  sc.hgt = null;
+};
 // Стол, нажатия в панелях — сцена и инструменты: слои, эффекты, встречи, стены и рисунки, окно игроков, список и настройки сцен, карта, туман.
 // Правило: on(ключ data-* кнопки или список ключей, обработчик(b, e, бой), условие). Порядок правил важен только для кнопки
 // с несколькими ключами: срабатывает первое подходящее; обработчик, вернувший NEXT, пропускает нажатие дальше.
@@ -412,6 +418,7 @@ export function sceneRules(X, on, NEXT) {
       const i = imgX();
       i.onload = () => {
         TS.sc.map = src;
+        dropMap3(TS.sc);
         TS.sc.w = i.width;
         TS.sc.h = i.height;
         TS.expC = TS.visC = null;
@@ -427,6 +434,7 @@ export function sceneRules(X, on, NEXT) {
   });
   on('tmapx', b => {
     TS.sc.map = null;
+    dropMap3(TS.sc);
     X.save();
     X.panel();
     return X.draw();

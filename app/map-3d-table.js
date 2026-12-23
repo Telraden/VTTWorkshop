@@ -1,96 +1,519 @@
 import { TS, layerOf } from './table-state.js';
 import { G$ } from './reg.js';
 import { Parts, toast } from './util.js';
-import { Map3D } from './map-3d.js';
-import { heightOf } from './map-3d-height.js';
+import { makeStage, barHtml, barAct, memo, memoSet } from './map-3d.js';
+import { makeSolids } from './map-3d-solid.js';
+import { makeTokens } from './map-3d-tok.js';
+import { objsOf, kindOf } from './map-3d-kinds.js';
+import { heightOf, reliefFn } from './map-3d-height.js';
 import { areaD } from './mapmaker-geom.js';
 import { MapNest } from './map-nest.js';
 import { Terrain } from './terrain.js';
-// Стол: кнопка «3D» на сцене, сделанной из карты Картографа (поле mapId). Обычный вид — по умолчанию, 3D открывается
-// окном только по кнопке и закрывается ею же (или Esc). Окно — только просмотр, и у ведущего, и у игрока.
-// Игроку показывается то же, что на его столе: картинка карты под непрозрачным туманом, только видимые ему токены,
-// маршрут партии — только пока партия в пути (как в table-travel.js). Метки лора ведущего в картинку сцены не попадают.
-// Рельеф — сетка высот сцены sc.hgt (ее пишет buildScene в mapmaker.js); у прежних сцен ведущий ее досчитывает из карты.
+import { Doors } from './table-doors.js';
+import { TableProps } from './table-props.js';
+import { sideColor } from './token-side.js';
+// Стол в 3D (решение автора 23.12.2026): переключатель «3D» на самом столе, у каждого свой, по умолчанию обычный вид.
+// Это тот же стол, а не окно просмотра: ход, линейка, цели, меню токена, кисти и туман работают тем же кодом. Как устроено:
+//  — TS.d3 — мост: пока он есть, drawNow (table-draw.js) отдает кадр сюда, toWorld спрашивает точку карты под мышью здесь;
+//  — 3D-холст лежит под полотном стола; полотно прозрачное, ловит мышь и показывает погоду, подписи линейки и «Паузу»;
+//  — разметку земли (сетка, рисунки, туман, кольца, линейка, метки) рисует та же drawNow на холсте слоя (map-3d.js, over);
+//  — токены — фигурки (map-3d-tok.js), стены, двери, дома, деревья и обстановка — тела (map-3d-solid.js).
+// Камера берется из обычного вида TS.view (середина экрана и масштаб), поэтому «показать все», слежение и метки работают сами.
+// Игрок видит ровно то же, что на обычном столе: чужие токены — по правилу seen, неразведанные стены и предметы не строятся.
 // VTT Workshop © Sardor Isakhodjaev
 const kit = () => G$.Table && G$.Table.kit;
 const hud = () => TS.root && TS.root.querySelector('.tb-3d');
-let busy = false;
+let st = null, // сцена 3D: { S, W, P — тела и фигурки, sig — что уже построено }
+  want = false, // включено у этого участника (до закрытия приложения)
+  busy = false;
 // токен виден этому участнику: правило слоя «токены» из table-draw.js и table-player.js
 function seen(t) {
-  const T = kit();
-  if (!TS.player) return true;
-  if (t.hidden || layerOf(t, true) !== 'tok') return false;
+  const T = kit(),
+    L = layerOf(t, true);
+  if (L === 'gm' && TS.preview) return false;
+  if (!TS.player && !TS.preview) return true;
+  if (TS.player && (t.hidden || L === 'gm')) return false;
   return !!(t.charId || t.pc || !T.fogOn() || T.seesToken(t));
 }
-// у ведущего на прежней сцене — сетка высот из карты Картографа (и запись в сцену, чтобы она дошла до игроков)
-async function hgtOf(sc) {
-  if (sc.hgt !== undefined || TS.player || !sc.mapId) return sc.hgt || null;
-  const st = await Parts.load('maps', 'maps').catch(() => null),
-    m = st && MapNest.byId(st.maps || [], sc.mapId);
-  if (!m) return null;
-  let h = null;
-  try {
-    h = heightOf(m, areaD);
-  } catch (e) {
-    h = null;
-  }
-  sc.hgt = h;
-  const T = kit();
-  if (T && T.save) T.save();
-  return h;
+const pxu = sc => (Number(sc.grid.size) || 70) / (Number(sc.grid.unit) || 1);
+// высота стены, у которой своя не задана: обычный этаж, около 2,5 м (8 футов) — только для вида
+const LEN = [
+  [/^м/i, 2.5],
+  [/^(ф|ft)/i, 8],
+  [/^(ярд|yd)/i, 2.7],
+];
+function wallH(sc) {
+  const q = LEN.find(([re]) => re.test(sc.grid.unitName || '')),
+    cell = Number(sc.grid.size) || 70;
+  return Math.max(cell * 0.8, Math.min(cell * 3, q ? q[1] * pxu(sc) : cell * 1.6));
 }
-async function show() {
-  const sc = TS.sc,
+// у ведущего на прежней сцене рельеф и предметы досчитываются из карты Картографа и пишутся в сцену (дойдут и до игроков)
+async function fill(sc) {
+  if (TS.player || TS.netp || !sc.mapId || (sc.hgt !== undefined && sc.obj3)) return;
+  const L = await Parts.load('maps', 'maps').catch(() => null),
+    m = L && MapNest.byId(L.maps || [], sc.mapId);
+  if (!m) return;
+  if (sc.hgt === undefined)
+    try {
+      sc.hgt = heightOf(m, areaD);
+    } catch (e) {
+      sc.hgt = null;
+    }
+  if (!sc.obj3) sc.obj3 = objsOf(m, sc.mapK || 1);
+  const T = kit();
+  if (T && T.save) T.save(false, true);
+}
+const num = v => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+
+// ---------- что построить ----------
+function wallsOf(sc, T) {
+  const k = pxu(sc),
+    pl = TS.player || TS.preview,
+    out = [],
+    hb = o => ({ b: num(o.b) == null ? null : num(o.b) * k, t: num(o.t) == null ? null : num(o.t) * k }),
+    sel = TS.player ? [] : TS.selWall ? [TS.selWall, ...(TS.selWalls || [])] : [];
+  for (const w of sc.walls || []) {
+    if (w.kind === 'invis' && pl) continue;
+    const secret = w.door && w.secret && !w.open,
+      [x1, y1, x2, y2] = w.door ? Doors.leaf(w) : [w.x1, w.y1, w.x2, w.y2];
+    out.push({
+      x1,
+      y1,
+      x2,
+      y2,
+      kind: secret && pl ? 'wall' : w.door ? 'door' : w.kind || 'wall',
+      ...hb(w),
+      tex: w.mat && w.kind !== 'invis' ? `walls/${w.mat}.webp` : '',
+      th: w.mat && Number(w.thick) ? (Number(w.thick) / 36) * T.cell() : 0,
+      col: sel.includes(w) ? 0x5ee8dc : secret && !pl ? 0x6b8fc9 : undefined,
+      ref: w,
+    });
+  }
+  // рисунки «закрывает обзор» — тоже стены по контуру
+  for (const d of sc.drawings || []) {
+    if (!d.blocks || d.broken || d.type === 'text' || (d.gm && pl)) continue;
+    const { pts, closed } = T.shapePts(d),
+      P = closed && pts.length > 2 ? [...pts, pts[0]] : pts;
+    for (let i = 1; i < P.length; i++) out.push({ x1: P[i - 1][0], y1: P[i - 1][1], x2: P[i][0], y2: P[i][1], kind: 'wall', ...hb(d) });
+  }
+  return out;
+}
+// предмет обстановки поднимается: есть картинка, он не опрокинут и не лежит на полу
+function propOf(t) {
+  if (!t.prop || t.prop.flip) return null;
+  const { im, top } = TableProps.look(t);
+  if (!im) return null;
+  const src = decodeURI(im.src || '').replace(/^.*?assets\//, ''),
+    K = kindOf(src);
+  if (!K && /^(props|lights|kits)\//.test(src)) return null;
+  return { im, src, k: top ? (K && K.k !== 'stand' ? K.k : 'stack') : 'stand', h: (K && K.h) || 0.6 };
+}
+function objList(sc, T) {
+  const cell = T.cell(),
+    L = (sc.obj3 || []).slice();
+  for (const t of sc.tokens) {
+    const p = t.prop && (!t.hidden || !TS.player) && (layerOf(t, true) !== 'gm' || !(TS.player || TS.preview)) && propOf(t);
+    if (!p) continue;
+    const [x, y] = T.tc(t),
+      [w, h] = TableProps.dims(t.prop, cell),
+      m = Math.max(w, h);
+    L.push({
+      id: t.id,
+      s: p.src,
+      img: p.im,
+      k: p.k,
+      ht: p.h * cell,
+      x,
+      y,
+      w: p.k === 'stand' ? m : w,
+      h: p.k === 'stand' ? m : h,
+      r: Number(t.face) || 0,
+      ref: t,
+    });
+  }
+  return L;
+}
+// фигуркой стоит: обычный токен слоев «токены» и «ведущий»; вещи на полу, слои карты и переднего плана лежат картинкой
+const stands = t => (t.prop ? !!propOf(t) : !t.ground && ['tok', 'gm'].includes(layerOf(t, true)));
+
+function tokList(sc, T) {
+  const cell = T.cell(),
+    k = pxu(sc),
+    drag = TS.drag && (TS.drag.tok || TS.drag.netTok),
+    group = (TS.drag && TS.drag.tok && TS.drag.group) || [];
+  return sc.tokens
+    .filter(t => !t.prop && stands(t) && seen(t))
+    .map(t => {
+      const [x, y] = T.tc(t),
+        s = t.size * cell,
+        ch = t.charId && TS.chars[t.charId],
+        im = T.img(t.img || (ch && ((ch.token && ch.token.img) || ch.portrait))),
+        { x: _x, y: _y, face: _f, attXY: _a, ...rest } = t;
+      return {
+        id: t.id,
+        x,
+        y,
+        s,
+        up: Math.max(0, (Number(t.elev) || 0) * k),
+        lift: t === drag || group.some(g => g.q === t),
+        col: sideColor(t, TS.player),
+        sig: JSON.stringify([
+          rest,
+          s,
+          T.tokenBars(t),
+          im ? im.src.length + '|' + im.src.slice(-40) : '',
+          ch && ch.data && ch.data.conds,
+          ch && ch.rev,
+          t === TS.sel,
+          sc.combat.on && sc.combat.active === t.id,
+          [TS.player, TS.netp, sc.hpWords, sc.manVis],
+          st.tick,
+        ]),
+        draw: (c, px) => card(t, c, px, s, T),
+      };
+    });
+}
+// карточка фигурки: тот же рисунок токена; полоски и значки — как у токена около 74 точек на экране
+function card(t, c, px, s, T) {
+  const V = TS.view,
+    X = TS.ctx,
+    k = (74 * Math.sqrt(Math.max(1, Number(t.size) || 1))) / s;
+  c.translate(-t.x, -t.y);
+  TS.d3.card = true;
+  TS.ctx = c;
+  TS.view = { x: -t.x * k, y: -t.y * k, s: k };
+  try {
+    T.drawToken(t);
+  } finally {
+    TS.d3.card = false;
+    TS.ctx = X;
+    TS.view = V;
+  }
+}
+
+// ---------- кадр ----------
+// яркость места по туману: −1 — не разведано; без тумана — по темноте сцены
+function shadeOf(sc, T) {
+  const all = TS.player || TS.preview,
+    fog = T.fogOn() && (all || TS.gmFog),
+    TV = G$.TableVision,
+    c = fog ? TS.fogC : !T.fogOn() && TV && TV.darkOnly ? TV.darkOnly() : null;
+  if (!c || !c.width) return null;
+  const { width: w, height: h } = c,
+    d = c.getContext('2d').getImageData(0, 0, w, h).data,
+    f = all ? 1 : fog ? 0.55 : 0.6;
+  return (x, y) => {
+    const i = Math.max(0, Math.min(w - 1, Math.floor((x / sc.w) * w))),
+      j = Math.max(0, Math.min(h - 1, Math.floor((y / sc.h) * h))),
+      a = d[(j * w + i) * 4 + 3];
+    return all && fog && a > 250 ? -1 : 1 - (a / 255) * f;
+  };
+}
+// построенное раньше не трогаем: у каждой части своя подпись
+function part(k, sig, f) {
+  if (st.sig[k] === sig) return false;
+  st.sig[k] = sig;
+  f();
+  return true;
+}
+let camOnly = false,
+  camT = 0;
+function paint(drawNow) {
+  const T = kit(),
+    sc = TS.sc,
+    cv = TS.cv,
+    { S, W, P } = st,
+    w = cv.clientWidth,
+    h = cv.clientHeight,
+    dpr = window.devicePixelRatio || 1,
+    V = TS.view,
+    ctx = TS.ctx,
+    c = S.over.c;
+  if (!w || !h) return;
+  const ter = Terrain.grid(sc),
+    hz = !ter && sc.hgt ? 'h' + sc.hgt.d.length + sc.hgt.d.slice(0, 40) : '',
+    ground = [sc.id, sc.w, sc.h, Terrain.sig(sc), hz, pxu(sc)].join('|');
+  part('ground', ground, () => {
+    let f = null;
+    if (ter && !ter.flat) f = (x, y) => Terrain.hAt(ter, x, y) * pxu(sc);
+    else if (hz) f = reliefFn(sc.hgt, sc.w, sc.h);
+    S.ground(sc.w, sc.h, f);
+    st.sig.pic = st.sig.walls = st.sig.objs = '';
+    st.P.sync([]);
+  });
+  const src = sc.map3 || sc.map,
+    im = src && T.img(src);
+  part('pic', [src ? src.length + src.slice(-40) : '', !!im, sc.bg].join('|'), () => S.picture(im || null, sc.bg || '#0d1418'));
+  // повернуть или сдвинуть карту — разметка та же, рисовать ее заново не нужно
+  S.look({ cx: (w / 2 - V.x) / V.s, cy: (h / 2 - V.y) / V.s, s: V.s });
+  st.say = st.say || [];
+  if (!camOnly || !st.drawn) {
+    st.say = [];
+    const vis = TS.dirtyVis,
+      k = S.over.k;
+    TS.cv = {
+      clientWidth: sc.w * V.s,
+      clientHeight: sc.h * V.s,
+      width: c.canvas.width,
+      height: c.canvas.height,
+      parentElement: cv.parentElement,
+      isConnected: true,
+      style: {},
+      getBoundingClientRect: () => cv.getBoundingClientRect(),
+    };
+    TS.ctx = c;
+    TS.view = { x: 0, y: 0, s: V.s };
+    TS.d3.pass = k / V.s;
+    try {
+      drawNow();
+    } finally {
+      TS.d3.pass = 0;
+      TS.cv = cv;
+      TS.ctx = ctx;
+      TS.view = V;
+    }
+    S.marked();
+    st.drawn = true;
+    const L = wallsOf(sc, T),
+      low = memo().low;
+    part(
+      'walls',
+      JSON.stringify([
+        low,
+        L.map(q =>
+          [q.x1, q.y1, q.x2, q.y2, q.kind, q.b, q.t, q.tex, q.th, q.col].map(v => (typeof v === 'number' ? Math.round(v * 10) : v))
+        ),
+      ]),
+      () => W.setWalls(L, { cell: T.cell(), H: wallH(sc), low })
+    );
+    const O = objList(sc, T);
+    part('objs', JSON.stringify(O.map(q => [q.s, q.x, q.y, q.w, q.h, q.r, q.f])), () => W.setObjs(O, T.cell()));
+    shade(vis, sc, T);
+    P.sync(tokList(sc, T));
+  }
+  // поверх 3D: погода на весь экран, подписи линейки, «Пауза»
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const wx = sc.weather;
+  if (wx && wx.kind && !wx.area) {
+    const s = Math.max(w / sc.w, h / sc.h);
+    TS.view = { x: 0, y: 0, s };
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+    try {
+      T.fx.over();
+    } finally {
+      TS.view = V;
+    }
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const [x, y, txt] of st.say) {
+    const q = S.project(x, y, T.cell() * 0.3);
+    if (!q) continue;
+    ctx.font = '600 15px Roboto, "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(txt).width;
+    ctx.fillStyle = 'rgba(5,8,10,.82)';
+    ctx.beginPath();
+    ctx.roundRect(q[0] + 12, q[1] - 30, tw + 16, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = '#e9eff1';
+    ctx.fillText(txt, q[0] + 20, q[1] - 17);
+  }
+  T.drawPause();
+}
+// туман на стенах и предметах: при ходе токена — не чаще раза в 150 мс
+let shT = 0;
+function shade(vis, sc, T) {
+  const mode = [
+      sc.id,
+      T.fogOn(),
+      TS.gmFog,
+      TS.preview,
+      TS.player,
+      TS.fogC && TS.fogC.width,
+      sc.darkness,
+      sc._sun,
+      sc.outdoor && sc._hour,
+    ].join('|'),
+    fresh = st.sig.shade !== mode;
+  if (!fresh && !vis) return;
+  st.sig.shade = mode;
+  const hr = sc.outdoor && sc._sun != null ? String(sc._hour).split(':').map(Number) : [NaN];
+  st.S.sunAt(Number.isFinite(hr[0]) ? hr[0] + (hr[1] || 0) / 60 : null);
+  const go = () => {
+    shT = 0;
+    if (st && TS.sc === sc) st.W.shade(shadeOf(sc, T));
+  };
+  if (fresh) go();
+  else if (!shT) shT = setTimeout(go, 150);
+}
+
+// ---------- мышь ----------
+let last = [0, 0],
+  grab = null; // за что взялись: высота и сдвиг от точки под мышью до середины токена
+const near = (w, x, y) => {
+  const dx = w.x2 - w.x1,
+    dy = w.y2 - w.y1,
+    t = Math.max(0, Math.min(1, ((x - w.x1) * dx + (y - w.y1) * dy) / (dx * dx + dy * dy || 1)));
+  return [w.x1 + dx * t, w.y1 + dy * t];
+};
+const fix = v => Math.round(v * 1000) / 1000;
+function world(e) {
+  const { S, W, P } = st,
+    D = TS.drag,
     T = kit();
-  if (!sc || !T || busy) return;
-  if (Map3D.isOpen()) return Map3D.close();
+  if (D && D.pan) return last;
+  if (D && grab && (D.tok || D.netTok || D.light || D.walls || D.mdraw || D.snd)) {
+    const p = S.onPlane(e, grab.y);
+    return (last = [fix(p[0] + grab.dx), fix(p[1] + grab.dy)]);
+  }
+  const g = S.onGround(e);
+  let at = [g[0], g[1]];
+  grab = null;
+  // выбор фигурки, двери, обстановки — тем, что видно под мышью; кисти, рисунки и линейка работают по земле
+  const pickable =
+    !D && (TS.player || e.type === 'drop' || ['select', 'target'].includes(TS.tool) || (TS.tool === 'walls' && e.button === 2));
+  if (pickable) {
+    const t = TS.tool === 'walls' ? null : P.pick(e),
+      q = W.pick(e, { walls: true, objs: true }),
+      gd = Math.hypot(S.cam.position.x - g[0], S.cam.position.y - g[2], S.cam.position.z - g[1]);
+    let hit = null;
+    if (t && !(q && q.wall && q.d < t.d - T.cell() * 0.2)) {
+      const k = TS.sc.tokens.find(z => z.id === t.id);
+      if (k) hit = { p: T.tc(k), q: t };
+    } else if (q && q.d < gd) {
+      if (q.obj && q.obj.ref) hit = { p: T.tc(q.obj.ref), q };
+      else if (q.wall && q.wall.x1 != null) {
+        const w = q.wall;
+        hit = { p: w.door && !e.shiftKey ? [(w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2] : near(w, q.x, q.z), q };
+      }
+    }
+    if (hit) {
+      at = hit.p;
+      grab = { y: hit.q.y, dx: at[0] - hit.q.x, dy: at[1] - hit.q.z };
+      const p = S.onPlane(e, grab.y);
+      grab.dx = at[0] - p[0];
+      grab.dy = at[1] - p[1];
+    }
+  }
+  if (!grab) grab = { y: g[2], dx: 0, dy: 0 };
+  return (last = [fix(at[0]), fix(at[1])]);
+}
+function cam() {
+  camOnly = true;
+  kit().drawNow();
+  camOnly = false;
+  // значки, меню и полоска быстрых кнопок становятся на место обычной перерисовкой, когда камера остановилась
+  clearTimeout(camT);
+  camT = setTimeout(() => {
+    if (!st) return;
+    memoSet({ yaw: st.S.v.yaw, pitch: st.S.v.pitch });
+    kit().draw();
+  }, 90);
+}
+// правая кнопка поворачивает и наклоняет, остальные способы сдвига двигают карту за мышью
+function drag(D, e) {
+  const { S } = st,
+    dx = e.clientX - (D.px ?? D.sx),
+    dy = e.clientY - (D.py ?? D.sy);
+  D.px = e.clientX;
+  D.py = e.clientY;
+  if (e.buttons & 2) S.turn(-dx * 0.006, dy * 0.005);
+  else {
+    const s = Math.sin(S.v.yaw),
+      c = Math.cos(S.v.yaw),
+      f = dy / Math.sin(S.v.pitch);
+    TS.view.x += dx * c + f * s;
+    TS.view.y += -dx * s + f * c;
+  }
+  cam();
+}
+
+// ---------- включить и выключить ----------
+function stop() {
+  if (!st) return;
+  const s = st;
+  st = null;
+  TS.d3 = null;
+  clearTimeout(camT);
+  s.box.classList.remove('d3-on');
+  s.S.end();
+  const h = hud();
+  if (h) h.classList.remove('on');
+}
+async function start() {
+  if (busy || st || !TS.sc || !TS.cv) return;
   busy = true;
   try {
-    const hgt = await hgtOf(sc),
-      fogShown = TS.player && T.fogOn() && TS.fogC,
-      toks = (sc.tokens || []).filter(seen),
-      routes = [];
-    for (const t of toks) {
-      const v = t.party && t.tv;
-      if (!v || !(v.route || []).length || (TS.player && !v.on)) continue;
-      routes.push([T.tc(t), ...v.route]);
-    }
-    // метки — токены слоя «токены» (обстановка и детали карты остаются картинкой)
-    const marks = toks
-      .filter(t => layerOf(t, true) === 'tok')
-      .map(t => {
-        const [x, y] = T.tc(t);
-        return { x, y, z: Number(t.elev) || 0, name: t.name || 'Токен', pc: !!(t.charId || t.pc || t.party) };
-      });
-    // рельеф сцены включен (terrain.js) — он и в настоящем масштабе: px сцены на единицу высоты
-    const tg = Terrain.grid(sc),
-      ter = tg ? { g: tg, pxu: (Number(sc.grid.size) || 70) / (Number(sc.grid.unit) || 1) } : null;
-    await Map3D.open({
-      title: sc.name,
-      img: sc.map ? T.img(sc.map) : null,
-      w: sc.w,
-      h: sc.h,
-      hgt,
-      ter,
-      fog: fogShown ? TS.fogC : null,
-      marks,
-      routes,
-      note:
-        hgt || ter || TS.player
-          ? ''
-          : 'У карты этой сцены нет рельефа: горы, холмы и вода из Картографа поднимут и опустят местность; или включи «Рельеф (3D)» в настройках сцены.',
-      onClose: sync,
-    });
-    sync();
+    const sc = TS.sc,
+      box = TS.cv.parentElement,
+      m = memo();
+    await fill(sc);
+    const S = await makeStage(box, { before: TS.cv, yaw: m.yaw, pitch: m.pitch });
+    if (!want || !TS.cv || TS.cv.parentElement !== box) return S.end();
+    // окно игрока: полотно не занимает блок целиком
+    if (TS.cv.classList.contains('full')) Object.assign(S.el.style, { top: TS.cv.offsetTop + 'px', height: '100vh' });
+    st = { S, W: makeSolids(S), P: makeTokens(S), sig: {}, box, tick: 0 };
+    box.classList.add('d3-on');
+    TS.d3 = {
+      pass: 0,
+      card: false,
+      paint,
+      stands,
+      world,
+      drag,
+      say: (x, y, txt) => st.say.push([x, y, txt]),
+      scr: (x, y, up) => S.project(x, y, up) || [-9999, -9999],
+    };
+    // значки состояний и картинки обстановки догружаются — карточки фигурок рисуются еще раз
+    for (const ms of [400, 1500])
+      setTimeout(() => {
+        if (!st || st.S !== S) return;
+        st.tick++;
+        kit().draw();
+      }, ms);
+    kit().draw();
   } catch (e) {
-    toast('3D-вид не открылся: ' + (e.message || e), 'bad');
+    want = false;
+    stop();
+    toast('3D не включилось: ' + (e.message || e), 'bad');
   } finally {
     busy = false;
+    sync();
   }
 }
+async function show(on = !want) {
+  want = !!on;
+  if (want) await start();
+  else {
+    stop();
+    if (kit()) kit().draw();
+  }
+  sync();
+}
 function sync() {
-  const b = hud() && hud().querySelector('button');
-  if (b) b.setAttribute('aria-pressed', Map3D.isOpen() ? 'true' : 'false');
+  const h = hud();
+  if (!h) return;
+  h.classList.toggle('on', !!st);
+  h.querySelector('[data-m3d]').setAttribute('aria-pressed', String(!!st));
+  h.querySelector('[data-m3="walls"]').setAttribute('aria-pressed', String(memo().low));
+}
+function act(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.m3d) return show();
+  if (!st) return;
+  if (b.dataset.m3 === 'walls') {
+    memoSet({ low: !memo().low });
+    sync();
+    return kit().draw();
+  }
+  barAct(st.S, b.dataset.m3);
+  cam();
 }
 // над панелью быстрых действий и нижней шторкой узкого экрана (как блок вложенных карт в map-nest-table.js)
 function place(el) {
@@ -100,7 +523,7 @@ function place(el) {
     x1 = H.left + 12,
     x2 = H.left + 12 + (el.offsetWidth || 48);
   let b = 12;
-  for (const o of (el.closest('.tb') || holder).querySelectorAll('.tb-hot, .tb-side')) {
+  for (const o of (el.closest('.tb') || holder).querySelectorAll('.tb-hot, .tb-side, .pl-bar')) {
     const cs = getComputedStyle(o);
     if (cs.display === 'none' || cs.visibility === 'hidden' || !/absolute|fixed/.test(cs.position)) continue;
     const r = o.getBoundingClientRect();
@@ -111,26 +534,25 @@ function place(el) {
   if (el.style.bottom !== b + 'px') el.style.bottom = b + 'px';
 }
 function mount() {
-  const root = TS.root,
-    sc = TS.sc;
-  if (!root || !sc || !((sc.map && (sc.mapId || sc.hgt)) || Terrain.on(sc))) {
-    const h = hud();
-    if (h) h.remove();
-    return;
-  }
-  const holder = root.querySelector('.tb-c');
+  // ушли со стола или стол собран заново — прежняя сцена 3D закрывается и, если включена, строится на новом месте
+  if (st && (!st.S.el.isConnected || !TS.cv || TS.cv.parentElement !== st.box)) stop();
+  const root = TS.root;
+  if (!root || !root.isConnected || !TS.sc || !TS.cv) return;
+  if (want && !st && !busy) start();
+  const holder = TS.cv.parentElement;
   if (!holder) return;
   if (hud()) return place(hud());
   const el = document.createElement('div');
-  el.className = 'tb-3d';
-  el.innerHTML =
-    '<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="Трехмерный вид карты: наклон, поворот и масштаб" aria-label="Трехмерный вид карты: наклон, поворот и масштаб">3D</button>';
-  el.addEventListener('pointerdown', e => e.stopPropagation());
-  el.addEventListener('click', e => e.target.closest('[data-m3d]') && show());
+  // окно у телевизора остается без кнопок: переключатель виден, пока мышь над окном
+  el.className = 'tb-3d' + (TS.player && !TS.net ? ' tv' : '');
+  el.dataset.mkeep = '1';
+  el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="Объемный вид только на твоем экране. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(memo().low)}`;
+  for (const k of ['pointerdown', 'pointerup', 'wheel']) el.addEventListener(k, e => e.stopPropagation());
+  el.addEventListener('click', act);
   holder.appendChild(el);
   place(el);
   sync();
 }
 setInterval(mount, 600);
-const Map3DTable = { show, mount, seen };
+const Map3DTable = { show, mount, seen, stop, isOn: () => !!st, _st: () => st };
 export { Map3DTable };

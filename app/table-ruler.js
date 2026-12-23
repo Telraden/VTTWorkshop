@@ -124,6 +124,8 @@ function makeRuler(T) {
         (t.shape === 'line' && rangeYd(m) != null
           ? ` · дальность ${(v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v))(rangeModBy(rangeYd(m), TS.sc.rangeTable || ''))}`
           : '');
+      // в 3D подпись — на экране, а не на земле
+      if (TS.d3) return (TS.ctx.restore(), TS.d3.say(x2, y2, txt));
       TS.ctx.font = `${16 / TS.view.s}px ${cvFont()}`;
       TS.ctx.fillStyle = 'rgba(4,19,18,.85)';
       const tw = TS.ctx.measureText(txt).width;

@@ -2,7 +2,7 @@
 // Ведущий кладет запись в сцену (sc._flt, живет несколько секунд) — у игроков она всплывает со следующей сценой.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { TS } from './table-state.js';
+import { TS, scr } from './table-state.js';
 
 const LIVE = 4000,
   seen = new Set();
@@ -15,8 +15,9 @@ function show(f) {
     cell = TS.sc.grid.size,
     c = K && K.tc ? K.tc(t) : [t.x + ((t.size || 1) * cell) / 2, t.y + ((t.size || 1) * cell) / 2],
     r = TS.cv.getBoundingClientRect(),
-    x = r.left + c[0] * TS.view.s + TS.view.x,
-    y = r.top + c[1] * TS.view.s + TS.view.y - ((t.size || 1) * cell * TS.view.s) / 2;
+    q = scr(c[0], c[1]),
+    x = r.left + q[0],
+    y = r.top + q[1] - ((t.size || 1) * cell * TS.view.s) / 2;
   const el = document.createElement('div');
   el.className = 'tb-float';
   el.textContent = f.text;

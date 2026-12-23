@@ -1,464 +1,396 @@
-import { reg } from './reg.js';
-import { esc, toast } from './util.js';
-import { dlgOpen, dlgClose } from './util-base.js';
-import { heightOf, heightArr, metersOf } from './map-3d-height.js';
-import { areaD } from './mapmaker-geom.js';
-import { Terrain } from './terrain.js';
-// 3D-вид карты (решение автора 13.12.2026): картинка карты ложится на рельеф из сетки высот (map-3d-height.js),
-// камера наклоняется, вращается и приближается. Метки (токены) и маршрут путешествия — поверх рельефа.
-// Сначала только вид: без света по времени суток и теней. Библиотека three.js (MIT) лежит в vendor/three
-// и загружается только при открытии окна, поэтому слабому компьютеру обычный вид ничего не стоит.
-// Окно — только просмотр: правки остаются в обычном виде. Что показать, решает тот, кто открывает (map-3d-table.js:
-// игроку — с туманом и без скрытых токенов, как на столе).
+// 3D-сцена карты: общий движок стола (map-3d-table.js) и Картографа (mapmaker-3d.js). Работает прямо на месте обычного
+// вида, а не отдельным окном (решение автора 23.12.2026: «чтобы полноценно работало, смену режима в том же редакторе карт»).
+// Единицы — точки карты (x — вправо, z — вниз по карте, y — вверх). Земля — две сетки: картинка карты (свет и тени) и
+// поверх нее прозрачный слой разметки (сетка, туман, линейка), который рисует тот, кто открыл сцену.
+// Камера идет за обычным видом look({ cx, cy, s }): точка карты в середине экрана и масштаб; свои у нее только поворот и наклон.
+// Тела (стены, дома, деревья) — map-3d-solid.js, фигурки токенов — map-3d-tok.js. three.js (MIT, vendor/three) грузится
+// только при первом включении 3D: слабому компьютеру обычный вид ничего не стоит.
 // VTT Workshop © Sardor Isakhodjaev
 let THREE = null;
 const three = async () => THREE || (THREE = await import('./vendor/three/three.module.js'));
-const DEG = Math.PI / 180;
-const PITCH = [12 * DEG, 89 * DEG];
-let cur = null; // открытое окно: { o, close }
+const DEG = Math.PI / 180,
+  FOV = 34,
+  PITCH = [24 * DEG, 88 * DEG];
+// отрисовка процессором: без теней и с мелкой картинкой
+const SOFT = /swiftshader|llvmpipe|software|basic render/i;
 
-// картинка → готовая к отрисовке (Image ждет загрузки). Предел 75 с: у игрока картинку отдает ведущий, и связь
-// может замолкнуть — тогда окно 3D открывается без текстуры, а не ждет вечно (аудит «с пристрастием», п. 2)
-const IMG_WAIT = 75000;
-function ready(src) {
-  if (!src) return Promise.resolve(null);
-  const lim = p => Promise.race([p, new Promise(r => setTimeout(() => r(null), IMG_WAIT))]);
-  if (typeof src !== 'string') {
-    if (!(src instanceof HTMLImageElement) || (src.complete && src.naturalWidth)) return Promise.resolve(src);
-    return lim(
-      new Promise(r => {
-        src.addEventListener('load', () => r(src), { once: true });
-        src.addEventListener('error', () => r(null), { once: true });
-      })
-    );
-  }
-  return lim(
-    new Promise(r => {
-      const im = new Image();
-      im.onload = () => r(im);
-      im.onerror = () => r(null);
-      im.src = src;
-    })
-  );
-}
-// холст текстуры: карта, поверх — туман игрока (непрозрачный, как на столе у игрока)
-function texCanvas(img, fog, w, h, max) {
-  const k = Math.min(1, max / Math.max(w, h)),
-    c = document.createElement('canvas');
-  c.width = Math.max(2, Math.round(w * k));
-  c.height = Math.max(2, Math.round(h * k));
-  const g = c.getContext('2d');
-  g.fillStyle = '#0d1418';
-  g.fillRect(0, 0, c.width, c.height);
-  if (img) g.drawImage(img, 0, 0, c.width, c.height);
-  if (fog) g.drawImage(fog, 0, 0, c.width, c.height);
-  return c;
-}
-// значок метки: кружок и имя на темной плашке
-function markCanvas(name, col) {
-  const c = document.createElement('canvas'),
-    g = c.getContext('2d'),
-    f = '600 26px Roboto, "Segoe UI", sans-serif';
-  g.font = f;
-  const tw = Math.min(360, Math.ceil(g.measureText(name).width));
-  c.width = tw + 64;
-  c.height = 48;
-  g.font = f;
-  g.fillStyle = 'rgba(13, 20, 24, .82)';
-  g.beginPath();
-  g.roundRect(2, 4, c.width - 4, 40, 20);
-  g.fill();
-  g.fillStyle = col;
-  g.beginPath();
-  g.arc(24, 24, 11, 0, 7);
-  g.fill();
-  g.fillStyle = '#eef6f9';
-  g.textBaseline = 'middle';
-  g.fillText(name, 44, 25, tw);
-  return c;
-}
-
-// сетка высот рельефа → высоты в узлах плоскости gw × gh, растянутой ровно на W × H (узлы сетки идут через s и выходят за край)
-function terNodes(g, W, H) {
-  const a = new Float32Array(g.w * g.h);
-  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) a[j * g.w + i] = Terrain.hAt(g, (i * W) / (g.w - 1), (j * H) / (g.h - 1));
-  return a;
-}
-// o: { title, img, w, h, hgt, ter: { g, pxu }, fog, marks: [{ x, y, z, name, pc }], routes: [[[x, y]…]], note }
-async function open(o) {
-  close();
-  const ov = document.createElement('div');
-  ov.className = 'm3d-o';
-  ov.innerHTML = `<div class="m3d">
-  <div class="m3d-h"><h2>3D: ${esc(o.title || 'карта')}</h2><span class="sp"></span>
-    <div class="m3d-b" role="group" aria-label="Камера">
-      <button type="button" class="btn ghost sm" data-m3="left" data-tip="Повернуть карту влево (стрелка влево)" aria-label="Повернуть карту влево (стрелка влево)">⟲</button>
-      <button type="button" class="btn ghost sm" data-m3="right" data-tip="Повернуть карту вправо (стрелка вправо)" aria-label="Повернуть карту вправо (стрелка вправо)">⟳</button>
-      <button type="button" class="btn ghost sm" data-m3="down">Наклон +</button>
-      <button type="button" class="btn ghost sm" data-m3="up">Наклон −</button>
-      <button type="button" class="btn ghost sm" data-m3="in" data-tip="Приблизить (+ или колесо мыши)" aria-label="Приблизить (+ или колесо мыши)">+</button>
-      <button type="button" class="btn ghost sm" data-m3="out" data-tip="Отдалить (− или колесо мыши)" aria-label="Отдалить (− или колесо мыши)">−</button>
-      <button type="button" class="btn ghost sm" data-m3="top">Сверху</button>
-      <button type="button" class="btn ghost sm" data-m3="reset">Сбросить</button>
-      <label class="m3d-ex">Рельеф <input type="range" min="0" max="3" step="0.1" value="1" data-m3ex data-nopct aria-label="Высота рельефа" aria-valuetext="×1"><output data-m3exv>×1</output></label>
-    </div>
-    <button type="button" class="btn sm" data-m3="close">Обычный вид</button>
-  </div>
-  <div class="m3d-c" tabindex="0" aria-label="Трехмерный вид карты: стрелки поворачивают и наклоняют, плюс и минус меняют масштаб"><p class="m3d-wait">Готовлю 3D-вид…</p></div>
-  <p class="m3d-f small muted">Тяни мышью, чтобы повернуть и наклонить карту. Правой кнопкой или с Shift карта сдвигается, колесо меняет масштаб.${
-    o.note ? ' ' + esc(o.note) : ''
-  }</p>
-</div>`;
-  document.body.appendChild(ov);
-  const box = ov.firstElementChild,
-    holder = box.querySelector('.m3d-c');
-  dlgOpen(ov, box);
-  const st = { alive: true, raf: 0, dispose: [] };
-  const fin = () => {
-    if (!st.alive) return;
-    st.alive = false;
-    cancelAnimationFrame(st.raf);
-    for (const f of st.dispose)
-      try {
-        f();
-      } catch (e) {
-        /* окно уже закрыто */
-      }
-    ov.remove();
-    dlgClose(ov);
-    if (cur && cur.o === ov) cur = null;
-    if (o.onClose) o.onClose();
-  };
-  cur = { o: ov, close: fin };
-  ov.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      fin();
-    }
-  });
-  box.querySelector('[data-m3="close"]').addEventListener('click', fin);
-  holder.focus({ preventScroll: true });
-  let T;
-  try {
-    T = await three();
-  } catch (e) {
-    fin();
-    return toast('3D-вид не загрузился: ' + (e.message || e), 'bad');
-  }
-  if (!st.alive) return;
+async function makeStage(holder, o = {}) {
+  const T = await three();
   let R;
   try {
-    R = new T.WebGLRenderer({ antialias: (window.devicePixelRatio || 1) < 1.5, powerPreference: 'default' });
+    R = new T.WebGLRenderer({ antialias: true, powerPreference: 'default' });
   } catch (e) {
-    fin();
-    return toast('3D-вид недоступен: видеокарта или драйвер не поддерживает WebGL. Карта осталась в обычном виде.', 'bad');
+    throw new Error('видеокарта или драйвер не поддерживает WebGL');
   }
-  st.dispose.push(() => {
-    R.dispose();
-    R.forceContextLoss();
-  });
-  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  R.setClearColor(0x0d1418, 1);
-  const img = await ready(o.img);
-  if (!st.alive) return;
-  holder.innerHTML = '';
-  holder.appendChild(R.domElement);
-  R.domElement.className = 'm3d-cv';
-
-  // ---------- сцена ----------
-  const W = o.w || (img && img.naturalWidth) || 1000,
-    H = o.h || (img && img.naturalHeight) || 1000,
-    S = 1000 / Math.max(W, H), // карта — 1000 единиц по длинной стороне
-    PW = W * S,
-    PH = H * S,
-    // рельеф сцены в настоящем масштабе (terrain.js): o.ter = { g — сетка высот в единицах сцены, pxu — px на единицу };
-    // иначе — условная сетка 0…1 (map-3d-height.js)
-    tg = o.ter && o.ter.g,
-    hs = tg ? terNodes(tg, W, H) : heightArr(o.hgt),
-    gw = tg ? tg.w : hs ? o.hgt.w : 2,
-    gh = tg ? tg.h : hs ? o.hgt.h : 2,
-    HMAX = tg ? o.ter.pxu * S : 80; // высота рельефа при «Рельеф ×1»: условная — 8% длинной стороны, сцены — как есть
-  let ex = 1;
-  const scene = new T.Scene();
-  scene.fog = new T.Fog(0x0d1418, 1800, 4200);
-  const geo = new T.PlaneGeometry(PW, PH, gw - 1, gh - 1);
-  geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position;
-  const lift = () => {
-    if (!hs) return;
-    // вершины PlaneGeometry идут строками сверху вниз, как и сетка высот
-    for (let i = 0; i < pos.count; i++) pos.setY(i, hs[i] * HMAX * ex);
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-    geo.computeBoundingSphere();
-  };
-  lift();
-  const texC = texCanvas(img, o.fog, W, H, Math.min(4096, R.capabilities.maxTextureSize || 4096)),
-    tex = new T.CanvasTexture(texC);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = Math.min(4, R.capabilities.getMaxAnisotropy());
-  const mat = new T.MeshLambertMaterial({ map: tex });
-  const ground = new T.Mesh(geo, mat);
-  scene.add(ground);
-  // простой свет, чтобы склоны читались (тени и время суток — потом)
-  scene.add(new T.HemisphereLight(0xeaf4ff, 0x2a3a44, 1.05));
-  // низкое солнце с северо-запада: склоны к нему светлее, от него темнее
+  const gl = R.getContext(),
+    inf = gl.getExtension('WEBGL_debug_renderer_info'),
+    soft = SOFT.test(String((inf && gl.getParameter(inf.UNMASKED_RENDERER_WEBGL)) || '')),
+    maxT = R.capabilities.maxTextureSize || 4096,
+    el = R.domElement;
+  el.className = 'm3d-cv';
+  el.dataset.mkeep = '1';
+  holder.insertBefore(el, o.before || null);
+  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, soft ? 1 : 1.5));
+  R.setClearColor(0x070c10, 1);
+  R.shadowMap.enabled = !soft;
+  R.shadowMap.type = T.PCFShadowMap;
+  R.shadowMap.autoUpdate = false;
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(FOV, 1, 1, 50000),
+    hooks = [],
+    trash = [];
+  // свет подобран так, что ровная земля выходит того же цвета, что и картинка в обычном виде
+  scene.add(new T.HemisphereLight(0xf2f7ff, 0x8a98a4, 1.75));
   const sun = new T.DirectionalLight(0xffffff, 2.1);
-  sun.position.set(-800, 450, -350);
-  scene.add(sun);
-  st.dispose.push(() => {
-    geo.dispose();
-    mat.dispose();
-    tex.dispose();
-  });
-  // высота рельефа в точке карты (координаты сцены стола или Картографа)
-  const hAt = (x, y) => {
-    if (!hs) return 0;
-    const fx = Math.max(0, Math.min(gw - 1, (x / W) * (gw - 1))),
-      fy = Math.max(0, Math.min(gh - 1, (y / H) * (gh - 1))),
-      i = Math.floor(fx),
-      j = Math.floor(fy),
+  sun.castShadow = !soft;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 2;
+  scene.add(sun, sun.target);
+
+  // ---------- земля ----------
+  const G = { w: 1000, h: 1000, a: null, nw: 2, nh: 2, lo: 0, hi: 0 };
+  const texOf = c => {
+    const t = new T.CanvasTexture(c);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
+    return t;
+  };
+  const matB = new T.MeshLambertMaterial({ color: 0xffffff }),
+    // слой разметки — сразу цвета холста, без пересчета: так холст копируется в текстуру внутри видеокарты (1 мс, а не 30)
+    matO = new T.ShaderMaterial({
+      uniforms: { map: { value: null } },
+      vertexShader:
+        'varying vec2 u; void main() { u = vec2(uv.x, 1.0 - uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 u; void main() { gl_FragColor = texture2D(map, u); }',
+      transparent: true,
+      premultipliedAlpha: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+    matS = new T.MeshLambertMaterial({ color: 0x24323b, side: T.DoubleSide }),
+    base = new T.Mesh(new T.BufferGeometry(), matB),
+    mark = new T.Mesh(base.geometry, matO),
+    edge = new T.Mesh(new T.BufferGeometry(), matS);
+  base.receiveShadow = true;
+  mark.renderOrder = 1;
+  scene.add(base, mark, edge);
+  let oT = null; // текстура слоя разметки
+  const oc = document.createElement('canvas'),
+    octx = oc.getContext('2d');
+  // высота земли в точке карты (точки карты); за краем — как у края
+  function hAt(x, y) {
+    if (!G.a) return 0;
+    const fx = Math.max(0, Math.min(G.nw - 1, (x / G.w) * (G.nw - 1))),
+      fy = Math.max(0, Math.min(G.nh - 1, (y / G.h) * (G.nh - 1))),
+      i = Math.min(G.nw - 2, Math.floor(fx)),
+      j = Math.min(G.nh - 2, Math.floor(fy)),
       a = fx - i,
       b = fy - j,
-      i2 = Math.min(gw - 1, i + 1),
-      j2 = Math.min(gh - 1, j + 1),
-      v = (hs[j * gw + i] * (1 - a) + hs[j * gw + i2] * a) * (1 - b) + (hs[j2 * gw + i] * (1 - a) + hs[j2 * gw + i2] * a) * b;
-    return v * HMAX * ex;
-  };
-  const P3 = (x, y, up = 0) => new T.Vector3(x * S - PW / 2, hAt(x, y) + up, y * S - PH / 2);
-
-  // ---------- метки и маршрут ----------
-  const over = new T.Group();
-  scene.add(over);
-  const marks = (o.marks || []).filter(m => isFinite(m.x) && isFinite(m.y));
-  const routes = (o.routes || []).filter(r => r && r.length > 1);
-  function overlay() {
-    for (const ch of [...over.children]) {
-      over.remove(ch);
-      if (ch.geometry) ch.geometry.dispose();
-      if (ch.material) {
-        if (ch.material.map) ch.material.map.dispose();
-        ch.material.dispose();
-      }
-    }
-    for (const m of marks) {
-      const col = m.pc ? '#3fd6c6' : '#7fb4ff',
-        c = markCanvas(String(m.name || 'Метка').slice(0, 40), col),
-        t = new T.CanvasTexture(c);
-      t.colorSpace = T.SRGBColorSpace;
-      const sp = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-      const hgt = 18,
-        p = P3(m.x, m.y, 26 + (tg && m.z ? m.z * HMAX * ex : 0));
-      sp.scale.set((hgt * c.width) / c.height, hgt, 1);
-      sp.center.set(24 / c.width, 0);
-      sp.position.copy(p);
-      sp.renderOrder = 3;
-      over.add(sp);
-      // ножка от земли до значка
-      const g = new T.BufferGeometry().setFromPoints([P3(m.x, m.y, 0), p]);
-      over.add(new T.Line(g, new T.LineBasicMaterial({ color: col })));
-    }
-    for (const r of routes) {
-      // точки маршрута по рельефу через каждые ~6 единиц, чтобы линия не уходила под холмы
-      const pts = [];
-      for (let i = 1; i < r.length; i++) {
-        const [x1, y1] = r[i - 1],
-          [x2, y2] = r[i],
-          n = Math.max(1, Math.ceil((Math.hypot(x2 - x1, y2 - y1) * S) / 6));
-        for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push(P3(x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n, 2.5));
-      }
-      const path = new T.CurvePath();
-      for (let i = 1; i < pts.length; i++) path.add(new T.LineCurve3(pts[i - 1], pts[i]));
-      const tube = new T.Mesh(
-        new T.TubeGeometry(path, Math.min(2000, pts.length * 2), 1.6, 5, false),
-        new T.MeshBasicMaterial({ color: 0x5fd4e6 })
-      );
-      tube.renderOrder = 2;
-      over.add(tube);
-      for (const [x, y] of r.slice(1)) {
-        const d = new T.Mesh(new T.SphereGeometry(3.2, 10, 8), new T.MeshBasicMaterial({ color: 0x5fd4e6 }));
-        d.position.copy(P3(x, y, 2.5));
-        over.add(d);
-      }
-    }
+      k = j * G.nw + i,
+      A = G.a;
+    return (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + G.nw] * (1 - a) + A[k + G.nw + 1] * a) * b;
   }
-  overlay();
-  st.dispose.push(() => {
-    marks.length = 0;
-    routes.length = 0;
-    overlay();
-  });
+  // земля w × h; f(x, y) — высота в точках карты или null (ровно)
+  // солнце: без часа — с северо-запада, как тени на картах; с часом (улица, время кампании) — с востока через юг на запад.
+  // Тень накрывает всю карту. Ночью светит луна с прежнего места
+  let hour = null;
+  function light() {
+    const w = G.w,
+      h = G.h,
+      r = Math.hypot(w, h) / 2 + G.hi - G.lo,
+      sc = sun.shadow.camera,
+      a = hour != null && hour > 5 && hour < 20 ? (Math.PI * (hour - 5)) / 15 : null,
+      d = a == null ? [-0.75, 1.3, -0.6] : [Math.cos(a) * 1.3, 0.5 + Math.sin(a) * 0.9, 0.55];
+    sun.position.set(w / 2 + r * d[0], r * d[1], h / 2 + r * d[2]);
+    sun.target.position.set(w / 2, 0, h / 2);
+    Object.assign(sc, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
+    sc.updateProjectionMatrix();
+  }
+  // v — час 0…24 или пусто
+  function sunAt(v) {
+    if (v === hour) return;
+    hour = v;
+    light();
+    shadow();
+  }
+  function ground(w, h, f) {
+    const resized = G.w !== w || G.h !== h;
+    Object.assign(G, { w, h, a: null, nw: 2, nh: 2, lo: 0, hi: 0 });
+    if (f) {
+      const n = soft ? 120 : 220,
+        k = n / Math.max(w, h);
+      G.nw = Math.max(8, Math.round(w * k));
+      G.nh = Math.max(8, Math.round(h * k));
+      const a = new Float32Array(G.nw * G.nh);
+      for (let j = 0; j < G.nh; j++)
+        for (let i = 0; i < G.nw; i++) {
+          const v = f((i * w) / (G.nw - 1), (j * h) / (G.nh - 1)) || 0;
+          a[j * G.nw + i] = v;
+          if (v < G.lo) G.lo = v;
+          if (v > G.hi) G.hi = v;
+        }
+      if (G.hi - G.lo > 0.5) G.a = a;
+      else Object.assign(G, { nw: 2, nh: 2, lo: 0, hi: 0 });
+    }
+    const g = new T.PlaneGeometry(w, h, G.nw - 1, G.nh - 1);
+    g.rotateX(-Math.PI / 2);
+    g.translate(w / 2, 0, h / 2);
+    const p = g.attributes.position;
+    if (G.a) for (let i = 0; i < p.count; i++) p.setY(i, G.a[i]);
+    g.computeVertexNormals();
+    base.geometry.dispose();
+    base.geometry = mark.geometry = g;
+    // борт: карта лежит плитой, края рельефа закрыты
+    const floor = G.lo - Math.max(w, h) * 0.012,
+      rim = [];
+    for (let i = 0; i < G.nw; i++) rim.push(i);
+    for (let j = 1; j < G.nh; j++) rim.push(j * G.nw + G.nw - 1);
+    for (let i = G.nw - 2; i >= 0; i--) rim.push((G.nh - 1) * G.nw + i);
+    for (let j = G.nh - 2; j >= 0; j--) rim.push(j * G.nw);
+    const v = [],
+      ix = [];
+    rim.forEach((q, i) => {
+      v.push(p.getX(q), p.getY(q), p.getZ(q), p.getX(q), floor, p.getZ(q));
+      if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1);
+    });
+    const e = new T.BufferGeometry();
+    e.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+    e.setIndex(ix);
+    e.computeVertexNormals();
+    edge.geometry.dispose();
+    edge.geometry = e;
+    light();
+    if (resized || !oT) {
+      const k = Math.min(3, (soft ? 1024 : 2048) / Math.max(w, h));
+      oc.width = Math.max(2, Math.round(w * k));
+      oc.height = Math.max(2, Math.round(h * k));
+      if (oT) oT.dispose();
+      oT = new T.CanvasTexture(oc);
+      Object.assign(oT, { flipY: false, premultiplyAlpha: true, generateMipmaps: false, minFilter: T.LinearFilter });
+      oT.anisotropy = R.capabilities.getMaxAnisotropy();
+      matO.uniforms.map.value = oT;
+    }
+    shadow();
+  }
+  // картинка земли: картинка или холст; fix(ctx, k) — поправить ее до отрисовки (k — точек холста на точку карты)
+  function picture(img, bg, fix) {
+    const big = Math.max(G.w, G.h),
+      src = img ? Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height) : 64,
+      k = Math.min(src, soft ? 2048 : 6144, maxT) / big,
+      c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(G.w * k));
+    c.height = Math.max(2, Math.round(G.h * k));
+    const g = c.getContext('2d');
+    g.fillStyle = bg || '#0d1418';
+    g.fillRect(0, 0, c.width, c.height);
+    if (img) g.drawImage(img, 0, 0, c.width, c.height);
+    if (img && fix) fix(g, k);
+    if (matB.map) matB.map.dispose();
+    matB.map = texOf(c);
+    matB.needsUpdate = true;
+    ask();
+  }
+  // слой разметки: рисует хозяин на холсте over.c (k — точек холста на точку карты), потом marked()
+  const over = {
+    c: octx,
+    get k() {
+      return oc.width / G.w;
+    },
+  };
+  function marked() {
+    if (oT) oT.needsUpdate = true;
+    ask();
+  }
 
   // ---------- камера ----------
-  const cam = new T.PerspectiveCamera(45, 1, 1, 8000);
-  const start = { yaw: 0, pitch: 55 * DEG, dist: Math.max(PW, PH) * 1.05, tx: 0, tz: 0 };
-  const v = { ...start };
-  const place = () => {
+  const v = { cx: 500, cy: 500, s: 1, yaw: o.yaw || 0, pitch: Math.max(PITCH[0], Math.min(PITCH[1], o.pitch || 52 * DEG)) };
+  let W = 1,
+    H = 1,
+    raf = 0,
+    dead = false;
+  function place() {
     v.pitch = Math.max(PITCH[0], Math.min(PITCH[1], v.pitch));
-    v.dist = Math.max(60, Math.min(Math.max(PW, PH) * 2.6, v.dist));
-    v.tx = Math.max(-PW / 2, Math.min(PW / 2, v.tx));
-    v.tz = Math.max(-PH / 2, Math.min(PH / 2, v.tz));
-    const cp = Math.cos(v.pitch);
-    cam.position.set(v.tx + Math.sin(v.yaw) * cp * v.dist, Math.sin(v.pitch) * v.dist, v.tz + Math.cos(v.yaw) * cp * v.dist);
-    // у вида почти сверху «верх» камеры — север карты (с учетом поворота), иначе lookAt вырождается
-    if (v.pitch > 88 * DEG) cam.up.set(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
-    else cam.up.set(0, 1, 0);
-    cam.lookAt(v.tx, 0, v.tz);
+    const d = H / (2 * v.s * Math.tan((FOV * DEG) / 2)),
+      cp = Math.cos(v.pitch),
+      ty = hAt(v.cx, v.cy);
+    cam.position.set(v.cx + Math.sin(v.yaw) * cp * d, ty + Math.sin(v.pitch) * d, v.cy + Math.cos(v.yaw) * cp * d);
+    // камера не уходит под холм
+    const min = hAt(cam.position.x, cam.position.z) + d * 0.04;
+    if (cam.position.y < min) cam.position.y = min;
+    cam.near = Math.max(0.5, d / 60);
+    cam.far = d + Math.hypot(G.w, G.h) * 2.5 + 1000;
+    cam.lookAt(v.cx, ty, v.cy);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+  }
+  function look(q) {
+    if (q.cx === v.cx && q.cy === v.cy && q.s === v.s && !v.dirty) return;
+    Object.assign(v, q, { dirty: false });
+    place();
+    ask();
+  }
+  const turn = (dy, dp) => {
+    v.yaw = Math.atan2(Math.sin(v.yaw + dy), Math.cos(v.yaw + dy));
+    v.pitch += dp;
+    place();
     ask();
   };
+  function fit() {
+    W = el.clientWidth || 800;
+    H = el.clientHeight || 500;
+    R.setSize(W, H, false);
+    cam.aspect = W / H;
+    place();
+    ask();
+  }
   function frame() {
-    st.raf = 0;
-    if (!st.alive) return;
+    raf = 0;
+    if (dead) return;
+    for (const f of hooks) f(v, cam);
     R.render(scene, cam);
   }
-  // отрисовка только по изменению: в покое окно не тратит видеокарту
+  // кадр — только по просьбе: в покое видеокарта не занята
   function ask() {
-    if (!st.raf && st.alive) st.raf = requestAnimationFrame(frame);
+    if (!raf && !dead) raf = requestAnimationFrame(frame);
   }
-  const fit = () => {
-    const w = holder.clientWidth || 800,
-      h = holder.clientHeight || 500;
-    R.setSize(w, h, false);
-    R.domElement.style.width = w + 'px';
-    R.domElement.style.height = h + 'px';
-    cam.aspect = w / h;
-    cam.updateProjectionMatrix();
+  function shadow() {
+    R.shadowMap.needsUpdate = true;
     ask();
-  };
-  const ro = new ResizeObserver(fit);
-  ro.observe(holder);
-  st.dispose.push(() => ro.disconnect());
-  fit();
-  // начальное удаление: карта целиком по ширине окна (на узком экране камера дальше)
-  start.dist = v.dist = Math.max(PW, PH) * Math.max(1.05, 1.25 / Math.max(0.3, cam.aspect));
-  place();
+  }
 
-  // ---------- управление ----------
-  const cv = R.domElement;
-  let drag = null;
-  cv.addEventListener('contextmenu', e => e.preventDefault());
-  cv.addEventListener('pointerdown', e => {
-    drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey || e.button === 1 };
-    cv.setPointerCapture(e.pointerId);
-    holder.focus({ preventScroll: true });
-  });
-  cv.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y;
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-    if (drag.pan) {
-      // сдвиг по земле: в осях камеры, на расстояние, пропорциональное удалению
-      const k = (v.dist / (holder.clientHeight || 500)) * 1.1,
-        s = Math.sin(v.yaw),
-        c = Math.cos(v.yaw);
-      v.tx -= (dx * c + dy * s) * k;
-      v.tz -= (-dx * s + dy * c) * k;
-    } else {
-      v.yaw -= dx * 0.006;
-      v.pitch += dy * 0.005;
+  // ---------- луч мыши ----------
+  const rc = new T.Raycaster();
+  function ray(e) {
+    const r = el.getBoundingClientRect();
+    rc.setFromCamera(new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), cam);
+    return rc;
+  }
+  // точка луча на высоте y; у горизонта — далеко, но не в бесконечности
+  function onPlane(e, y) {
+    const { origin: a, direction: d } = ray(e).ray,
+      far = Math.max(G.w, G.h) * 4;
+    let t = d.y < -1e-4 ? (y - a.y) / d.y : far;
+    if (t < 0 || t > far) t = far;
+    return [a.x + d.x * t, a.z + d.z * t, y];
+  }
+  // точка луча на земле с учетом рельефа: [x, y, высота]
+  function onGround(e) {
+    if (!G.a) return onPlane(e, 0);
+    const { origin: a, direction: d } = ray(e).ray;
+    if (d.y >= -1e-4) return onPlane(e, 0);
+    const at = t => a.y + d.y * t - hAt(a.x + d.x * t, a.z + d.z * t),
+      t0 = Math.max(0, (G.hi + 1 - a.y) / d.y),
+      t1 = (G.lo - 1 - a.y) / d.y,
+      n = Math.max(2, Math.min(600, Math.ceil(((t1 - t0) * Math.hypot(d.x, d.z)) / (G.w / G.nw / 2))));
+    let p = t0;
+    for (let i = 1; i <= n; i++) {
+      const t = t0 + ((t1 - t0) * i) / n;
+      if (at(t) <= 0) {
+        let lo = p,
+          hi = t;
+        for (let k = 0; k < 14; k++) {
+          const m = (lo + hi) / 2;
+          if (at(m) > 0) lo = m;
+          else hi = m;
+        }
+        const x = a.x + d.x * hi,
+          y = a.z + d.z * hi;
+        return [x, y, hAt(x, y)];
+      }
+      p = t;
     }
-    place();
-  });
-  const up = () => (drag = null);
-  cv.addEventListener('pointerup', up);
-  cv.addEventListener('pointercancel', up);
-  cv.addEventListener(
-    'wheel',
-    e => {
-      e.preventDefault();
-      v.dist *= Math.pow(1.0015, e.deltaY);
-      place();
+    return onPlane(e, G.lo);
+  }
+  // точка карты (up — над землей) → точка экрана внутри холста; null — позади камеры
+  const V3 = new T.Vector3();
+  function project(x, y, up = 0) {
+    V3.set(x, hAt(x, y) + up, y).project(cam);
+    return V3.z > 1 ? null : [((V3.x + 1) / 2) * W, ((1 - V3.y) / 2) * H];
+  }
+
+  const ro = new ResizeObserver(fit);
+  ro.observe(el);
+  fit();
+  return {
+    T,
+    R,
+    el,
+    soft,
+    scene,
+    cam,
+    sun,
+    sunAt,
+    G,
+    v,
+    over,
+    hAt,
+    ground,
+    picture,
+    marked,
+    look,
+    turn,
+    ray,
+    onPlane,
+    onGround,
+    project,
+    texOf,
+    ask,
+    shadow,
+    frame,
+    onFrame: f => hooks.push(f),
+    onEnd: f => trash.push(f),
+    end() {
+      if (dead) return;
+      dead = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      for (const f of trash) f();
+      for (const m of [base, edge]) m.geometry.dispose();
+      if (matB.map) matB.map.dispose();
+      if (oT) oT.dispose();
+      for (const m of [matB, matO, matS]) m.dispose();
+      R.dispose();
+      R.forceContextLoss();
+      el.remove();
     },
-    { passive: false }
-  );
-  const act = {
-    left: () => (v.yaw += 15 * DEG),
-    right: () => (v.yaw -= 15 * DEG),
-    up: () => (v.pitch += 8 * DEG),
-    down: () => (v.pitch -= 8 * DEG),
-    in: () => (v.dist /= 1.25),
-    out: () => (v.dist *= 1.25),
-    top: () => Object.assign(v, { yaw: 0, pitch: PITCH[1] }),
-    reset: () => Object.assign(v, start),
   };
-  box.querySelector('.m3d-b').addEventListener('click', e => {
-    const b = e.target.closest('[data-m3]');
-    if (!b || !act[b.dataset.m3]) return;
-    act[b.dataset.m3]();
-    place();
-  });
-  holder.addEventListener('keydown', e => {
-    const k = {
-      ArrowLeft: 'left',
-      ArrowRight: 'right',
-      ArrowUp: 'up',
-      ArrowDown: 'down',
-      '+': 'in',
-      '=': 'in',
-      '-': 'out',
-      Home: 'reset',
-    }[e.key];
-    if (!k) return;
-    e.preventDefault();
-    act[k]();
-    place();
-  });
-  const exIn = box.querySelector('[data-m3ex]');
-  if (!hs) {
-    exIn.disabled = true;
-    exIn.closest('label').title = 'У этой карты нет рельефа: подними горы, холмы или уровни в Картографе';
-  }
-  exIn.addEventListener('input', () => {
-    ex = Number(exIn.value) || 0;
-    const t = '×' + String(ex).replace('.', ',');
-    exIn.setAttribute('aria-valuetext', t);
-    box.querySelector('[data-m3exv]').textContent = t;
-    lift();
-    overlay();
-    ask();
-  });
-  cur.dbg = { v, place, scene, cam, R, hs, marks: () => marks.length, routes: () => routes.length };
-  return cur;
 }
-function close() {
-  if (cur) cur.close();
-}
-const isOpen = () => !!(cur && cur.o.isConnected);
 
-// 3D из карты Картографа (ведущий, окно редактора): картинка — с отметками ведущего, рельеф — из областей карты
-async function fromMap(M, png) {
-  if (!M) return;
-  let img = null;
+// ---------- кнопки камеры: одни у стола и у Картографа ----------
+const BTN = [
+  ['left', 'Повернуть влево', '⟲'],
+  ['right', 'Повернуть вправо', '⟳'],
+  ['down', 'Наклонить ниже', '∠'],
+  ['top', 'Вид сверху и обратно', '▦'],
+];
+const barHtml = low =>
+  `<div class="m3d-b" role="group" aria-label="Камера 3D">${BTN.map(
+    ([k, n, s]) => `<button type="button" class="tb-ib" data-m3="${k}" data-tip="${n}" aria-label="${n}">${s}</button>`
+  ).join(
+    ''
+  )}<button type="button" class="tb-ib" data-m3="walls" aria-pressed="${!!low}" data-tip="Низкие стены: видно, что за ними">Низкие стены</button></div>`;
+let was = 52 * DEG; // наклон до «Вида сверху»
+function barAct(st, k) {
+  if (k === 'left' || k === 'right') st.turn((k === 'left' ? 1 : -1) * 30 * DEG, 0);
+  if (k === 'down') st.turn(0, st.v.pitch - 12 * DEG < PITCH[0] ? 62 * DEG - st.v.pitch : -12 * DEG);
+  if (k === 'top') {
+    const up = st.v.pitch > 80 * DEG;
+    if (!up) was = st.v.pitch;
+    st.turn(up ? 0 : -st.v.yaw, (up ? was : PITCH[1]) - st.v.pitch);
+  }
+}
+// что помнится на этом компьютере: поворот, наклон, низкие стены
+const KEY = 'vtt:3d';
+const memo = () => {
   try {
-    img = await png(Math.min(1, 4096 / Math.max(M.w, M.h)));
+    return { low: true, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
   } catch (e) {
-    return toast('Не удалось собрать картинку карты: ' + (e.message || e), 'bad');
+    return { low: true };
   }
-  const hgt = heightOf(M, areaD);
-  // рельеф у сцены включен (флажок карты): настоящий масштаб — клетка стола 1,5 м, уровень — M.lvM метров
-  let ter = null;
-  if (M.ter3d) {
-    const f = metersOf(M, areaD, M.lvM),
-      pseudo = { w: M.w, h: M.h, grid: { size: M.cell } };
-    ter = { g: f ? Terrain.fromFn(pseudo, f) : Terrain.blank(pseudo), pxu: M.cell / 1.5 };
-  }
-  return open({
-    title: M.name,
-    img,
-    w: M.w,
-    h: M.h,
-    hgt,
-    ter,
-    note:
-      hgt || (ter && !ter.g.flat)
-        ? ''
-        : 'Рельефа на этой карте нет: добавь области «Горы», «Холмы» или «Вода», и они поднимутся или опустятся.',
-  });
-}
+};
+const memoSet = p => localStorage.setItem(KEY, JSON.stringify({ ...memo(), ...p }));
 
-const Map3D = { open, close, isOpen, fromMap, _cur: () => cur };
-reg({ Map3D: () => Map3D });
-export { Map3D };
+export { makeStage, barHtml, barAct, memo, memoSet };

@@ -225,7 +225,25 @@ const keysText = () =>
 // у игрока свои — персонаж игры и любой свой файл вне игры (без netHost): импорт и правка им доступны (замечание автора 20.12.2026
 // «у игрока нет всех опций того же импорта»: прежде у игрока в игре кнопка импорта была только у персонажа игры)
 const charOwn = c => !!c && (!TS.netp || myChar(c.id) || !c.netHost);
+// точка сцены → место на экране внутри полотна (up — над землей, точки сцены): в обычном виде и в 3D (map-3d-table.js)
+const scr = (x, y, up = 0) => (TS.d3 ? TS.d3.scr(x, y, up) : [TS.view.x + x * TS.view.s, TS.view.y + y * TS.view.s]);
+// точка сцены под мышью
+const worldOf = e => {
+  if (TS.d3) return TS.d3.world(e);
+  const r = TS.cv.getBoundingClientRect();
+  return [(e.clientX - r.left - TS.view.x) / TS.view.s, (e.clientY - r.top - TS.view.y) / TS.view.s];
+};
+// карта тянется мышью; true — кадр уже нарисован (3D)
+function panView(D, e) {
+  if (TS.d3) return (TS.d3.drag(D, e), true);
+  TS.view.x = D.vx + e.clientX - D.sx;
+  TS.view.y = D.vy + e.clientY - D.sy;
+  return false;
+}
 export {
+  scr,
+  worldOf,
+  panView,
   charOwn,
   myChar,
   can,

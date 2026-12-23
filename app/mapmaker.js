@@ -1,16 +1,14 @@
 import { G$, reg } from './reg.js';
 import { $, Parts, askText, esc, icon, toast, uid, askOk } from './util.js';
-import { handlesOf, sampleB, hdOf, polyD, sample, ptsOf, ringsOf, areaD } from './mapmaker-geom.js';
+import { handlesOf, sampleB, polyD, sample, ringsOf, areaD } from './mapmaker-geom.js';
 import { rnd, hexAt, hexXY, hexSteps } from './mapmaker-gen.js';
 
 import { furnishOne } from './mapmaker-furnish.js';
 
 import { MapNest } from './map-nest.js';
 import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABELS, TOOLS, ROOM_THEMES } from './mapmaker-data.js';
-import { heightOf, metersOf } from './map-3d-height.js';
-// 3D-вид карты — и без открытого стола (прежде G$.Map3D объявлял только стол: кнопка «3D» Картографа молчала)
-import { Map3D } from './map-3d.js';
-import { Terrain } from './terrain.js';
+import { makeMScene } from './mapmaker-scene.js';
+import { makeM3D } from './mapmaker-3d.js';
 import { fmtNum, COMPASS } from './mapmaker-scale.js';
 
 import { makeMEvents } from './mapmaker-events.js';
@@ -1014,6 +1012,7 @@ const Maps = (() => {
       <aside class="mm-side"></aside></div>`;
     const cv = $('.mm-cv', root);
     bindStage(cv);
+    m3d.mount(cv);
     root.onclick = onClick;
     // слои: порядок меняется перетаскиванием строки (кнопки ▲▼ остаются для клавиатуры)
     let dragL = null;
@@ -1074,9 +1073,11 @@ const Maps = (() => {
     s.setAttribute('viewBox', `${view.x} ${view.y} ${(s.clientWidth || 800) / view.s} ${(s.clientHeight || 600) / view.s}`);
     selBox();
     tmp();
+    m3d.paint();
   }
   function setView() {
     const s = svgEl();
+    m3d.view();
     if (s) s.setAttribute('viewBox', `${view.x} ${view.y} ${(s.clientWidth || 800) / view.s} ${(s.clientHeight || 600) / view.s}`);
   }
   function fit() {
@@ -1350,7 +1351,7 @@ const Maps = (() => {
           ? `<label class="f">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
           : ''
       }
-      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button><button type="button" class="btn ghost sm" data-mmex="3d" data-tip="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб" aria-label="Трехмерный вид карты: рельеф из гор, холмов и воды, наклон, поворот и масштаб">3D</button></div></div>
+      <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" data-tip="Новый слой" aria-label="Новый слой">${icon('plus')}</button></div>
       <ul class="mm-layers">${[...M.layers]
@@ -1740,6 +1741,7 @@ const Maps = (() => {
   // выбранный узел линии или области: у него видны рычаги изгиба
   let vsel = null;
   function toMap(e) {
+    if (m3d.on) return m3d.at(e);
     const s = svgEl(),
       m = s.getScreenCTM && s.getScreenCTM();
     // точный пересчет через матрицу экрана: верно, даже если размер холста поменялся после setView
@@ -2068,6 +2070,9 @@ const Maps = (() => {
       vsel = v;
     },
   };
+  // объемный вид редактора: стоит на месте холста, правка та же (mapmaker-3d.js)
+  const m3d = makeM3D($MStage, { svgOf: (m, o) => svgOf(m, o), inline: () => inlineAssets(), wallsOf: k => wallsOf(k) });
+  $MStage.m3d = m3d;
   const { bindStage, onKey, setTool, onKeyUp, transform, moveItem } = makeMStage($MStage);
 
   // ---------- генератор подземелья ----------
@@ -2648,12 +2653,12 @@ const Maps = (() => {
     }
   }
   // type — формат картинки: PNG для выгрузки; на стол — WebP (большая карта с текстурами в PNG весит десятки мегабайт)
-  async function toPng(scale, noGrid, type = 'image/png', q = 0.92) {
+  async function toPng(scale, noGrid, type = 'image/png', q = 0.92, o = {}) {
     await inlineAssets();
     return new Promise((res, rej) => {
       const W = Math.round(M.w * scale),
         H = Math.round(M.h * scale),
-        svg = svgOf(M, { w: W, h: H, noGrid }),
+        svg = svgOf(M, { w: W, h: H, noGrid, ...o }),
         img = new Image();
       img.onload = () => {
         const c = document.createElement('canvas');
@@ -2690,34 +2695,19 @@ const Maps = (() => {
       return;
     }
     if (kind === 'table') return toTable();
-    if (kind === '3d') return Map3D.fromMap(M, s => toPng(s));
     if (kind === 'print') {
       const o = await askPrint();
       if (o) await printMap(o);
     }
   }
   // на стол: новая сцена с картинкой карты, сеткой по размеру клетки стола и стенами (стены подземелья, линии «Стена», двери)
-  // отрезок стены без участков под дверями: дверь лежит на отрезке (близко к нему и вдоль него) — вырезается ее ширина
-  function cutDoors(a, b, doors) {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      len = Math.hypot(dx, dy);
-    if (!len) return [];
-    let parts = [[0, 1]];
-    for (const d of doors) {
-      const t = ((d.x - a[0]) * dx + (d.y - a[1]) * dy) / (len * len),
-        dist = Math.abs((d.x - a[0]) * dy - (d.y - a[1]) * dx) / len,
-        along = d.v ? Math.abs(dy) > Math.abs(dx) : Math.abs(dx) >= Math.abs(dy);
-      if (!along || dist > M.cell * 0.3 || t < -0.5 || t > 1.5) continue;
-      const h = M.cell / 2 / len,
-        lo = t - h,
-        hi = t + h;
-      parts = parts.flatMap(([p, q]) =>
-        hi <= p || lo >= q ? [[p, q]] : [lo > p ? [p, lo] : null, hi < q ? [hi, q] : null].filter(Boolean)
-      );
-    }
-    return parts.filter(([p, q]) => (q - p) * len > 1).map(([p, q]) => [a[0] + dx * p, a[1] + dy * p, a[0] + dx * q, a[1] + dy * q]);
-  }
+  const { buildScene, wallsOf } = makeMScene({
+    get M() {
+      return M;
+    },
+    toPng,
+    wallSegs,
+  });
   async function toTable() {
     try {
       return await toTableNow();
@@ -2753,7 +2743,8 @@ const Maps = (() => {
     }
     sc.camp = (live ? live.camp : S.camp) || '';
     // карта — сразу файлом (vttimg://), как у стола (table.js bigToFile): в данных сцены короткая ссылка
-    if (window.api && window.api.imgExt) sc.map = await window.api.imgExt(sc.map).catch(() => sc.map);
+    if (window.api && window.api.imgExt)
+      for (const k of ['map', 'map3']) if (sc[k]) sc[k] = await window.api.imgExt(sc[k]).catch(() => sc[k]);
     S.scenes.push(sc);
     S.active = sc.id;
     await Parts.save('table', 'scenes', S);
@@ -2762,87 +2753,6 @@ const Maps = (() => {
     );
     if (G$.go) G$.go('table', { tableCamp: sc.camp });
   }
-  async function buildScene() {
-    const TCELL = 70,
-      scale = Math.min(TCELL / M.cell, 8000 / Math.max(M.w, M.h)),
-      png = await toPng(scale, true, 'image/webp'),
-      k = scale;
-    const walls = [],
-      // двери всех видимых слоев: разрывают и стены подземелья, и линии-стены
-      doorsAll = M.layers.filter(L => L.visible !== false).flatMap(L => L.items.filter(x => x.t === 'door'));
-    for (const L of M.layers) {
-      if (L.visible === false) continue;
-      if ((L.cells || []).length)
-        for (const [x1, y1, x2, y2] of wallSegs(L, doorsAll)) walls.push({ x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
-      for (const it of L.items) {
-        if (it.t === 'door') {
-          const h = (M.cell / 2) * k;
-          walls.push(
-            it.v
-              ? { x1: it.x * k, y1: it.y * k - h, x2: it.x * k, y2: it.y * k + h, door: true }
-              : { x1: it.x * k - h, y1: it.y * k, x2: it.x * k + h, y2: it.y * k, door: true }
-          );
-        }
-        if (it.t === 'line' && (LINES[it.kind] || {}).wall) {
-          // замкнутая стена (круглая башня, прямоугольник) — с отрезком от последней точки к первой
-          const B = ptsOf(it, !!it.closed),
-            P =
-              it.smooth !== false
-                ? hdOf(it)
-                  ? sampleB(B, 4, !!it.closed, hdOf(it))
-                  : sample(B, 4, !!it.closed)
-                : it.closed
-                  ? [...B, B[0]]
-                  : B;
-          for (let i = 1; i < P.length; i++)
-            for (const [x1, y1, x2, y2] of cutDoors(P[i - 1], P[i], doorsAll))
-              walls.push({
-                x1: x1 * k,
-                y1: y1 * k,
-                x2: x2 * k,
-                y2: y2 * k,
-                ...(LINES[it.kind].tall ? { b: 0, t: LINES[it.kind].tall } : {}),
-              });
-        }
-      }
-    }
-    const sc = {
-      id: uid(),
-      // связь сцены с картой (вложенные карты: стол переходит между сценами, не плодя дубли)
-      mapId: M.id,
-      mapK: k,
-      name: M.name,
-      map: png,
-      w: Math.round(M.w * k),
-      h: Math.round(M.h * k),
-      bg: '#0d1418',
-      grid: {
-        size: Math.round(M.cell * k),
-        type: M.grid.type === 'none' ? 'none' : M.grid.type,
-        color: '#9fe8e0',
-        alpha: M.kind === 'dungeon' ? 0 : 0.18,
-        unit: 1.5,
-        unitName: 'м',
-      },
-      darkness: M.kind === 'dungeon' ? 0.85 : 0,
-      fog: M.kind === 'dungeon' || M.kind === 'battle',
-      walls,
-      lights: [],
-      drawings: [],
-      tokens: [],
-      combat: { on: false, round: 1, mode: 'pass', list: [], active: null },
-      explored: null,
-      // сетка высот для 3D-вида (map-3d-height.js): игрок получает рельеф вместе со сценой
-      hgt: heightOf(M, areaD),
-    };
-    // рельеф у сцены (флажок карты): высота земли в метрах через полклетки стола (terrain.js)
-    if (M.ter3d) {
-      const f = metersOf(M, areaD, M.lvM);
-      Terrain.put(sc, f ? Terrain.fromFn(sc, (x, y) => f(x / k, y / k)) : Terrain.blank(sc));
-    }
-    return sc;
-  }
-
   function attachKeys() {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('keyup', onKeyUp);
@@ -2863,6 +2773,7 @@ const Maps = (() => {
     areaD,
     wallSegs,
     newMap,
+    m3d,
     _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length, paintNow, setView }),
   };
 })();

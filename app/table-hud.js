@@ -1,4 +1,4 @@
-import { TS, combatOrder, netMine } from './table-state.js';
+import { TS, combatOrder, netMine, scr } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, $, esc, icon, toast } from './util.js';
 import { Conds } from './conds.js';
@@ -188,8 +188,10 @@ function makeHud(T) {
       s = (Number(cur.size) || 1) * T.cell() * TS.view.s,
       // мелкий токен (карта отдалена): меню не меньше 96 px, по центру токена — кнопки не наезжают друг на друга
       w = Math.max(96, Math.round(s)),
-      x = r.left - c.left + TS.view.x + cur.x * TS.view.s + s / 2 - w / 2,
-      y = r.top - c.top + TS.view.y + cur.y * TS.view.s + s / 2 - w / 2;
+      hc = ((Number(cur.size) || 1) * T.cell()) / 2,
+      q = scr(cur.x + hc, cur.y + hc, hc),
+      x = r.left - c.left + q[0] - w / 2,
+      y = r.top - c.top + q[1] - w / 2;
     el.style.left = Math.round(x) + 'px';
     el.style.top = Math.round(y) + 'px';
     el.style.width = el.style.height = w + 'px';
