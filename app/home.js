@@ -701,11 +701,11 @@ async function home(v) {
       true
     );
   }
-  // окно выбора системы: новый персонаж (B — кампания, в которую он создается) или «Пустой бланк»
+  // окно выбора системы: новый персонаж (B — кампания, в которую он создается) или «Редактор чарников»
   const pickSys = (kind, B) => {
     const only = (B && B.sys) || '';
     const box = Modal.open(
-      HTM`<h2>${kind === 'new' ? 'Новый персонаж' : 'Пустой бланк'}: система</h2><div class="sgrid tiles">${[
+      HTM`<h2>${kind === 'new' ? 'Новый персонаж' : 'Редактор чарников'}: система</h2><div class="sgrid tiles">${[
         ...sys.filter(x => !x.base),
         ...sys.filter(x => x.base && !sys.some(y => y.id === x.base)),
       ]

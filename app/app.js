@@ -1322,7 +1322,7 @@ async function charView0(v) {
   }
   if (state.tab === 'export') await needIn(root, 'exportSheet', m => m.exportTab(root, c, S, E, save, 'export'));
 }
-// «Макет» листа и «Пустой бланк» — ленивый модуль layoutTab (layout-tab.js): собирается при первом открытии, один раз
+// «Макет» листа и «Редактор чарников» — ленивый модуль layoutTab (layout-tab.js): собирается при первом открытии, один раз
 const LT = lazyMake('layoutTab', m =>
   m.makeLayout({
     state,

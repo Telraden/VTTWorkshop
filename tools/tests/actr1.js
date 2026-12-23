@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
   await closeM();
   await p.evaluate(() => VTT.go('about'));
   await p.evaluate(() => VTT.Act.run('char.blank'));
-  ok('«Пустой бланк» с экрана настроек: окно выбора системы', /Пустой бланк: система/.test(await title()), await title());
+  ok('«Редактор чарников» с экрана настроек: окно выбора системы', /Редактор чарников: система/.test(await title()), await title());
   await closeM();
   // Ctrl+N
   await p.evaluate(() => VTT.go('lore'));

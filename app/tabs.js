@@ -49,7 +49,7 @@ export const NAMES = {
   gurps: 'Мастерская GURPS',
   systems: 'Системы и пакеты',
   about: 'Настройки',
-  builder: 'Новый персонаж',
+  builder: 'Редактор чарников',
 };
 function titleOf(s) {
   const st = A.state;

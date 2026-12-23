@@ -101,6 +101,21 @@
   --lk-plate-1: var(--pan);
   --lk-plate-2: var(--pan);
 }
+/* шапка и окна поверх листа другой яркости — в теме приложения (цвета — style.css, «тема листа не совпадает»):
+   пластина кнопок, рамка и стекло на body посчитаны из темы листа, здесь — заново из цветов приложения */
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft)[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) :is(header.top, .mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side),
+:root:not([data-theme='light']):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) :is(header.top, .mdl, .qwin, .tray, .dice, .ch-side, .cp-side, .tb-pop, .ipop, .tab-menu, .ted-ctx, .tip, .toast, .rt-side) {
+  --ln-box: color-mix(in srgb, var(--c-line) 55%, var(--c-line-strong));
+  --lk-paper: var(--c-panel-1);
+  --lk-plate-1: var(--c-panel-2);
+  --lk-plate-2: var(--c-panel-1);
+  --lk-plate: linear-gradient(180deg, var(--lk-plate-1), var(--lk-plate-2));
+  --glass: var(--c-panel-1);
+  --glass-2: var(--c-panel-2);
+  --glass-float: var(--c-panel-1);
+  --glass-line: var(--ln-box);
+  --glass-line-top: var(--ln-box);
+}
 /* тема листа другой яркости, чем приложение (светлое приложение и темный лист — и наоборот): акцент и тона кнопок
    в листе — из темы листа, иначе текст цвета акцента приложения ложится на панель листа без контраста */
 :root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft)[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main,

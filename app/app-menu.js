@@ -355,7 +355,7 @@ function subsOf(sec) {
   if (sec === 'tools') {
     const blank = {
       k: 'blank',
-      n: 'Пустой бланк',
+      n: 'Редактор чарников',
       pick: 'builder',
       run: async () => {
         homeSec = 'tools';
