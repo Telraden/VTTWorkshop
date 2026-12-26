@@ -4,6 +4,7 @@ import { partsHTML, LOC_SHORT } from './util-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 import { Chars, Net, feedWrite } from './data-io.js';
 import { WinFloat } from './win-float.js';
+import { ChatFind } from './chat-find.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (util-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -502,10 +503,10 @@ function draw(keepInput) {
   const vis = Dice.vis || 'open',
     docked = el.classList.contains('ch-dock');
   el.morphHTML = HTM`<div class="ch-top"><h3>${icon('u-chat')} Чат</h3><span class="sp"></span>\
-    <button type="button" class="x" data-chact="save" data-tip="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
+    ${ChatFind.btn()}<button type="button" class="x" data-chact="save" data-tip="Сохранить ленту в текстовый файл" aria-label="Сохранить ленту в файл">${icon('u-download')}</button>\
     <button type="button" class="x" data-chact="clear" data-tip="Очистить ленту" aria-label="Очистить ленту">${icon('delete')}</button>\
-    ${docked ? '' : '<button type="button" class="x" data-chact="close" data-tip="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>\
-    <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).map(card).join('') || '<li class="muted small">Здесь будут броски и сообщения. Набери /помощь, чтобы увидеть команды.</li>'}</ul>\
+    ${docked ? '' : '<button type="button" class="x" data-chact="close" data-tip="Закрыть чат" aria-label="Закрыть чат">×</button>'}</div>${ChatFind.row()}\
+    <ul class="ch-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Лента чата">${(msgs || []).filter(ChatFind.ok).map(card).join('') || ChatFind.empty()}</ul>\
     <div class="ch-foot" style="--ch-in-h:${inH}px"><div class="ch-grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-valuenow="${inH}" aria-valuemin="${IN_MIN}" aria-valuemax="${IN_MAX}" aria-label="Высота поля ввода: тяни вверх или вниз, стрелки ↑ ↓" data-tip="Потяни вверх — поле ввода выше, вниз — ниже. Двойной щелчок — как было"></div>\
     <div class="ch-mode"><span class="ch-mgrp" role="radiogroup" aria-label="Кто видит броски">${VIS.map(
       ([k, n, , t]) =>
@@ -525,7 +526,7 @@ function draw(keepInput) {
 function append(x) {
   const el = document.getElementById('chat'),
     log = el && el.querySelector('.ch-log');
-  if (!log) return draw(true);
+  if (!log || ChatFind.on) return draw(true);
   log.querySelectorAll(':scope > li:not([data-chmsg])').forEach(li => li.remove());
   log.insertAdjacentHTML('beforeend', card(x));
   let n = log.children.length - msgs.length;
@@ -838,6 +839,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (e.target.dataset && e.target.dataset.chspk) speaker = e.target.value;
 });
+ChatFind.wire(() => draw(true));
 // вставка картинки в поле чата (Ctrl+V): уменьшается до 900 точек по большей стороне и уходит записью
 document.addEventListener('paste', async e => {
   const inp = e.target.closest && e.target.closest('[data-chin]');
@@ -995,8 +997,7 @@ document.addEventListener('dragstart', e => {
   e.dataTransfer.setData('text/plain', o.text);
   e.dataTransfer.effectAllowed = 'copy';
 });
-// плавающий чат (не во вкладке стола) — общий механизм окон: тянуть за заголовок, размер за любой край и угол,
-// место и размер помнятся (win-float.js). Ручка над режимами — высота поля ввода, она своя
+// плавающий чат (не во вкладке стола) — общий механизм окон (win-float.js). Ручка над режимами — высота поля ввода, она своя
 WinFloat.register({
   name: 'chat',
   sel: '#chat',
@@ -1005,7 +1006,6 @@ WinFloat.register({
   min: [300, 320],
   match: el => !el.classList.contains('ch-dock'),
 });
-// режим по умолчанию — с прошлого раза
 api.kvGet('chat-vis', 'open').then(v => (Dice.vis = Dice.vis || v || 'open'));
 api.kvGet('chat-in-h', IN_DEF).then(v => Number(v) > 0 && inSet(Number(v)));
 const Chat = {

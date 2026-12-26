@@ -434,6 +434,7 @@ function makePanels(T) {
         TS.sc.follow || ''
       )}</select></label>\
       <label class="chk"><input type="checkbox" data-ts="ribbon"${TS.sc.ribbon !== false ? ' checked' : ''}><span>Лента очереди хода в бою</span></label>\
+      ${T.extra.foeHTML()}\
       <label class="chk"><input type="checkbox" data-tcuron="1"${cu.on ? ' checked' : ''}><span>Занавес</span></label>\
       <div class="row gap"><button type="button" class="btn ghost sm" data-tcurimg="1">Картинка занавеса…</button>${
         cu.img ? '<button type="button" class="btn ghost sm" data-tcurimgx="1">Без картинки</button>' : ''
@@ -639,7 +640,7 @@ function makePanels(T) {
               .join(
                 ''
               )}</select></label><label class="chk sm"><input type="checkbox" data-td="znowx"${d.znowx ? ' checked' : ''}><span>Без погоды</span></label></div>\
-            <label class="chk" data-tip="Под потолком — помещение: нет дневного и лунного света и погоды, свет дня заходит только через открытые края. Игроки видят потолок сверху, пока их токен не войдет под него. Лучше рисовать на слое «Передний план»"><input type="checkbox" data-td="roof"${d.roof ? ' checked' : ''}><span>Потолок (помещение)</span></label>`
+            <label class="chk" data-tip="Под потолком — помещение: нет дневного и лунного света и погоды, свет дня заходит только через открытые края. Игроки видят потолок сверху, пока их токен не войдет под него. Лучше рисовать на слое «Передний план»"><input type="checkbox" data-td="roof"${d.roof ? ' checked' : ''}><span>Потолок (помещение)</span></label>${T.extra.roofHTML(d)}`
           : ''
       }
       <details class="tb-menu"${d.trig ? ' open' : ''}>\

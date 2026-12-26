@@ -57,6 +57,19 @@ const RB = ['255,90,90', '255,210,80', '90,240,110', '80,230,255', '110,120,255'
 // виды и стихии, которые рисуют другие модули (table-autofx.js): вид → рисование и длительность; в списки выбора не входят
 const EXTRA = {},
   TINT = {};
+// игроку под туманом: чего не видно, того эффект не выдает. Цель видна, а стрелок нет — след начинается у самой цели
+function seeing(A) {
+  const T = G$.Table && G$.Table.kit,
+    e = A.e;
+  if (!TS.player || !T || !T.fogOn() || !T.seesPoint) return true;
+  if (!T.seesPoint(e.x2, e.y2)) return false;
+  if (!T.seesPoint(e.x, e.y)) {
+    A.L = Math.min(A.L, cellPx() * 0.8);
+    e.x = e.x2 - Math.cos(A.ang) * A.L;
+    e.y = e.y2 - Math.sin(A.ang) * A.L;
+  }
+  return true;
+}
 const kick = () => G$.Table && G$.Table.kit && G$.Table.kit.draw && G$.Table.kit.draw();
 const LIVE = 6000; // сколько миллисекунд эффект хранится в сцене для игроков
 const seen = new Set(),
@@ -216,7 +229,8 @@ function draw(c) {
     c.save();
     c.globalCompositeOperation = mode;
     if (EXTRA[e.k]) {
-      EXTRA[e.k](c, A, t, col);
+      if (A.see === undefined) A.see = seeing(A);
+      if (A.see) EXTRA[e.k](c, A, t, col);
       c.restore();
       continue;
     }

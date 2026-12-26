@@ -8,6 +8,7 @@ import { figSrc } from './fig-src.js';
 import { tbIcon } from './table-pop.js';
 import { MAN } from './combat.js';
 import { Dock } from './table-dock.js';
+import { Recent } from './table-recent.js';
 // Стол: боевая панель (решение автора 26.12.2026 по мотивам Argon Combat HUD: «главное чтобы панель со всем остальным ui
 // не конфликтовала и не мешала ему и была закрываемой»). Стоит над панелью быстрых действий, места в ней ровно на строку:
 // портрет с полосками, наборы оружия, первые атаки, группы (раскрываются вверх), пройденный путь, конец хода.
@@ -180,6 +181,7 @@ function makeArgon(T) {
     const D = ch && ch.data,
       L = [];
     if (ch && T.engOf(t) && T.engOf(t).strikeList) L.push(['atk', 'Атаки', 'u-attack']);
+    if (ch && Recent.has(ch.id)) L.push(['rec', 'Недавнее', 'u-history']);
     if (T.gurpsTok(t)) L.push(['man', 'Маневр', 'u-maneuver', t.man && MAN[t.man] ? 'Сейчас: ' + MAN[t.man][0] : '']);
     if (ch && spellHTML(S, ch)) L.push(['mag', 'Магия', 'u-spellbook']);
     if (ch && G$.ItemUse && G$.ItemUse.tokenList(t, ch)) L.push(['use', 'Вещи', 'u-potion']);
@@ -197,6 +199,8 @@ function makeArgon(T) {
       const p = P();
       return `${p.tgt && t.tgt ? `<div class="mns-tbl">${p.tgt}</div>` : ''}<div class="mns-q">${await Q.embAtk(ch.id, () => refresh())}</div>`;
     }
+    if (open === 'rec')
+      return `<div class="mns-q q-body">${Recent.html(ch.id, (await Q.embAtk(ch.id, () => refresh())) + (await Q.embBody(ch.id, () => refresh(), false, false)))}</div>`;
     if (open === 'man')
       return `<div class="arg-mans" role="group" aria-label="Маневр">${Object.entries(MAN)
         .filter(([k]) => k)
@@ -387,6 +391,10 @@ function makeArgon(T) {
       toast(`${ch.name || 'Персонаж'}: в руках набор ${ROMAN[i]}`);
       return render();
     }
+    if (d.argrec !== undefined && ch) {
+      const x = Recent.get(ch.id, Number(d.argrec));
+      return x && x.spec && G$.Hotbar.run({ kind: 'roll', spec: x.spec, charId: ch.id }, e.shiftKey);
+    }
     if (d.argman !== undefined) {
       G$.ManPick.set('t:' + t.id, d.argman);
       open = '';
@@ -469,7 +477,7 @@ function makeArgon(T) {
     // щелчок по карте закрывает раскрытую группу
     if (open && TS.cv && e.target === TS.cv) toggleOpen(open);
   });
-  for (const k of ['char', 'turnStart', 'turnEnd', 'sceneEnter', 'combatEnd']) bus.on(k, () => void refresh());
+  for (const k of ['char', 'recent', 'turnStart', 'turnEnd', 'sceneEnter', 'combatEnd']) bus.on(k, () => void refresh());
   bus.on('table-side', () => void refresh());
   addEventListener('resize', refresh);
   // ушли со стола — панели нет

@@ -274,6 +274,7 @@ export function combatRules(X, on, NEXT) {
   });
   on('tcact', (b, e, { C }) => {
     C.active = b.dataset.tcact;
+    for (const x of X.T.initGroup(C.active)) x.had = 1;
     if (C.mode === 'init') {
       const t1 = TS.sc.tokens.find(x => x.id === C.active);
       if (t1 && !t1.reload) delete t1.man;

@@ -1,3 +1,4 @@
+import { Emoji } from './table-emoji.js';
 import { TS, dropToken, onTokenDrop, can } from './table-state.js';
 import { Facing } from './table-facing.js';
 import { G$ } from './reg.js';
@@ -336,7 +337,7 @@ function makeZones(T) {
           can('rotate', t)
             ? `<button type="button" data-k="rotl">↶ Повернуть влево</button><button type="button" data-k="rotr">↷ Повернуть вправо</button>`
             : ''
-        }${L.slice(0, 4)
+        }<button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>${L.slice(0, 4)
           .map(
             (e, i) =>
               HTM`<button type="button" data-k="light" data-i="${i}">${icon('u-light-source')}${lightOn(ch, e) ? 'Погасить' : 'Зажечь'}: ${esc(e.name || 'свет')}</button>`
@@ -359,6 +360,7 @@ function makeZones(T) {
       m.remove();
       document.removeEventListener('pointerdown', off, true);
       if (k === 'quick') return T.mini && T.mini.open(t);
+      if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
       if (k === 'cfg') return T.tokCfg.open(t);
       if (k === 'rotl' || k === 'rotr') {
         Facing.turn(t, k === 'rotr' ? 1 : -1);
@@ -393,6 +395,7 @@ function makeZones(T) {
           ${TS.player && !TS.netp ? '' : `<button type="button" data-k="cfg">${icon('settings')}Настройки токена</button>`}\
           <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>\
           <details class="tkm-more"><summary>Еще</summary>\
+          <button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>\
           <button type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>${
             floors().length > 1
               ? `${floorNext(1) ? '<button type="button" data-k="up">▲ На этаж выше</button>' : ''}${
@@ -429,6 +432,7 @@ function makeZones(T) {
   // действие над токеном из меню (короткого или кругового)
   function tokAct(t, k) {
     {
+      if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
       if (k === 'ping') {
         const [x, y] = tc(t);
         TS.pingAt = { x, y, t: Date.now(), focus: true };

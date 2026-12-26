@@ -21,6 +21,9 @@ import { makePlayer } from './table-player.js';
 import { makeUvtt } from './table-uvtt.js';
 import { makeParty } from './table-party.js';
 import { AutoFx } from './table-autofx.js';
+import { Emoji } from './table-emoji.js';
+import { Extra } from './table-extra.js';
+import { makeTimers } from './table-timers.js';
 import { Party } from './party.js';
 import { makeMulti } from './table-multi.js';
 import { makeSide } from './table-side.js';
@@ -1165,6 +1168,8 @@ const Table = (() => {
   const mini = makeMini(T);
   // боевая панель над быстрыми действиями (table-argon.js)
   T.argon = makeArgon(T);
+  T.timers = makeTimers(T);
+  T.extra = Extra;
   side.loadUi();
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------
@@ -1287,6 +1292,7 @@ const Table = (() => {
         ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" data-tip="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" data-tip="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
         ${TS.player && !TS.netp ? '' : HTM`<button type="button" class="tb-ib${T.argon.visible() ? ' on' : ''}" data-targon="1" data-tip="Боевая панель: атаки, наборы оружия, магия, конец хода" aria-label="Боевая панель">${tbIcon('u-attack', 'u-attack')}</button>`}
+        ${GM ? HTM`<button type="button" class="tb-ib" data-ttimers="1" data-tip="Таймеры: обратный отсчет на карте, игроки его видят" aria-label="Таймеры">${tbIcon('u-progress-clock')}</button>` : ''}
         ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" data-tip="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\
@@ -1892,6 +1898,9 @@ const Table = (() => {
         TS.expC = TS.visC = TS.manC = null;
       } else fog.recvMask(p.scene.fogMask);
       TS.plEl = el;
+      // таймеры ведущего (table-timers.js) и поправка часов: now ставит сервер в полной сцене
+      TS.timers = p.timers || [];
+      if (p.now && p.now !== recv.now) TS.skew = (recv.now = p.now) - Date.now();
       ribbon(el);
       curtain(el, p.curtain);
       rollPlaque(el, p.roll);
@@ -2130,7 +2139,7 @@ const Table = (() => {
   }
   function mark(m) {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
-    if (m.fx) return AutoFx.recv(m);
+    if (m.fx) return (m.fx.k === 'emo' ? Emoji : AutoFx).recv(m);
     // метка с разрешенным сдвигом: экран переходит к ней (своя сцена)
     if (m.pull && TS.cv && TS.sc && (!m.sid || m.sid === TS.sc.id)) {
       TS.view.x = TS.cv.clientWidth / 2 - +m.x * TS.view.s;

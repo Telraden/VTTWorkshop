@@ -120,7 +120,7 @@ function makeTable(X) {
     if (!P) {
       c.tv = 0;
       c.tP = null;
-      return X.send(c.ws, { t: 'table', d: { ...o, big } });
+      return X.send(c.ws, { t: 'table', d: { ...o, big, now: Date.now() } });
     }
     if (!full && c.tv && c.tP) {
       // не успевает: состояние не отправляется, а сравнивается позже с тем, что у игрока есть сейчас; недосланные картинки — вернуть в «не отправлены»
@@ -165,7 +165,12 @@ function makeTable(X) {
     const msg = {
       t: 'table',
       v: c.tv,
-      d: { ...o, scene: { ...sc, explored: P.slot.explored || null, fogMask: P.slot.fogMask || null }, big: chunked ? {} : big },
+      d: {
+        ...o,
+        scene: { ...sc, explored: P.slot.explored || null, fogMask: P.slot.fogMask || null },
+        big: chunked ? {} : big,
+        now: Date.now(),
+      },
     };
     qsend(c, JSON.stringify(msg), 'table', chunked);
   }

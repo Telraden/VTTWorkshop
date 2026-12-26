@@ -233,6 +233,8 @@ export function sceneRules(X, on, NEXT) {
     X.draw();
     return toast(TS.sc.paused ? 'Пауза: игроки ждут' : 'Игра продолжается');
   });
+  // таймеры ведущего (table-timers.js)
+  on('ttimers', b => X.T.timers.open(b));
   // цели из шаблона области: все, кого задевает последний шаблон
   on('tmtgt', () => {
     return X.T.targets.fromTpl();

@@ -183,7 +183,7 @@ function burst(spec) {
 }
 function rollAny(spec) {
   // перед броском модули стола дополняют заявку (цель, атакующий, модификаторы по цели, школа урона)
-  const pre = { spec };
+  const pre = { spec, raw: spec };
   bus.emit('preRoll', pre);
   spec = burst(pre.spec);
   if (!spec) return null;

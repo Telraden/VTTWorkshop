@@ -157,6 +157,7 @@ function makeHud(T) {
         F = T.floors();
       return HTM`<div class="hud-pal hud-more">${ch ? `<button type="button" data-hmore="quick">${icon('u-quick-sheet')}Окно персонажа</button><button type="button" data-hmore="sheet">${icon('sheet')}Полный лист</button>` : ''}\
         <button type="button" data-hmore="ping">${icon('u-ping')}Метка сюда и экраны игроков</button>\
+        <button type="button" data-hmore="emo">${icon('u-chat')}Эмодзи над токеном</button>\
         <button type="button" data-hmore="lock">${icon(t.locked ? 'u-unlock' : 'u-lock')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>\
         <button type="button" data-hmore="party">${icon('u-party')}Собрать партию сюда</button>${
           F.length > 1

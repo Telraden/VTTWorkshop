@@ -96,6 +96,7 @@ function makePush(T) {
           ...pack(P, big),
           curtain: TS.store.curtain || null,
           roll: TS.rollShow || null,
+          timers: (TS.store.timers || []).filter(t => !t.gm),
           // сцены, которые игроки могут выбрать сами (глаз во вкладке «Сцены»), и метка «позвать всех»
           pscenes: TS.store.scenes
             .filter(s => (s.camp || '') === (P.camp || '') && (s.plVis || s === P))

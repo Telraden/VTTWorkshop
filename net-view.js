@@ -51,6 +51,13 @@ function forPlayers(d) {
       if (gone.has(C.active)) C.active = '';
       s.combat = C;
     }
+    // «Скрыть врагов до первого хода» (решение автора 26.12.2026): кто еще не ходил, в очереди у игроков не виден
+    if (s.hideFoe && s.combat && Array.isArray(s.combat.list)) {
+      const pcs = new Set((s.tokens || []).filter(t => t.pc || t.party).map(t => t.id));
+      const C = { ...s.combat };
+      C.list = C.list.filter(x => x && (x.side === 'Игроки' || x.had || x.tid === C.active || pcs.has(x.tid)));
+      s.combat = C;
+    }
     if (Array.isArray(s.links))
       s.links = s.links
         .filter(l => l && !l.hidden && l.to)

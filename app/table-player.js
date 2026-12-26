@@ -64,7 +64,9 @@ function makePlayer(T) {
     const C = sc && sc.combat;
     if (!C || !C.on || sc.ribbon === false) return '';
     // как на полотне игроков: чужие — только те, кого видно сквозь туман (иначе лента выдала бы засаду)
-    const vis = x => x.t && !x.t.hidden && (isPC(x.t) || !T.fogOn() || T.seesToken(x.t)),
+    // «Скрыть врагов до первого хода»: кто еще не ходил, в ленте не показан
+    const wait = x => sc.hideFoe && x.r.side !== 'Игроки' && !x.r.had && x.r.tid !== C.active && !isPC(x.t),
+      vis = x => x.t && !x.t.hidden && !wait(x) && (isPC(x.t) || !T.fogOn() || T.seesToken(x.t)),
       all = combatOrder(sc).map(r => ({ r, t: sc.tokens.find(q => q.id === r.tid) })),
       rows = all.filter(vis),
       i = all.findIndex(x => x.r.tid === C.active),

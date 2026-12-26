@@ -541,7 +541,9 @@ function makeDraw(T) {
   // рисунки слоя карты и ведущего (передний план — отдельно, над токенами); слой ведущего у ведущего — полупрозрачным
   // потолок (рисунок с флажком «Потолок»): у игрока пропадает, когда под ним стоит его токен или токен партии;
   // у ведущего — полупрозрачный, чтобы видеть комнату под ним
-  const underRoof = d => {
+  // связанные потолки (d.roofG — имя группы): открываются вместе
+  const underRoof = d => (d.roofG ? (TS.sc.drawings || []).some(q => q.roof && q.roofG === d.roofG && underOne(q)) : underOne(d));
+  const underOne = d => {
     const S = T.shapePts(d);
     if (!S.closed || S.pts.length < 3) return false;
     return TS.sc.tokens.some(t => {

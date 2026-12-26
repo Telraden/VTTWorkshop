@@ -4,6 +4,7 @@ import { Net } from './data-io.js';
 import { Sys } from './systems.js';
 import { Rules } from './rules.js';
 import { Conds } from './conds.js';
+import { ChatFind } from './chat-find.js';
 // Поиск палитры Ctrl+K (решение автора 26.12.2026): откуда берутся находки и что видит игрок.
 // Источники: персонажи, вещи и навыки выбранного персонажа, сцены, лор, хроника, справочник системы, музыка;
 // строка с кубами — бросок, строка со счетом — ответ.
@@ -20,6 +21,7 @@ const GROUPS = [
   ['chron', 'Хроника'],
   ['ref', 'Справочник'],
   ['mus', 'Музыка'],
+  ['chat', 'Чат'],
 ];
 // общие действия, которых у игрока нет
 const GM_ACTS = ['gmscreen'];
@@ -82,6 +84,29 @@ async function lore(pl) {
     for (const c of C.crews || []) add(c.name, 'crews', 'g:' + c.id, 'команда');
   }
   return out;
+}
+
+// ---------- чат: своя лента; скрытый бросок другого находится только как «Скрытый бросок» (chat-find.js) ----------
+async function chat() {
+  if (!G$.Chat) return [];
+  const L = (await G$.Chat.load()) || [];
+  return L.slice(-300)
+    .reverse()
+    .filter(m => m && m.kind !== 'img')
+    .map(m => {
+      const t = ChatFind.textOf({ ...m, who: '' })
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        g: 'chat',
+        name: t.length > 90 ? t.slice(0, 90) + '…' : t,
+        kind: 'Чат',
+        sub: m.who || '',
+        words: t.slice(90),
+        go: () => ChatFind.open(t.split(' ').slice(0, 4).join(' ')),
+      };
+    })
+    .filter(x => x.name);
 }
 
 // ---------- сцены и музыка (только ведущему) ----------
@@ -246,7 +271,7 @@ async function collect() {
     no = () => [],
     get = f => Promise.resolve(f()).catch(e => (console.warn('поиск:', e), [])),
     C = await get(chars),
-    L = await Promise.all([get(() => mine(pl)), get(pl ? no : scenes), get(() => lore(pl)), get(pl ? no : music)]);
+    L = await Promise.all([get(() => mine(pl)), get(pl ? no : scenes), get(() => lore(pl)), get(pl ? no : music), get(chat)]);
   return { pl, sys: await refSys(pl, C), items: [...C, ...L.flat()] };
 }
 
@@ -321,10 +346,10 @@ function rank(x, s) {
 }
 function search(items, q, group) {
   const s = normQ(q.trim()),
-    L = group ? items.filter(x => x.g === group) : items;
+    L = group ? items.filter(x => x.g === group) : s ? items : items.filter(x => x.g !== 'chat');
   if (!s) return L.slice(0, 40);
   const COL = search.col || (search.col = new Intl.Collator('ru', { numeric: true }));
-  return L.map(x => [rank(x, s), x.g === 'ref' ? 1 : 0, x])
+  return L.map(x => [rank(x, s), x.g === 'ref' ? 1 : x.g === 'chat' ? 2 : 0, x])
     .filter(([r]) => r >= 0)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || COL.compare(a[2].name, b[2].name))
     .slice(0, 40)

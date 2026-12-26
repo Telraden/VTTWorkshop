@@ -342,7 +342,7 @@ function makeEvents(T) {
     const turnStart = id => {
       if (!id) return;
       const ids = new Set([id, ...((T.initGroup && T.initGroup(id)) || []).map(x => x.tid)]);
-      for (const t of TS.sc.tokens) if (ids.has(t.id) && !t.reload) delete t.man;
+      T.extra.turn(ids);
     };
     // правила панелей: ключ data-* кнопки → обработчик (table-click.js)
     return TClick.click(e, b, { C, afterBattle, rollInit, spread, turnStart });
@@ -594,7 +594,7 @@ function makeEvents(T) {
       TS.selDraw[t.dataset.td] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
       if (t.dataset.td === 'blocks' || TS.selDraw.blocks || t.dataset.td === 'roof' || TS.selDraw.roof) TS.dirtyVis = true;
       save();
-      if (t.dataset.td === 'trig') panel();
+      if (t.dataset.td === 'trig' || t.dataset.td === 'roof') panel();
       return draw();
     }
     if (t.dataset.tcamp) {

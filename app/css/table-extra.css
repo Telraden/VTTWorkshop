@@ -1,0 +1,160 @@
+/* Стол, малые дополнения: таймеры (table-timers.js), эмодзи (table-emoji.js), недавнее в боевой панели (table-recent.js),
+   поиск по чату (chat-find.js). VTT Workshop © Sardor Isakhodjaev */
+.tb-tmrs {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 120px);
+  pointer-events: none;
+}
+/* окно игроков: сверху по центру — лента хода, таймеры справа */
+.tb-tmrs:not(.tb-c > *) {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  left: auto;
+  transform: none;
+  z-index: 21;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.tmr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c-panel-1) 94%, transparent);
+  color: var(--c-text);
+  font: 13px/1.3 var(--font-ui);
+  pointer-events: auto;
+}
+button.tmr {
+  cursor: pointer;
+}
+button.tmr:hover {
+  border-color: var(--c-turquoise);
+}
+.tmr span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tmr b,
+.tmr-p b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tmr .i,
+.tmr .ui-ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.tmr.low b,
+.tmr.over b {
+  color: var(--danger);
+}
+.tmr.over {
+  border-color: var(--danger);
+}
+.tmr.stop {
+  opacity: 0.75;
+  border-style: dashed;
+}
+.tmr-pop {
+  width: 320px;
+}
+.tmr-p ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--ln);
+  display: grid;
+  gap: 4px;
+}
+.tmr-p li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+  align-items: center;
+  gap: 6px;
+}
+.tmr-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tmr-f {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  align-items: end;
+  gap: 8px;
+}
+.tmr-f .tmr-q {
+  grid-column: 1 / -1;
+}
+.emo-pop {
+  width: 300px;
+}
+.emo-p {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+.emo-b {
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font:
+    20px/1 'Segoe UI Emoji',
+    'Apple Color Emoji',
+    'Noto Color Emoji',
+    sans-serif;
+  cursor: pointer;
+}
+.emo-b:hover,
+.emo-b:focus-visible {
+  border-color: var(--c-turquoise);
+  background: var(--c-panel-2);
+}
+.arg-rec {
+  display: grid;
+  gap: 4px;
+}
+.arg-rb {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.arg-rb span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-find {
+  display: block;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border-bottom: 1px solid var(--ln);
+}
+.ch-find input {
+  width: 100%;
+}
+/* узкая карта: с группой «Недавнее» строка боевой панели та же по ширине */
+.tb-arg.tight .arg-row {
+  gap: 5px;
+}
+.tb-arg.tight .arg-who {
+  width: 92px;
+}
