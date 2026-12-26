@@ -874,7 +874,7 @@ function makeGInv(X) {
       <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${handsHtml(K)}${
         K.G.dollFormHtml ? K.G.dollFormHtml(C) : ''
       }</figcaption>\
-      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-wvart="up" aria-label="${own ? 'Заменить арт' : 'Загрузить арт'}" data-tip="${
+      ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-qol="invSets" aria-label="Комплекты" data-tip="Комплекты: запомнить надетое и переодеться одной кнопкой">${icon('wv-cloak')}<span>Комплекты</span></button><button type="button" class="wv-ab" data-wvart="up" aria-label="${own ? 'Заменить арт' : 'Загрузить арт'}" data-tip="${
         own ? 'Заменить арт' : 'Загрузить арт'
       }: картинка персонажа в полный рост вместо манекена">${icon('u-upload')}<span>${
         own ? 'Заменить арт' : 'Загрузить арт'

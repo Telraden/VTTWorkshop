@@ -518,3 +518,64 @@ button.tmr:hover {
   background: var(--bg);
   color: var(--tx);
 }
+/* кукла D&D и PF2e (doll-d20.js): слоты и фигура — классы wv-… «Инвентаря» (sheet-new.css), цвета — темы листа */
+.dl20 {
+  --wv-fc: 54px;
+  --wv-fc-in: 8px;
+  --wv-bg: var(--c-panel-1);
+  --wv-cell: var(--c-panel-2);
+  --wv-cell-hi: var(--c-panel-3, var(--c-panel-2));
+  --wv-line: var(--ln);
+  --wv-line-2: var(--ln);
+  --wv-gold: var(--c-turquoise);
+  --wv-gold-2: var(--c-text);
+  --wv-gold-dim: var(--c-turquoise);
+  --wv-text: var(--c-text);
+  --wv-text-2: var(--c-text-2);
+  --wv-teal: var(--c-turquoise);
+  --wv-shadow: var(--ln);
+  margin: 0 0 0.6rem;
+}
+.dl20 .wv-hero {
+  max-width: 520px;
+  margin: 0 auto;
+}
+.dl20 .wv-doll {
+  min-height: 0;
+}
+.dl20 .wv-pic {
+  max-height: 440px;
+}
+.dl20-ok > .wv-cell {
+  border-color: var(--c-turquoise);
+  box-shadow: 0 0 0 2px var(--c-turquoise);
+}
+.dl20-m {
+  display: grid;
+  gap: 4px;
+}
+.dl20-m .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+.dl20-m :is(img, svg) {
+  width: 24px;
+  height: 24px;
+}
+/* комплекты снаряжения (inv-sets.js) */
+.ivs {
+  display: grid;
+  gap: 6px;
+}
+.ivs-r {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px;
+  align-items: center;
+}
+.ivs-r .btn {
+  justify-content: space-between;
+}
+.dl20 [data-dlslot] {
+  scroll-margin-top: 140px;
+}

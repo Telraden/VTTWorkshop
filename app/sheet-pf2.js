@@ -1,3 +1,4 @@
+import { DollD20 } from './doll-d20.js';
 import { G$, reg } from './reg.js';
 import { HTM, Ammo, Dice, Inv, askForm, esc, icon, portraitHtml, setTheme, sign, toast } from './util.js';
 import { Tpl } from './sheet-layout.js';
@@ -427,7 +428,7 @@ const PSheet = (() => {
           custom: 'Свое',
         };
       return HTM`<section class="blk"><h3>Снаряжение</h3><p class="muted">Массивность ${k.bulk} · перегруз с ${k.encAt}, предел ${k.maxBulk}${k.bulk > k.encAt ? ' · <b class="bad">перегружен</b>' : ''}\
-        ${E.some(e => (e.traits || []).includes('invested')) ? ` · вложено ${E.filter(e => e.invested).length}/10` : ''}</p><div class="p2-scroll">${Inv.render(
+        ${E.some(e => (e.traits || []).includes('invested')) ? ` · вложено ${E.filter(e => e.invested).length}/10` : ''}</p>${DollD20.html(C, E)}<div class="p2-scroll">${Inv.render(
           E,
           {
             p: 'p',

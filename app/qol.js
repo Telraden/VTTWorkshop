@@ -557,6 +557,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.qset === 'dice3d') $$('.qol-d3').forEach(x => (x.hidden = !t.checked));
 });
+acts.invSets = b => G$.Lazy.need('invSets').then(m => m.InvSets.open(b));
 acts.diceLook = () => G$.Lazy.need('diceWin').then(m => m.DiceWin.open());
 acts.dice3dTry = () =>
   G$.Lazy &&

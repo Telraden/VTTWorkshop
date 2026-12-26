@@ -1,3 +1,4 @@
+import { DollD20 } from './doll-d20.js';
 import { G$, reg } from './reg.js';
 import { HTM, Ammo, Dice, Inv, esc, icon, portraitHtml, rollAny, setTheme, toast } from './util.js';
 import { icoSrc } from './icons.js';
@@ -512,7 +513,7 @@ const DSheet = (() => {
         wIn = b => Inv.kids(eq, b).reduce((n, x) => n + wOf(x) + wIn(x), 0),
         k = K(),
         m = D.coins || {};
-      return HTM`<section class="blk"><h3>Снаряжение</h3>${Inv.render(eq, {
+      return HTM`<section class="blk"><h3>Снаряжение</h3>${DollD20.html(C, eq, e => E.nmItem(S, e))}${Inv.render(eq, {
         p: 'd',
         head: '<tr><th>Предмет</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Вес</th><th>Надето</th><th>Где</th></tr>',
         info: b => `внутри ${Math.round(wIn(b) * 10) / 10} фнт.`,
