@@ -1095,7 +1095,7 @@ const GURPS4 = (() => {
       else if (pre) [ru, spec] = [N.pre[pre], join(b.slice(pre.length + 1))];
       else if (kind === 't' && / Rank$/.test(b)) [ru, spec] = [K.Rank, join(b.slice(0, -5))];
     }
-    return ru ? ru + (spec ? ` (${spec})` : '') : '';
+    return ru ? ru + (spec && spec.toLowerCase() !== ru.toLowerCase() ? ` (${spec})` : '') : '';
   };
   const nameHtml = (S, kind, x, en) => {
     const e = en || nice(String((typeof x === 'string' ? x : x && x.name) || '')),
