@@ -22,6 +22,7 @@ import {
   askOk,
 } from './util.js';
 import { need } from './lazy.js';
+import { figHtml } from './token-fig.js';
 import { GURPS4 } from './engine-gurps.js';
 import { Sheet } from './sheet.js';
 import { printSheet, sheetHtml } from './sheet-export.js';
@@ -155,7 +156,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     </label><label class="f">Темное зрение<input type="number" min="0" data-tv="dark" value="${c.token.vision.dark}">\
     </label><label class="f">Свой свет: яркий<input type="number" min="0" data-tl="bright" value="${c.token.light.bright}">\
     </label><label class="f">Свой свет: тусклый<input type="number" min="0" data-tl="dim" value="${c.token.light.dim}">\
-    </label></div></section>`;
+    </label></div><h4>Фигурка на 3D-столе</h4>${figHtml(c.token.fig)}</section>`;
   // одна разметка на обе вкладки: «Оформление» оставляет свой раздел, «Экспорт» — все остальные
   const look = [...root.children].find(x => x.tagName === 'SECTION' && ($('h2', x) || {}).textContent === 'Оформление');
   if (look) {
@@ -177,6 +178,10 @@ function exportTab(root, c, S, E, save, mode = 'export') {
   root.onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.tkfig !== undefined) {
+      c.token.fig = b.dataset.tkfig;
+      return save(true);
+    }
     if (b.dataset.utdel || e.target.closest('[data-utdel]')) {
       const id = (e.target.closest('[data-utdel]') || b).dataset.utdel;
       if (!(await askOk('Удалить свою тему?'))) return;

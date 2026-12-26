@@ -12,6 +12,7 @@ const DEG = Math.PI / 180,
   FOV = 34,
   PITCH = [24 * DEG, 88 * DEG];
 // отрисовка процессором: без теней и с мелкой картинкой
+let slow = false; // видеокарта не успевает (до закрытия приложения): без теней, облегченные модели
 const SOFT = /swiftshader|llvmpipe|software|basic render/i;
 
 async function makeStage(holder, o = {}) {
@@ -30,7 +31,7 @@ async function makeStage(holder, o = {}) {
   el.className = 'm3d-cv';
   el.dataset.mkeep = '1';
   holder.insertBefore(el, o.before || null);
-  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, soft ? 1 : 1.5));
+  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, soft || slow ? 1 : 1.5));
   R.setClearColor(0x070c10, 1);
   R.shadowMap.enabled = !soft;
   R.shadowMap.type = T.PCFShadowMap;
@@ -38,11 +39,12 @@ async function makeStage(holder, o = {}) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(FOV, 1, 1, 50000),
     hooks = [],
+    weakL = [],
     trash = [];
   // свет подобран так, что ровная земля выходит того же цвета, что и картинка в обычном виде
   scene.add(new T.HemisphereLight(0xf2f7ff, 0x8a98a4, 1.75));
   const sun = new T.DirectionalLight(0xffffff, 2.1);
-  sun.castShadow = !soft;
+  sun.castShadow = !soft && !slow;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 2;
@@ -251,10 +253,31 @@ async function makeStage(holder, o = {}) {
     if (dead) return;
     for (const f of hooks) f(v, cam);
     R.render(scene, cam);
+    pace();
   }
   // кадр — только по просьбе: в покое видеокарта не занята
   function ask() {
-    if (!raf && !dead) raf = requestAnimationFrame(frame);
+    if (raf || dead) return;
+    askT = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+  // кадр ждет видеокарту: половина из 24 последних дольше 60 мс от просьбы — вид упрощается сам, один раз
+  let askT = 0,
+    lags = [];
+  function pace() {
+    if (soft || slow || document.hidden) return;
+    lags.push(performance.now() - askT);
+    if (lags.length < 24) return;
+    const mid = lags.sort((a, b) => a - b)[12];
+    lags = [];
+    if (mid > 60) weaken();
+  }
+  function weaken() {
+    slow = S.weak = true;
+    sun.castShadow = false;
+    R.setPixelRatio(1);
+    fit();
+    for (const f of weakL) f();
   }
   function shadow() {
     R.shadowMap.needsUpdate = true;
@@ -314,11 +337,14 @@ async function makeStage(holder, o = {}) {
   const ro = new ResizeObserver(fit);
   ro.observe(el);
   fit();
-  return {
+  const S = {
     T,
     R,
     el,
     soft,
+    weak: slow, // облегченный вид
+    weaken,
+    onWeak: f => weakL.push(f),
     scene,
     cam,
     sun,
@@ -357,6 +383,7 @@ async function makeStage(holder, o = {}) {
       el.remove();
     },
   };
+  return S;
 }
 
 // ---------- кнопки камеры: одни у стола и у Картографа ----------

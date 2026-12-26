@@ -135,7 +135,7 @@ function makeTable(X) {
         if (memo) memo.set(c.tP, d);
       }
       // туман не чаще раза в 0,7 с: остальное уходит сразу, а туман — следующей отправкой (c.tLag будит lagFlush)
-      const hold = d.hasSlots && Date.now() - (c.slotAt || 0) < 700;
+      const hold = d.hasSlots && c.tP.scV.id === P.scV.id && Date.now() - (c.slotAt || 0) < 700;
       if (hold ? d.emptyNo && !Object.keys(big).length : d.empty && !Object.keys(big).length) {
         if (hold) c.tLag = true;
         else c.tP = P;
@@ -234,7 +234,7 @@ function makeTable(X) {
     const prev = X.H.tPend && X.H.tPend.scene;
     if (prev) {
       const sc = { ...d.scene };
-      for (const k of SLOTS) if (sc[k] === SAMEM && prev[k] !== undefined && prev[k] !== SAMEM) sc[k] = prev[k];
+      for (const k of [...SLOTS, 'terD']) if (sc[k] === SAMEM && prev[k] !== undefined && prev[k] !== SAMEM) sc[k] = prev[k];
       d = { ...d, scene: sc };
     }
     X.H.tPend = d;
@@ -256,8 +256,12 @@ function makeTable(X) {
     // новому игроку — последнее настоящее разведанное и маска тумана, а не метка «без изменений»
     const sc = o.scene || {};
     X.H.slot = X.H.slot || {};
-    for (const k of ['explored', 'fogMask']) if (sc[k] !== SAMEM) X.H.slot[k] = sc[k] || null;
-    X.H.last = o.scene ? { ...o, scene: { ...sc, explored: X.H.slot.explored || null, fogMask: X.H.slot.fogMask || null } } : o;
+    const kept = {};
+    for (const k of [...SLOTS, 'terD']) {
+      if (sc[k] !== SAMEM) X.H.slot[k] = sc[k] || null;
+      kept[k] = X.H.slot[k] || null;
+    }
+    X.H.last = o.scene ? { ...o, scene: { ...sc, ...kept } } : o;
     for (const c of X.H.clients.values())
       if (c.ok) {
         const v = viewOf(c);

@@ -460,7 +460,13 @@ function makeNetMsg(X) {
     // вещи на карте — только с разрешением «Брать вещи» и своим персонажем; поставить токен — только своим (аудит 5, п. 10)
     if (/^(take|stash):/.test(m.id) && (!X.permsOf(X.c).loot || !X.c.charId)) return;
     if (/^p?place:/.test(m.id) && !X.c.charId) return;
-    return X.evOne('zone', { id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40), charId: X.c.charId || '', name: X.c.name });
+    return X.evOne('zone', {
+      id: m.id.slice(0, 40),
+      sid: String(m.sid || '').slice(0, 40),
+      charId: X.c.charId || '',
+      name: X.c.name,
+      perms: X.permsOf(X.c),
+    });
   });
   // цели игрока (клавиша T): видны ведущему и другим игрокам его цветом
   on('tgts', m => {

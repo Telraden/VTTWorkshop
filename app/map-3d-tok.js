@@ -1,7 +1,9 @@
 // 3D карты: токены — картонные фигурки на подставке (решение автора 23.12.2026). Картинку карточки рисует стол
 // (тот же код, что и обычный токен: портрет, полоски, состояния, маневр), здесь — подставка, ножка и поворот к камере.
 // Взятая фигурка приподнимается над картой, как в Tabletop Simulator: видно, что ее несут и куда она встанет.
+// Токен с выбранной фигуркой (token-fig.js) стоит моделью: ткань — цвета стороны, полоски и значки — над головой.
 // VTT Workshop © Sardor Isakhodjaev
+import { load, geometry, materials } from './map-3d-models.js';
 const UP = 0.62, // запас карточки над портретом (доля размера токена): полоски и подпись маневра
   SIDE = 1.5, // ширина карточки в размерах токена: полоски шире портрета
   PX = 220; // точек картинки на размер токена
@@ -12,7 +14,10 @@ function makeTokens(S) {
     disc = new T.CylinderGeometry(0.33, 0.37, 0.06, 28).translate(0, 0.03, 0),
     card = new T.PlaneGeometry(SIDE, 1 + UP).translate(0, (1 + UP) / 2, 0),
     pin = new T.CylinderGeometry(0.02, 0.02, 1, 6).translate(0, 0.5, 0),
+    geos = new Map(), // собранные фигурки
     all = new Map();
+  let last = null,
+    figs = null; // набор фигурок: читается, когда на столе есть хоть одна
   S.scene.add(root);
   function make() {
     const c = document.createElement('canvas');
@@ -36,15 +41,48 @@ function makeTokens(S) {
     root.add(g, m.pin);
     return m;
   }
+  // модель вместо карточки: m.fig — ключ, m.body — тело; пока набор читается, стоит карточка
+  function setFig(m, key) {
+    if (key && !figs) {
+      figs = {};
+      load('figures')
+        .then(o => {
+          figs = o;
+          if (last) sync(last);
+        })
+        .catch(e => console.warn('map-3d-tok', e));
+    }
+    const k = key && figs[key] ? key : '';
+    if (m.fig === k) return false;
+    if (m.body) {
+      m.g.remove(m.body);
+      for (const q of m.body.material) q.dispose();
+      m.body = null;
+    }
+    m.fig = k;
+    m.face.castShadow = !k;
+    if (!k) return true;
+    if (!geos.has(k)) geos.set(k, geometry(T, figs[k], { own: true }));
+    m.body = new T.Mesh(geos.get(k), materials(T));
+    m.body.castShadow = true;
+    m.body.receiveShadow = true;
+    m.body.position.y = 0.06;
+    m.body.scale.setScalar(0.92);
+    m.g.add(m.body);
+    return true;
+  }
   function kill(id) {
     const m = all.get(id);
     all.delete(id);
     root.remove(m.g, m.pin);
+    setFig(m, '');
     m.map.dispose();
     for (const q of [m.base, m.face, m.pin]) q.material.dispose();
   }
-  // list: [{ id, x, y — середина, s — размер, up — над землей (точки карты), lift — несут, col, sig, draw(ctx, k) }]
+  // list: [{ id, x, y — середина, s — размер, up — над землей (точки карты), lift — несут, col, sig, draw(ctx, k),
+  // fig — фигурка, face — куда смотрит (градусы от верха карты; пусто — к камере), dim — скрытый от игроков }]
   function sync(list) {
+    last = list;
     const live = new Set(list.map(q => q.id));
     for (const id of [...all.keys()]) if (!live.has(id)) kill(id);
     let moved = false;
@@ -64,6 +102,17 @@ function makeTokens(S) {
         moved = true;
       }
       m.base.material.color.set(q.col);
+      if (setFig(m, q.fig)) m.sig = '';
+      if (m.body) {
+        m.face3 = q.face;
+        m.body.material[3].color.set(q.col);
+        for (const z of m.body.material)
+          if (z.transparent !== !!q.dim) Object.assign(z, { transparent: !!q.dim, opacity: q.dim ? 0.45 : 1, needsUpdate: true });
+        if (m.dir !== q.face) {
+          m.dir = q.face;
+          moved = true;
+        }
+      }
       if (m.sig !== q.sig) {
         m.sig = q.sig;
         const x = m.c.getContext('2d');
@@ -71,7 +120,7 @@ function makeTokens(S) {
         x.clearRect(0, 0, m.c.width, m.c.height);
         // начало — левый верхний угол токена
         x.setTransform(PX / q.s, 0, 0, PX / q.s, ((SIDE - 1) / 2) * PX, UP * PX);
-        q.draw(x, PX / q.s);
+        q.draw(x, PX / q.s, !!m.fig);
         m.map.needsUpdate = true;
         moved = true;
       }
@@ -84,25 +133,30 @@ function makeTokens(S) {
     const back = -Math.min(1.45, v.pitch * 0.55 + Math.max(0, v.pitch - 1) * 1.6);
     for (const m of all.values()) {
       m.face.rotation.set(back, v.yaw, 0);
-      m.face.position.y = 0.06;
+      // полоски над фигуркой: край «токен — полоски» карточки держится у макушки при любом наклоне
+      const up = m.fig ? figs[m.fig].box[4] * 0.92 + 0.03 : 0;
+      if (m.fig) m.face.position.set(-Math.sin(v.yaw) * Math.sin(back), up - Math.cos(back), -Math.cos(v.yaw) * Math.sin(back));
+      else m.face.position.set(0, 0.06, 0);
+      if (m.body) m.body.rotation.y = m.face3 == null ? v.yaw : Math.PI - (m.face3 * Math.PI) / 180;
     }
   });
   function pick(e) {
     const h = S.ray(e).intersectObjects(
-      [...all.values()].flatMap(m => [m.base, m.face]),
+      [...all.values()].flatMap(m => (m.body ? [m.base, m.body] : [m.base, m.face])),
       false
     );
     for (const q of h) {
       // пустые поля карточки не ловят мышь
       if (q.uv && q.object.geometry === card && (q.uv.y > 1 / (1 + UP) || Math.abs(q.uv.x - 0.5) > 0.45 / SIDE)) continue;
       for (const [id, m] of all)
-        if (m.base === q.object || m.face === q.object) return { d: q.distance, id, x: q.point.x, y: q.point.y, z: q.point.z };
+        if (m.base === q.object || m.face === q.object || m.body === q.object)
+          return { d: q.distance, id, x: q.point.x, y: q.point.y, z: q.point.z };
     }
     return null;
   }
   S.onEnd(() => {
     for (const id of [...all.keys()]) kill(id);
-    for (const g of [disc, card, pin]) g.dispose();
+    for (const g of [disc, card, pin, ...geos.values()]) g.dispose();
   });
   return { sync, pick, ids: () => [...all.keys()], at: id => all.get(id) };
 }

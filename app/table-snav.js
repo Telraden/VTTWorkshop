@@ -1,6 +1,7 @@
 import { TS, enterScene } from './table-state.js';
 import { HTM, esc, icon, toast } from './util.js';
 import { Pop } from './table-pop.js';
+import { TabLinks } from './table-links.js';
 // Панель сцен слева сверху (как навигация сцен в Foundry): короткий список сцен кампании, текущая выделена,
 // значок у сцены, которую видят игроки. Щелчок — перейти. Правый щелчок — меню сцены:
 // открыть, сделать сценой игроков, позвать всех, настройки, загрузить заранее, убрать из этой панели.
@@ -9,12 +10,17 @@ import { Pop } from './table-pop.js';
 let T = null;
 const inCamp = s => (s.camp || '') === (TS.store.camp || '');
 const plScene = () => (TS.store.plScene && TS.store.scenes.find(s => s.id === TS.store.plScene)) || TS.sc;
+// партия разделилась: чьи игроки видят эту сцену
+const own = s => {
+  const L = TabLinks.who(s).join(', ');
+  return L ? `<i class="tb-snp" data-tip="Здесь сейчас: ${esc(L)}" aria-label="Здесь сейчас: ${esc(L)}">${icon('u-party')}</i>` : '';
+};
 function html() {
   const L = TS.store.scenes.filter(s => inCamp(s) && (s.nav !== false || s === TS.sc)),
     P = plScene();
   return HTM`<ul class="tb-snl">${L.map(
     s =>
-      `<li><button type="button" class="tb-sn${s === TS.sc ? ' on' : ''}" data-snav="${esc(s.id)}" data-tip="Перейти. Правый щелчок — меню сцены">${s === P ? `<i class="tb-snp" data-tip="Эту сцену видят игроки" aria-label="Эту сцену видят игроки">${icon('u-show-players')}</i>` : ''}<span>${esc(s.name)}</span>${
+      `<li><button type="button" class="tb-sn${s === TS.sc ? ' on' : ''}" data-snav="${esc(s.id)}" data-tip="Перейти. Правый щелчок — меню сцены">${s === P ? `<i class="tb-snp" data-tip="Эту сцену видят игроки" aria-label="Эту сцену видят игроки">${icon('u-show-players')}</i>` : ''}<span>${esc(s.name)}</span>${own(s)}${
         s.plVis
           ? ''
           : `<i class="tb-snh" data-tip="Игроки не могут выбрать ее сами" aria-label="Игроки не могут выбрать ее сами">${icon('u-hide')}</i>`

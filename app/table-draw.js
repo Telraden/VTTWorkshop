@@ -954,6 +954,7 @@ function makeDraw(T) {
     // 3D: G — разметка земли (кольца, стрелка, прицел; портрет стоит фигуркой), K — карточка фигурки (портрет, полоски, значки)
     const D3 = TS.d3,
       K = !!(D3 && D3.card),
+      B = K && !!D3.bare, // над фигуркой-моделью: полоски и значки без портрета
       G = !!(D3 && !K && D3.stands(t));
     if (t.prop) {
       const [px, py] = T.tc(t);
@@ -995,7 +996,7 @@ function makeDraw(T) {
           ]);
         else TS.ctx.arc(cx, cy, s / 2 - 2 + pad, 0, 7);
       };
-    if (G) {
+    if (G || B) {
       /* портрет — на фигурке */
     } else if (P) {
       const k = Math.min(s / im.width, s / im.height);
@@ -1006,7 +1007,7 @@ function makeDraw(T) {
       TS.ctx.fillStyle = t.color || (t.charId ? '#1a8f86' : '#33306e');
       TS.ctx.fill();
     }
-    if (P || G) {
+    if (P || G || B) {
       /* форма уже нарисована */
     } else if (im) {
       TS.ctx.save();
@@ -1035,7 +1036,7 @@ function makeDraw(T) {
     // кольцо по стороне токена (token-side.js); выбранный и ходящий токены выделяются поверх
     TS.ctx.strokeStyle = active ? '#eaf6ff' : t === TS.sel ? '#5ee8dc' : sideColor(t, TS.player);
     outline(P ? 1 / TS.view.s : 0);
-    TS.ctx.stroke();
+    if (!B) TS.ctx.stroke();
     // сетевая игра: персонаж подключенного игрока — тонкое внешнее кольцо цвета этого игрока
     // направление взгляда: стрелка у края токена; у выделенного (или у всех — настройка сцены) — сектора: перед, бока, тыл
     // круг обзора (GURPS): зеленый — видит прямо, желтый — защита со штрафом, красный — слепая зона; размер — по токену;

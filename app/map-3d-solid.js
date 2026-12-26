@@ -1,7 +1,8 @@
 // 3D карты: тела — стены, двери, окна и поднятые предметы (часть map-3d.js). Все одинаковое рисуется одной пачкой
 // (InstancedMesh), поэтому сотни стен и деревьев стоят мало. Стена режется на куски около клетки: туман закрывает ее кусками.
 // VTT Workshop © Sardor Isakhodjaev
-import { kindOf } from './map-3d-kinds.js';
+import { kindOf, modelOf } from './map-3d-kinds.js';
+import { load, geometry, materials, PAL } from './map-3d-models.js';
 
 const COL = { wall: 0x93a1ac, door: 0x8a6443, window: 0x93a1ac, glass: 0x9fdcf5, invis: 0x5fb4ff, secret: 0x6b8fc9 };
 
@@ -19,16 +20,19 @@ function makeSolids(S) {
     P = new T.Vector3(),
     Z = new T.Vector3(),
     C = new T.Color();
+  const geos = new Map(); // собранные модели: правка карты не собирает их заново
   let walls = [],
     objs = [],
+    lastSet = null,
     shadeF = null;
   S.scene.add(root);
   const drop = L => {
     for (const m of L) {
       root.remove(m.mesh);
       m.mesh.dispose();
-      m.mesh.material.dispose();
+      if (!m.mats) m.mesh.material.dispose();
       if (m.own) m.mesh.geometry.dispose();
+      if (m.mats) for (const q of m.mats) q.dispose();
     }
   };
   // картинка → текстура (один раз); ждет загрузки сама
@@ -44,7 +48,7 @@ function makeSolids(S) {
         k = Math.min(1, 512 / Math.max(w, h));
       c.width = Math.max(1, Math.round(w * k));
       c.height = Math.max(1, Math.round(h * k));
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, c.width, c.height);
       // пустые строки снизу: стоячий рисунок опускается на них, чтобы не висел над полом
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       let y = c.height - 1;
@@ -54,6 +58,7 @@ function makeSolids(S) {
       };
       while (y > 0 && bare(y)) y--;
       t.pad = 1 - (y + 1) / c.height;
+      t.c = c;
       t.map = S.texOf(c);
       t.ar = w / h;
       for (const f of t.wait.splice(0)) f();
@@ -67,11 +72,25 @@ function makeSolids(S) {
     }
     return t;
   }
+  // скаты дома: у картинки сверху прозрачные углы закрашены ее средним цветом, иначе по краям крыши дыры
+  function roofMap(t) {
+    if (t.roof) return t.roof;
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      d = t.c.getContext('2d').getImageData(0, 0, t.c.width, t.c.height).data,
+      s = [0, 0, 0, 0];
+    for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) for (let j = 0; j < 4; j++) s[j] += j < 3 ? d[i + j] : 1;
+    c.width = t.c.width;
+    c.height = t.c.height;
+    g.fillStyle = `rgb(${s.slice(0, 3).map(v => Math.round((v / (s[3] || 1)) * 0.8))})`;
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(t.c, 0, 0);
+    return (t.roof = S.texOf(c));
+  }
   function batch(list, L, geo, mat, own) {
     if (!L.length) return;
     const mesh = new T.InstancedMesh(geo, mat, L.length);
-    mesh.castShadow = !mat.transparent;
-    mesh.receiveShadow = !mat.transparent;
+    mesh.castShadow = mesh.receiveShadow = !mat.transparent;
     mesh.frustumCulled = false;
     const b = { mesh, L, own };
     mesh.userData.b = b;
@@ -212,10 +231,82 @@ function makeSolids(S) {
     return o;
   }
   // list: [{ id, s — картинка (или img и s — ключ), x, y, w, h, r (градусы), f, k — вид, ht — высота в точках, ref }]
-  function setObjs(list, cell) {
-    drop(objs);
-    objs = [];
-    const by = new Map();
+  // модели из набора: одна пачка на картинку и отражение. Набор не прочитался — предметы строятся прежним способом
+  const BUDGET = 700000; // граней на карте: больше — облегченный набор
+  let gen = 0;
+  async function setModels(L, cell, g0) {
+    const lite0 = S.soft || S.weak,
+      by = new Map();
+    for (const o of L) {
+      const key = [o.m.set, o.m.n, o.m.st, o.s, o.f ? 1 : 0].join('|');
+      if (by.has(key)) by.get(key).push(o);
+      else by.set(key, [o]);
+    }
+    const names = [...new Set(L.map(o => o.m.set))];
+    let sets;
+    try {
+      sets = await Promise.all(names.map(n => load(n, lite0)));
+      const M = o => sets[names.indexOf(o.m.set)][o.m.n];
+      if (!lite0 && L.reduce((n, o) => n + ((M(o) || {}).tris || 0), 0) > BUDGET) sets = await Promise.all(names.map(n => load(n, true)));
+    } catch (e) {
+      console.warn('map-3d', e);
+      if (g0 === gen)
+        setObjs(
+          L.map(({ m, ...q }) => ({ ...q, m: null })),
+          cell,
+          true
+        );
+      return;
+    }
+    if (g0 !== gen) return;
+    for (const A of by.values()) {
+      const o0 = A[0],
+        m = sets[names.indexOf(o0.m.set)][o0.m.n],
+        roof = o0.m.n.startsWith('roofs/');
+      if (!m) continue;
+      const t = o0.s.startsWith('kits/') ? texture(o0.s, o0.img) : null,
+        make = () => {
+          if (A.dead) return;
+          const ar = t ? t.ar : 1,
+            // у домов длинная сторона картинки — 4 клетки модели, у прочего из набора природы — 1
+            pic = roof ? [4 * Math.min(1, ar), 4 * Math.min(1, 1 / ar)] : null,
+            mats = materials(T, roof ? roofMap(t) : null);
+          for (const o of A) {
+            o.t = t || { ar: 1 };
+            const [w, h] = t ? fitBox(o) : [o.w, o.h];
+            o.k3 = t ? Math.max(w, h) / (roof ? 4 : 1) : w / o.m.w;
+            // мебель и факел значком карты: целиком в место значка
+            if (o.m.set === 'furniture' && o.s.startsWith('mark/')) o.k3 = w / Math.max(1, m.k * 1.6);
+          }
+          const gk = [o0.m.set, o0.m.n, o0.m.st, !!o0.f, m.tris, pic].join('|');
+          if (!geos.has(gk)) geos.set(gk, geometry(T, m, { pal: PAL[o0.m.st], mir: !!o0.f, pic }));
+          const b = batch(objs, A, geos.get(gk), mats);
+          b.model = m;
+          b.mats = mats;
+          shadeObjs();
+          S.shadow();
+        };
+      pend.push(A);
+      if (!t || t.map) make();
+      else t.wait.push(make);
+    }
+  }
+  const WIDE = { table: 2, 'round-table': 1.5, desk: 1.5, counter: 3, chair: 0.5, stool: 0.5, bench: 2, nightstand: 0.5, wardrobe: 1.5, bookshelf: 1.5, barrel: 0.75, sack: 0.5, rack: 1.5, workbench: 2, fireplace: 2, altar: 2, throne: 1.5, console: 2, 'light-torch-wall': 0.5, 'light-torch-banner': 0.75, 'light-torch-stand': 0.5, 'light-brazier-small': 0.75, 'light-lantern-hang': 0.5, 'light-lantern-stand': 0.75, 'light-chandelier': 1.5, 'light-firepit-big': 1.5, 'light-bonfire': 2 }; // prettier-ignore
+  function setObjs(all, cell, add) {
+    if (!add) {
+      drop(objs);
+      objs = [];
+      gen++;
+    }
+    const by = new Map(),
+      list = [],
+      mod = [];
+    for (const q of all) {
+      const m = q.m === undefined ? modelOf(q.s) : q.m;
+      if (m) mod.push({ ...q, m: { ...m, w: WIDE[m.n] || 1 } });
+      else list.push(q);
+    }
+    if (mod.length) setModels(mod, cell, gen);
     for (const q of list) {
       const K = q.k ? { k: q.k, h: 0 } : kindOf(q.s);
       if (!K) continue;
@@ -277,7 +368,12 @@ function makeSolids(S) {
           [w, h] = fitBox(o),
           g = S.hAt(o.x, o.y),
           r = (-(o.r || 0) * Math.PI) / 180;
-        if (b.trunk) put(b.mesh, i, o.x, g - 1, o.y, 0, o.w * 0.1 * on, o.ht * 0.6 * on, o.w * 0.1 * on);
+        if (b.model) {
+          // дом на склоне стоит по нижнему углу: стена не висит в воздухе
+          const q = Math.min(o.w, o.h) * 0.35,
+            y = S.G.a && o.k3 * 4 > 0 && o.m.n.startsWith('roofs/') ? Math.min(g, S.hAt(o.x - q, o.y - q), S.hAt(o.x + q, o.y - q), S.hAt(o.x - q, o.y + q), S.hAt(o.x + q, o.y + q)) : g; // prettier-ignore
+          put(b.mesh, i, o.x, y, o.y, r, o.k3 * on, o.k3 * on, o.k3 * on);
+        } else if (b.trunk) put(b.mesh, i, o.x, g - 1, o.y, 0, o.w * 0.1 * on, o.ht * 0.6 * on, o.w * 0.1 * on);
         else if (b.stand) put(b.mesh, i, o.x, g - (o.t.pad || 0) * h, o.y, S.v.yaw, w * (o.f ? -1 : 1) * on, h * on, on);
         else put(b.mesh, i, o.x, g + it.q.y * o.ht, o.y, r + (it.q.a || 0), w * it.q.kx * (o.f ? -1 : 1) * on, on, h * it.q.ky * on);
         paint(b.mesh, i, b.trunk ? 0x6b523c : 0xffffff, l * (it.q ? it.q.l : 1));
@@ -303,16 +399,25 @@ function makeSolids(S) {
       q = b.L[h.instanceId];
     return { d: h.distance, x: h.point.x, y: h.point.y, z: h.point.z, ...(walls.includes(b) ? { wall: q.w } : { obj: q.o || q }) };
   }
+  // компьютер не успевает (map-3d.js, slow): те же предметы — облегченными моделями
+  S.onWeak(() => {
+    if (!lastSet) return;
+    for (const L of pend) L.dead = true;
+    pend = [];
+    setObjs(...lastSet);
+  });
   S.onEnd(() => {
     for (const L of pend) L.dead = true;
     drop(walls);
     drop(objs);
-    for (const g of [box, flat, card, pole]) g.dispose();
-    for (const t of texs.values()) if (t.map) t.map.dispose();
+    for (const g of [box, flat, card, pole, ...geos.values()]) g.dispose();
+    gen++;
+    for (const t of texs.values()) for (const k of ['map', 'roof']) if (t[k]) t[k].dispose();
   });
   return {
     setWalls,
     setObjs: (list, cell) => {
+      lastSet = [list, cell];
       for (const L of pend) L.dead = true;
       pend = [];
       setObjs(list, cell);

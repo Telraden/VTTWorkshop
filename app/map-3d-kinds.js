@@ -43,6 +43,67 @@ const TOP = {
   nature: S('stack', 0.9),
   stairs: S('stack', 0.25),
 };
+// модели (map-3d-models.js): { set — набор, n — имя в наборе, st — стиль (цвета) }; нет — плитка картинок или стоячий рисунок
+const NO_MODEL = new Set(['terrain/08', 'terrain/09', 'terrain/10', 'terrain/15', 'terrain/16', 'crypt/09', 'crypt/12', 'crypt/13']);
+const FURN = new Set(
+  'table round-table desk counter chair stool bench armchair bed bunk nightstand wardrobe bookshelf chest barrel crate sack rack anvil workbench fireplace stove cauldron altar throne console locker terminal capsule privy washtub'.split(
+    ' '
+  )
+);
+const LIGHTS = new Set(
+  'torch-wall torch-banner torch-stand brazier-small brazier lantern-hang lamppost-banner lamppost lantern-stand chandelier campfire-small firepit firepit-big bonfire'.split(
+    ' '
+  )
+);
+// модель предмета обстановки стола: id из props.js и материал
+const propModel = (id, mat) =>
+  FURN.has(id) || (id.startsWith('light-') && LIGHTS.has(id.slice(6))) ? { set: 'furniture', n: id, st: mat || '' } : null;
+// значки карты (инструмент «Значок»): свои модели — набор map, деревья и камни — nature, мебель — furniture
+const MARKS = new Set(
+  'mountain peak snowpeak range hill volcano volcano2 caldera mesa crag cave village town city capital castle tower gate ruins temple boat ship port bridge flag obelisk portal signpost crystal hatch pass'.split(
+    ' '
+  )
+);
+const MARK_AS = {
+  // «stairs» на карте — плоский значок; модель лестницы ставит переход стола (map-3d-table.js)
+  tree: ['nature', 'trees/01'],
+  oak: ['nature', 'trees/01'],
+  birch: ['nature', 'trees/07'],
+  pine: ['nature', 'trees/02'],
+  fir: ['nature', 'trees/03'],
+  willow: ['nature', 'trees/06'],
+  palm: ['nature', 'trees/08'],
+  deadtree: ['nature', 'trees/05'],
+  bush: ['nature', 'trees/09'],
+  reeds: ['nature', 'trees/14'],
+  rock: ['nature', 'terrain/01'],
+  boulders: ['nature', 'terrain/02'],
+  log: ['nature', 'terrain/04'],
+  well: ['nature', 'terrain/11'],
+  tent: ['nature', 'camp/07'],
+  camp: ['nature', 'camp/08'],
+  campfire: ['nature', 'camp/09'],
+  chest: ['furniture', 'chest'],
+  altar: ['furniture', 'altar'],
+  table: ['furniture', 'table'],
+  bed: ['furniture', 'bed'],
+  barrel: ['furniture', 'barrel'],
+  crate: ['furniture', 'crate'],
+  torch: ['furniture', 'light-torch-stand'],
+};
+function modelOf(src) {
+  const P = String(src || '').split('/'),
+    n = P[P.length - 1].replace(/\.\w+$/, '');
+  if (P[0] === 'mark')
+    return MARKS.has(n) ? { set: 'map', n } : Object.hasOwn(MARK_AS, n) ? { set: MARK_AS[n][0], n: MARK_AS[n][1], st: '' } : null;
+  if (P[0] === 'props') return propModel(n, P[1]);
+  if (P[0] === 'lights') return propModel('light-' + n, P[1]);
+  if (P[0] !== 'kits' || P[1] !== 'nature' || P[2] !== 'top') return null;
+  const k = P[3] + '/' + n;
+  return ['trees', 'roofs', 'terrain', 'camp', 'crypt'].includes(P[3]) && !NO_MODEL.has(k) && Number(n) <= 16
+    ? { set: 'nature', n: k }
+    : null;
+}
 const ISO_FLAT = new Set(['roads', 'plazas', 'floors', 'terrain', 'stairs', 'bridges', 'docks', 'examples']);
 const PROP_FLAT = new Set(['rug']);
 
@@ -57,7 +118,9 @@ function kindOf(src) {
   if (P[2] === 'iso') return ISO_FLAT.has(P[3]) ? null : S('stand', 0);
   return TOP[P[3]] || null;
 }
-const raised = it => it.t === 'asset' && (it.op ?? 1) > 0.5 && !!kindOf(it.src);
+// картинка предмета или значок карты одним ключом
+const srcOf = it => (it.t === 'asset' ? it.src : it.t === 'sprite' ? 'mark/' + it.s : '');
+const raised = it => (it.op ?? 1) > 0.5 && !!srcOf(it) && !!(kindOf(srcOf(it)) || modelOf(srcOf(it)));
 // предметы карты для 3D: [{ id, s — картинка, x, y, w, h — место, r — поворот, f — отражение }] в точках карты × k
 const MAX = 1500;
 function objsOf(M, k = 1) {
@@ -67,11 +130,11 @@ function objsOf(M, k = 1) {
     if (L.visible === false) continue;
     for (const it of L.items || []) {
       if (!raised(it) || o.length >= MAX) continue;
-      const z = (it.size || M.cell) * k,
+      const z = (it.size || (it.t === 'sprite' ? 48 : M.cell)) * k,
         ar = Number(it.ar) > 0 ? Number(it.ar) : 1;
       o.push({
         id: it.id,
-        s: it.src,
+        s: srcOf(it),
         x: R(it.x * k),
         y: R(it.y * k),
         w: R(z * Math.min(1, ar)),
@@ -83,7 +146,7 @@ function objsOf(M, k = 1) {
   }
   return o;
 }
-// рисунки 3/4: на плоской картинке для 3D их нет, они стоят
-const standing = it => it.t === 'asset' && (kindOf(it.src) || {}).k === 'stand' && raised(it);
+// рисунки 3/4 и предметы-модели: на плоской картинке для 3D их нет, они стоят
+const standing = it => raised(it) && (!!modelOf(srcOf(it)) || kindOf(srcOf(it)).k === 'stand');
 const hasStanding = M => (M.layers || []).some(L => L.visible !== false && (L.items || []).some(standing));
-export { kindOf, raised, objsOf, standing, hasStanding };
+export { kindOf, modelOf, propModel, raised, objsOf, standing, hasStanding };

@@ -16,7 +16,7 @@ import { reg, G$ } from './reg.js';
 const REG = 'tables',
   OLD = 'table',
   // поля оглавления, свои у каждой кампании
-  PER = ['active', 'plScene', 'curtain', 'plPull', 'mnsMode'],
+  PER = ['active', 'plScene', 'curtain', 'plPull', 'plOwn', 'mnsMode'],
   keyOf = camp => 'table-c-' + (camp ? String(camp) : 'none'),
   campOf = s => (s && s.camp) || '';
 // объект стола (все сцены) → объекты хранилищ кампаний, прочитанные вместе с ним: Parts помнит у них, что записано

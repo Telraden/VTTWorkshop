@@ -1,13 +1,14 @@
 import { G$, reg, bus } from './reg.js';
 import { HTM, $, $$, Parts, cleanHTML, esc, icon, imgX, sfxGain, toast, uiIcon, uid } from './util.js';
 import { TS, clampZoom, enterScene, netOwn, netMine, combatOrder, can, worldOf } from './table-state.js';
-import { pubOf } from './table-pub.js';
+import { makePush } from './table-push.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
 import { makeEvents } from './table-events.js';
 import { makePanels } from './table-panels.js';
 import { makeZones } from './table-zones.js';
+import { snapTok } from './grid-snap.js';
 import { makeRuler } from './table-ruler.js';
 import { makeVision } from './table-vision.js';
 import { makeFog } from './table-fog.js';
@@ -22,6 +23,7 @@ import { makeMulti } from './table-multi.js';
 import { makeSide } from './table-side.js';
 import { makeHud } from './table-hud.js';
 import { makeNotes } from './table-notes.js';
+import { makeLinks, TabLinks } from './table-links.js';
 import { Hotbar } from './table-hotbar.js';
 import { makeAmb } from './table-amb.js';
 import { makeMenus } from './table-menus.js';
@@ -444,6 +446,9 @@ const Table = (() => {
     get fog() {
       return fog;
     },
+    get storeExp() {
+      return storeExp;
+    },
     get sunLine() {
       return sunLine;
     },
@@ -458,6 +463,9 @@ const Table = (() => {
     },
     get hud() {
       return hud;
+    },
+    get links() {
+      return links;
     },
     get notes() {
       return notes;
@@ -695,9 +703,11 @@ const Table = (() => {
     (dir < 0 ? H.fl : H.bl).push(lab);
     const o = sceneParse(H.last),
       prevLog = TS.sc.atkLog || [],
+      prevTok = TS.sc.tokens,
       r0 = Number(TS.sc.expReset) || 0;
     for (const k of Object.keys(TS.sc)) if (!(k in o) && !['explored', 'expTok', '_sun', '_hour', '_roll'].includes(k)) delete TS.sc[k];
     Object.assign(TS.sc, o);
+    TabLinks.keepMoved(TS.sc, prevTok);
     // урон персонажам записан в их листы: отмена и повтор шага с атакой возвращают и его (как кнопка «Отменить» в журнале)
     T.atkHist(prevLog, TS.sc.atkLog || []);
     // сброс разведанного: отмена возвращает прежнее разведанное, повтор снова сбрасывает
@@ -788,115 +798,8 @@ const Table = (() => {
     );
     push();
   }
-  // Окну игроков крупные строки (картинка карты, картинки токенов) уходят один раз, дальше — короткой ссылкой «номер»:
-  // иначе каждое сохранение гнало бы через IPC мегабайты. Новое окно игроков сообщает о себе — и все отправляется заново.
-  const BIG = 4096;
-  const bigSent = new Map();
-  // номера крупных частей только растут: после «отправить заново» старый номер не получит другое содержимое
-  let bigN = 0;
-  const packBig = (obj, add) =>
-    JSON.parse(
-      JSON.stringify(obj, (k, v) => {
-        if (typeof v !== 'string' || v.length < BIG) return v;
-        let r = bigSent.get(v);
-        if (!r) {
-          r = '\u0002' + ++bigN;
-          bigSent.set(v, r);
-          add[r] = v;
-        }
-        return r;
-      })
-    );
-  // Разведанное и маска тумана меняются часто: в общий пул не попадают (он рос бы без конца). У каждого поля одно место:
-  // новое значение уходит целиком и заменяет прежнее, неизменное — меткой SAME.
-  const SAME = '\u0002same';
-  const slotSent = { explored: null, fogMask: null, terD: null };
-  const slot = (k, v) => {
-    v = v || null;
-    if (v && v === slotSent[k]) return SAME;
-    slotSent[k] = v;
-    return v;
-  };
-  const resend = () => {
-    bigSent.clear();
-    slotSent.explored = slotSent.fogMask = slotSent.terD = null;
-  };
-  // заглушка API в браузере тоже имеет onAppKey (пустой): окно игроков там сообщает о себе через BroadcastChannel,
-  // поэтому слушаем его всегда, когда нет оболочки Electron (нет tablePush) — иначе новое окно получало бы ссылки на картинки без самих картинок
-  if (api.onAppKey && api.tablePush)
-    api.onAppKey(k => {
-      if (k !== 'playerNew') return;
-      resend();
-      if (TS.sc && !TS.player) push();
-    });
-  else if (window.BroadcastChannel)
-    new BroadcastChannel('vtt-table-hello').onmessage = () => {
-      resend();
-      if (TS.sc && !TS.player) push();
-    };
-  // не чаще раза в 150 мс: уже назначенная отправка не откладывается (иначе частые вызовы не дали бы отправить ничего)
-  function push() {
-    if (TS.netp) return;
-    if (TS.pushT) return;
-    TS.pushT = setTimeout(() => {
-      TS.pushT = null;
-      if (!TS.sc || !TS.store) return;
-      // окно игроков показывает сцену, куда ведущий «позвал всех», иначе — ту, где сейчас ведущий
-      const P = (TS.store.plScene && TS.store.scenes.find(s => s.id === TS.store.plScene)) || TS.sc,
-        own = P === TS.sc;
-      // игрокам уходит свежее разведанное каждого токена
-      if (own) storeExp();
-      const big = {},
-        // скрытое имя (отметка «Имя скрыто»): игроки видят подставное, настоящее к ним не уходит
-        scene = packBig(
-          {
-            ...P,
-            explored: null,
-            fogMask: null,
-            terD: null,
-            tokens: P.tokens.map(t => (t.anon ? { ...t, name: t.anonName || 'Неизвестный' } : t)),
-          },
-          big
-        );
-      scene.explored = slot('explored', own && TS.expC && !TS.expLoad && TS.expSid === P.id ? TS.expC.toDataURL('image/png') : P.explored);
-      scene.fogMask = slot('fogMask', own ? fog.maskURL() : P.fogMask || null);
-      // рельеф (terrain.js): мазки кисти еще не записаны — записать, чтобы игроки видели их сразу
-      if (own) Terrain.commit(P);
-      scene.terD = slot('terD', P.terD || null);
-      const payload = {
-        scene,
-        curtain: TS.store.curtain || null,
-        roll: TS.rollShow || null,
-        chars: Object.fromEntries(P.tokens.filter(t => t.charId && TS.chars[t.charId]).map(t => [t.charId, slimChar(TS.chars[t.charId])])),
-        // сцены, которые игроки могут выбрать сами (глаз во вкладке «Сцены»), и метка «позвать всех»
-        pscenes: TS.store.scenes
-          .filter(s => (s.camp || '') === (P.camp || '') && (s.plVis || s === P))
-          .map(s => ({ id: s.id, name: s.name })),
-        lead: P.id,
-        pull: TS.store.plPull || 0,
-        // календарь кампании без скрытых событий (table-cal.js)
-        cal: TS.calPub || null,
-        // игрокам по сети: картинка, полоски, зрение и свет токенов с персонажем без листа (net-main.js playerView)
-        pub: pubOf(P.tokens),
-      };
-      payload.chars = packBig(payload.chars, big);
-      payload.pub = packBig(payload.pub, big);
-      payload.big = big;
-      if (api.tablePush) api.tablePush(payload);
-      else if (window.BroadcastChannel) new BroadcastChannel('vtt-table').postMessage(payload);
-    }, 150);
-  }
-  const slimChar = c => ({
-    id: c.id,
-    name: c.name,
-    portrait: c.portrait,
-    system: c.system,
-    data: c.data,
-    token: c.token,
-    // спутник: хозяин — права игрока-хозяина на токен спутника (table-state.js myChar, net-main.js playerView)
-    ...(c.pet ? { pet: c.pet } : {}),
-    items: (c.items || []).filter(i => i.cat === 'Доспехи'),
-  });
+  // стол игрокам: их окну и по сети (table-push.js)
+  const push = makePush(T);
   const img = src => {
     if (!src) return null;
     if (!TS.imgs[src]) {
@@ -973,10 +876,12 @@ const Table = (() => {
   const amb = makeAmb(T);
   // поверх полотна — булавки заметок и меню токена: они идут за видом карты при каждой перерисовке
   let notes = null,
+    links = null,
     hud = null;
   const draw = (...a) => {
     const r = drawCv(...a);
     if (notes) notes.place();
+    if (links) links.place();
     if (hud) hud.place();
     firstStep();
     return r;
@@ -1074,6 +979,7 @@ const Table = (() => {
         )
       );
     if (TS.tool === 'note') return notes.subBar(tip);
+    if (TS.tool === 'link') return links.subBar(tip);
     if (TS.tool === 'sound') return amb.subBar(tip);
     if (TS.tool === 'light' && G$.TableVision)
       return (
@@ -1241,6 +1147,7 @@ const Table = (() => {
   const side = makeSide(T);
   hud = makeHud(T);
   notes = makeNotes(T);
+  links = makeLinks(T);
   Hotbar.T = T;
   // компактные окна у места действия: атака по цели, настройки токена, быстрые настройки сцены
   const menus = makeMenus(T);
@@ -1336,6 +1243,7 @@ const Table = (() => {
       ['fog', 'Туман вручную', 'u-fog-brush', 'F'],
       ['ter', 'Рельеф: высота земли сцены', 'u-elevation', 'H'],
       ['note', 'Заметки на карте', 'u-pin', 'N'],
+      ['link', 'Переходы: лестница, люк, портал', 'u-teleport', 'J'],
       ['vfx', 'Эффекты: взрыв, волна, луч, струя, брызги', 'u-magic', 'X'],
       ['break', 'Разрушение: пробить стену, разбить объект карты', 'u-damage', 'B'],
     ];
@@ -1996,7 +1904,7 @@ const Table = (() => {
       }
       if (first || prevId !== TS.sc.id) {
         first = false;
-        setTimeout(fit, 20);
+        setTimeout(links.arrive, 20);
       } else draw();
     };
     if (api.onTableData) api.onTableData(recv);
@@ -2164,8 +2072,7 @@ const Table = (() => {
   function stepOff(s, t, x, y) {
     if (!s || !t) return false;
     const c = (s.grid || {}).size || 70,
-      nx = Math.round(x / c) * c,
-      ny = Math.round(y / c) * c;
+      [nx, ny] = snapTok({ ...(s.grid || {}), size: c }, t.size || 1, x, y, t.free);
     if (t.charId && Array.isArray(s.walls)) {
       const was = TS.sc;
       try {

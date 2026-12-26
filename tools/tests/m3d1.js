@@ -52,6 +52,11 @@ async function run(b, w, h) {
     add('chair', 'props/wood/chair.webp', 9, 9, 1);
     L.items.push({ id: 'wl', t: 'line', kind: 'wall', smooth: false, closed: true, width: 6, pts: [[c * 12, c * 8], [c * 21, c * 8], [c * 21, c * 16], [c * 12, c * 16]] }); // prettier-ignore
     L.items.push({ id: 'dr', t: 'door', x: c * 16.5, y: c * 16 });
+    // значок карты: замок и дуб встают моделями, роза ветров лежит плоско
+    L.items.push(
+      { id: 'mk1', t: 'sprite', s: 'castle', x: c * 27, y: c * 5, size: c * 3 },
+      { id: 'mk2', t: 'sprite', s: 'compass', x: c * 27, y: c * 10, size: c * 2 }
+    );
     M.ter3d = true;
     D.paintNow();
     await Parts.save('maps', 'maps', D.store);
@@ -59,10 +64,10 @@ async function run(b, w, h) {
   });
   ok('кнопка «3D» на холсте, само 3D не включено', !(await p.$('.m3d-cv')));
   await p.click('.mm-cv [data-m3d]');
-  await p.waitForFunction(() => VTT.Maps.m3d._st() && VTT.Maps.m3d._st().W.count().objs === 4, null, { timeout: 15000 }).catch(() => null);
+  await p.waitForFunction(() => VTT.Maps.m3d._st() && VTT.Maps.m3d._st().W.count().objs === 5, null, { timeout: 15000 }).catch(() => null);
   await p.waitForTimeout(500);
   const c1 = await p.evaluate(() => VTT.Maps.m3d._st() && VTT.Maps.m3d._st().W.count());
-  ok('в 3D стоят стены, дверь и четыре предмета', c1 && c1.objs === 4 && c1.walls > 20, JSON.stringify(c1));
+  ok('в 3D стоят стены, дверь и предметы', c1 && c1.objs === 5 && c1.walls > 20, JSON.stringify(c1));
   // точка экрана предмета или места карты
   const pt = (x, y, up = 0) =>
     p.evaluate(
@@ -110,6 +115,8 @@ async function run(b, w, h) {
   await p.evaluate(() => (VTT.Maps._dbg().opt.shape = 'rect'));
   await p.click('[data-mmt="area"]');
   await p.evaluate(() => (VTT.Maps._dbg().opt.shape = 'rect'));
+  // панель инструмента на узком экране меняет высоту холста: точки экрана — после того, как он встал
+  await p.waitForTimeout(300);
   await dragTo(await pt(10, 3), await pt(14, 6));
   const ar = await p.evaluate(() => { const M = VTT.Maps._dbg().M, L = M.layers.flatMap(q => q.items), a = L.filter(q => q.t === 'area').pop(); return { n: L.length, x: a && Math.min(...a.pts.map(q => q[0])) / M.cell, y: a && Math.max(...a.pts.map(q => q[1])) / M.cell }; }); // prettier-ignore
   ok(
@@ -147,14 +154,14 @@ async function run(b, w, h) {
   });
   ok(
     'стол открыт в обычном виде, сцена знает предметы, рельеф и картинку для 3D',
-    !S0.on && S0.obj3 === 4 && S0.map3 && S0.ter,
+    !S0.on && S0.obj3 === 5 && S0.map3 && S0.ter,
     JSON.stringify(S0)
   );
   await p.click('.tb-3d [data-m3d]');
   await p.waitForFunction(() => __M.isOn() && __M._st().P.ids().length === 4, null, { timeout: 15000 }).catch(() => null);
   await p.waitForTimeout(700);
   const S1 = await p.evaluate(() => ({ c: __M._st().W.count(), ids: __M._st().P.ids() }));
-  ok('ведущему стоят четыре фигурки, стены и предметы', S1.ids.length === 4 && S1.c.objs === 4 && S1.c.walls > 20, JSON.stringify(S1));
+  ok('ведущему стоят четыре фигурки, стены и предметы', S1.ids.length === 4 && S1.c.objs === 5 && S1.c.walls > 20, JSON.stringify(S1));
   const sp = (x, y, up = 0) =>
     p.evaluate(
       ([x, y, up]) => {
@@ -192,6 +199,26 @@ async function run(b, w, h) {
   const a1 = await tk('Воин');
   ok('фигурка перенесена и встала на клетку', a1[0] === 16 && a1[1] === 12, JSON.stringify(a1));
   ok('пока ее несут, она приподнята и виден путь с подписью', lifted && say > 0, lifted + ' ' + say);
+  // фигурка-модель: выбор в «Настройках токена», тело вместо карточки, снять — карточка вернулась
+  await p.evaluate(() =>
+    VTT.TokCfg.open(
+      __TS.sc.tokens.find(t => t.id === 'Воин'),
+      'look'
+    )
+  );
+  await p.click('.tkc [data-tkfig="knight"]');
+  await p.waitForFunction(() => __M._st().P.at('Воин').body, null, { timeout: 15000 }).catch(() => null);
+  const fg = () => p.evaluate(() => { const m = __M._st().P.at('Воин'); return { fig: __TS.sc.tokens.find(t => t.id === 'Воин').fig || '', body: !!m.body, tri: m.body ? m.body.geometry.index.count / 3 : 0, on: document.querySelector('.tkc .tkf-b.on').dataset.tkfig }; }); // prettier-ignore
+  const f1 = await fg();
+  ok('фигурка «Рыцарь» выбрана и стоит моделью', f1.fig === 'knight' && f1.body && f1.tri > 1000 && f1.on === 'knight', JSON.stringify(f1));
+  await p.screenshot({ path: O + `m3d1-${tag}-fig.png` });
+  await p.click('.tkc [data-tkfig=""]');
+  await p.waitForTimeout(200);
+  const f2 = await fg();
+  ok('«Картинка» возвращает карточку', !f2.fig && !f2.body && f2.on === '', JSON.stringify(f2));
+  await p.click('.tkc [data-tkfig="archer"]');
+  await p.click('.tkc [data-tkcx]');
+  await p.waitForTimeout(200);
   // цель
   await p.evaluate(() => VTT.Table.kit.setTool('target'));
   await p.mouse.click(...(await sp(18.5, 10.5, 0.4)));
@@ -269,6 +296,30 @@ async function run(b, w, h) {
   ok('глазами игроков: виден свой и враг в комнате, летун за стеной — нет', pl.ids.includes('Воин') && pl.ids.includes('Враг') && !pl.ids.includes('Летун'), JSON.stringify(pl)); // prettier-ignore
   ok('скрытый токен игроку не показан', pl.hidden === false);
   ok('без тумана все вернулось', pl.back[0] === 4 && pl.back[1] === pl.all, JSON.stringify(pl));
+  // у каждой сцены свой вид: на обычную сцену — без 3D, обратно — снова 3D, без нажатий
+  const V = await p.evaluate(async () => {
+    const T = VTT.Table.kit,
+      till = async f => {
+        for (let i = 0; i < 60 && !f(); i++) await new Promise(r => setTimeout(r, 100));
+        return f();
+      },
+      a = __TS.sc,
+      b = { ...JSON.parse(JSON.stringify(a)), id: 'flat2', name: 'Обычная', tokens: [], obj3: [], walls: [] };
+    delete b.v3;
+    __TS.store.scenes.push(b);
+    T.goScene(b);
+    const off = await till(() => !__M.isOn() && !document.querySelector('.m3d-cv'));
+    T.goScene(a);
+    const on = await till(() => __M.isOn() && __M._st().P.ids().length === 4 && __M._st().W.count().objs === 5);
+    // две сцены 3D подряд: вторая строится заново, предметы первой не остаются
+    b.v3 = true;
+    T.goScene(b);
+    const two = await till(() => __M.isOn() && !__M._st().P.ids().length && !__M._st().W.count().objs);
+    T.goScene(a);
+    const back = await till(() => __M._st() && __M._st().P.ids().length === 4 && __M._st().W.count().objs === 5);
+    return { v3: a.v3, off, on, two, back };
+  });
+  ok('вид сцены включается сам при переходах: 3D, обычная, 3D, другая 3D', V.v3 && V.off && V.on && V.two && V.back, JSON.stringify(V));
   await p.click('.tb-3d [data-m3d]');
   await p.waitForTimeout(300);
   ok('обычный вид стола вернулся', !(await p.$('.m3d-cv')) && (await p.evaluate(() => !__TS.d3 && !document.querySelector('.d3-on'))));

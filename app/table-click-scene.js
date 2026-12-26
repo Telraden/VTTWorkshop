@@ -137,7 +137,7 @@ export function sceneRules(X, on, NEXT) {
     return NEXT;
   });
   on(null, b => {
-    if (!(X.T.notes && X.T.notes.click(b))) return NEXT;
+    if (!(X.T.notes && (X.T.notes.click(b) || X.T.links.click(b)))) return NEXT;
     return;
   });
   // карточка пустой сцены: «Добавить токены» открывает панель «Добавить на сцену» (повторно не закрывает)

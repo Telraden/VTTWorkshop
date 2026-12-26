@@ -87,6 +87,7 @@
     "net-tunnel.js",
     "net-client.js",
     "net-table.js",
+    "net-view.js",
     "net-msg.js",
     "net-fetch.js",
     "net-plib.js",

@@ -437,9 +437,8 @@ function makeZones(T) {
       if (k === 'up' || k === 'down') {
         const s = floorNext(k === 'up' ? 1 : -1);
         if (!s) return;
-        dropToken(t);
-        s.tokens.push(t);
-        toast(`${t.name || 'Токен'}: этаж ${Number(s.floor) || 0} («${s.name}»)`);
+        T.links.floor(t, s);
+        return toast(`${t.name || 'Токен'}: этаж ${Number(s.floor) || 0} («${s.name}»)`);
       }
       if (k === 'party') {
         // «поставить партию» (как в Roll20): токены персонажей встают на клетки вокруг выбранного токена

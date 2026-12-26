@@ -1253,7 +1253,7 @@ function makeVision(T) {
     c.height = Math.max(1, h);
     return c;
   };
-
+  T.sight = { seers, seerLayer, litMap, ambient, losFresh };
   VIS = { T, tokVision, tokLight, sightOf, isBlind, autoSight, expMode, ambPen, ambient, darkOnly, storeExp, packExp, unpackExp };
   return {
     shapePts,

@@ -5,6 +5,7 @@ import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
 import { shareDef, playersBook } from './net-lore.js';
 import { PNotes } from './party-notes.js';
 import { need } from './lazy.js';
+import { zoneAsk } from './net-zone.js';
 // Сетевая игра (экран «Сетевая игра»): ведущий запускает игру своей кампании, игроки подключаются из своего приложения.
 // Связь, туннели и хранение — в главном процессе (net-main.js); здесь — экран, события и связка с листом, столом и чатом.
 // У ведущего: разрешения игрокам, партия кампании (состав, общий инвентарь) и выполнение запросов игроков к ней.
@@ -567,34 +568,6 @@ async function sceneOf(e) {
     tk = sc && sc.tokens.find(t => t.id === e.tokenId);
   return { T, open, st, sc, tk, onTable: open && T.now().sc === sc };
 }
-// токен персонажа charId на сцене sc рядом с дверью w: от края токена до отрезка двери — меньше половины клетки
-// (стоит в клетке у двери, в том числе по диагонали)
-function doorNear(sc, charId, w) {
-  const g = (sc && sc.grid && Number(sc.grid.size)) || 70;
-  const dSeg = (px, py) => {
-    const vx = w.x2 - w.x1,
-      vy = w.y2 - w.y1,
-      L = vx * vx + vy * vy,
-      k = L ? Math.max(0, Math.min(1, ((px - w.x1) * vx + (py - w.y1) * vy) / L)) : 0;
-    return Math.hypot(px - (w.x1 + k * vx), py - (w.y1 + k * vy));
-  };
-  return (sc.tokens || []).some(t => {
-    if (!charId || t.charId !== charId || t.hidden) return false;
-    const s = (Number(t.size) || 1) * g,
-      x0 = Number(t.x) || 0,
-      y0 = Number(t.y) || 0;
-    // ближайшая к двери точка токена: проверка по краю квадрата токена с шагом в четверть клетки
-    for (let i = 0; i <= 4 * (Number(t.size) || 1); i++)
-      for (const [px, py] of [
-        [x0 + (i * g) / 4, y0],
-        [x0 + (i * g) / 4, y0 + s],
-        [x0, y0 + (i * g) / 4],
-        [x0 + s, y0 + (i * g) / 4],
-      ])
-        if (dSeg(px, py) < g / 2) return true;
-    return false;
-  });
-}
 // свой токен игрока: его персонаж или спутник его персонажа (pets.js: у листа спутника pet.owner — id хозяина)
 const myTok = (e, tk) => !!e.charId && !!tk.charId && (tk.charId === e.charId || (!!G$.Pets && G$.Pets.ownerOf(tk.charId) === e.charId));
 async function applyPatch(e) {
@@ -866,82 +839,8 @@ if (has())
     if (e.type === 'patch') return netQueue(() => applyPatch(e));
     // звук саундпада ведущего
     if (e.type === 'sfx') return G$.Sound && G$.Sound.netFx(e);
-    // игрок щелкнул по зоне-триггеру — срабатывает на открытом столе ведущего (та же сцена)
-    if (e.type === 'zone') {
-      if (/[?&]player=/.test(location.search)) return;
-      const K = G$.Table && G$.Table.kit,
-        sc = G$.Table && G$.Table.now && G$.Table.now().sc;
-      // двери, вещи и зоны меняет только открытый стол ведущего с той же сценой: иначе запись устаревшего стола
-      // затерла бы ходы, записанные мимо стола. Ведущему — подсказка, что игрок просит
-      if (!G$.state || G$.state.view !== 'table' || !sc || (e.sid && e.sid !== sc.id))
-        return toast(`${e.name || 'Игрок'} просит действие на сцене, которая у тебя не открыта`);
-      // игрок просит поставить токен своего персонажа (вкладка «Персонаж»): один токен на сцену, в точку его взгляда
-      const pm = String(e.id || '').match(/^place:(-?\d+),(-?\d+)$/);
-      if (pm) {
-        if (!e.charId || !K) return;
-        if (sc.tokens.some(t => t.charId === e.charId)) return toast(`${e.name || 'Игрок'}: токен уже на сцене`);
-        (async () => {
-          await K.need([e.charId]);
-          K.multi.dropAdd(e.charId, '', Number(pm[1]), Number(pm[2]));
-          toast(`${e.name || 'Игрок'} поставил токен своего персонажа`);
-        })().catch(err => console.error(err));
-        return;
-      }
-      // игрок просит поставить токен своего спутника (pets.js): рядом с токеном хозяина, иначе в середину видимой ведущему сцены
-      const pp = String(e.id || '').match(/^pplace:([A-Za-z0-9_-]+)$/);
-      if (pp) {
-        if (!e.charId || !K) return;
-        (async () => {
-          const pc = G$.Pets ? await G$.Pets.charOf(pp[1]) : null;
-          if (!pc || !pc.pet || pc.pet.owner !== e.charId) return toast(`${e.name || 'Игрок'}: это не его спутник`, 'bad');
-          if (sc.tokens.some(t => t.charId === pc.id)) return toast(`${e.name || 'Игрок'}: «${pc.name}» уже на сцене`);
-          const g = (sc.grid && sc.grid.size) || 70,
-            o = sc.tokens.find(t => t.charId === e.charId);
-          await K.need([pc.id]);
-          K.multi.dropAdd(pc.id, '', o ? o.x + (o.size || 1) * g + g / 2 : g * 3, o ? o.y + g / 2 : g * 3);
-          toast(`${e.name || 'Игрок'} поставил токен спутника «${pc.name}»`);
-        })().catch(err => console.error(err));
-        return;
-      }
-      // вещи на карте: взять из контейнера или с пола своему персонажу, убрать вещь с пола в контейнер
-      const tm = String(e.id || '').match(/^(take|stash):([^:]+):([^:]+)(?::(.*))?$/);
-      if (tm) {
-        if (!G$.TableItems) return;
-        if (tm[1] === 'take') return G$.TableItems.netTake(tm[2], Number(tm[3]), e.charId, e.name, tm[4]);
-        // контейнер — тоже не скрытый и не на слое ведущего (аудит 5, п. 10)
-        const box = sc.tokens.find(q => q.id === tm[3]);
-        if (!e.charId || !box || box.hidden || box.layer === 'gm' || box.gm) return;
-        return G$.TableItems.stash((t => (t && !t.hidden && t.layer !== 'gm' ? t : null))(sc.tokens.find(q => q.id === tm[2])), tm[3]);
-      }
-      // щелчок игрока по значку двери: незапертая и не тайная дверь открывается или закрывается (не во время паузы)
-      if (/^door:/.test(String(e.id || '')) && sc.paused) return;
-      if (/^door:/.test(String(e.id || ''))) {
-        const key = String(e.id).slice(5),
-          at = key.match(/^@(-?\d+),(-?\d+)$/),
-          w =
-            sc &&
-            (!e.sid || e.sid === sc.id) &&
-            (sc.walls || []).find(
-              q => q.door && (at ? Math.abs((q.x1 + q.x2) / 2 - at[1]) <= 1 && Math.abs((q.y1 + q.y2) / 2 - at[2]) <= 1 : q.id === key)
-            );
-        if (!w || w.secret) return;
-        // дверь — только рядом: токен персонажа игрока касается двери или стоит в соседней клетке (решение автора
-        // 14.12.2026, аудит 5, п. 10: «только в 1 клетке»)
-        if (!doorNear(sc, e.charId, w)) return toast(`${e.name || 'Игрок'} тянется к двери издалека: нужно подойти к ней вплотную`);
-        if (w.locked) return toast(`${e.name || 'Игрок'} дергает запертую дверь`);
-        w.open = !w.open;
-        if (K && K.save) {
-          const D = G$.Table.now();
-          if (D.ts) D.ts.dirtyVis = true;
-          K.save();
-          K.push();
-          K.draw();
-        }
-        return;
-      }
-      if (K && K.zoneClick && sc && (!e.sid || e.sid === sc.id)) K.zoneClick(e.id, e.charId, true);
-      return;
-    }
+    // дверь, переход, вещь на карте, зона: просьба игрока
+    if (e.type === 'zone') return zoneAsk(e);
     // цели другого участника — уголки его цветом
     if (e.type === 'tgts' && e.m) return G$.Table && G$.Table.netTgts && G$.Table.netTgts(e.m);
     // музыка и обстановка ведущего
@@ -973,6 +872,7 @@ if (has())
     if (e.type === 'tunback' && e.changed)
       toast('Доступ через интернет снова открыт, но ссылка поменялась: прежняя занята. Дай игрокам новое приглашение', 'bad');
     else if (e.type === 'tunback') toast('Доступ через интернет снова открыт, ссылка прежняя');
+    if (e.type === 'perms' && e.perms) bus.emit('netPerms', e.perms);
     if (e.type === 'perms' && st.client.on && st.client.perms) toast('Ведущий поменял твои разрешения');
     // выбранный способ туннеля не сработал: net-tunnel.js пробует запасной
     if (e.type === 'tuntry' && busy) return ((busy = e.why + ' Пробую ' + TUN_NAME[e.kind] + '…'), draw());

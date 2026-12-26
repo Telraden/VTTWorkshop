@@ -112,6 +112,8 @@ const proxy = net.createServer(c => {
       sc.w = 3000;
       sc.h = 2000;
       sc.name = 'Большая карта';
+      // у игрока нет персонажа: под туманом токены ему не отправляются (net10)
+      sc.fog = false;
       const t = document.createElement('canvas');
       t.width = t.height = 256;
       const tx = t.getContext('2d');

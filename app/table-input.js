@@ -351,11 +351,9 @@ function makeInput(T) {
       if (e.shiftKey) toast('Экраны игроков перемещены к метке');
       return;
     }
-    // заметка на карте: щелчок ставит новую булавку
-    if (TS.tool === 'note') {
-      T.notes.add(x, y);
-      return;
-    }
+    // заметка на карте, конец перехода: щелчок ставит новый
+    if (TS.tool === 'note') return void T.notes.add(x, y);
+    if (TS.tool === 'link') return void T.links.add(x, y);
     // подрежим «Цель» группы «Токены»: щелчок по токену отмечает или снимает цель
     if (TS.tool === 'target') {
       T.multi.target(tokenAt(x, y), true);
@@ -1364,6 +1362,8 @@ function makeInput(T) {
       р: 'ter',
       n: 'note',
       т: 'note',
+      j: 'link',
+      о: 'link',
       s: 'sound',
       ы: 'sound',
       а: 'fog',

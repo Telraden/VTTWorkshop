@@ -17,5 +17,5 @@
 .mm-cv > .tb-3d { left: auto; right: 12px; justify-content: flex-end; }
 .mm-cv > .mm-hint { max-width: calc(100% - 96px); }
 @media (max-width: 600px) { .mm-cv.d3-on > .mm-hint { display: none; } .mm-cv > .tb-3d { left: 12px; } }
-/* узкий экран: слева до низа идут инструменты стола — «3D» справа */
-@media (max-width: 600px) { .tb-c > .tb-3d { left: auto; right: 12px; } }
+/* узкий экран: слева до низа идут инструменты стола — «3D» справа, под шапкой (место считает map-3d-table.js) */
+@media (max-width: 600px) { .tb-c > .tb-3d { left: auto; right: 12px; max-width: calc(100% - 104px); justify-content: flex-end; } .tb-c > .tb-3d .m3d-b { justify-content: flex-end; } }

@@ -1,6 +1,7 @@
 import { TS, can } from './table-state.js';
 import { bus, reg } from './reg.js';
 import { HTM, esc, icon, escLayer } from './util.js';
+import { figOf, figHtml, setFig } from './token-fig.js';
 // Стол: окно «Настройки токена» (как Token Configuration в Foundry). Плавающее, его двигают за шапку и растягивают за угол;
 // место и размер помнятся (localStorage). Вкладки: Основное, Вид, Зрение, Свет и ауры, Ресурсы и бой. Поля — те же, что в боковой
 // панели (tokParts в table-panels.js, data-tt, data-tvt и др.): их разбирают обычные обработчики стола. На время разбора выбранным
@@ -70,10 +71,11 @@ function makeTokCfg(T) {
   const PLAYER_IMG = `<div class="row gap wrap"><button type="button" class="btn ghost sm" data-timglib="1">Картинка из библиотеки</button><button type="button" class="btn ghost sm" data-timg="1">Картинка с диска…</button></div>`;
   function body(t) {
     const P = T.tokParts(t);
-    if (TS.player) return `${P.name}<h4>Картинка</h4>${PLAYER_IMG}<p class="small muted">Остальное в настройках токена меняет ведущий.</p>`;
+    if (TS.player)
+      return `${P.name}<h4>Картинка</h4>${PLAYER_IMG}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t))}<p class="small muted">Остальное в настройках токена меняет ведущий.</p>`;
     switch (W.tab) {
       case 'look':
-        return `${P.img}<h4>Размер и высота</h4>${P.size}${P.snd}<h4>Привязка</h4>${P.att}`;
+        return `${P.img}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t))}<h4>Размер и высота</h4>${P.size}${P.snd}<h4>Привязка</h4>${P.att}`;
       case 'sight':
         return P.sight + P.pc;
       case 'light':
@@ -160,6 +162,13 @@ function makeTokCfg(T) {
       if (b.dataset.tkctab) {
         W.tab = b.dataset.tkctab;
         remember();
+        return render();
+      }
+      if (b.dataset.tkfig !== undefined) {
+        const t = tok();
+        if (!t || !can('look', t)) return;
+        if (!setFig(t, b.dataset.tkfig)) T.save();
+        T.draw();
         return render();
       }
       run(() => T.onClick(e)).then(() => W && render());
