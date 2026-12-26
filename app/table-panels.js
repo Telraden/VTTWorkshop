@@ -523,7 +523,7 @@ function makePanels(T) {
     P.boss = `<label class="chk" data-tip="Полоса здоровья вверху стола у всех (игроки видят полосу без чисел, пока токен не скрыт)"><input type="checkbox" data-tt="boss"${t.boss ? ' checked' : ''}><span>Босс: полоса вверху стола</span></label>`;
     P.anon = HTM`<label class="chk" data-tip="Игроки видят подставное имя (по умолчанию «Неизвестный»); настоящее имя к ним не уходит"><input type="checkbox" data-tt="anon"${t.anon ? ' checked' : ''}><span>Имя скрыто от игроков</span></label>${t.anon ? HTM`<label class="f">Имя для игроков<input data-tt="anonName" value="${esc(t.anonName || '')}" placeholder="Неизвестный"></label>` : ''}`;
     P.xp = xpField(t, ch);
-    P.tags = HTM`<label class="f">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>`;
+    P.tags = HTM`<label class="f">Теги<input data-tt="tags" value="${esc(t.tags || '')}" placeholder="стража, второй этаж"></label>${T.motion.tokHTML(t)}`;
     P.snd = HTM`<label class="f">Звук в его ход<select data-tt="snd"><option value="">без звука</option>${(
       (G$.Sound && G$.Sound.data && G$.Sound.data.fx) ||
       []
@@ -616,7 +616,7 @@ function makePanels(T) {
         </label></div>
       ${
         d.type !== 'text'
-          ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label><label class="f small">Покрытие<select data-td="pat">${FLOORS.map(([k, n]) => `<option value="${k}"${(d.pat || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
+          ? HTM`<label class="chk"><input type="checkbox" data-td="fill"${d.fill ? ' checked' : ''}><span>Заливка</span></label><label class="f small">Покрытие<select data-td="pat">${FLOORS.map(([k, n]) => `<option value="${k}"${(d.pat || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${T.motion.drawHTML(d)}\
             <label class="chk"><input type="checkbox" data-td="blocks"${d.blocks ? ' checked' : ''}><span>Перекрывает обзор и проход</span>\
             </label>${
               d.blocks
@@ -960,7 +960,7 @@ function makePanels(T) {
           ? `<button type="button" class="btn ghost sm" data-tflip="1" data-tip="Перевернутый — низкое укрытие вдоль него">${t.prop.flip ? 'Поставить' : 'Перевернуть'}</button>`
           : ''
       }<label class="chk"><input type="checkbox" data-tt="cont"${t.cont ? ' checked' : ''}><span>Открывается</span></label><label class="f sm">Вид<select data-tpview="1"><option value=""${t.prop.view ? '' : ' selected'}>как на сцене</option><option value="art"${t.prop.view === 'art' ? ' selected' : ''}>рисунок</option><option value="top"${t.prop.view === 'top' ? ' selected' : ''}>сверху</option></select></label><label class="chk" data-tip="Если снять, предмет ставится точно туда, где его отпустили. Разово — Shift при перетаскивании"><input type="checkbox" data-tt="snapg"${t.free ? '' : ' checked'}><span>Привязка к сетке</span></label></div>
-      ${t.cont ? contHTML(t) : ''}${topPick(t)}
+      ${T.motion.tokHTML(t)}${t.cont ? contHTML(t) : ''}${topPick(t)}
       <p class="small muted">Повернуть — Ctrl+колесо над предметом.</p>
       <div class="row gap tb-tokbtn"><button type="button" class="btn danger sm" data-tdel="1">${icon('delete')}Убрать</button></div>`;
   }

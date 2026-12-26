@@ -46,10 +46,10 @@ function dims(p, cell) {
   }
   return [w, h];
 }
-function draw(c, t, cx, cy, cell) {
+function draw(c, t, cx, cy, cell, turn = 0) {
   const p = t.prop,
     [w, h] = dims(p, cell),
-    a = ((Number(t.face) || 0) * Math.PI) / 180,
+    a = ((Number(t.face) || 0) * Math.PI) / 180 + turn,
     // вид: рисунок (арт сбоку) или сверху: выбранная картинка набора, иначе схема
     top = (p.view || (TS.sc && TS.sc.propView) || 'art') === 'top',
     im = top ? (p.top ? tex(p.top) : null) : img(p),

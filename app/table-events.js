@@ -594,7 +594,7 @@ function makeEvents(T) {
       TS.selDraw[t.dataset.td] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) || 1 : t.value;
       if (t.dataset.td === 'blocks' || TS.selDraw.blocks || t.dataset.td === 'roof' || TS.selDraw.roof) TS.dirtyVis = true;
       save();
-      if (t.dataset.td === 'trig' || t.dataset.td === 'roof') panel();
+      if (['trig', 'roof', 'pat'].includes(t.dataset.td)) panel();
       return draw();
     }
     if (t.dataset.tcamp) {

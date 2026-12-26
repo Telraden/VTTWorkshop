@@ -23,6 +23,7 @@ import { makeParty } from './table-party.js';
 import { AutoFx } from './table-autofx.js';
 import { Emoji } from './table-emoji.js';
 import { Extra } from './table-extra.js';
+import { makeMotion } from './table-motion.js';
 import { makeTimers } from './table-timers.js';
 import { Party } from './party.js';
 import { makeMulti } from './table-multi.js';
@@ -1170,6 +1171,7 @@ const Table = (() => {
   T.argon = makeArgon(T);
   T.timers = makeTimers(T);
   T.extra = Extra;
+  T.motion = makeMotion(T);
   side.loadUi();
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------

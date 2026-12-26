@@ -15,6 +15,8 @@ const DEF = {
   autoDmg: true,
   // эффекты атак на столе сами (table-autofx.js)
   autoFx: true,
+  // движущиеся плитки (table-motion.js)
+  tileMove: true,
   timer: false,
   timerSec: 60,
   timerSnd: '',
@@ -386,6 +388,7 @@ function turnHtml(gm = true) {
       'Защита цели провалена — урон бросается и снимается с цели сам. В записи урона в чате — «Вернуть»'
     ) +
     chk('autoFx', 'Эффекты атак', 'Взмах, укол, удар, стрела или выстрел у цели: вид по оружию, цвет по типу урона') +
+    chk('tileMove', 'Движение плиток', 'Вода, облака и вращающиеся предметы на карте. Выключи на слабом компьютере') +
     chk('timer', 'Таймер хода', 'Отсчет времени на ход во вкладке «Бой». Ход сам не заканчивается: это только подсказка') +
     `<div class="row gap qol-tm"><label class="f">Секунд на ход<input type="number" min="10" max="900" step="5" data-qset="timerSec" value="${Number(Q.timerSec) || 60}"></label>` +
     `<label class="f">Звук в конце<select data-qset="timerSnd"><option value="">без звука</option>${fx

@@ -6,7 +6,7 @@ import { TS, layerOf, netOwn, pickable, myChar } from './table-state.js';
 import { MAN } from './combat.js';
 import { Doors } from './table-doors.js';
 import { TableProps } from './table-props.js';
-import { floorTex, wallTex, pattern } from './wall-mats.js';
+import { wallTex, pattern } from './wall-mats.js';
 import { sideColor } from './token-side.js';
 import { Facing } from './table-facing.js';
 import { drawBars } from './table-bars.js';
@@ -427,6 +427,7 @@ function makeDraw(T) {
     if (D3) return;
     drawPause();
     T.fx.kick();
+    T.motion.next(viewR);
   }
 
   // стены с материалом — картинкой материала (assets/walls/<материал>.webp), видны всем как часть карты.
@@ -479,13 +480,15 @@ function makeDraw(T) {
         pts.forEach(([x, y], i) => (i ? TS.ctx.lineTo(x, y) : TS.ctx.moveTo(x, y)));
         if (closed) TS.ctx.closePath();
         // покрытие пола (доски, камень, трава…): картинка assets/floors/<вид>.webp узором; нет картинки — цвет заливки
-        const fl = d.pat && closed && floorTex(d.pat);
+        const fl = (d.pat || d.patImg) && closed && T.motion.tex(d);
         if (fl) {
           TS.ctx.save();
-          // плитка пола — 2 × 2 клетки сцены
+          // плитка пола — 2 × 2 клетки сцены, вода и облака крупнее
           const pt = pattern(TS.ctx, fl),
-            k = (2 * T.cell()) / fl.width;
-          if (pt.setTransform) pt.setTransform(new DOMMatrix().scale(k, k));
+            sz = T.motion.size(d) * T.cell(),
+            k = sz / fl.width;
+          // плывущее покрытие (table-motion.js)
+          if (pt.setTransform) pt.setTransform(new DOMMatrix().translate(...T.motion.shift(d, sz, fl.height * k)).scale(k, k));
           TS.ctx.fillStyle = pt;
           TS.ctx.fill();
           TS.ctx.restore();
@@ -928,7 +931,7 @@ function makeDraw(T) {
     if (t.prop) {
       const [px, py] = T.tc(t);
       if (G) return TableProps.frame(TS.ctx, t, px, py, T.cell());
-      return TableProps.draw(TS.ctx, t, px, py, T.cell());
+      return TableProps.draw(TS.ctx, t, px, py, T.cell(), T.motion.turn(t));
     }
     // вещь на полу — плитка со значком предмета
     if (t.ground) {
@@ -969,7 +972,10 @@ function makeDraw(T) {
       /* портрет — на фигурке */
     } else if (P) {
       const k = Math.min(s / im.width, s / im.height);
+      TS.ctx.save();
+      T.motion.around(TS.ctx, t, cx, cy);
       TS.ctx.drawImage(im, cx - (im.width * k) / 2, cy - (im.height * k) / 2, im.width * k, im.height * k);
+      TS.ctx.restore();
     } else {
       outline(0);
       TS.ctx.closePath();
@@ -982,6 +988,7 @@ function makeDraw(T) {
       TS.ctx.save();
       TS.ctx.clip();
       const r = Math.max(s / im.width, s / im.height);
+      T.motion.around(TS.ctx, t, cx, cy);
       TS.ctx.drawImage(im, cx - (im.width * r) / 2, cy - (im.height * r) / 2, im.width * r, im.height * r);
       TS.ctx.restore();
     } else {
