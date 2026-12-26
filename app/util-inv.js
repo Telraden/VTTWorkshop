@@ -192,11 +192,18 @@ Inv.within = (L, x, e) => {
   for (let y = x, n = 0; y && n < 8; y = Inv.parent(L, y), n++) if (y === e) return true;
   return false;
 };
+// магазин GURPS и АвПП, который убирают в сумку или не берут с собой, вынимается из оружия (util-ammo.js: одна обойма
+// в «Инвентаре» и в бою); у D&D и PF2e (вещи с uid) место колчана на стрельбу не влияет
+Inv.unload = (L, e) => {
+  if (!e.mag || e.uid) return;
+  for (const x of L) if (x.loaded && x.loaded === Inv.id(e)) delete x.loaded;
+};
 // положить e в контейнер box. Ответ: 'ok', 'same' (уже там, или это сама вещь), 'loop' (контейнер в самого себя)
 // Вещь, убранная в сумку, снимается (кольцо в рюкзаке не надето); явно снятая и не заданная — как были.
 Inv.into = (L, e, box) => {
   if (!box || box === e || Inv.parent(L, e) === box) return 'same';
   if (Inv.within(L, box, e)) return 'loop';
+  Inv.unload(L, e);
   e.inside = Inv.id(box);
   box.box = true;
   if (e.worn === true) e.worn = false;
@@ -213,6 +220,7 @@ Inv.before = (L, e, tg) => {
   if (!tg || tg === e) return 'same';
   const par = Inv.parent(L, tg);
   if (par && Inv.within(L, par, e)) return 'loop';
+  if (par && Inv.parent(L, e) !== par) Inv.unload(L, e);
   e.inside = tg.inside || '';
   L.splice(L.indexOf(e), 1);
   L.splice(L.indexOf(tg), 0, e);
@@ -250,6 +258,7 @@ Inv.detach = (L, a) => {
 Inv.toBin = (L, e, id) => {
   const bx = id ? L.find(x => Inv.id(x) === id) : null;
   if (bx && Inv.within(L, bx, e)) return 'loop';
+  if (bx && Inv.parent(L, e) !== bx) Inv.unload(L, e);
   e.inside = id || '';
   if (bx) bx.box = true;
   return 'ok';
@@ -258,6 +267,7 @@ Inv.LOOP = 'Нельзя положить контейнер в самого с�
 // поле «где лежит» в режиме правки: v — метка контейнера или пусто («на себе»)
 Inv.put = (L, i, v) => {
   const it = L[i];
+  if (v && it.inside !== v) Inv.unload(L, it);
   it.inside = v;
   if (v) {
     const bx = L.find(x => Inv.id(x) === v);

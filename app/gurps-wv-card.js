@@ -29,6 +29,85 @@ export const ammoN = (K, b) =>
 export const ammoBox = (K, b) => !!b.mag || (K.isBox(b) && (K.isQuiver(b) || !!(capOf(K, b) || {}).n));
 export const placeBox = (K, b) => K.isBox(b) && !ammoBox(K, b);
 
+// одинаковые вещи одного места — одним значком «×N» (прежний список: одинаковые строки подряд одной строкой)
+export const sigOf = (K, e) =>
+  placeBox(K, e)
+    ? 'box:' + Inv.id(e)
+    : [
+        e.name,
+        e.ru || '',
+        Inv.qty(e),
+        e.weight,
+        e.value,
+        e.notes || '',
+        JSON.stringify(e.grade || ''),
+        e.hand || '',
+        K.isLoaded(e) ? 1 : 0,
+        e.worn === true ? 1 : 0,
+        Number(e.hpLost) || 0,
+        e.destroyed ? 1 : 0,
+        Inv.kids(K.L, e)
+          .filter(k => !k.att)
+          .map(k => `${k.name}|${Inv.qty(k)}`)
+          .join(',') + (e.mag ? `|${ammoN(K, e)}/${e.mag.cap}` : ''),
+        Inv.atts(K.L, e)
+          .map(a => a.name)
+          .join(','),
+      ].join('¦');
+export const hashOf = s => {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+};
+// руки (gurps-hands.js): «Руки: 2 из 2», красным — «рук не хватает»; кто их занимает — в подсказке
+export function handsHtml(K) {
+  const H = G$.Hands;
+  let h = null;
+  try {
+    h = H && H.handsOf(K.D, K.S);
+  } catch (e) {
+    h = null;
+  }
+  if (!h || !h.used.length) return '';
+  const who = h.used.map(u => `${u.name} — ${u.n} ${u.n === 1 ? 'рука' : 'руки'}${u.note ? ' (' + u.note + ')' : ''}`).join('; ');
+  return HTM`<small class="wv-hands${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" tabindex="0" data-tip="${esc(
+    who + (h.over ? '. Сними что-то: базовые правила — две руки, сверх — только «Дополнительные руки».' : '')
+  )}">${icon('wv-hands')}${h.over ? `Рук не хватает: ${h.total} из ${h.arms}` : `Руки заняты: ${h.total} из ${h.arms}`}</small>`;
+}
+
+// окно слота «Боеприпасы»: обойма в оружии, другие при себе и в сумках (патроны внутри обойм не предлагаются)
+export function ammoPop(K, cur, cand, pic) {
+  const b = (e, attr, verb) =>
+      `<button type="button" role="menuitem" ${attr}>${pic(K, e)}<span>${verb}: ${esc(K.nm(e))}${ammoBox(K, e) ? ` — ${ammoN(K, e)}${e.mag ? `/${e.mag.cap}` : ''}` : ''}${
+        K.live(e) ? '' : ' <small>(не с собой)</small>'
+      }</span></button>`,
+    at = e => K.L.indexOf(e),
+    load = e => (K.gunOf(e) ? 'Зарядить' : 'Под руку');
+  return (
+    cur
+      .map(
+        e =>
+          (K.isLoaded(e)
+            ? b(e, `data-wvunl="${at(e)}"`, 'Вынуть')
+            : K.gunOf(e)
+              ? b(e, `class="add" data-wvon="ammo|${at(e)}"`, 'Зарядить')
+              : '') + b(e, `data-wvoff="ammo|${at(e)}"`, 'Убрать в сумку')
+      )
+      .join('') +
+    cand
+      .filter(e => !Ammo.magOf(K.L, e))
+      .map(e => b(e, `class="add" data-wvon="ammo|${at(e)}"`, load(e)))
+      .join('')
+  );
+}
+// карточка обоймы: поставить в оружие или вынуть; где лежит — кнопкой рядом и полем «Где лежит»
+export const magBtn = (K, e, i) =>
+  K.isLoaded(e)
+    ? `<button type="button" class="btn sm" data-wvunl="${i}">Вынуть из оружия</button>`
+    : K.gunOf(e)
+      ? `<button type="button" class="btn sm" data-wvon="ammo|${i}">Зарядить: ${esc(K.nm(K.gunOf(e)))}</button>`
+      : '';
+
 // «Где лежит»: почему место недоступно этой вещи
 export const whereWhy = (K, e, o) =>
   !o.eq

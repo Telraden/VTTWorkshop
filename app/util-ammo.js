@@ -43,6 +43,32 @@ const Ammo = {
   },
   // магазин, в котором запись e лежит патронами; нет — null
   magOf: (eq, e) => Ammo.mags(eq).find(m => e.inside === Ammo.id(m) && Ammo.rounds(eq, m).includes(e)) || null,
+  // оружие, в которое ставится магазин m: сначала prefer (оружие из слота), потом то, к которому магазин привязан
+  gunFor(eq, m, prefer) {
+    const ok = w => !!w && !w.mag && Ammo.fits(eq, w).includes(m);
+    if (!m.mag) return null;
+    return (m.mag.wpn || Ammo.shotsStr(prefer)) && ok(prefer)
+      ? prefer
+      : (m.mag.wpn && (eq || []).find(w => Ammo.id(w) === m.mag.wpn)) || null;
+  },
+  // Поставить магазин в оружие — один путь для «Атак», стола и слота «Боеприпасы» (замечание автора 26.12.2026: снял или
+  // сменил обойму в одном месте — видно в обоих). GURPS и АвПП: магазин из сумки оказывается при себе, прежний (old) уходит
+  // на его место. Магазин не бывает в двух оружиях сразу.
+  load(eq, w, m, old = Ammo.loaded(eq, w)) {
+    Ammo.unload(eq, m);
+    if (!m.uid && !w.inside) {
+      if (m.inside && old && old !== m && !old.inside) old.inside = m.inside;
+      m.inside = '';
+      m.equipped = true;
+      delete m.stored;
+    }
+    w.loaded = Ammo.id(m);
+    Ammo.reloadSfx(w);
+  },
+  // вынуть магазин из оружия, где бы он ни стоял
+  unload(eq, m) {
+    for (const x of eq || []) if (x.loaded === Ammo.id(m)) delete x.loaded;
+  },
   // новый остаток магазина: и число, и патроны внутри (первая запись тратится первой)
   setLeft(eq, m, n) {
     const K = Ammo.rounds(eq, m);
@@ -422,12 +448,8 @@ document.addEventListener('click', e => {
     const w = by(id),
       v = (q(`[data-am-sel="${id}"]`) || {}).value;
     if (!v) return;
-    // магазин не может быть заряжен в два оружия сразу
-    eq.forEach(x => {
-      if (x.loaded === v) delete x.loaded;
-    });
-    w.loaded = v;
-    Ammo.reloadSfx(w);
+    if (!w || !by(v)) return;
+    Ammo.load(eq, w, by(v));
   }
   if (act === 'unmag') {
     eq.forEach(x => {

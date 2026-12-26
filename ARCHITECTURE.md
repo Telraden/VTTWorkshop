@@ -31,7 +31,7 @@
   - `checks(S, data)` — проверки для группового броска;
   - `strikeList(S, data, char)`, `defOf`, `hurt` — атака по цели на столе (у FoM2 еще признак `fate`);
   - у GURPS дополнительно: `injury(o)` — единый расчет травмы, `drAt`, `targetProps`, `majorWound`;
-  - боезапас — общий модуль `Ammo` в `util.js` (магазины лежат в предметах: `mag`, у оружия `loaded`); в GURPS и АвПП остаток — патроны, лежащие в магазине записью, а `mag.cur` — их копия: читать через `Ammo.loaded/fits/mags/sync`, менять через `Ammo.setLeft`; у магазина тип боеприпасов `mag.kind`, время перезарядки берется из характеристики «Выстрелы» оружия, у токена на время перезарядки — `reload`);
+  - боезапас — общий модуль `Ammo` в `util.js` (магазины лежат в предметах: `mag`, у оружия `loaded`); в GURPS и АвПП остаток — патроны, лежащие в магазине записью, а `mag.cur` — их копия: читать через `Ammo.loaded/fits/mags/sync`, менять через `Ammo.setLeft`; поставить магазин в оружие — только `Ammo.load`, вынуть — `Ammo.unload` (при уборке в сумку — `Inv.unload` внутри `Inv.*`): слот «Боеприпасы» вида «Инвентарь» показывает магазин, заряженный в оружие из слота; у магазина тип боеприпасов `mag.kind`, время перезарядки берется из характеристики «Выстрелы» оружия, у токена на время перезарядки — `reload`);
   - `addItem(S, c, it)` — предмет со стола;
   - `quick(S, c, head)`, `quickClick(S, c, b)` — быстрый лист;
   - `levelUp` — повышение уровня.
@@ -370,7 +370,7 @@
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |
 | `table-notes.js` | `util.js`, `table-state.js`, `lore-pv.js` | `lore.js` |
 | `lore-screen.js` | `util-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `ui-morph.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
-| `gurps-wv-card.js` | `item-kind.js`, `util.js`, `shop.js` | `app.js` |
+| `gurps-wv-card.js` | `item-kind.js`, `util.js`, `shop.js` | `gurps-hands.js`, `app.js` |
 | `rules-compendium.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `spell-cols.js`, `gurps-gear-kind.js`, `util.js`, `books.js`, `tr-view.js`, `book-view.js`, `systems.js`, `shop.js` | `modal.js`, `gurps-core.js`, `tabs.js`, `cart.js`, `lore.js`, `app.js` |
 | `wall-mats.js` | — | — |
 | `sheet-gurps-inv.js` | `sys-ui.js`, `gurps-gear-kind.js`, `gurps-limbs.js`, `item-kind.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `gurps-wear.js`, `gurps-wv-card.js` | `conds.js`, `item-use.js`, `item-give.js`, `gurps-hands.js`, `app-menu.js`, `chat.js`, `app.js` |

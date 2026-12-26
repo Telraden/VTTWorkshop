@@ -56,11 +56,12 @@ export function makeAmmo(h) {
       m = rl && eq.find(x => Ammo.id(x) === rl.mag);
     delete t.reload;
     if (!w || !m) return '';
-    eq.forEach(x => {
-      if (x.loaded === rl.mag) delete x.loaded;
-    });
-    w.loaded = rl.mag;
-    Ammo.reloadSfx(w);
+    Ammo.load(
+      eq,
+      w,
+      m,
+      eq.find(x => x.mag && Ammo.id(x) === rl.old)
+    );
     await Chars.save(ch);
     return `${t.name || ch.name}: ${w.name} заряжено (${m.mag.cur} из ${m.mag.cap})`;
   }
@@ -95,15 +96,14 @@ export function makeAmmo(h) {
       fd = R.n ? fastDraw(ch, w) : null,
       turns = Math.max(0, R.n * (R.each ? nx.mag.cur : 1) - (fd && fd.ok ? 1 : 0));
     if (R.n && turns === 0) {
-      w.loaded = Ammo.id(nx);
-      Ammo.reloadSfx(w);
+      Ammo.load(eq, w, nx);
       await Chars.save(ch);
       panel();
       return toast(`${w.name}: заряжено сразу. ${fd.text}`);
     }
     if (turns > 0) {
+      t.reload = { wid, mag: Ammo.id(nx), old: w.loaded || '', left: turns - 1 };
       delete w.loaded;
-      t.reload = { wid, mag: Ammo.id(nx), left: turns - 1 };
       t.man = 'ready';
       await Chars.save(ch);
       if (t.reload.left <= 0) toast(await reloadDone(t));
@@ -112,8 +112,7 @@ export function makeAmmo(h) {
       panel();
       return draw();
     }
-    w.loaded = Ammo.id(nx);
-    Ammo.reloadSfx(w);
+    Ammo.load(eq, w, nx);
     await Chars.save(ch);
     panel();
     toast(`${w.name}: заряжено — ${nx.name || 'магазин'} (${nx.mag.cur} из ${nx.mag.cap})`);

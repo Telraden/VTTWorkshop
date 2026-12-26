@@ -9,7 +9,20 @@ import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
 import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
-import { whereWhy, wvBuyHtml, wvBuyBind, ammoBox, ammoN, capOf, placeBox } from './gurps-wv-card.js';
+import {
+  ammoPop,
+  handsHtml,
+  hashOf,
+  magBtn,
+  sigOf,
+  whereWhy,
+  wvBuyHtml,
+  wvBuyBind,
+  ammoBox,
+  ammoN,
+  capOf,
+  placeBox,
+} from './gurps-wv-card.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (по умолчанию «Новый», sheetNew в sys-ui.js; «Старый» — C.view = 'tabs')
@@ -152,9 +165,9 @@ function makeGInv(X) {
       m.rh = rh ? [rh] : [];
       m.lh = lh ? [lh] : [];
       m.rng = rng.slice(0, 1);
-      // первой — обойма, заряженная в оружие из слота: ее значок и остаток видны в слоте
+      // первой — обойма, заряженная в оружие из слота (где бы ни лежала): слот и «Атаки» показывают одну и ту же
       const ld = m.rng[0] && Ammo.loaded(L, m.rng[0]);
-      m.ammo = all.filter(e => atHand(e) && (isAmmo(e) || isQuiver(e))).sort((a, b) => (b === ld) - (a === ld));
+      m.ammo = all.filter(e => e === ld || (atHand(e) && (isAmmo(e) || isQuiver(e) || e.mag))).sort((a, b) => (b === ld) - (a === ld));
       m.neck = all.filter(e => worn(e) && isNeck(e));
       m.cloak = all.filter(e => worn(e) && isCloak(e));
       m.ring1 = rings.slice(0, 1);
@@ -177,7 +190,7 @@ function makeGInv(X) {
         case 'rng':
           return isRanged(e) && !isShield(e);
         case 'ammo':
-          return isAmmo(e) || isQuiver(e);
+          return isAmmo(e) || isQuiver(e) || !!e.mag;
         case 'neck':
           return isNeck(e);
         case 'cloak':
@@ -193,7 +206,33 @@ function makeGInv(X) {
       }
       return false;
     };
-    return { G, S, D, L, SL, nm, W, hasDR, isShield, isRanged, isBox, isAmmo, isQuiver, isCons, catOf, live, worn, atHand, fill, fits };
+    // оружие для обоймы e (сначала — из слота) и стоит ли она в каком-нибудь
+    const gunOf = e => Ammo.gunFor(L, e, fill().rng[0]),
+      isLoaded = e => !!e.mag && L.some(x => x.loaded && x.loaded === Inv.id(e));
+    return {
+      gunOf,
+      isLoaded,
+      G,
+      S,
+      D,
+      L,
+      SL,
+      nm,
+      W,
+      hasDR,
+      isShield,
+      isRanged,
+      isBox,
+      isAmmo,
+      isQuiver,
+      isCons,
+      catOf,
+      live,
+      worn,
+      atHand,
+      fill,
+      fits,
+    };
   }
   // слот, куда предмет встает по двойному щелчку или «Надеть» в подсказке: сначала свободный подходящий
   const slotFor = (K, F, e) => {
@@ -216,7 +255,7 @@ function makeGInv(X) {
     return inSlot(F, e) || F.more.includes(e) ? PL_EQ : PL_INV;
   }
   // вещь, которая при себе и не в сумке сама встает в слот: расходник — на пояс, боеприпасы и колчан — в «Боеприпасы», сумка — в «Сумки»
-  const autoSlot = (K, e) => K.isCons(e) || K.isAmmo(e) || K.isQuiver(e) || K.isBox(e);
+  const autoSlot = (K, e) => K.isCons(e) || K.isAmmo(e) || !!e.mag || K.isQuiver(e) || K.isBox(e);
   const carriedBox = (K, b) => Inv.carried(K.L, b, 'equipped') && !b.stored;
   // все сумки и контейнеры: сначала с собой, потом сброшенные
   const boxList = K => {
@@ -236,35 +275,6 @@ function makeGInv(X) {
   const things = n => `${n} ${plural(n, 'вещь', 'вещи', 'вещей')}`;
   // число без единиц: «13,95» из «13,95 кг» (плитки полки узкие)
   const bare = v => String(v).replace(/\s*(кг|kg|lbs?|фунт\S*)\.?$/i, '');
-  // одинаковые вещи одного места — одним значком «×N» (прежний список: одинаковые строки подряд одной строкой)
-  const sigOf = (K, e) =>
-    placeBox(K, e)
-      ? 'box:' + Inv.id(e)
-      : [
-          e.name,
-          e.ru || '',
-          Inv.qty(e),
-          e.weight,
-          e.value,
-          e.notes || '',
-          JSON.stringify(e.grade || ''),
-          e.hand || '',
-          e.worn === true ? 1 : 0,
-          Number(e.hpLost) || 0,
-          e.destroyed ? 1 : 0,
-          Inv.kids(K.L, e)
-            .filter(k => !k.att)
-            .map(k => `${k.name}|${Inv.qty(k)}`)
-            .join(',') + (e.mag ? `|${ammoN(K, e)}/${e.mag.cap}` : ''),
-          Inv.atts(K.L, e)
-            .map(a => a.name)
-            .join(','),
-        ].join('¦');
-  const hashOf = s => {
-    let h = 5381;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-    return (h >>> 0).toString(36);
-  };
   // обвес оружия: прицел, глушитель, фонарь, сошка, подствольник, модификатор оружия (как перетаскивание в прежнем списке)
   const ATT_RX =
     /модификатор оружия|weapon modifier|оружейн\S* аксессуар|weapon and combat accessor|прицел|scope|sight|глушител|suppress|silencer|сошк|bipod|подствол|качеств|quality/i;
@@ -366,7 +376,7 @@ function makeGInv(X) {
     if (to === PL_EQ) {
       const s = slotFor(K, F, e);
       if (!s) return (toast(`${K.nm(e)}: некуда надеть, на фигуре для нее нет места`, 'bad'), false);
-      return equip(K, s, e);
+      return equip(K, s, e, true);
     }
     if (to === PL_AWAY) return moveTo(K, e, 'away');
     if (to === PL_INV) {
@@ -474,10 +484,14 @@ function makeGInv(X) {
   }
 
   // ---------- действия ----------
-  function equip(K, s, e) {
+  // soft — просто «Надето» (перетащили в раздел, несколько сразу): обойма ставится, только если оружие не заряжено
+  function equip(K, s, e, soft) {
     const { G, L, D, S } = K,
       F = K.fill(),
       cur = (F[s.k] || []).filter(y => y !== e);
+    let gun = s.kind === 'ammo' ? K.gunOf(e) : null;
+    if (gun && soft && Ammo.loaded(L, gun)) gun = null;
+    if (gun) Ammo.load(L, gun, e);
     switch (s.kind) {
       case 'melee':
       case 'off':
@@ -513,7 +527,9 @@ function makeGInv(X) {
         break;
     }
     toast(
-      `${s.kind === 'belt' ? 'На поясе' : s.kind === 'bag' ? 'Ношу' : s.kind === 'ammo' ? 'Под рукой' : 'Надето'}: ${K.nm(e)} (${s.n.toLowerCase()})`
+      gun
+        ? `${K.nm(gun)}: заряжено — ${K.nm(e)} (${ammoN(K, e)} из ${e.mag.cap})`
+        : `${s.kind === 'belt' ? 'На поясе' : s.kind === 'bag' ? 'Ношу' : s.kind === 'ammo' ? 'Под рукой' : 'Надето'}: ${K.nm(e)} (${s.n.toLowerCase()})`
     );
     // руки: правила предупреждают, но не мешают (gurps-hands.js)
     const h = G$.Hands && ['melee', 'off', 'rng'].includes(s.kind) ? G$.Hands.handsOf(D, S) : null;
@@ -526,6 +542,8 @@ function makeGInv(X) {
       const bags = L.filter(b => b !== e && K.isBox(b) && !Inv.inBox(L, b) && Inv.carried(L, b, 'equipped')),
         bag = (K.isAmmo(e) && bags.find(K.isQuiver)) || bags.find(b => !K.isQuiver(b));
       if (!bag) return (toast('Убрать некуда: нет сумки или рюкзака с собой', 'bad'), false);
+      Inv.unload(L, e);
+      if (Inv.inBox(L, e)) return (toast(`Вынуто из оружия: ${K.nm(e)}`), true);
       e.inside = Inv.id(bag);
       bag.box = true;
       toast(`Убрано в «${K.nm(bag)}»: ${K.nm(e)}`);
@@ -545,6 +563,7 @@ function makeGInv(X) {
   function moveTo(K, e, zone) {
     const { L } = K;
     if (zone === 'away') {
+      Inv.unload(L, e);
       e.equipped = false;
       e.worn = false;
       e.inside = '';
@@ -767,7 +786,10 @@ function makeGInv(X) {
             : `<button type="button" class="wv-cell empty" data-wvopen="${s.k}" aria-haspopup="menu" aria-label="${esc(s.n)}: свободно. Выбрать предмет">${icon(s.ic)}</button>`
       ).join('')}${it.length > n ? `<small class="wv-more">+${it.length - n}</small>` : ''}</div>${open ? popHtml(K, F, s) : ''}</div>`;
     }
-    const e = it[0],
+    // у оружия с обоймами слот — это обойма в оружии: вынули — слот пуст, остальное при себе — «+N» в углу
+    const gun = s.k === 'ammo' && (F.rng || [])[0],
+      out = !!gun && Ammo.tracked(K.L, gun) && !Ammo.loaded(K.L, gun),
+      e = out ? null : it[0],
       dr = s.kind === 'armor' ? drv(K, s.P[0]) : null,
       lz = s.kind === 'armor' ? sideZone(K, s) : null,
       lb =
@@ -777,11 +799,11 @@ function makeGInv(X) {
       more = s.k === 'lh' && F.more.length ? F.more : [],
       // «Боеприпасы»: число на значке — патроны этой обоймы или пачки, остальное при себе — «+1» в углу
       am = s.k === 'ammo' && e ? (ammoBox(K, e) ? ammoN(K, e) : Inv.qty(e)) : null,
-      rest = am !== null ? it.slice(1) : [];
+      rest = s.k === 'ammo' ? it.slice(e ? 1 : 0) : [];
     return HTM`<div class="wv-slot${e ? ' on' : ''}${open ? ' open' : ''}" data-wvslot="${s.k}"><button type="button" class="wv-cell${e ? ' on' + qCls(K, e) : ' empty'}" data-wvopen="${s.k}"${
       e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
     } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(
-      `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${am !== null ? `, в «${K.nm(e)}» ${am}` : ''}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
+      `${s.n}: ${out ? 'оружие не заряжено' + (it.length ? ', при себе ' + it.map(K.nm).join(', ') : '') : e ? it.map(K.nm).join(', ') : 'пусто'}${am !== null ? `, в «${K.nm(e)}» ${am}` : ''}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
     )}">${e ? pic(K, e) : icon(s.ic)}${e && K.G.objState && K.G.objState(e).k !== 'ok' ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''}${lb}${rest.length ? `<i class="wv-attm" aria-hidden="true">+${rest.length}</i>` : ''}${am !== null ? `<b class="wv-q">${am}</b>` : it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}${
       s.sd ? `<i class="wv-sd" aria-hidden="true">${s.sd === 'r' ? 'П' : 'Л'}</i>` : ''
     }</button>${
@@ -797,32 +819,26 @@ function makeGInv(X) {
   function popHtml(K, F, s) {
     const cur = F[s.k] || [],
       cand = K.L.filter(e => K.fits(s, e) && !cur.includes(e)),
-      verb =
-        s.kind === 'belt'
-          ? 'На пояс'
-          : s.kind === 'bag'
-            ? 'Поднять'
-            : s.kind === 'ammo'
-              ? 'Под руку'
-              : cur.length
-                ? 'Заменить на'
-                : 'Надеть',
-      off = s.kind === 'belt' || s.kind === 'ammo' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять';
-    return HTM`<div class="wv-pop" role="menu" aria-label="${esc(s.n)}">${cur
-      .map(
-        e =>
-          `<button type="button" role="menuitem" data-wvoff="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${off}: ${esc(K.nm(e))}</span></button>`
-      )
-      .join('')}${cand
-      .map(
-        e =>
-          `<button type="button" role="menuitem" class="add" data-wvon="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${verb}: ${esc(K.nm(e))}${
-            K.live(e) ? '' : ' <small>(не с собой)</small>'
-          }</span></button>`
-      )
-      .join(
-        ''
-      )}${cur.length || cand.length ? '' : '<p class="wv-empty">В инвентаре нет ничего для этого места</p>'}<button type="button" role="menuitem" class="wv-x" data-wvclose="1">Закрыть</button></div>`;
+      verb = s.kind === 'belt' ? 'На пояс' : s.kind === 'bag' ? 'Поднять' : cur.length ? 'Заменить на' : 'Надеть',
+      off = s.kind === 'belt' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять';
+    const list =
+      s.kind === 'ammo'
+        ? ammoPop(K, cur, cand, pic)
+        : cur
+            .map(
+              e =>
+                `<button type="button" role="menuitem" data-wvoff="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${off}: ${esc(K.nm(e))}</span></button>`
+            )
+            .join('') +
+          cand
+            .map(
+              e =>
+                `<button type="button" role="menuitem" class="add" data-wvon="${s.k}|${K.L.indexOf(e)}">${pic(K, e)}<span>${verb}: ${esc(K.nm(e))}${
+                  K.live(e) ? '' : ' <small>(не с собой)</small>'
+                }</span></button>`
+            )
+            .join('');
+    return HTM`<div class="wv-pop" role="menu" aria-label="${esc(s.n)}">${list}${list ? '' : '<p class="wv-empty">В инвентаре нет ничего для этого места</p>'}<button type="button" role="menuitem" class="wv-x" data-wvclose="1">Закрыть</button></div>`;
   }
   // кнопки окон персонажа в самом виде (решение автора 14.12.2026: «это в инвентаре тоже быть должно»): токен, лавка, а
   // профессии и книга заклинаний — там же, где их показывает боковая колонка листа (rail из sheet-gurps.js railX)
@@ -837,21 +853,6 @@ function makeGInv(X) {
     }${/data-qol="profs"/.test(rail) ? b(`data-qol="profs" data-cid="${cid}"`, 'wv-craft', 'Профессии') : ''}${
       /data-sbook=/.test(rail) ? b(`data-sbook="${cid}"`, 'wv-book', 'Книга заклинаний') : ''
     }</nav>`;
-  }
-  // руки (gurps-hands.js): «Руки: 2 из 2», красным — «рук не хватает»; кто их занимает — в подсказке
-  function handsHtml(K) {
-    const H = G$.Hands;
-    let h = null;
-    try {
-      h = H && H.handsOf(K.D, K.S);
-    } catch (e) {
-      h = null;
-    }
-    if (!h || !h.used.length) return '';
-    const who = h.used.map(u => `${u.name} — ${u.n} ${u.n === 1 ? 'рука' : 'руки'}${u.note ? ' (' + u.note + ')' : ''}`).join('; ');
-    return HTM`<small class="wv-hands${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" tabindex="0" data-tip="${esc(
-      who + (h.over ? '. Сними что-то: базовые правила — две руки, сверх — только «Дополнительные руки».' : '')
-    )}">${icon('wv-hands')}${h.over ? `Рук не хватает: ${h.total} из ${h.arms}` : `Руки заняты: ${h.total} из ${h.arms}`}</small>`;
   }
   function heroHtml(K, F, rail = '') {
     const C = X.C,
@@ -1081,10 +1082,10 @@ function makeGInv(X) {
     }${whereHtml(K, F, e)}<div class="wv-ta">${
       s
         ? `<button type="button" class="btn sm" data-wvoff="${s.k}|${i}">${s.kind === 'belt' || s.kind === 'ammo' ? 'Убрать в сумку' : s.kind === 'bag' ? 'Сбросить' : 'Снять'}</button>`
-        : to
+        : to && !(to.kind === 'ammo' && K.gunOf(e))
           ? `<button type="button" class="btn sm" data-wvon="${to.k}|${i}">${to.kind === 'belt' ? 'На пояс' : to.kind === 'bag' ? 'Поднять' : 'Надеть'}: ${esc(to.n.toLowerCase())}</button>`
           : ''
-    }${use ? IU.btn(S, e, i, '', '', { label: true }) : ''}${
+    }${magBtn(K, e, i)}${use ? IU.btn(S, e, i, '', '', { label: true }) : ''}${
       coat ? `<button type="button" class="btn sm ghost" data-wvwipe="${i}">Стереть</button>` : ''
     }</div><div class="wv-ta wv-ta2">${
       // действия строки прежнего списка «Снаряжение»: количество, применить, передать, продать за полцены, убрать
@@ -1638,6 +1639,16 @@ function makeGInv(X) {
         popK = '';
         X.rerender();
         return refocus(`[data-wvslot="${k}"] [data-wvopen]`);
+      }
+      if (ds.wvunl) {
+        stop();
+        const x = K.L[Number(ds.wvunl)];
+        if (!x) return;
+        Ammo.unload(K.L, x);
+        popK = '';
+        toast(`Вынуто из оружия: ${K.nm(x)}`);
+        commit();
+        return refocus('[data-wvslot="ammo"] [data-wvopen]');
       }
       if (ds.wvon || ds.wvoff) {
         stop();
