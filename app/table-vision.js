@@ -1255,7 +1255,7 @@ function makeVision(T) {
   };
   T.sight = { seers, seerLayer, litMap, ambient, losFresh };
   VIS = { T, tokVision, tokLight, sightOf, isBlind, autoSight, expMode, ambPen, ambient, darkOnly, storeExp, packExp, unpackExp };
-  return {
+  return (T.way = {
     shapePts,
     outlineSegs,
     simplify,
@@ -1291,7 +1291,7 @@ function makeVision(T) {
     sightOf,
     darkOnly,
     storeExp,
-  };
+  });
 }
 // ---------- настройки зрения, света и тумана для панелей стола ----------
 // Разметку и обработку полей отдает TableVision (G$.TableVision): панели сцены и токена только вставляют ее и

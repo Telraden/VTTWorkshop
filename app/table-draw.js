@@ -195,6 +195,7 @@ function makeDraw(T) {
     }
     drawAuras();
     T.travel.drawRoutes();
+    T.patrol.draw();
     attachFollow();
     splats();
     reachRings();

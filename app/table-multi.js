@@ -7,6 +7,7 @@ import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { TableStore } from './table-store.js';
 import { makeTargets } from './table-targets.js';
+import { makePatrol } from './table-patrol.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -15,6 +16,7 @@ function makeMulti(T) {
   TS.multi = TS.multi || [];
   TS.tgts = TS.tgts || [];
   T.targets = makeTargets(T);
+  T.patrol = makePatrol(T);
   // ---------- имена и заготовки ----------
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // имя с номером: следующий после самого большого номера на сцене (удаленные и токен партии нумерацию не сбивают)

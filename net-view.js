@@ -27,6 +27,11 @@ function forPlayers(d) {
           if (t.charId) secret.set(t.charId, '?');
           t = { ...t, name: '?' };
         }
+        // маршрут патруля и отметка «Крадется» — дело ведущего (app/table-patrol.js)
+        if (t.mod && (t.mod.patrol || t.mod.sneak || t.mod.unseen)) {
+          t = { ...t, mod: { ...t.mod } };
+          for (const k of ['patrol', 'sneak', 'unseen']) delete t.mod[k];
+        }
         return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
       });
     // зоны-ловушки: игроку — только что зона срабатывает (щелчок, вход), без того, что она сделает (аудит 5, п. 10)

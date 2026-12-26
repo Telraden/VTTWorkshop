@@ -400,6 +400,7 @@ function makeZones(T) {
                 }`
               : ''
           }\
+          ${t.party ? '' : `<button type="button" data-k="patrol">${icon('u-party')}Патруль и «крадется»</button>`}\
           <button type="button" data-k="front">${icon('chevron')}На передний план</button><button type="button" data-k="back">${icon('chevron')}На задний план</button>\
           <button type="button" data-k="dup">${icon('copy')}Копировать</button></details>\
           <button type="button" data-k="del" class="bad">${icon('delete')}Убрать</button>\
@@ -421,6 +422,7 @@ function makeZones(T) {
       document.removeEventListener('pointerdown', off, true);
       if (k === 'quick') return T.mini ? T.mini.open(t) : G$.Quick.openFor(ch.id);
       if (k === 'cfg') return T.tokCfg.open(t);
+      if (k === 'patrol') return T.tokCfg.open(t, 'patrol');
       tokAct(t, k);
     };
   }

@@ -15,6 +15,7 @@ const TABS = [
   ['sight', 'Зрение'],
   ['light', 'Свет и ауры'],
   ['res', 'Ресурсы и бой'],
+  ['patrol', 'Патруль'],
 ];
 // кто видит числа на полосках токена (table-draw.js, drawBars)
 const NUMS = [
@@ -80,6 +81,8 @@ function makeTokCfg(T) {
         return P.sight + P.pc;
       case 'light':
         return `${P.light}<h4>Ауры</h4>${P.aura}`;
+      case 'patrol':
+        return T.patrol.html(t);
       case 'res':
         return resHTML(t, P);
       default:
@@ -127,6 +130,10 @@ function makeTokCfg(T) {
     const el = e.target,
       t = tok();
     if (!t) return false;
+    if (T.patrol.field(t, el)) {
+      if (el.type !== 'number') render();
+      return true;
+    }
     if (el.dataset.tkbar !== undefined) {
       const off = new Set(t.barOff || []);
       if (el.checked) off.delete(el.dataset.tkbar);
@@ -162,6 +169,10 @@ function makeTokCfg(T) {
       if (b.dataset.tkctab) {
         W.tab = b.dataset.tkctab;
         remember();
+        return render();
+      }
+      if (b.dataset.ptgo) {
+        T.patrol.click(tok(), b.dataset.ptgo);
         return render();
       }
       if (b.dataset.tkfig !== undefined) {

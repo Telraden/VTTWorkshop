@@ -233,7 +233,7 @@ function makeInput(T) {
       return draw();
     }
     // прокладка маршрута партии: щелчки ставят точки
-    if (!TS.player && T.travel.down(e, x, y)) return;
+    if (!TS.player && (T.travel.down(e, x, y) || T.patrol.down(e, x, y))) return;
     if (T.targets.click(e, x, y)) return;
     if (e.button === 1 || (e.button === 2 && TS.tool !== 'walls') || (e.button === 0 && (e.altKey || TS.spaceDown))) {
       TS.drag = {
