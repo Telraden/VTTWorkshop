@@ -689,7 +689,7 @@ const Sound = (() => {
   // общая строка: громкость, выключение, тишина
   // кнопки: выключить звук и тишина
   const btns = () =>
-    `<div class="snd-row">${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}${btn('stop', '', icon('u-stop') + 'Тишина')}</div>`;
+    `<div class="snd-row">${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}${btn('stop', '', icon('u-stop') + 'Тишина')}<button type="button" class="btn ghost sm" data-qol="yt">${icon('u-play')}YouTube…</button></div>`;
   const head = () =>
     HTM`<div class="snd-ch">${volRow('Общая', 'vol', S.vol)}</div><div class="snd-row">\
       ${btn('mute', '', S.mute ? icon('u-sound-off') + 'Включить звук' : icon('u-sound-off') + 'Выключить звук', S.mute ? 'on' : 'ghost')}\

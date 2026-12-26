@@ -852,6 +852,8 @@ if (has())
     if (e.type === 'tgts' && e.m) return G$.Table && G$.Table.netTgts && G$.Table.netTgts(e.m);
     // музыка и обстановка ведущего
     if (e.type === 'music') return G$.Sound && G$.Sound.netApply(e);
+    // видео YouTube ведущего
+    if (e.type === 'yt') return G$.Lazy.need('yt').then(m => m.Yt.netApply(e.v));
     if (e.type === 'turn') return applyTurn(e);
     if (e.type === 'join') toast(`${e.name} подключается к игре`);
     if (e.type === 'pick') toast(`${e.name} играет за: ${e.charName}`);

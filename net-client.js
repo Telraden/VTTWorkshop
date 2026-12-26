@@ -480,6 +480,15 @@ function makeClient(X) {
       })().catch(() => {});
       return;
     }
+    // видео YouTube ведущего — в главное окно (одно, чтобы звук не двоился)
+    if (m.t === 'yt') {
+      const pw = X.getPlayerWin(),
+        w = X.BrowserWindow.getAllWindows()
+          .filter(x => x !== pw && !x.isDestroyed())
+          .sort((x, y) => x.id - y.id)[0];
+      if (w) w.webContents.send('net:ev', { type: 'yt', v: X.ytOk(m.v) });
+      return;
+    }
     // музыка и обстановка ведущего: недостающие файлы — докачать у ведущего, затем включить в главном окне
     if (m.t === 'music') {
       const ok = x => x && X.AUD_RE.test(String(x.a || ''));

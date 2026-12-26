@@ -28,6 +28,11 @@ const PING_MS = 20000;
 const COLORS = ['#2fb8ff', '#34d6c8', '#5b8cff', '#8f7bff', '#4be08a', '#7fd3ff', '#b9a7ff', '#2ee6e6', '#9fb6c8', '#e6f2ff'];
 const colorOk = v => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '');
 const IMG_RE = /^[a-f0-9]{20}\.(png|jpeg|webp|gif)$/;
+// видео YouTube: проверка записи — и у ведущего перед отправкой, и у игрока при приеме (net-client.js)
+const ytOk = m =>
+  m && typeof m === 'object' && /^[\w-]{11}$/.test(String(m.id || ''))
+    ? { id: String(m.id), n: String(m.n || '').slice(0, 120), t: Math.max(0, Number(m.t) || 0), play: !!m.play }
+    : null;
 const AUD_RE = /^[a-f0-9]{20}\.[a-z0-9]+$/;
 // cloudflared закреплен на одном выпуске: ссылка на него и SHA-256 файла — со страницы выпуска cloudflare/cloudflared на GitHub
 // (выпуск 2026.12.0 от 03.12.2026, файл cloudflared-windows-amd64.exe, 55 584 112 байт). Новый выпуск — обновить все три
@@ -308,6 +313,8 @@ module.exports = function initNet(ctx) {
     const M = H.music || { env: [], mus: null, at: Date.now() };
     return { t: 'music', env: M.env, mus: M.mus && { ...M.mus, t: M.mus.t + (Date.now() - M.at) / 1000 } };
   };
+  // видео YouTube ведущего: номер, место с поправкой на прошедшее время, пауза; играет каждый компьютер сам (app/yt.js)
+  const ytNow = () => ({ t: 'yt', v: H.yt && { ...H.yt.v, t: H.yt.v.t + (H.yt.v.play ? (Date.now() - H.yt.at) / 1000 : 0) } });
   // разрешения игрокам: общие (def) и для отдельных игроков по имени (by); хранятся у ведущего между играми
   // ключи — те же, что app/net.js PERMS (сверка — tools/tests/unit.js)
   const PERMS = { sheet: true, move: true, party: false, loot: true, give: true, dmg: false, pull: false, look: false };
@@ -599,6 +606,9 @@ module.exports = function initNet(ctx) {
       get musicNow() {
         return musicNow;
       },
+      get ytNow() {
+        return ytNow;
+      },
       get nEdit() {
         return nEdit;
       },
@@ -722,6 +732,7 @@ module.exports = function initNet(ctx) {
     H.lore = null;
     H.notes = [];
     H.music = null;
+    H.yt = null;
     H.loreJ = '';
     H.hold = new Map();
     H.banned = new Set();
@@ -855,6 +866,9 @@ module.exports = function initNet(ctx) {
 
   // Игрок: подключение к ведущему, переподключение, свой персонаж с версиями (rev, inflight, pending), разбор сообщений ведущего — в net-client.js
   const $Client = {
+    get ytOk() {
+      return ytOk;
+    },
     get AUD_RE() {
       return AUD_RE;
     },
@@ -1261,6 +1275,13 @@ module.exports = function initNet(ctx) {
         : null;
     H.music = { env, mus: mu, at: Date.now() };
     const msg = musicNow();
+    for (const c of H.clients.values()) if (c.ok) send(c.ws, msg);
+  });
+  ipcMain.on('net:yt', (_, m) => {
+    if (!H.server) return;
+    const v = ytOk(m);
+    H.yt = v && { v, at: Date.now() };
+    const msg = ytNow();
     for (const c of H.clients.values()) if (c.ok) send(c.ws, msg);
   });
   // стол игрока: последний присланный стол ведущего (с картинками), правки и конец хода

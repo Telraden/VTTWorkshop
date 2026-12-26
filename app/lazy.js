@@ -128,6 +128,8 @@ export const LAZY = {
   summon: { f: './table-summon.js', n: ['Summon'] },
   // головоломки-замки на дверях, контейнерах и заметках карты (table-puz.js)
   puzzle: { f: './puzzle.js', with: ['./puzzle-kinds.js', './puzzle-ui.js'], n: ['Puzzle'] },
+  // окно YouTube: кнопка у звука, палитра, видео ведущего у игрока
+  yt: { f: './yt.js', n: ['Yt'] },
   // откуда палитра Ctrl+K берет находки и что из них видит игрок (jump.js)
   jumpFind: { f: './jump-find.js' },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },

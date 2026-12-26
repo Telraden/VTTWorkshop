@@ -1,5 +1,6 @@
 import { G$, reg, bus } from './reg.js';
 import { Env } from './env.js';
+import { Act } from './actions.js';
 import { $, $$, esc, icon, sfxGain, toast } from './util.js';
 // Удобства (0.036h): общие настройки удобств в kv «qol», масштаб интерфейса и размер текста листа, «Без анимаций»,
 // «Крупные значки состояний», раздел «Удобства» в настройках и кнопки в справке. Остальные модули удобств
@@ -557,6 +558,8 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.qset === 'dice3d') $$('.qol-d3').forEach(x => (x.hidden = !t.checked));
 });
+acts.yt = () => G$.Lazy.need('yt').then(m => m.Yt.open());
+Act.add('yt', { name: 'YouTube: видео и музыка', kind: 'Действие', run: () => acts.yt() });
 acts.invSets = b => G$.Lazy.need('invSets').then(m => m.InvSets.open(b));
 acts.diceLook = () => G$.Lazy.need('diceWin').then(m => m.DiceWin.open());
 acts.dice3dTry = () =>

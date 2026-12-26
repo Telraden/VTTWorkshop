@@ -98,6 +98,7 @@ function makeNetMsg(X) {
     X.pushNotes(X.c);
     // музыка и обстановка, что уже играют у ведущего: место в музыке — с поправкой на прошедшее время
     if (X.H.music) X.send(X.ws, X.musicNow());
+    if (X.H.yt) X.send(X.ws, X.ytNow());
     X.ev('join', { name: X.c.name });
     return X.pushPlayers();
   }

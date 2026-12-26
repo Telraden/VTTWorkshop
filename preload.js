@@ -120,6 +120,7 @@ contextBridge.exposeInMainWorld('api', {
   netMod: m => ipcRenderer.send('net:mod', m),
   netAccess: () => ipcRenderer.send('net:access'),
   netMusic: m => ipcRenderer.send('net:music', m),
+  netYt: m => ipcRenderer.send('net:yt', m),
   netTgts: m => ipcRenderer.send('net:tgts', m),
   netZone: m => ipcRenderer.send('net:zone', m),
   onNetTable: cb => ipcRenderer.on('net:table', (_, d) => cb(d)),

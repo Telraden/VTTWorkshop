@@ -66,6 +66,13 @@ function log(kind, what) {
     });
 }
 
+// Плеер YouTube (app/yt.js): страница file:// не шлет адрес отправителя, а без него YouTube отвечает ошибкой 153.
+// Адрес общий, без имени программы и пользователя; только для кадра плеера
+const YT = { urls: ['https://www.youtube-nocookie.com/embed/*'] };
+function ytReferer(s) {
+  s.webRequest.onBeforeSendHeaders(YT, (d, cb) => cb({ requestHeaders: { ...d.requestHeaders, Referer: 'https://localhost/' } }));
+}
+
 function guardSession(s) {
   if (!s || s._vttGuard) return;
   s._vttGuard = true;
@@ -126,6 +133,7 @@ function init() {
   });
   app.whenReady().then(() => {
     guardSession(session.defaultSession);
+    ytReferer(session.defaultSession);
     guardSession(session.fromPartition('player'));
   });
 }
