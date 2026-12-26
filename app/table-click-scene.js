@@ -232,13 +232,8 @@ export function sceneRules(X, on, NEXT) {
     return toast(TS.sc.paused ? 'Пауза: игроки ждут' : 'Игра продолжается');
   });
   // цели из шаблона области: все, кого задевает последний шаблон
-  on('tmtgt', b => {
-    const tp = (TS.sc.templates || []).at(-1);
-    if (!tp || !X.T.inTpl) return;
-    const L = TS.sc.tokens.filter(k => !k.hidden && X.T.inTpl(tp, ...X.T.tc(k)));
-    TS.tgts = L.map(k => k.id);
-    X.draw();
-    return toast(L.length ? `Цели: ${L.map(k => k.name || 'токен').join(', ')}` : 'Шаблон никого не задевает');
+  on('tmtgt', () => {
+    return X.T.targets.fromTpl();
   });
   on('tmclr', b => {
     TS.sc.templates = [];

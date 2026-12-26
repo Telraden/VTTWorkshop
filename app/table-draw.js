@@ -1165,27 +1165,11 @@ function makeDraw(T) {
       TS.ctx.setLineDash([]);
     }
     // цели других участников сетевой игры: уголки их цветом, чуть шире своих
-    Object.values(TS.netTgtsBy || {})
-      .filter(m => (m.ids || []).includes(t.id))
-      .forEach((m, i) => corners(cx, cy, s / 2 + (12 + i * 5) / TS.view.s, Math.min(s * 0.18, 11 / TS.view.s), m.color || '#8fd8ff', 2));
-    // цель атаки (клавиша T): четыре уголка-прицела вокруг токена (у игрока в сетевой игре — его цветом)
-    if ((!TS.player || TS.netp) && (TS.tgts || []).includes(t.id)) {
-      const R = s / 2 + 7 / TS.view.s,
-        k = Math.min(s * 0.22, 14 / TS.view.s);
-      TS.ctx.strokeStyle = TS.netp && TS.netColor ? TS.netColor : '#8fd8ff';
-      TS.ctx.lineWidth = 3 / TS.view.s;
-      TS.ctx.beginPath();
-      for (const [sx, sy] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        TS.ctx.moveTo(cx + sx * R, cy + sy * (R - k));
-        TS.ctx.lineTo(cx + sx * R, cy + sy * R);
-        TS.ctx.lineTo(cx + sx * (R - k), cy + sy * R);
-      }
-      TS.ctx.stroke();
+    // цель атаки (клавиша T, Alt+щелчок): четыре уголка-прицела вокруг токена (у игрока в сетевой игре — его цветом)
+    let far = 7;
+    for (const m of T.targets.draw(t, cx, cy, s)) {
+      if (!m.me) far = Math.max(12, far + 5);
+      corners(cx, cy, s / 2 + far / TS.view.s, Math.min(s * (m.me ? 0.22 : 0.18), (m.me ? 14 : 11) / TS.view.s), m.color, m.me ? 3 : 2);
     }
     // высота над полом: значок в правом верхнем углу (летит, на балконе, в яме)
     const el = Number(t.elev) || 0;

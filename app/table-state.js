@@ -199,6 +199,8 @@ function can(act, t) {
 const KEYS = [
   ['V', 'выбор', 'tool:select'],
   ['T', 'цель над токеном', 'target'],
+  ['Alt+щелчок', 'цель; по области — все внутри, с Shift — добавить', 'target'],
+  ['Alt+C', 'снять цели', 'target'],
   ['Alt', 'все токены', 'allTok'],
   ['R', 'линейка и шаблоны', 'tool:measure'],
   ['W', 'стены', 'tool:walls'],

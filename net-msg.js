@@ -466,7 +466,12 @@ function makeNetMsg(X) {
   on('tgts', m => {
     // вход: сообщение не того вида, размера или без нужных полей не разбирается
     if (!Array.isArray(m.ids)) return;
-    const tg = { name: X.c.name, color: X.c.color, ids: m.ids.map(x => String(x).slice(0, 40)).slice(0, 20) };
+    const tg = {
+      name: X.c.name,
+      color: X.c.color,
+      ids: m.ids.map(x => String(x).slice(0, 40)).slice(0, 20),
+      src: String(m.src || '').slice(0, 40),
+    };
     for (const o of X.H.clients.values()) if (o !== X.c && o.ok) X.send(o.ws, { t: 'tgts', m: tg });
     return X.ev('tgts', { m: tg });
   });

@@ -1371,10 +1371,11 @@ module.exports = function initNet(ctx) {
   );
   // цели (клавиша T): у игрока — ведущему (он разошлет другим); у ведущего — всем игрокам
   ipcMain.on('net:tgts', (_, m) => {
-    const ids = (Array.isArray(m && m.ids) ? m.ids : []).map(x => String(x).slice(0, 40)).slice(0, 20);
-    if (C.ws) send(C.ws, { t: 'tgts', ids });
+    const ids = (Array.isArray(m && m.ids) ? m.ids : []).map(x => String(x).slice(0, 40)).slice(0, 20),
+      src = String((m && m.src) || '').slice(0, 40);
+    if (C.ws) send(C.ws, { t: 'tgts', ids, src });
     if (H.server)
-      for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'tgts', m: { name: H.name, color: H.color, ids, gm: true } });
+      for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'tgts', m: { name: H.name, color: H.color, ids, src, gm: true } });
   });
   // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
   ipcMain.on('net:mark', (_, m) => {

@@ -6,6 +6,7 @@ import { combatSide, charSide } from './token-side.js';
 import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { TableStore } from './table-store.js';
+import { makeTargets } from './table-targets.js';
 // Стол: несколько выбранных токенов (рамка мышью, Shift+щелчок) и действия над группой; статисты — сразу несколько,
 // значения по умолчанию сцены, заготовки статистов; цели атаки по клавише T; «Повержен автоматически».
 // T — доступ к состоянию и функциям стола.
@@ -13,6 +14,7 @@ function makeMulti(T) {
   const chars = TS.chars;
   TS.multi = TS.multi || [];
   TS.tgts = TS.tgts || [];
+  T.targets = makeTargets(T);
   // ---------- имена и заготовки ----------
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // имя с номером: следующий после самого большого номера на сцене (удаленные и токен партии нумерацию не сбивают)
@@ -219,18 +221,22 @@ function makeMulti(T) {
   // T над токеном — сделать его целью (повторное T снимает), Shift+T — добавить к целям; T над пустым местом — снять все
   function target(t, add) {
     if (!t) {
-      TS.tgts = [];
-    } else if (add) TS.tgts = TS.tgts.includes(t.id) ? TS.tgts.filter(id => id !== t.id) : [...TS.tgts, t.id];
-    else TS.tgts = TS.tgts.length === 1 && TS.tgts[0] === t.id ? [] : [t.id];
+      targets([]);
+    } else if (add) targets(TS.tgts.includes(t.id) ? TS.tgts.filter(id => id !== t.id) : [...TS.tgts, t.id]);
+    else targets(TS.tgts.length === 1 && TS.tgts[0] === t.id ? [] : [t.id]);
+    const n = TS.tgts.length;
+    toast(n ? `Целей: ${n}${t ? ` (${t.name || 'токен'})` : ''}` : 'Цели сняты');
+  }
+  // задать цели списком id (шаблон области, Alt+щелчок — table-targets.js)
+  function targets(ids) {
+    TS.tgts = ids;
     // выбранный атакующий сразу смотрит на первую цель: расстояние и поправки в панели — по ней
     const first = TS.tgts.map(id => TS.sc.tokens.find(q => q.id === id)).find(q => q && q !== TS.sel);
     if (TS.sel && first) TS.sel.tgt = first.id;
     // в сетевой игре цели видны всем цветом того, кто их отметил
-    if (Net.has('tgts')) Net.send('tgts', { ids: TS.tgts });
+    if (Net.has('tgts')) Net.send('tgts', T.targets.msg());
     T.panel();
     T.draw();
-    const n = TS.tgts.length;
-    toast(n ? `Целей: ${n}${t ? ` (${t.name || 'токен'})` : ''}` : 'Цели сняты');
   }
   // ---------- «Повержен автоматически» ----------
   // хиты статиста или персонажа на нуле и ниже: «Без сознания» (или «Мертв» ниже −ЕЖ у GURPS не считается — решает ведущий),
@@ -411,6 +417,7 @@ function makeMulti(T) {
     boxPick,
     clear,
     target,
+    targets,
     autoDown,
     isDown,
     dyingActs,

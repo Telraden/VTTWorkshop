@@ -1688,7 +1688,7 @@ const Table = (() => {
   function netTgts(m) {
     if (!m || !m.name) return;
     TS.netTgtsBy = TS.netTgtsBy || {};
-    if ((m.ids || []).length) TS.netTgtsBy[m.name] = { color: m.color || '', ids: m.ids };
+    if ((m.ids || []).length) TS.netTgtsBy[m.name] = { color: m.color || '', ids: m.ids, src: m.src || '' };
     else delete TS.netTgtsBy[m.name];
     if (TS.cv) draw();
   }

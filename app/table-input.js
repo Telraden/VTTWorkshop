@@ -234,6 +234,7 @@ function makeInput(T) {
     }
     // прокладка маршрута партии: щелчки ставят точки
     if (!TS.player && T.travel.down(e, x, y)) return;
+    if (T.targets.click(e, x, y)) return;
     if (e.button === 1 || (e.button === 2 && TS.tool !== 'walls') || (e.button === 0 && (e.altKey || TS.spaceDown))) {
       TS.drag = {
         pan: true,
@@ -589,6 +590,7 @@ function makeInput(T) {
     // стол игрока в сетевой игре: чужой токен только выбирается (свойства, цель), двигать — только свой
     if (t && TS.netp && !netOwn(t)) {
       TS.sel = t;
+      if (TS.ui.clickTgt && !t.prop && !t.ground) T.multi.target(t, e.shiftKey);
       panel();
       return draw();
     }
@@ -1288,6 +1290,7 @@ function makeInput(T) {
       const [hx, hy] = TS.hoverAt || [-1e9, -1e9];
       return T.multi.target(tokenAt(hx, hy), e.shiftKey);
     }
+    if (T.targets.key(e)) return;
     // стрелки двигают выбранные токены на клетку, с Shift — на полклетки
     if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !TS.player && TS.tool === 'select') {
       const G = T.multi.group().filter(q => !q.locked);
