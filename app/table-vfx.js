@@ -1,7 +1,9 @@
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { uid } from './util.js';
 import { vfxTex } from './wall-mats.js';
+// номер эффекта — свой счетчик, а не uid(): вид не должен сдвигать случайные числа бросков (эталон сценариев)
+let fxN = 0;
+const fxId = () => 'fx' + Date.now().toString(36) + '-' + ++fxN;
 // Визуальные эффекты на столе (по мотивам эффектов Roll20): взрыв, волна, луч, струя (конус) и брызги разных стихий.
 // Ведущий ставит эффект инструментом «Эффекты»: щелчок — взрыв, волна или брызги в точке; протянуть — луч или струя.
 // Эффект уходит игрокам вместе со сценой (sc._fx: последние несколько, живут несколько секунд) и проигрывается у них один раз.
@@ -183,7 +185,7 @@ function start(e) {
 // ведущий: новый эффект — в сцену (для игроков) и сразу проиграть здесь
 function fire(e) {
   if (!TS.sc) return null;
-  const x = { id: uid(), t: Date.now(), r: 2, el: 'fire', ...e };
+  const x = { id: fxId(), t: Date.now(), r: 2, el: 'fire', ...e };
   const L = (TS.sc._fx || []).filter(q => Date.now() - q.t < LIVE);
   L.push(x);
   TS.sc._fx = L.slice(-24);
@@ -348,7 +350,7 @@ const Vfx = {
   ranged: k => k === 'beam' || k === 'cone' || k === 'rocket',
   hold: k => k === 'burn' || k === 'glow',
   // только здесь, без сцены: скрытый токен или эффект, пришедший меткой по сети
-  local: e => (start({ id: uid(), t: Date.now(), r: 2, ...e }), kick(), e),
+  local: e => (start({ id: fxId(), t: Date.now(), r: 2, ...e }), kick(), e),
   extra(draws, dur, tint) {
     Object.assign(EXTRA, draws);
     Object.assign(DUR, dur);

@@ -201,6 +201,11 @@ const { chromium } = require('playwright');
   const need = s => Number((/против (-?\d+)/.exec(s) || [])[1]);
   const attack = async who => {
     await sel(who);
+    // цель и атаки — в мини-листе, он открывается кнопкой (0.047a)
+    if (!(await p.$('[data-ttgt]'))) {
+      await p.click('[data-tmini]');
+      await p.waitForSelector('[data-ttgt]');
+    }
     await p.selectOption('[data-ttgt]', { label: 'Мишень' });
     await W(300);
     await p.click('[data-tatk="0"]');

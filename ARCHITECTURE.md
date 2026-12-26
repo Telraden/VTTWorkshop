@@ -316,7 +316,7 @@
 | `table-dock.js` | `table-state.js` | — |
 | `table-enc.js` | `util.js`, `table-state.js` | — |
 | `table-sky.js` | `cal-calc.js`, `table-state.js` | — |
-| `table-vfx.js` | `util.js`, `table-state.js`, `wall-mats.js` | `table.js` |
+| `table-vfx.js` | `table-state.js`, `wall-mats.js` | `table.js` |
 | `terrain.js` | — | — |
 | `actor.js` | `data-io.js`, `table-state.js` | `conds.js`, `systems.js` |
 | `coat-hit.js` | `data-io.js`, `util.js`, `table-state.js`, `actor.js` | `gurps-core.js`, `conds.js`, `chat.js`, `table.js` |
