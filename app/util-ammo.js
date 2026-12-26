@@ -1,17 +1,61 @@
 import { HTM, esc, sfxShare as sfx, toast, uid } from './util-base.js';
 import { isThrowBomb } from './gurps-throw.js';
+import { Kind } from './item-kind.js';
 // Боезапас: магазины, зарядка, расход выстрелов, типы боеприпасов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // ---------- боезапас ----------
 // Любой предмет снаряжения можно сделать «магазином» (обойма, колчан, пояс с патронами): у него вместимость и остаток.
 // Магазин привязывается к оружию; в оружие заряжен один магазин, выстрелы тратят его остаток.
 // Данные лежат в самих предметах: у магазина mag = { cap, cur, wpn }, у оружия loaded = id магазина.
+// GURPS и АвПП: патроны могут лежать в магазине отдельной записью («Патроны 7.62mm», 21 шт.). Тогда остаток — это они, а
+// mag.cur — его копия: сверяется при каждом обращении (sync), меняется вместе с ними (setLeft). Прежде это были два счетчика,
+// и правка патронов в «Инвентаре» не доходила до «Атак» (замечание автора 26.12.2026 «рассинхрон обойм»).
+// mag.box — патроны в магазине были записью: выложили последние — магазин пуст. Без записей внутри остаток — сам mag.cur.
 const Ammo = {
   ctx: null, // { eq, save, rerender } — ставит лист при отрисовке
   id: x => x.uid || x.id,
-  mags: eq => (eq || []).filter(x => x.mag),
-  loaded: (eq, w) => (w && w.loaded ? (eq || []).find(x => x.mag && Ammo.id(x) === w.loaded) : null) || null,
-  fits: (eq, w) => (eq || []).filter(x => x.mag && (!x.mag.wpn || x.mag.wpn === Ammo.id(w))),
+  mags: eq => (eq || []).filter(x => x.mag).map(m => Ammo.sync(eq, m)),
+  loaded: (eq, w) => (w && w.loaded ? Ammo.mags(eq).find(x => Ammo.id(x) === w.loaded) : null) || null,
+  fits: (eq, w) => Ammo.mags(eq).filter(x => !x.mag.wpn || x.mag.wpn === Ammo.id(w)),
+  // патроны, лежащие в магазине записями; у D&D и PF2e (вещи с uid) «Arrows» — пачка, ее количество остатком не считается
+  rounds(eq, m) {
+    if (m.uid) return [];
+    const K = (eq || []).filter(x => x !== m && x.inside === Ammo.id(m) && !x.att && !x.mag),
+      A = K.filter(Kind.ammo);
+    return A.length ? A : K;
+  },
+  qty: k => (k.qty === 0 || k.qty === '0' ? 0 : Math.max(0, Number(k.qty) || 1)),
+  // штук в одной записи: «Стрелы, 20 шт» — 20
+  per: k => Number((/(\d+)\s*шт/.exec(`${k.name || ''} ${k.ru || ''}`) || [])[1]) || 1,
+  sync(eq, m) {
+    const K = Ammo.rounds(eq, m),
+      g = m.mag;
+    if (K.length) {
+      const sum = K.reduce((n, k) => n + Ammo.qty(k) * Ammo.per(k), 0),
+        // начатая пачка: в записи целые пачки, точный остаток — в cur
+        open = Math.max(...K.map(Ammo.per)) - 1;
+      if (!(g.cur <= sum && g.cur >= sum - open)) g.cur = sum;
+      g.box = 1;
+    } else if (g.box) {
+      g.cur = 0;
+    }
+    return m;
+  },
+  // магазин, в котором запись e лежит патронами; нет — null
+  magOf: (eq, e) => Ammo.mags(eq).find(m => e.inside === Ammo.id(m) && Ammo.rounds(eq, m).includes(e)) || null,
+  // новый остаток магазина: и число, и патроны внутри (первая запись тратится первой)
+  setLeft(eq, m, n) {
+    const K = Ammo.rounds(eq, m);
+    let rest = (m.mag.cur = Math.max(0, Number(n) || 0));
+    if (!K.length) delete m.mag.box;
+    for (let i = K.length - 1; i >= 0; i--) {
+      const p = Ammo.per(K[i]),
+        need = Math.ceil(rest / p),
+        q = i ? Math.min(Ammo.qty(K[i]), need) : need;
+      K[i].qty = q;
+      rest = Math.max(0, rest - q * p);
+    }
+  },
   tracked: (eq, w) => !!(w && (w.loaded || Ammo.fits(eq, w).some(m => m.mag.wpn === Ammo.id(w)))),
   // вместимость по характеристике оружия «Выстрелы» (например, «15+1(3)» → 15); нет числа — 0
   cap: w => Number((String(((w.weapons || []).find(x => x.shots) || {}).shots || '').match(/^\d+/) || [])[0]) || 0,
@@ -184,15 +228,7 @@ const Ammo = {
     const m = Ammo.loaded(eq, w);
     if (!m) return { ok: false, why: 'оружие не заряжено' };
     if (m.mag.cur < n) return { ok: false, why: `в магазине осталось ${m.mag.cur}` };
-    m.mag.cur -= n;
-    let rest = n;
-    for (const k of (eq || []).filter(x => x !== m && x.inside === Ammo.id(m) && !x.att && !x.mag)) {
-      if (!rest) break;
-      const q = k.qty === 0 ? 0 : Number(k.qty) || 1,
-        t = Math.min(q, rest);
-      k.qty = q - t;
-      rest -= t;
-    }
+    Ammo.setLeft(eq, m, m.mag.cur - n);
     return { ok: true, left: m.mag.cur, mag: m };
   },
   // снаряды россыпью для оружия без магазина: стрелы к луку, болты к арбалету, пули к праще (по названию предмета)
@@ -224,7 +260,7 @@ const Ammo = {
     return { ok: true, left: it.qty, item: it };
   },
   // переложить n штук из одного магазина в другой (не больше, чем есть и чем влезет)
-  move(from, to, n) {
+  move(from, to, n, eq = []) {
     // разные типы боеприпасов не смешиваются; пустой магазин принимает тип того, что в него кладут
     if ((from.mag.kind || '') !== (to.mag.kind || '')) {
       if (to.mag.cur > 0) return -1;
@@ -232,8 +268,10 @@ const Ammo = {
       else delete to.mag.kind;
     }
     n = Math.max(0, Math.min(Number(n) || 0, from.mag.cur, to.mag.cap - to.mag.cur));
-    from.mag.cur -= n;
-    to.mag.cur += n;
+    if (n) {
+      Ammo.setLeft(eq, from, from.mag.cur - n);
+      Ammo.setLeft(eq, to, to.mag.cur + n);
+    }
     return n;
   },
   // одна строка боезапаса под атакой оружием: остаток, выстрел, перезарядка, новый магазин
@@ -401,7 +439,7 @@ document.addEventListener('click', e => {
     const a = by((q('#amMvA') || {}).value),
       c = by((q('#amMvB') || {}).value);
     if (!a || !c || a === c) return toast('Выбери два разных магазина', 'bad');
-    const n = Ammo.move(a, c, Number((q('#amMvN') || {}).value) || 0);
+    const n = Ammo.move(a, c, Number((q('#amMvN') || {}).value) || 0, eq);
     toast(
       n > 0 ? `Переложено: ${n}` : n < 0 ? 'Типы боеприпасов разные — не смешиваются' : 'Нечего перекладывать или некуда',
       n > 0 ? '' : 'bad'
@@ -446,8 +484,9 @@ document.addEventListener('change', e => {
     if (t.value.trim()) m.mag.kind = t.value.trim();
     else delete m.mag.kind;
   } else if (k === 'wpn') m.mag.wpn = t.value;
-  else m.mag[k] = Math.max(k === 'cap' ? 1 : 0, Number(t.value) || 0);
-  m.mag.cur = Math.min(m.mag.cur, m.mag.cap);
+  else if (k === 'cap') m.mag.cap = Math.max(1, Number(t.value) || 1);
+  else if (k === 'cur') m.mag.cur = Math.max(0, Number(t.value) || 0);
+  if (k === 'cur' || k === 'cap') Ammo.setLeft(Ammo.ctx.eq, m, Math.min(m.mag.cur, m.mag.cap));
   Ammo.ctx.save();
 });
 export { Ammo };

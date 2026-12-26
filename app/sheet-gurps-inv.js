@@ -1,4 +1,4 @@
-import { HTM, Inv, esc, icon, toast, toastAct, toastUndo, askOk, askText, escLayer } from './util.js';
+import { Ammo, HTM, Inv, esc, icon, toast, toastAct, toastUndo, askOk, askText, escLayer } from './util.js';
 import { G$, reg } from './reg.js';
 import { Sel } from './ui-select.js';
 import { icoSrc } from './icons.js';
@@ -9,7 +9,7 @@ import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
 import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
-import { whereWhy, wvBuyHtml, wvBuyBind } from './gurps-wv-card.js';
+import { whereWhy, wvBuyHtml, wvBuyBind, ammoBox, ammoN, capOf, placeBox } from './gurps-wv-card.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (по умолчанию «Новый», sheetNew в sys-ui.js; «Старый» — C.view = 'tabs')
@@ -152,7 +152,9 @@ function makeGInv(X) {
       m.rh = rh ? [rh] : [];
       m.lh = lh ? [lh] : [];
       m.rng = rng.slice(0, 1);
-      m.ammo = all.filter(e => atHand(e) && (isAmmo(e) || isQuiver(e)));
+      // первой — обойма, заряженная в оружие из слота: ее значок и остаток видны в слоте
+      const ld = m.rng[0] && Ammo.loaded(L, m.rng[0]);
+      m.ammo = all.filter(e => atHand(e) && (isAmmo(e) || isQuiver(e))).sort((a, b) => (b === ld) - (a === ld));
       m.neck = all.filter(e => worn(e) && isNeck(e));
       m.cloak = all.filter(e => worn(e) && isCloak(e));
       m.ring1 = rings.slice(0, 1);
@@ -229,28 +231,11 @@ function makeGInv(X) {
     });
   const wOf = (K, e) => K.G.lbs(e.weight) * Inv.qty(e);
   const wIn = (K, b) => Inv.kids(K.L, b).reduce((n, k) => n + wOf(K, k) + wIn(K, k), 0);
-  // вместимость — только из текста предмета (заметка, описание): «Держит до 20 кг», «входит до 100 фунтов», «Holds 20 arrows», «на 100 стрел»
-  function capOf(K, b) {
-    const t = `${b.name || ''} ${b.ru || ''} ${b.notes || ''} ${(K.G.descOf && K.G.descOf(K.S, b)) || ''}`;
-    let m = /(?:держит|входит|вмещает|holds)\s+(?:до\s+|up to\s+)?(\d+(?:[.,]\d+)?)\s*(кг|kg|фунт|lbs?)/i.exec(t);
-    if (m) return { lb: K.G.lbs(`${m[1].replace(',', '.')} ${/кг|kg/i.test(m[2]) ? 'kg' : 'lb'}`) };
-    m = /(?:на|входит|holds|:)\s*(\d+)\s*(стрел|болт|выстрел|пул|патрон|arrow|bolt)/i.exec(t);
-    return m ? { n: Number(m[1]) } : null;
-  }
-  // штук в колчане: «Стрелы, 20 шт» × количество
-  const ammoN = (K, b) =>
-    Inv.kids(K.L, b)
-      .filter(k => !k.att)
-      .reduce((n, k) => n + Inv.qty(k) * (Number((/(\d+)\s*шт/.exec(`${k.name || ''} ${k.ru || ''}`) || [])[1]) || 1), 0);
   const plural = (n, a, b, c) =>
     n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
   const things = n => `${n} ${plural(n, 'вещь', 'вещи', 'вещей')}`;
   // число без единиц: «13,95» из «13,95 кг» (плитки полки узкие)
   const bare = v => String(v).replace(/\s*(кг|kg|lbs?|фунт\S*)\.?$/i, '');
-  // колчан и магазин (контейнер только с боеприпасами или «на 100 стрел»): не место на полке, а вещь со своим содержимым —
-  // число патронов на значке, сами патроны — в карточке (как строка «внутри: 30 × …» прежнего списка)
-  const ammoBox = (K, b) => K.isBox(b) && (K.isQuiver(b) || !!(capOf(K, b) || {}).n);
-  const placeBox = (K, b) => K.isBox(b) && !ammoBox(K, b);
   // одинаковые вещи одного места — одним значком «×N» (прежний список: одинаковые строки подряд одной строкой)
   const sigOf = (K, e) =>
     placeBox(K, e)
@@ -270,7 +255,7 @@ function makeGInv(X) {
           Inv.kids(K.L, e)
             .filter(k => !k.att)
             .map(k => `${k.name}|${Inv.qty(k)}`)
-            .join(','),
+            .join(',') + (e.mag ? `|${ammoN(K, e)}/${e.mag.cap}` : ''),
           Inv.atts(K.L, e)
             .map(a => a.name)
             .join(','),
@@ -614,13 +599,13 @@ function makeGInv(X) {
       K.nm(e) +
         (A ? `, одинаковых ${A.length}` : '') +
         (q !== 1 ? `, ${q} шт.` : '') +
-        (n ? `, внутри ${n}` : '') +
+        (n || e.mag ? `, внутри ${n}` : '') +
         (gl && gl.text ? `, ${gl.text}` : '') +
         (brk ? `, ${st.txt.split(':')[0]}` : '') +
         (na ? `, обвесов ${na}` : '') +
         (s ? `, ${s.n.toLowerCase()}` : '') +
         (away ? ', не с собой' : '')
-    )}" data-tip="${esc(K.nm(e))}">${pic(K, e)}${n ? `<b class="wv-q">${n}</b>` : q !== 1 ? `<b class="wv-q">${q}</b>` : ''}${
+    )}" data-tip="${esc(K.nm(e))}">${pic(K, e)}${n || e.mag ? `<b class="wv-q">${n}</b>` : q !== 1 ? `<b class="wv-q">${q}</b>` : ''}${
       A ? `<b class="wv-stk" aria-hidden="true">×${A.length}</b>` : ''
     }${m === PL_EQ ? '<i class="wv-eq" aria-hidden="true"></i>' : ''}${inBag ? `<i class="wv-inbag" aria-hidden="true">${icon('wv-bag')}</i>` : ''}${
       brk ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''
@@ -789,12 +774,15 @@ function makeGInv(X) {
         lz && lz.st
           ? `<i class="wv-lb st-${lz.st}" aria-hidden="true">${s.P[0] === 'skull' ? 'глаз ' : ''}${Limbs.stShort(lz.st)}</i>`
           : '',
-      more = s.k === 'lh' && F.more.length ? F.more : [];
+      more = s.k === 'lh' && F.more.length ? F.more : [],
+      // «Боеприпасы»: число на значке — патроны этой обоймы или пачки, остальное при себе — «+1» в углу
+      am = s.k === 'ammo' && e ? (ammoBox(K, e) ? ammoN(K, e) : Inv.qty(e)) : null,
+      rest = am !== null ? it.slice(1) : [];
     return HTM`<div class="wv-slot${e ? ' on' : ''}${open ? ' open' : ''}" data-wvslot="${s.k}"><button type="button" class="wv-cell${e ? ' on' + qCls(K, e) : ' empty'}" data-wvopen="${s.k}"${
       e ? ` data-wvi="${K.L.indexOf(e)}" data-wvfrom="${s.k}" draggable="true"` : ''
     } aria-haspopup="menu" aria-expanded="${open}" aria-label="${esc(
-      `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
-    )}">${e ? pic(K, e) : icon(s.ic)}${e && K.G.objState && K.G.objState(e).k !== 'ok' ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''}${lb}${it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}${
+      `${s.n}: ${e ? it.map(K.nm).join(', ') : 'пусто'}${am !== null ? `, в «${K.nm(e)}» ${am}` : ''}${dr != null ? ', СП ' + dr : ''}${lz && lz.st ? ', ' + limbSay(K, lz) : ''}. Выбрать`
+    )}">${e ? pic(K, e) : icon(s.ic)}${e && K.G.objState && K.G.objState(e).k !== 'ok' ? `<i class="wv-brk" aria-hidden="true">${icon('wv-crack')}</i>` : ''}${lb}${rest.length ? `<i class="wv-attm" aria-hidden="true">+${rest.length}</i>` : ''}${am !== null ? `<b class="wv-q">${am}</b>` : it.length > 1 ? `<b class="wv-q">${it.length}</b>` : ''}${dr ? `<b class="wv-dr" data-tip="СП">${dr}</b>` : ''}${
       s.sd ? `<i class="wv-sd" aria-hidden="true">${s.sd === 'r' ? 'П' : 'Л'}</i>` : ''
     }</button>${
       s.sd
@@ -1046,14 +1034,15 @@ function makeGInv(X) {
         : '';
     // колчан и магазин: что внутри, каждое — своей карточкой
     const inside = ammoBox(K, e) ? Inv.kids(L, e).filter(k => !k.att) : [];
-    const ins = inside.length
-      ? HTM`<div class="wv-sec wv-ins"><small class="wv-wh">Внутри: ${ammoN(K, e)}</small>${inside
-          .map(
-            k =>
-              `<button type="button" class="wv-insb" data-wvcard="${L.indexOf(k)}">${pic(K, k)}<span>${esc(K.nm(k))}</span><b>${Inv.qty(k)}</b></button>`
-          )
-          .join('')}</div>`
-      : '';
+    const ins =
+      inside.length || e.mag
+        ? HTM`<div class="wv-sec wv-ins"><small class="wv-wh">Внутри: ${ammoN(K, e)}${e.mag ? ` из ${e.mag.cap}` : ''}</small>${inside
+            .map(
+              k =>
+                `<button type="button" class="wv-insb" data-wvcard="${L.indexOf(k)}">${pic(K, k)}<span>${esc(K.nm(k))}</span><b>${Inv.qty(k)}</b></button>`
+            )
+            .join('')}</div>`
+        : '';
     // одинаковые вещи этого места: значком «×N» или каждая своим
     const h = hashOf(sigOf(K, e)),
       pl = placeOf(K, F, e),

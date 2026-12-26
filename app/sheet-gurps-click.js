@@ -1,7 +1,7 @@
 import { clickTable, NEXT } from './click-table.js';
 import { Campaign } from './campaign.js';
 import { G$ } from './reg.js';
-import { $, HTM, Inv, askForm, askOk, esc, icon, ok3, rollAny, toast, toastUndo } from './util.js';
+import { $, Ammo, HTM, Inv, askForm, askOk, esc, icon, ok3, rollAny, toast, toastUndo } from './util.js';
 import { Wear } from './gurps-wear.js';
 import { PtsGrant } from './pts-grant.js';
 // Лист GURPS: нажатия в листе — таблица правил «ключ data-* кнопки → обработчик» (click-table.js; аудит 8, В1;
@@ -240,7 +240,10 @@ function makeGClick(X) {
   });
   on('geq', b => {
     const [i, n] = b.dataset.geq.split('|');
-    X.D.equip[i].qty = Math.max(1, (Number(X.D.equip[i].qty) || 1) + Number(n));
+    const e = X.D.equip[i],
+      m = Number(n) > 0 && Ammo.magOf(X.D.equip, e);
+    if (m && m.mag.cur + Ammo.per(e) > m.mag.cap) return toast(`Больше не войдет: ${m.mag.cur} из ${m.mag.cap}`, 'bad');
+    e.qty = Math.max(1, (Number(e.qty) || 1) + Number(n));
     return X.save(true);
   });
   on('gedel', b => {

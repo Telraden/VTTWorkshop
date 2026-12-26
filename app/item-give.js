@@ -34,10 +34,11 @@ async function open(i) {
     if (!to) return toast('Персонаж не найден', 'bad');
     const cur = bag.indexOf(it);
     if (cur < 0) return toast('Предмет уже убран из сумки', 'bad');
-    const copy = takeOut(bag, cur, n);
+    const was = [...bag],
+      copy = takeOut(bag, cur, n);
     if (!(await putTo(to, copy, ch.system))) {
       // не вышло: вернуть в сумку
-      if (bag.indexOf(it) < 0) bag.splice(cur, 0, it);
+      bag.splice(0, bag.length, ...was);
       it.qty = have;
       return toast('Предмет из другой системы: добавь его на листе получателя вручную', 'bad');
     }

@@ -467,6 +467,27 @@ b`,
       mc = { mag: { cap: 10, cur: 0 } };
     eq('Разные типы не смешиваются', [Ammo.move(ma, mb, 3), ma.mag.cur, mb.mag.cur], [-1, 5, 5]);
     eq('Пустой магазин принимает тип', [Ammo.move(ma, mc, 3), mc.mag.cur, mc.mag.kind], [3, 3, 'hp']);
+    // остаток магазина и патроны записью внутри — одно число (26.12.2026, «рассинхрон обойм»)
+    const eqp = (q, cur, x = {}) => [
+      { id: 'g', name: 'Автомат', loaded: 'm' },
+      { id: 'm', name: 'Обойма', mag: { cap: 21, cur, wpn: 'g' } },
+      ...(q === null ? [] : [{ id: 'k', name: 'Патроны 7.62mm', inside: 'm', qty: q, ...x }]),
+    ];
+    const E1 = eqp(15, 21);
+    eq('Обойма: остаток — патроны внутри', Ammo.loaded(E1, E1[0]).mag.cur, 15);
+    eq('Выстрел меняет оба числа', [Ammo.spend(E1, E1[0], 3).left, E1[1].mag.cur, E1[2].qty], [12, 12, 12]);
+    Ammo.setLeft(E1, E1[1], 20);
+    eq('Возврат выстрелов и поле «Остаток» меняют патроны', [E1[1].mag.cur, E1[2].qty], [20, 20]);
+    E1.pop();
+    eq('Патроны выложены: обойма пуста', Ammo.loaded(E1, E1[0]).mag.cur, 0);
+    const E2 = eqp(null, 21);
+    eq('Обойма без записи патронов: остаток свой', Ammo.loaded(E2, E2[0]).mag.cur, 21);
+    const E3 = eqp(2, 40, { name: 'Стрелы, 20 шт' });
+    Ammo.spend(E3, E3[0], 3);
+    eq('Начатая пачка: остаток точный', [Ammo.loaded(E3, E3[0]).mag.cur, E3[2].qty], [37, 2]);
+    const E4 = eqp(1, 18, { uid: 'u' });
+    E4[1].uid = 'm';
+    eq('D&D и PF2e: пачка в колчане остаток не меняет', Ammo.loaded(E4, E4[0]).mag.cur, 18);
 
     // ---------- общие функции ----------
     eq(

@@ -586,6 +586,8 @@ function dupRec(rec) {
   if (n.uid) n.uid = uid();
   delete n.gcs;
   delete n.loaded;
+  // копия магазина — со своим остатком: записи патронов остались у оригинала
+  if (n.mag) delete n.mag.box;
   // копия черты шаблона — своя запись игрока: без метки шаблона и нижнего предела, убирается как любая
   for (const k of ['tpl', 'tplOwn', 'tplId', 'lv0']) delete n[k];
   if (Array.isArray(n.tags)) n.tags = n.tags.filter(x => !/^(Раса|Класс): /.test(String(x)));

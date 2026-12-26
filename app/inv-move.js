@@ -25,12 +25,19 @@ function takeOut(bag, i, want) {
   if ('uid' in copy) copy.uid = uid();
   // боезапас: отданный магазин вынимается из оружия; отданное оружие уходит незаряженным
   delete copy.loaded;
+  // патроны уходят вместе с магазином его остатком: у прежнего владельца их записей не остается
+  if (it.mag) {
+    copy.mag.cur = Ammo.sync(bag, it).mag.cur;
+    delete copy.mag.box;
+  }
+  const gone = it.mag && n >= have ? Ammo.rounds(bag, it) : [];
   if (it.mag && n >= have)
     bag.forEach(x => {
       if (x.loaded === Ammo.id(it)) delete x.loaded;
     });
   if (n >= have) bag.splice(i, 1);
   else it.qty = have - n;
+  gone.forEach(k => bag.splice(bag.indexOf(k), 1));
   // содержимое переданного контейнера остается у владельца россыпью
   bag.forEach(x => {
     if (x.inside && x.inside === (it.uid || it.id) && n >= have) delete x.inside;

@@ -25,7 +25,7 @@ export function makeLog(h) {
     const eq = c2.data.equip || [];
     if (am.mag) {
       const m = eq.find(x => Ammo.id(x) === am.mag);
-      if (m && m.mag) m.mag.cur = Math.max(0, Math.min(m.mag.cap, m.mag.cur + k * am.n));
+      if (m && m.mag) Ammo.setLeft(eq, m, Math.min(m.mag.cap, Ammo.sync(eq, m).mag.cur + k * am.n));
     }
     if (am.loose) {
       const it = eq.find(x => Ammo.id(x) === am.loose);
