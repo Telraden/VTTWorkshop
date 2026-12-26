@@ -8,6 +8,15 @@
 // переход: игроку — место, вид, подпись и замок, без того, куда он ведет
 const LINK_KEYS = ['id', 'x', 'y', 'k', 'name', 'locked', 'flat', 'r'];
 const TRAP_KEYS = ['tmsg', 'thurt', 'tdc', 'tsave', 'tscn', 'tto', 'ttab', 'tsnd', 'tsec', 'tshow', 'tdelay', 'tlast'];
+// головоломка-замок (app/table-puz.js): ответ и настройки — ведущему; пока не решена, закрытое содержимое не уходит
+function puzOut(o, keys) {
+  if (!o || !o.puz) return o;
+  const r = { ...o, puz: { ...o.puz } };
+  delete r.puz.ans;
+  delete r.puz.o;
+  if (!r.puz.done) for (const k of keys) delete r[k];
+  return r;
+}
 function forPlayers(d) {
   const o = { ...d };
   delete o.big;
@@ -35,6 +44,7 @@ function forPlayers(d) {
         // прежний облик превращенного — тайна ведущего: игроку только признак, что он есть
         if (t.was) t = { ...t, was: 1 };
         // облики токена «только ведущему» (app/table-faces.js)
+        t = puzOut(t, ['items', 'loot']);
         if (Array.isArray(t.faces)) t = { ...t, faces: t.faces.filter(f => f && !f.gm) };
         return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
       });
@@ -66,13 +76,13 @@ function forPlayers(d) {
       s.links = s.links
         .filter(l => l && !l.hidden && l.to)
         .map(l => Object.fromEntries(LINK_KEYS.filter(k => l[k] !== undefined).map(k => [k, l[k]])));
-    if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm);
+    if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm).map(n => puzOut(n, ['text', 'lore']));
     // тайная дверь — стена того же вида, что соседние: без материала, толщины и высоты ее выдавал бы разрыв в стене
     if (Array.isArray(s.walls))
       s.walls = s.walls.map(w =>
         w && w.secret
           ? Object.fromEntries(['x1', 'y1', 'x2', 'y2', 'mat', 'thick', 'b', 't'].filter(k => w[k] !== undefined).map(k => [k, w[k]]))
-          : w
+          : puzOut(w, [])
       );
     delete s.encs;
     // заготовленные виды пролета камеры и подписи к ним: игрокам уходит только начатый показ (_fly)
@@ -142,6 +152,7 @@ const FOE_KEEP = [
   'fcov',
   'fcovdr',
   'spin',
+  'puz',
 ];
 // доля здоровья шагом 1/20 без чисел: те же слова и деления, что у настоящей (границы ¼, ½, ¾ и «цел» не сдвигаются)
 const HPQ = 20;

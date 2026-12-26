@@ -86,6 +86,7 @@ function makeNotes(T) {
     const n = list().find(x => x.id === id);
     shut();
     if (!n) return;
+    if (TS.player && T.puz.shut(n)) return T.puz.play(n);
     const L = layer(),
       box = document.createElement('div');
     box.className = 'tb-note';
@@ -96,7 +97,7 @@ function makeNotes(T) {
       : HTM`<header><b>Заметка на карте</b><button type="button" class="x" data-tnx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
         <label class="f">Название<input data-tnf="title" value="${esc(n.title || '')}"></label>\
         <label class="f">Текст<textarea rows="5" data-tnf="text">${esc(n.text || '')}</textarea></label>\
-        <label class="chk"><input type="checkbox" data-tnf="gm"${n.gm ? ' checked' : ''}><span>Видит только ведущий</span></label>\
+        <label class="chk"><input type="checkbox" data-tnf="gm"${n.gm ? ' checked' : ''}><span>Видит только ведущий</span></label>${T.puz.row(n)}\
         <div class="tb-nlink small">${
           n.lore
             ? lp.p

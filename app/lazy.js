@@ -122,6 +122,8 @@ export const LAZY = {
   campBase: { f: './camp-base.js', n: ['CampBase'], on: '[data-tbase]' },
   // призыв спутников и существ с выбором места, превращение токена (меню токена, «На стол» у спутника)
   summon: { f: './table-summon.js', n: ['Summon'] },
+  // головоломки-замки на дверях, контейнерах и заметках карты (table-puz.js)
+  puzzle: { f: './puzzle.js', with: ['./puzzle-kinds.js', './puzzle-ui.js'], n: ['Puzzle'] },
   // откуда палитра Ctrl+K берет находки и что из них видит игрок (jump.js)
   jumpFind: { f: './jump-find.js' },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },

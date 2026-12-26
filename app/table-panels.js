@@ -588,7 +588,7 @@ function makePanels(T) {
       return HTM`<h3>${esc(kd[1])}</h3>\
         <label class="f">Вид<select data-twkind="1" aria-label="Вид стены">${K.map(([k, n]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${
           kd[2] ? `<p class="muted small" data-twdesc="1">${esc(kd[1])}: ${esc(kd[2])}.</p>` : ''
-        }${w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>${Doors.mvHtml(w)}` : ''}${
+        }${w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>${Doors.mvHtml(w)}${T.puz.row(w)}` : ''}${
           w.secret
             ? `<div class="row gap"><button type="button" class="btn ghost sm" data-twreveal="1" data-tip="Дверь станет обычной: игроки увидят ее значок и то, что за ней, когда она открыта">${tbIcon('u-show')}Показать игрокам</button></div>`
             : ''
@@ -981,7 +981,7 @@ function makePanels(T) {
   // содержимое контейнера: вещи целиком и строки «название | кол-во | цена»
   function contHTML(t) {
     const I = t.items || [];
-    return HTM`<div class="tb-cont"><h4>Внутри</h4>${
+    return HTM`<div class="tb-cont"><h4>Внутри</h4>${T.puz.row(t)}${
       I.length
         ? `<ul class="ti-l">${I.map((x, i) => `<li><span>${esc(x.it.name || 'Предмет')}${Number(x.it.qty) > 1 ? ' <small class="muted">×' + x.it.qty + '</small>' : ''}</span><button type="button" class="x" data-tcontx="${i}" data-tip="Убрать из контейнера" aria-label="Убрать">×</button></li>`).join('')}</ul>`
         : ''

@@ -131,6 +131,8 @@ function popHTML(t) {
 // щелчок по токену-вещи или открываемому контейнеру: окно с содержимым у места щелчка
 function open(t, at) {
   if (!t || !(t.ground || t.cont)) return false;
+  // на контейнере головоломка (table-puz.js): сначала решить ее
+  if (T.puz.shut(t)) return T.puz.play(t);
   const box = Pop.open(at, popHTML(t), { title: t.ground ? 'Предмет на полу' : t.name || 'Контейнер', id: 'items-' + t.id, cls: 'ti-pop' });
   if (!box) return true;
   box.addEventListener('click', async e => {
@@ -183,7 +185,7 @@ async function netTake(tid, n, charId, name, want) {
   const t = TS.sc && TS.sc.tokens.find(q => q.id === tid),
     ch = charId && TS.chars[charId];
   // скрытое и слой ведущего игроку недоступны
-  if (!t || !ch || !(t.ground || t.cont) || t.hidden || t.layer === 'gm') return;
+  if (!t || !ch || !(t.ground || t.cont) || t.hidden || t.layer === 'gm' || T.puz.shut(t)) return;
   if (await take(t, n, ch, want)) toast(`${name || 'Игрок'} взял вещь`);
 }
 // «Передать предмет» → на пол или в контейнер рядом

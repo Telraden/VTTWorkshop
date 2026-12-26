@@ -42,6 +42,8 @@ function zoneAsk(e) {
   if (!G$.state || G$.state.view !== 'table' || !S || !K || (S !== sc && !/^(door|link):/.test(String(e.id || ''))))
     return toast(`${e.name || 'Игрок'} просит действие на сцене, которая у тебя не открыта`);
   if (/^link:/.test(String(e.id || ''))) return K.links.netGo(e, S);
+  // ответ на головоломку (table-puz.js)
+  if (/^puz:/.test(String(e.id || ''))) return K.puz.netGo(e, S, w => doorNear(S, e.charId, w));
   // игрок просит поставить токен своего персонажа (вкладка «Персонаж»): один токен на сцену, в точку его взгляда
   const pm = String(e.id || '').match(/^place:(-?\d+),(-?\d+)$/);
   if (pm) {

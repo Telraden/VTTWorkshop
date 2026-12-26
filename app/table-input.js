@@ -206,7 +206,7 @@ function makeInput(T) {
       e.preventDefault();
       if (TS.netp) {
         if (e.button !== 0) return;
-        if (dw.locked) return toast('Дверь заперта');
+        if (dw.locked) return T.puz.door(dw);
         if (Net.has('zone'))
           Net.send('zone', {
             id: 'door:' + (dw.id || `@${Math.round((dw.x1 + dw.x2) / 2)},${Math.round((dw.y1 + dw.y2) / 2)}`),
@@ -219,7 +219,7 @@ function makeInput(T) {
         if (!dw.locked) delete dw.locked;
         toast(dw.locked ? 'Дверь заперта: игроки ее не откроют' : 'Дверь отперта');
       } else {
-        if (dw.locked) return toast('Дверь заперта. Правый щелчок по значку — отпереть');
+        if (dw.locked) return T.puz.door(dw);
         dw.open = !dw.open;
         if (dw.open && dw.secret) {
           delete dw.secret;

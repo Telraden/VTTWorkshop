@@ -25,6 +25,7 @@ import { Emoji } from './table-emoji.js';
 import { Extra } from './table-extra.js';
 import { makeFaces } from './table-faces.js';
 import { makeLightSw } from './table-lightsw.js';
+import { makePuz } from './table-puz.js';
 import { makeMotion } from './table-motion.js';
 import { makeTimers } from './table-timers.js';
 import { Party } from './party.js';
@@ -1174,6 +1175,7 @@ const Table = (() => {
   T.timers = makeTimers(T);
   T.extra = Extra;
   T.motion = makeMotion(T);
+  T.puz = makePuz(T);
   T.faces = makeFaces(T);
   T.lsw = makeLightSw(T);
   side.loadUi();

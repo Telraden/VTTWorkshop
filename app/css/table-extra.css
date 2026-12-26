@@ -232,3 +232,260 @@ button.tmr:hover {
   border-radius: 50%;
   object-fit: cover;
 }
+/* головоломки-замки (puzzle.js, puzzle-ui.js) */
+.pz-win {
+  width: min(560px, calc(100vw - 24px));
+}
+.pz-hint {
+  white-space: normal;
+}
+.pz-field {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+.pz-field[inert] {
+  opacity: 0.55;
+}
+.pz-ok .pz-field[inert] {
+  opacity: 1;
+}
+.pz-ok .pz-st {
+  color: var(--c-turquoise);
+  font-weight: 700;
+}
+.pz-st {
+  min-height: 1.4em;
+  text-align: center;
+}
+.pz-gm {
+  padding-top: 8px;
+  border-top: 1px solid var(--ln);
+}
+.pz-code,
+.pz-keys,
+.pz-cry,
+.pz-lev,
+.pz-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.pz-cell {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 48px;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 24px;
+  font-weight: 700;
+}
+.pz-keys {
+  max-width: 320px;
+}
+.pz-keys .btn {
+  min-width: 44px;
+  justify-content: center;
+}
+.pz-in {
+  width: 220px;
+  text-align: center;
+  text-transform: uppercase;
+}
+.pz-wheel {
+  display: grid;
+  justify-items: center;
+  width: 42px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.pz-wheel b {
+  padding: 2px 0;
+  font-size: 26px;
+  line-height: 1.3;
+}
+.pz-wheel .dim {
+  opacity: 0.4;
+}
+.pz-ar {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+}
+.pz-ar:hover,
+.pz-ar:focus-visible {
+  color: var(--c-turquoise);
+}
+.pz-rings {
+  width: min(360px, 80vw);
+  touch-action: manipulation;
+}
+.pz-ring {
+  outline: none;
+  cursor: pointer;
+  transition: transform 0.25s;
+}
+.pz-ring > circle {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.pz-ring:hover > circle,
+.pz-ring:focus-visible > circle {
+  stroke: var(--c-turquoise);
+}
+.pz-l {
+  position: relative;
+  width: 40px;
+  height: 84px;
+  padding: 0;
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  background: var(--bg);
+}
+.pz-l i {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--c-panel-2);
+  transition: bottom 0.15s;
+}
+.pz-l.on i {
+  bottom: 49px;
+  background: var(--c-turquoise);
+}
+.pz-15 {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 3px;
+  width: min(320px, 80vw);
+  aspect-ratio: 1;
+}
+.pz-t {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background-color: var(--c-panel-2);
+  color: var(--tx);
+  font-size: 24px;
+  font-weight: 700;
+}
+.pz-sud {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  width: min(calc(var(--n) * 42px), 86vw);
+  aspect-ratio: 1;
+  border: 2px solid var(--tx);
+}
+.pz-s {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--ln);
+  background: transparent;
+  color: var(--c-turquoise);
+  font-size: 20px;
+}
+.pz-s.fix {
+  color: var(--tx);
+  font-weight: 700;
+}
+.pz-s.on {
+  background: var(--c-panel-2);
+}
+.pz-s.bl {
+  border-left: 2px solid var(--tx);
+}
+.pz-s.bt {
+  border-top: 2px solid var(--tx);
+}
+.pz-text {
+  font-size: 20px;
+  line-height: 2.1;
+  text-align: center;
+}
+.pz-w {
+  white-space: nowrap;
+}
+.pz-ch {
+  width: 1.7em;
+  height: 1.7em;
+  margin: 0 1px;
+  padding: 0;
+  font-size: 1em;
+  text-align: center;
+}
+.pz-dots i {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--tx);
+  border-radius: 50%;
+}
+.pz-dots i.on {
+  background: var(--c-turquoise);
+}
+.pz-piano {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  width: min(420px, 86vw);
+}
+.pz-key {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 130px;
+  padding: 6px 2px;
+  border: 1px solid var(--ln);
+  border-radius: 0 0 8px 8px;
+  background: var(--c-panel-2);
+  color: var(--tx);
+}
+.pz-piano.sm .pz-key {
+  height: 44px;
+}
+.pz-key:hover,
+.pz-key.on {
+  border-color: var(--c-turquoise);
+  box-shadow: inset 0 -10px 0 var(--c-turquoise);
+}
+.pz-pairs {
+  display: grid;
+  grid-template-columns: 1fr 90px 1fr;
+  width: 100%;
+}
+.pz-pairs > div {
+  display: grid;
+  gap: 6px;
+}
+.pz-pairs svg {
+  width: 90px;
+  height: 100%;
+}
+.pz-pairs path {
+  stroke: var(--c-turquoise);
+  stroke-width: 2;
+}
+.pz-p {
+  min-height: 40px;
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--tx);
+}
+.pz-p.on,
+.pz-p.set {
+  border-color: var(--c-turquoise);
+}
