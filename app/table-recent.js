@@ -55,8 +55,13 @@ function html(cid, src) {
   const live = new Map();
   for (const b of tp.content.querySelectorAll('button[data-wroll]')) {
     try {
-      const k = key(JSON.parse(b.dataset.wroll).title);
-      if (!live.has(k)) live.set(k, b);
+      const ttl = JSON.parse(b.dataset.wroll).title,
+        row = b.closest('.qw-arow'),
+        en = row && row.querySelector('[data-tip]');
+      b.dataset.rname = ttl;
+      if (!live.has(key(ttl))) live.set(key(ttl), b);
+      // удар по цели записан английским названием из данных: оно в подсказке строки
+      if (en && !/^Урон/.test(ttl) && !live.has(key(en.dataset.tip + ': атака'))) live.set(key(en.dataset.tip + ': атака'), b);
     } catch (e) {
       /* не бросок */
     }
@@ -71,7 +76,7 @@ function html(cid, src) {
       const c = b.cloneNode(true),
         v = b.dataset.qg ? b.dataset.qg.split('|')[1] : (b.textContent || '').trim();
       c.className = 'btn ghost sm arg-rb';
-      c.innerHTML = `<span>${esc(x.name)}</span><b>${esc(v)}</b>`;
+      c.innerHTML = `<span>${esc(b.dataset.rname || x.name)}</span><b>${esc(v)}</b>`;
       return c.outerHTML;
     }
     return x.spec ? `<button type="button" class="btn ghost sm arg-rb" data-argrec="${i}"><span>${esc(x.name)}</span></button>` : '';

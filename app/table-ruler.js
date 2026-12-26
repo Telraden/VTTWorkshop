@@ -1,5 +1,5 @@
 import { TS, pickable } from './table-state.js';
-import { cvFont } from './util.js';
+import { cvFont, numRu } from './util.js';
 import { rangeModBy } from './combat.js';
 import { gurpsy } from './sys-ui.js';
 import { cellCenter, cellCorner } from './grid-snap.js';
@@ -116,7 +116,7 @@ function makeRuler(T) {
         m = Math.round(d * TS.sc.grid.unit * 10) / 10;
       const txt =
         (t.shape === 'circle' ? 'радиус ' : t.shape === 'square' ? 'сторона ' : '') +
-        `${d} кл. · ${m} ${TS.sc.grid.unitName}` +
+        `${numRu(d)} кл. · ${numRu(m)} ${TS.sc.grid.unitName}` +
         (t.shape !== 'line' && t._hit ? ` · задевает ${t._hit}` : '') +
         (pc && pc.rough ? ' · трудная местность' : '') +
         (pc && pc.slope ? ` · склон +${pc.slope}` : '') +

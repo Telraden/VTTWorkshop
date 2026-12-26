@@ -166,6 +166,22 @@ const look = p =>
         await T(500);
         const r = await look(p);
         ok('панель быстрых действий выросла: часы отошли сами', !r.out.length, r.out);
+        // окно броска — над часами, «3D» и панелью быстрых действий
+        for (const right of [true, false]) {
+          const hit = await p.evaluate(async on => {
+            const z = ms => new Promise(r => setTimeout(r, ms));
+            if (document.querySelector('.tb').classList.contains('no-r') === on) document.querySelector('[data-tui="right"]').click();
+            document.querySelector('#dice').hidden = false;
+            await z(700);
+            const R = s => document.querySelector(s).getBoundingClientRect(),
+              d = R('#dice');
+            return ['.tb-hot', '.tb-clock', '.tb-c > .tb-3d', '.tb-rail'].filter(s => {
+              const q = R(s);
+              return d.left < q.right - 1 && q.left < d.right - 1 && d.top < q.bottom - 1 && q.top < d.bottom - 1;
+            });
+          }, right);
+          ok(`окно броска никого не закрывает, панель ${right ? 'открыта' : 'закрыта'}`, !hit.length, hit);
+        }
       }
     })
   );

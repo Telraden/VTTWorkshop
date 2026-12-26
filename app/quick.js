@@ -599,7 +599,10 @@ const Quick = (() => {
     return HTM`<h4 class="qw-ah">Атаки${locSel}</h4><div class="qw-atk">${L.slice(0, 24)
       .map(a => {
         const g = a.kind === 'gurps',
-          ttl = `${a.name}${g && LC[2] ? ` (${LC[1].toLowerCase()})` : ''}: атака`,
+          // название по-русски (как на столе: attack-util.js atkRu); английское — в подсказке
+          N = atkRu(a, X.S, G$.GURPS4 && G$.GURPS4.ruName),
+          nm = N.ru || a.name,
+          ttl = `${nm}${g && LC[2] ? ` (${LC[1].toLowerCase()})` : ''}: атака`,
           raw = a.raw || a.dmg,
           hit = g
             ? {
@@ -622,21 +625,19 @@ const Quick = (() => {
           dm = a.dmg
             ? {
                 kind: 'expr',
-                title: `Урон: ${a.name}`,
+                title: `Урон: ${nm}`,
                 expr: a.mul > 1 ? `(${a.dmg})*${a.mul}` : a.dmg,
                 ...(g ? { ...dmgMin(raw), hurt: { g: 1, type: a.type, div: a.div || 1, loc: LC[0] } } : {}),
                 cid: X.c.id,
               }
             : null;
-        // название и урон по-русски (как на столе: attack-util.js atkRu, dmgRuShort); английское — в подсказке
-        const N = atkRu(a, X.S, G$.GURPS4 && G$.GURPS4.ruName);
-        return HTM`<div class="qw-arow"><span data-tip="${esc(N.en || a.name)}">${esc(N.ru || a.name)}</span>${
+        return HTM`<div class="qw-arow"><span data-tip="${esc(N.en || a.name)}">${esc(nm)}</span>${
           g && a.ranged && a.rof > 1
             ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${a.rof}" value="1" data-tip="Выстрелов (скорострельность ${a.rof}, отдача ${a.rcl || 1})" aria-label="Выстрелов">`
             : ''
-        }<button type="button" class="roll" data-wroll='${w(hit)}' aria-label="Бросок атаки: ${esc(N.ru || a.name)}">${
+        }<button type="button" class="roll" data-wroll='${w(hit)}' aria-label="Бросок атаки: ${esc(nm)}">${
           a.kind === 'gurps' ? esc(String(a.hit)) : sign(Number(a.hit) || 0)
-        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' aria-label="Бросок урона: ${esc(N.ru || a.name)}">${esc(g ? dmgRuShort(a.raw || a.dmg) : a.raw || a.dmg)}</button>` : ''}</div>`;
+        }</button>${dm ? `<button type="button" class="roll" data-wroll='${w(dm)}' aria-label="Бросок урона: ${esc(nm)}">${esc(g ? dmgRuShort(a.raw || a.dmg) : a.raw || a.dmg)}</button>` : ''}</div>`;
       })
       .join('')}</div>`;
   }

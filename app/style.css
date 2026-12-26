@@ -2210,7 +2210,7 @@ body.tb-on main.f-tbw { padding: 0; }
   .tb2.no-r .tb-side { grid-template-columns: minmax(0, 1fr); }
   .tb.fv.tb2 .tb-hot { max-width: calc(100% - 16px); }
   .tb.fv.tb2:not(.no-r) .tb-hot { display: none; }
-  .hot-cells { grid-template-columns: repeat(10, minmax(26px, 1fr)); } .hot-s { height: 40px; } .hot-s span { display: none; }
+  .hot-cells { grid-template-columns: repeat(10, minmax(26px, 1fr)); gap: 2px; } .hot-s { height: 40px; } .hot-s span { display: none; }
   .tb-hud .hud-pal { left: auto; right: 0; top: calc(100% + 40px); transform: none; width: min(300px, 90vw); }
 }
 /* на столе «±0 к броску» — в начале панели быстрых действий */
@@ -2220,8 +2220,6 @@ body.tb-on.f-nohot #bskBtn { display: grid; }
 .tb-sub .tb-ib.ico { width: 32px; height: 32px; padding: 0; } .tb-sub .tb-ib.ico span { display: none; }
 .tb-cstrip { display: flex; align-items: center; gap: 6px; padding: 4px 6px; margin-bottom: 6px; border: 1px solid var(--c-turquoise); border-radius: 8px; font-size: 12px; } .tb-cstrip > span { flex: 1; min-width: 0; } .tb-cstrip .i { width: 15px; height: 15px; color: var(--c-turquoise); }
 /* окно кубов на столе — левее боковой панели и выше панели быстрых действий */
-body.tb-on.f-tbr .dice { right: calc(374px + 12px); bottom: 76px; }
-body.tb-on.f-nor .dice { right: 56px; bottom: 76px; }
 @media (max-width: 760px) { body.tb-on .dice { right: 8px !important; bottom: auto !important; top: 100px; } }
 @media (max-width: 760px) {
   .tb.fv.tb2 .tb-side { display: flex; flex-direction: column; }
@@ -2556,9 +2554,10 @@ body.bg-strip.f-shbg { background-image: linear-gradient(180deg, color-mix(in sr
   .mdl.ask .mdl-b { width: 100%; border-radius: 14px 14px 0 0; padding-bottom: 1rem; }
 }
 /* сообщение с отменой действия */
-.toast.has-undo { display: flex; align-items: center; gap: 0.7rem; pointer-events: none; }
+.toast.has-undo { display: flex; align-items: center; gap: 0.7rem; }
 /* сообщение не мешает щелкать то, что под ним: нажимаются только его кнопки («Вернуть», крестик) */
-.toast.has-undo button { pointer-events: auto; }
+.toast { pointer-events: none; }
+.toast button { pointer-events: auto; }
 .toast-undo { background: none; border: 1px solid var(--ac); color: var(--ac); border-radius: var(--r-sm); padding: 0.15rem 0.6rem; font-weight: 600; font-size: var(--fs-ui-sm); }
 .toast-undo:hover { background: var(--ac); color: var(--on-ac); }
 .toast-x { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px; margin-left: 0.2rem; padding: 0; background: none; border: 0; border-radius: var(--r-sm); color: var(--mu); cursor: pointer; } .toast-x:hover { color: var(--tx); background: var(--pan3); } .toast-x .i { width: 14px; height: 14px; }

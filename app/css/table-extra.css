@@ -698,6 +698,17 @@ button.tmr:hover {
   border: 1px solid var(--c-line-strong);
   border-radius: 8px;
 }
+/* вне стола — в нижнем углу: сверху плашка закрывала разделы главной */
+body:not(.tb-on) .yt-chip {
+  top: auto;
+  bottom: 16px;
+  left: 16px;
+}
+@media (max-width: 600px) {
+  body.tb-on .yt-chip {
+    top: 196px;
+  }
+}
 .yt-chip[hidden] {
   display: none;
 }

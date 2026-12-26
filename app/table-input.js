@@ -708,7 +708,7 @@ function makeInput(T) {
         d = T.cellsD(bx - ax, by - ay) * (Number(TS.sc.grid.unit) || 1),
         dz = ter ? T.feet(t) - T.feet(TS.sel) : 0;
       L.push(
-        `<small>до «${e(TS.sel.name || 'выбранного')}»: ${Math.round(d * 10) / 10} ${e(u)}${
+        `<small>до «${e(TS.sel.name || 'выбранного')}»: ${e(r1(d))} ${e(u)}${
           Math.abs(dz) >= 0.1 ? `, ${dz > 0 ? 'выше' : 'ниже'} на ${e(r1(Math.abs(dz)))} ${e(u)}` : ''
         }</small>`
       );

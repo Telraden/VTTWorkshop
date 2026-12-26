@@ -1045,7 +1045,7 @@
 .tb-nest-b .tb-ib { width: 2rem; height: 2rem; font-size: 1.2rem; }
 .tb-nest-l { list-style: none; margin: 0; padding: 0; text-align: right; }
 /* панели зрения, света и тумана: компактнее — меньше высота, отступы и шрифты */
-.tb.fv .tb-sub { gap: 3px; padding: 5px; min-width: 128px; max-width: 188px; }
+.tb.fv .tb-sub { gap: 3px; padding: 5px 8px; min-width: 128px; max-width: 188px; }
 .tb.fv .tb-sub .tb-ib { height: 26px; font-size: 12px; padding: 0 7px; }
 .tb.fv .tb-sub .tb-ib .i { width: 14px; height: 14px; }
 .tb.fv .tb-sub .tb-dd small, .tb-nl small { font-size: 11px; line-height: 1.1; }
@@ -1137,14 +1137,12 @@ body.dk-full .tb-users { visibility: hidden; }
 /* на столе сообщение — внизу карты над панелью быстрых действий, а не поверх кнопок шапки стола */
 body.tb-on .toast { top: auto; bottom: var(--dk-toast, 84px); left: var(--dk-tl, 0px); right: var(--dk-tr, 0px); max-width: min(640px, calc(100vw - var(--dk-tl, 0px) - var(--dk-tr, 0px) - 24px)); transform: translateY(260%); }
 body.tb-on .toast.show { transform: none; }
-/* сообщение над картой не перехватывает щелчки по ней (кроме сообщения с кнопкой «Вернуть») */
-body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 /* окно «Кубы» на столе — у левого края карты (правее колонки инструментов), не поверх правой панели */
 @media (min-width: 761px) {
   body.tb-on .dice { left: 56px; right: auto !important; bottom: var(--dk-left, 84px); }
 }
 /* ---------- трекер боя: короткая строка 40–48 px (значок, имя, маневр, полоска хитов); кнопки строки — при наведении и фокусе ---------- */
-.tb-init.tb-ct.cmp li { position: relative; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding: 3px 6px; min-height: 40px; }
+.tb-init.tb-ct.cmp li { position: relative; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding: 4px 6px; min-height: 42px; }
 .tb-init.tb-ct.cmp .tb-ct-pic { width: 2rem; height: 2rem; }
 .tb-init.tb-ct.cmp .tb-ct-n { grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 2px; align-items: center; }
 .tb-init.tb-ct.cmp .tb-ct-nm { grid-column: 1; grid-row: 1; }
@@ -1157,7 +1155,8 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .tb-init.tb-ct.cmp .tb-ct-i { position: absolute; right: 3.6rem; top: 2px; z-index: 1; min-height: 0; padding: 1px 3px; border-radius: 6px; background: var(--c-panel-1); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); visibility: hidden; }
 .tb-init.tb-ct.cmp li:is(:hover, :focus-within) .tb-ct-i { visibility: visible; }
 .tb-init.tb-ct.cmp .tb-ct-i .tb-cnds { visibility: visible; }
-.tb-init.tb-ct.cmp .tb-ct-v input { height: var(--ctl-h-xs); }
+/* ширина числом: при 100% поле тянуло свой столбец, и имени бойца не оставалось места */
+.tb-init.tb-ct.cmp .tb-ct-v input { width: 3rem; height: var(--ctl-h-xs); }
 .tb-init.tb-ct.cmp .tb-ct-v .x { width: 1.6rem; height: 1.6rem; }
 /* ползунки стола и Картографа (погода, ветер, частота, фактура): без делений 0–100 под полоской — процент уже показан */
 .tb .rng-t, .mm-side .rng-t, .tcfg .rng-t, .tkc .rng-t { display: none; }

@@ -38,7 +38,7 @@ export function atkRu(a, S, ruName) {
   if (a && a.kind === 'gurps' && S && ruName) {
     const base = ruName(S, 'e', a.item || a.name) || ruName(S, 's', a.item || a.name),
       use = (String(a.name).match(/\(([^)]*)\)\s*$/) || [])[1] || '',
-      useRu = USE_RU[use.toLowerCase()] || use;
+      useRu = USE_RU[use.toLowerCase()] || (use && GURPS4.usageRu ? GURPS4.usageRu(use, S, base) : use);
     if (base) return { ru: base + (useRu ? ` (${useRu})` : ''), en: a.name };
     // «Punch», «Kick» без скобок: имя без уточнения
     const bare = String(a.name).replace(/\s*\([^)]*\)\s*$/, '');
