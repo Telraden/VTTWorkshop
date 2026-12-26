@@ -385,13 +385,10 @@ function place() {
     const R = (cv.querySelector('section.tb-c') || cv).getBoundingClientRect();
     r = Math.max(12, Math.round(innerWidth - R.right + 12));
     b = Math.max(b, Math.round(innerHeight - R.bottom + 12));
-    // телефон: правая панель стола — шторка снизу; ряд сумок над ней, а не поверх ее вкладок (26.12.2026)
-    const side = innerWidth <= 760 && document.querySelector('.tb-side'),
-      q = side && side.getBoundingClientRect();
-    if (q && q.height && q.width > innerWidth * 0.6) b = Math.max(b, Math.round(innerHeight - q.top + 8));
   }
   bar.style.right = r + 'px';
-  bar.style.bottom = b + 'px';
+  // на столе высоту считает table-dock.js: ряд не ложится на панель быстрых действий, масштаб карты и шторку
+  bar.style.bottom = cv ? `var(--dk-bags, ${b}px)` : b + 'px';
   room();
 }
 // место под рядом внизу страницы (аудит 6, 17.12.2026): конец листа прокручивается выше ряда сумок, а не прячется под ним

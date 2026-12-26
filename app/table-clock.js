@@ -1,13 +1,14 @@
 import { TS } from './table-state.js';
 import { esc, icon, toast } from './util.js';
 import { Morph } from './ui-morph.js';
+import { Dock } from './table-dock.js';
 import { mdays, fest, wdOf, hm, PH, phaseIx, moonsOf } from './cal-calc.js';
 // Стол: часы календаря внизу слева на карте (просьба автора 20.12.2026: «микровиджет календаря, где число, время, фаза луны»;
 // стоит на месте прежней подсказки «?», она теперь на полосе инструментов — table-help.js).
 // Показывает время, дату и часть суток кампании и фазы лун; щелчок — окно «Календарь» (table-cal.js).
 // У ведущего — быстрый сдвиг времени и выключатель «Свет по времени суток» (сцена на улице, table-sky.js); у игрока — только просмотр.
 // Данные — те же, что у окна календаря (у игрока — присланные ведущим вместе со сценой), перерисовка сверкой Morph.
-// Выключатель — настройка стола clock. Cal — окно календаря стола, T — доступ к столу. VTT Workshop © Sardor Isakhodjaev
+// Место внизу карты — table-dock.js. Выключатель — настройка стола clock. Cal — окно календаря стола, T — доступ к столу. VTT Workshop © Sardor Isakhodjaev
 const QUICK = [
   [1 / 6, '+10 мин', '10 мин'],
   [1, '+1 ч', '1 ч'],
@@ -16,7 +17,6 @@ const QUICK = [
 function makeTableClock(T, Cal) {
   const GM = () => !TS.player;
   const host = () => (TS.root && TS.root.querySelector('.tb-clock')) || null;
-  let ro = null;
   // короткий день недели — как в сетке окна (длинное имя — две буквы)
   const wdShort = w => (w.length > 3 ? w.slice(0, 2) : w);
   function html() {
@@ -54,18 +54,6 @@ function makeTableClock(T, Cal) {
         : ''
     }`;
   }
-  // часы не наезжают на панель быстрых действий: если она снизу на их месте — часы встают над ней
-  function lift() {
-    const el = host(),
-      hot = TS.root && TS.root.querySelector('.tb-hot');
-    if (!el || el.hidden) return;
-    el.style.removeProperty('--tclk-b');
-    if (!hot || !hot.offsetWidth) return;
-    const a = el.getBoundingClientRect(),
-      b = hot.getBoundingClientRect(),
-      cross = a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
-    if (cross) el.style.setProperty('--tclk-b', Math.round(a.bottom - b.top + 6 + parseFloat(getComputedStyle(el).bottom || '8')) + 'px');
-  }
   function draw() {
     const el = host();
     if (!el) return;
@@ -73,7 +61,7 @@ function makeTableClock(T, Cal) {
     if (el.hidden === on) el.hidden = !on;
     if (!on) return;
     Morph.html(el, html());
-    lift();
+    Dock.soon();
   }
   // стол собран заново (или поменялись настройки стола и размер): найти место, повесить обработчики один раз
   function mount() {
@@ -84,11 +72,6 @@ function makeTableClock(T, Cal) {
       el.setAttribute('role', 'group');
       el.setAttribute('aria-label', 'Время кампании');
       el.addEventListener('click', e => click(e).catch(err => console.error(err)));
-      if (typeof ResizeObserver !== 'undefined') {
-        if (ro) ro.disconnect();
-        ro = new ResizeObserver(() => lift());
-        ro.observe(el.parentElement);
-      }
     }
     draw();
   }

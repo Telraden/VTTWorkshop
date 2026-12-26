@@ -2175,7 +2175,7 @@ body.tb-on main.f-tbw { padding: 0; }
 .tb-nlink { display: grid; gap: .3rem; } .tb-nlink .i { width: 15px; height: 15px; vertical-align: -3px; margin-right: 3px; color: var(--c-sea); }
 .tb-nlore { max-height: 40vh; overflow: auto; border-top: 1px solid var(--c-line); padding-top: .3rem; } .tb-nlore h4 { margin: .2rem 0; }
 /* панель быстрых действий */
-.tb-hot { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 6; display: flex; align-items: stretch; gap: 4px; padding: 4px; max-width: calc(100% - 110px); background: rgba(8, 14, 20, .9); border: 1px solid var(--ln2); border-radius: 10px; }
+.tb-hot { position: absolute; left: 50%; bottom: var(--dk-hot, 8px); transform: translateX(-50%); z-index: 6; display: flex; align-items: stretch; gap: 4px; padding: 4px; max-width: calc(100% - 110px); background: rgba(8, 14, 20, .9); border: 1px solid var(--ln2); border-radius: 10px; }
 .tb2.no-hot .tb-hot { display: none; }
 /* ячейки одной ширины в целых пикселях: при «от 36 до 58» дробные доли давали соседям разную ширину */
 .hot-cells { display: grid; grid-template-columns: repeat(10, var(--hot-w, 48px)); gap: var(--hot-g, 4px); min-width: 0; }
@@ -2208,7 +2208,7 @@ body.tb-on main.f-tbw { padding: 0; }
   .tb.fv.tb2 .tb-tabs { grid-column: 1; grid-row: 2; flex-direction: row; overflow-x: auto; border-left: 0; border-top: 1px solid var(--c-line); padding: 4px; }
   .tb.fv.tb2 .tb-panes { grid-column: 1; grid-row: 1; max-height: calc(50vh - 50px); }
   .tb2.no-r .tb-side { grid-template-columns: minmax(0, 1fr); }
-  .tb.fv.tb2 .tb-hot { bottom: 56px; max-width: calc(100% - 16px); }
+  .tb.fv.tb2 .tb-hot { max-width: calc(100% - 16px); }
   .tb.fv.tb2:not(.no-r) .tb-hot { display: none; }
   .hot-cells { grid-template-columns: repeat(10, minmax(26px, 1fr)); } .hot-s { height: 40px; } .hot-s span { display: none; }
   .tb-hud .hud-pal { left: auto; right: 0; top: calc(100% + 40px); transform: none; width: min(300px, 90vw); }

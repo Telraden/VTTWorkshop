@@ -3,8 +3,9 @@
 /* ---------- часы календаря внизу слева (table-clock.js, 20.12.2026) ---------- */
 .tb-clock {
   position: absolute;
-  left: 46px;
-  bottom: var(--tclk-b, 8px);
+  /* место всех нижних блоков стола (--dk-…) считает table-dock.js */
+  left: var(--dk-clock-x, 46px);
+  bottom: var(--dk-clock, 8px);
   z-index: 6;
   display: flex;
   align-items: center;
@@ -103,16 +104,8 @@
   color: var(--c-turquoise);
   border-color: var(--c-turquoise);
 }
-/* узкий экран: только время, дата и луны (кнопки времени — в окне календаря); правее колонки инструментов,
-   над нижней шторкой (ее высота — --tbs-h из table-side.js) */
+/* узкий экран: только время, дата и луны (кнопки времени — в окне календаря) */
 @media (max-width: 760px) {
-  .tb.fv.tb2 .tb-clock {
-    left: 50px;
-    max-width: calc(100% - 58px);
-  }
-  .tb.fv.tb2:not(.no-r):not(.l-open) .tb-clock {
-    bottom: calc(var(--tbs-h, 40%) + 8px);
-  }
   .tclk-q,
   .tclk-d small {
     display: none;
@@ -933,7 +926,7 @@
 .tb-props { display: flex; flex-wrap: wrap; gap: 3px; }
 .tb-wst b { color: var(--c-accent, #34d6c8); }
 /* панель игроков внизу слева */
-.tb-users { position: absolute; left: 52px; bottom: 112px; z-index: 6; width: 15rem; background: rgba(8, 18, 26, .9); border: 1px solid var(--c-line); border-radius: 8px; padding: .3rem .45rem; font-size: .8rem; }
+.tb-users { position: absolute; left: 52px; bottom: var(--dk-users, 112px); z-index: 6; width: 15rem; max-width: calc(100% - 60px); max-height: var(--dk-users-h, 50%); overflow-y: auto; background: rgba(8, 18, 26, .9); border: 1px solid var(--c-line); border-radius: 8px; padding: .3rem .45rem; font-size: .8rem; }
 .tu-h { display: flex; align-items: center; justify-content: space-between; }
 .tu-h .x { width: 1.4rem; height: 1.4rem; }
 .tu-l { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: 2px; }
@@ -958,8 +951,7 @@
 .tb-actors .x.on, .dir-i .x.on { color: var(--c-accent, #34d6c8); }
 
 @media (max-width: 600px) {
-  .tb-snav, .tb-users { left: 8px; width: calc(100vw - 16px); }
-  .tb-users { bottom: 120px; }
+  .tb-snav { left: 8px; width: calc(100vw - 16px); }
 }
 /* строки персонажей в списке с папками */
 .dir-i.f-act { display: flex; align-items: center; gap: 2px; }
@@ -1047,7 +1039,7 @@
 .mm-crumbs { margin: 6px 0; font-size: .85rem; line-height: 1.6; }
 .mm-crumb, .tb-nest-c { background: none; border: 0; padding: 0 2px; color: var(--c-turquoise, #34d6c8); cursor: pointer; font: inherit; text-decoration: underline dotted; }
 .mm-nest .row { margin-top: 4px; }
-.tb-nest { position: absolute; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(46vw, 420px); padding: 6px 8px; border: 1px solid var(--ln); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--c-bg, #0d1418) 88%, transparent); backdrop-filter: blur(4px); font-size: .8rem; }
+.tb-nest { position: absolute; right: 12px; bottom: var(--dk-nest, 12px); z-index: 7; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: min(46vw, 420px); padding: 6px 8px; border: 1px solid var(--ln); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--c-bg, #0d1418) 88%, transparent); backdrop-filter: blur(4px); font-size: .8rem; }
 .tb-nest-cr { text-align: right; line-height: 1.5; }
 .tb-nest-b { display: flex; gap: 4px; }
 .tb-nest-b .tb-ib { width: 2rem; height: 2rem; font-size: 1.2rem; }
@@ -1123,27 +1115,33 @@
   .tb.fv.tb2 .tb-grip { display: flex; flex: none; order: -1; justify-content: center; align-items: center; width: 100%; height: 18px; padding: 0; border: 0; background: none; cursor: ns-resize; touch-action: none; }
   .tb.fv.tb2 .tb-grip span { width: 44px; height: 4px; border-radius: 2px; background: var(--c-line-strong); }
   .tb.fv.tb2.l-open .tb-side { display: none; }
-  /* колонка инструментов — над шторкой (высота шторки — --tbs-h из table-side.js), лишнее прокручивается */
-  .tb.fv.tb2:not(.l-open) .tb-rail { max-height: calc(100% - 46px - var(--tbs-h, 40%) - 8px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
   /* «Добавить на сцену» — правее колонки инструментов, до низа карты (шторка спрятана) */
   .tb.fv.tb2 .tb-l { left: 50px !important; right: 6px; width: auto; max-height: calc(100% - 60px); overflow: auto; }
   /* карточка «Пустая сцена» — правее подменю инструментов */
   .tb.fv.tb2 .tb-first { left: 104px; top: 40%; }
 }
 /* «Добавить на сцену»: правее колонки инструментов, низ — над панелью быстрых действий; обстановка — сеткой */
-.tb.fv .tb-l { left: 50px; max-height: calc(100% - 44px - 84px); }
+/* узкая карта рядом с правой панелью (классы ставит table-dock.js по ширине карты): ячейки слотов не вылезают за рамку */
+body.dk-slim .hot-cells { grid-template-columns: repeat(10, minmax(26px, 1fr)); }
+body.dk-two .hot-cells { grid-template-columns: repeat(5, minmax(26px, 1fr)); }
+body.dk-slim .hot-s { height: 40px; }
+body.dk-slim .hot-s span, body.dk-clk .tclk-q { display: none; }
+/* на низком окне списку игроков нет места */
+body.dk-full .tb-users { visibility: hidden; }
+/* колонка инструментов кончается над шторкой и нижними блоками (table-dock.js), лишнее прокручивается */
+.tb.fv .tb-rail { max-height: var(--dk-rail, calc(100% - 54px)); overflow: hidden auto; scrollbar-width: none; }
+.tb.fv .tb-l { left: 50px; max-height: calc(100% - 44px - var(--dk-left, 84px)); }
 .tb.fv.no-hot .tb-l { max-height: calc(100% - 44px - 12px); }
 .tb.fv .tb-l .tb-props { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .tb.fv .tb-l .tb-props .btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start; }
 /* на столе сообщение — внизу карты над панелью быстрых действий, а не поверх кнопок шапки стола */
-body.tb-on .toast { top: auto; bottom: 84px; transform: translateY(260%); }
+body.tb-on .toast { top: auto; bottom: var(--dk-toast, 84px); left: var(--dk-tl, 0px); right: var(--dk-tr, 0px); max-width: min(640px, calc(100vw - var(--dk-tl, 0px) - var(--dk-tr, 0px) - 24px)); transform: translateY(260%); }
 body.tb-on .toast.show { transform: none; }
 /* сообщение над картой не перехватывает щелчки по ней (кроме сообщения с кнопкой «Вернуть») */
 body.tb-on .toast:not(.has-undo) { pointer-events: none; }
-@media (max-width: 760px) { body.tb-on .toast { bottom: calc(40% + 8px); } }
 /* окно «Кубы» на столе — у левого края карты (правее колонки инструментов), не поверх правой панели */
 @media (min-width: 761px) {
-  body.tb-on .dice { left: 56px; right: auto !important; bottom: 84px; }
+  body.tb-on .dice { left: 56px; right: auto !important; bottom: var(--dk-left, 84px); }
 }
 /* ---------- трекер боя: короткая строка 40–48 px (значок, имя, маневр, полоска хитов); кнопки строки — при наведении и фокусе ---------- */
 .tb-init.tb-ct.cmp li { position: relative; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding: 3px 6px; min-height: 40px; }
@@ -1186,7 +1184,7 @@ body.tb-on .toast:not(.has-undo) { pointer-events: none; }
 .mm-sw { grid-template-columns: repeat(10, 22px); grid-auto-rows: 22px; gap: 3px; }
 .mm-sw button { width: 22px; height: 22px; }
 /* ---------- 0.043b: вложенные карты на столе и окно записи лора (проверка nst2) ---------- */
-/* блок «масштаб карты»: низ ставит map-nest-table.js (над панелью быстрых действий и нижней шторкой); длинные имена переносятся */
+/* блок «масштаб карты»: низ ставит table-dock.js; длинные имена переносятся */
 .tb-nest { transition: bottom .15s ease; }
 .tb-nest-cr, .tb-nest-l { overflow-wrap: anywhere; }
 .tb-nest-l { max-height: 40vh; overflow: auto; }

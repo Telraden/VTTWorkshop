@@ -1,4 +1,5 @@
 import { TS, layerOf } from './table-state.js';
+import { Dock } from './table-dock.js';
 import { G$ } from './reg.js';
 import { Parts, toast, escLayer } from './util.js';
 import { makeStage, barHtml, barAct, memo, memoSet } from './map-3d.js';
@@ -640,9 +641,7 @@ function act(e) {
 function place(el) {
   const holder = el.parentElement;
   if (!holder) return;
-  const H = holder.getBoundingClientRect(),
-    x1 = H.left + 12,
-    x2 = H.left + 12 + (el.offsetWidth || 48);
+  const H = holder.getBoundingClientRect();
   // узкий экран: справа под шапкой стола — внизу там карты, шторка и блок вложенных карт
   if (matchMedia('(max-width: 600px)').matches) {
     const q = holder.querySelector('.tb-top'),
@@ -653,16 +652,9 @@ function place(el) {
     return;
   }
   if (el.style.top) el.style.top = '';
-  let b = 12;
-  for (const o of (el.closest('.tb') || holder).querySelectorAll('.tb-hot, .tb-side, .pl-bar')) {
-    const cs = getComputedStyle(o);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || !/absolute|fixed/.test(cs.position)) continue;
-    const r = o.getBoundingClientRect();
-    if (!r.width || !r.height || r.right <= x1 || r.left >= x2 || r.bottom < H.bottom - 40) continue;
-    b = Math.max(b, Math.round(H.bottom - r.top + 8));
-  }
-  b = Math.min(b, Math.round(H.height * 0.7));
-  if (el.style.bottom !== b + 'px') el.style.bottom = b + 'px';
+  if (el.style.bottom) el.style.bottom = '';
+  // место внизу карты — table-dock.js
+  Dock.soon();
 }
 function mount() {
   // ушли со стола или стол собран заново — прежняя сцена 3D закрывается и, если включена, строится на новом месте

@@ -1,4 +1,5 @@
 import { TS } from './table-state.js';
+import { Dock } from './table-dock.js';
 import { Parts, esc, toast } from './util.js';
 import { G$ } from './reg.js';
 import { MapNest } from './map-nest.js';
@@ -82,27 +83,7 @@ async function zoomOut() {
   const lk = MapNest.linksOf(all, P).find(l => l.child === m.id);
   go(P.id, lk ? [lk.anchor.x, lk.anchor.y] : null);
 }
-// низ блока — над тем, что лежит поверх карты внизу справа: панель быстрых действий (1440) и нижняя шторка панели (390).
-// Берется полоса наибольшей ширины блока (с раскрытым списком), чтобы блок не прыгал, когда список открывают.
-function place(el) {
-  const holder = el.parentElement;
-  if (!holder) return;
-  const H = holder.getBoundingClientRect(),
-    wMax = Math.min(innerWidth * 0.46, 420) + 16,
-    x1 = H.right - 12 - wMax,
-    x2 = H.right - 12;
-  let b = 12;
-  for (const o of (el.closest('.tb') || holder).querySelectorAll('.tb-hot, .tb-side')) {
-    const cs = getComputedStyle(o);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || !/absolute|fixed/.test(cs.position)) continue;
-    const r = o.getBoundingClientRect();
-    if (!r.width || !r.height || r.right <= x1 || r.left >= x2 || r.bottom < H.bottom - 40) continue;
-    b = Math.max(b, Math.round(H.bottom - r.top + 8));
-  }
-  // над шторкой блок не должен уходить выше середины карты
-  b = Math.min(b, Math.round(H.height * 0.7));
-  if (el.style.bottom !== b + 'px') el.style.bottom = b + 'px';
-}
+// место блока внизу справа считает table-dock.js, вместе с остальными нижними блоками стола
 async function render() {
   const el = hud(),
     sc = TS.sc;
@@ -140,7 +121,7 @@ async function render() {
     const f = el.querySelector(fk);
     if (f && !f.disabled) f.focus();
   }
-  place(el);
+  Dock.soon();
 }
 function mount() {
   const root = TS.root,
@@ -198,7 +179,7 @@ function mount() {
     pop = false;
     cache = null;
     render();
-  } else place(el);
+  }
 }
 setInterval(mount, 500);
 const MapNestTable = { go, zoomIn, zoomOut, mount, render };
