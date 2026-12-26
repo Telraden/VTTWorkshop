@@ -120,6 +120,8 @@ export const LAZY = {
   foundry: { f: './foundry.js', g: ['Foundry'] },
   // база партии (кнопка «База» у партии на столе; у игрока — раздел журнала партии)
   campBase: { f: './camp-base.js', n: ['CampBase'], on: '[data-tbase]' },
+  // призыв спутников и существ с выбором места, превращение токена (меню токена, «На стол» у спутника)
+  summon: { f: './table-summon.js', n: ['Summon'] },
   // откуда палитра Ctrl+K берет находки и что из них видит игрок (jump.js)
   jumpFind: { f: './jump-find.js' },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },

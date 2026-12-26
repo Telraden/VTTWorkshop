@@ -259,6 +259,22 @@ const petSave = async c => {
 };
 // поставить на стол: ведущий и тот, кто играет без сети — прямо в открытую сцену; игрок — просьбой ведущему (рядом со своим токеном)
 async function toTable(c) {
+  // хозяин стоит на открытом столе: место выбирается щелчком (table-summon.js)
+  const own = TS.root && TS.root.isConnected && TS.sc && (TS.sc.tokens || []).find(t => t.charId === c.pet.owner);
+  if (own && (!TS.netp || Net.has('zone'))) {
+    const { Summon } = await need('summon');
+    return Summon.put(
+      own,
+      {
+        k: 'c:' + c.id,
+        name: c.name || 'Без имени',
+        img: (c.token || {}).img || c.portrait || '',
+        size: Number((c.token || {}).size) || 1,
+      },
+      1,
+      0
+    );
+  }
   if (TS.netp || (G$.Net && G$.Net.status && ((G$.Net.status() || {}).client || {}).on)) {
     if (!Net.has('zone')) return toast('Нет связи с ведущим', 'bad');
     Net.send('zone', { id: 'pplace:' + c.id, sid: (TS.sc && TS.sc.id) || '' });

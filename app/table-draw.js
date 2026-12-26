@@ -321,6 +321,8 @@ function makeDraw(T) {
       }
       c.restore();
     }
+    // выбор места призыва (table-summon.js)
+    if (TS.placing) TS.placing(TS.ctx);
     // путь токена считается с трудной местностью; обычная линейка — по прямой
     if (TS.measure)
       T.drawTpl(

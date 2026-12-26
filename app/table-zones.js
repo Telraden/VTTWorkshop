@@ -3,6 +3,7 @@ import { TS, dropToken, onTokenDrop, can } from './table-state.js';
 import { Facing } from './table-facing.js';
 import { G$ } from './reg.js';
 import { Pop } from './table-pop.js';
+import { need } from './lazy.js';
 import { HTM, $, clone, esc, h, icon, rollExpr, sign, toast, uid, ok3, roll3d6 } from './util.js';
 import { Conds } from './conds.js';
 import { Chars, Net } from './data-io.js';
@@ -324,6 +325,8 @@ function makeZones(T) {
   const gurpsSys = ch => ch && gurpsy(ch.system);
   const lightOn = (ch, e) => (gurpsSys(ch) ? e.equipped !== false : !!e.equipped);
   // короткое меню своего токена у сетевого игрока: только то, что ему можно (can() в table-state.js)
+  // призыв и превращение (table-summon.js, ленивый)
+  const summon = (f, t) => need('summon').then(m => m.Summon[f](t));
   function tokMenuPlayer(t, cx, cy) {
     const ch = t.charId && chars[t.charId],
       L = lightItems(ch),
@@ -337,7 +340,9 @@ function makeZones(T) {
           can('rotate', t)
             ? `<button type="button" data-k="rotl">↶ Повернуть влево</button><button type="button" data-k="rotr">↷ Повернуть вправо</button>`
             : ''
-        }<button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>${L.slice(0, 4)
+        }<button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>${(ch && (ch.petIds || []).length && `<button type="button" data-k="summon">${icon('u-summon')}Призвать спутника…</button>`) || ''}${
+          t.was ? `<button type="button" data-k="morph">${icon('u-refresh')}Вернуть облик</button>` : ''
+        }${L.slice(0, 4)
           .map(
             (e, i) =>
               HTM`<button type="button" data-k="light" data-i="${i}">${icon('u-light-source')}${lightOn(ch, e) ? 'Погасить' : 'Зажечь'}: ${esc(e.name || 'свет')}</button>`
@@ -361,6 +366,8 @@ function makeZones(T) {
       document.removeEventListener('pointerdown', off, true);
       if (k === 'quick') return T.mini && T.mini.open(t);
       if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
+      if (k === 'summon') return summon('open', t);
+      if (k === 'morph') return Net.send('zone', { id: 'sback:' + t.id, sid: TS.sc.id });
       if (k === 'cfg') return T.tokCfg.open(t);
       if (k === 'rotl' || k === 'rotr') {
         Facing.turn(t, k === 'rotr' ? 1 : -1);
@@ -396,6 +403,8 @@ function makeZones(T) {
           <button type="button" data-k="lock">${icon('shield')}${t.locked ? 'Открепить' : 'Закрепить на месте'}</button>\
           <details class="tkm-more"><summary>Еще</summary>\
           <button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>\
+          <button type="button" data-k="summon">${icon('u-summon')}Призвать…</button>\
+          <button type="button" data-k="morph">${icon('u-refresh')}${t.was ? 'Вернуть облик' : 'Превратить…'}</button>\
           <button type="button" data-k="party">${icon('initiative')}Собрать партию сюда</button>${
             floors().length > 1
               ? `${floorNext(1) ? '<button type="button" data-k="up">▲ На этаж выше</button>' : ''}${
@@ -433,6 +442,7 @@ function makeZones(T) {
   function tokAct(t, k) {
     {
       if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
+      if (k === 'summon' || k === 'morph') return summon(k === 'summon' ? 'open' : 'morph', t);
       if (k === 'ping') {
         const [x, y] = tc(t);
         TS.pingAt = { x, y, t: Date.now(), focus: true };

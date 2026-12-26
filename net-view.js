@@ -32,6 +32,8 @@ function forPlayers(d) {
           t = { ...t, mod: { ...t.mod } };
           for (const k of ['patrol', 'sneak', 'unseen']) delete t.mod[k];
         }
+        // прежний облик превращенного — тайна ведущего: игроку только признак, что он есть
+        if (t.was) t = { ...t, was: 1 };
         return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
       });
     // зоны-ловушки: игроку — только что зона срабатывает (щелчок, вход), без того, что она сделает (аудит 5, п. 10)

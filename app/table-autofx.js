@@ -121,7 +121,7 @@ bus.on('roll', ({ spec, v }) => {
 });
 
 // ---------- рисование: c — холст, A — эффект (table-vfx.js), t — секунд от начала, col — цвета от ядра к краю ----------
-const DUR = { slash: 0.5, thrust: 0.42, blunt: 0.5, arrow: 1.1, shot: 1.5 };
+const DUR = { summon: 1.4, slash: 0.5, thrust: 0.42, blunt: 0.5, arrow: 1.1, shot: 1.5 };
 const fly = A => Math.max(0.12, Math.min(0.55, A.L / (cell() * 32)));
 function sparks(c, A, t, col, x, y, n = 9) {
   if (!A.e.h || t < 0 || t > 0.3) return;
@@ -140,6 +140,37 @@ function sparks(c, A, t, col, x, y, n = 9) {
   c.stroke();
 }
 const DRAW = {
+  // появление призванного (table-summon.js): кольцо раскрывается, вверх идут искры; (x2 − x) — размер токена
+  summon(c, A, t, col) {
+    const { x, y } = A.e,
+      r = Math.max(cell(), A.L) * 0.62,
+      u = Math.min(1, t / 0.35),
+      f = Math.max(0, Math.min(1, (1.4 - t) / 0.6)),
+      g = c.createRadialGradient(x, y, 0, x, y, r * u);
+    g.addColorStop(0, `rgba(${col[0]},${0.55 * f})`);
+    g.addColorStop(0.6, `rgba(${col[1]},${0.35 * f})`);
+    g.addColorStop(1, `rgba(${col[2]},0)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(x, y, r * u, 0, 7);
+    c.fill();
+    c.lineWidth = r * 0.07;
+    for (let i = 0; i < 6; i++) {
+      const a = t * 2.4 + (i * Math.PI) / 3;
+      c.strokeStyle = `rgba(${col[i % 2]},${0.9 * f})`;
+      c.beginPath();
+      c.arc(x, y, r * u * (i % 2 ? 0.8 : 0.94), a, a + 0.75);
+      c.stroke();
+    }
+    c.fillStyle = `rgba(${col[0]},${f})`;
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4,
+        v = (t * 1.3 + ((i * 29) % 14) / 14) % 1;
+      c.beginPath();
+      c.arc(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75 - v * r * 0.9, r * 0.045 * (1 - v), 0, 7);
+      c.fill();
+    }
+  },
   slash(c, A, t, col) {
     const { x2: x, y2: y } = A.e,
       s = cell(),

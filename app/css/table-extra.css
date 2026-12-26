@@ -158,3 +158,20 @@ button.tmr:hover {
 .tb-arg.tight .arg-who {
   width: 92px;
 }
+/* выбор места призыва (table-summon.js) */
+.tb-place {
+  position: absolute;
+  z-index: 30;
+  top: 56px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--tx);
+  transform: translateX(-50%);
+}

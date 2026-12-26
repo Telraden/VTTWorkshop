@@ -1,5 +1,6 @@
 import { G$ } from './reg.js';
 import { toast } from './util.js';
+import { need } from './lazy.js';
 // Просьбы сетевого игрока со стола, которые выполняет компьютер ведущего: дверь, переход на другую сцену, вещь на карте,
 // зона-триггер, поставить свой токен. Вынесено из net.js 26.12.2026. VTT Workshop © Sardor Isakhodjaev
 // токен персонажа charId на сцене sc рядом с дверью w: от края токена до отрезка двери — меньше половины клетки
@@ -54,20 +55,37 @@ function zoneAsk(e) {
     return;
   }
   // игрок просит поставить токен своего спутника (pets.js): рядом с токеном хозяина, иначе в середину видимой ведущему сцены
-  const pp = String(e.id || '').match(/^pplace:([A-Za-z0-9_-]+)$/);
+  const pp = String(e.id || '').match(/^pplace:([A-Za-z0-9_-]+)(?::(-?\d+),(-?\d+))?$/);
   if (pp) {
     if (!e.charId || !K) return;
     (async () => {
       const pc = G$.Pets ? await G$.Pets.charOf(pp[1]) : null;
       if (!pc || !pc.pet || pc.pet.owner !== e.charId) return toast(`${e.name || 'Игрок'}: это не его спутник`, 'bad');
-      if (sc.tokens.some(t => t.charId === pc.id)) return toast(`${e.name || 'Игрок'}: «${pc.name}» уже на сцене`);
+      const at = pp[2] !== undefined;
+      if (!at && sc.tokens.some(t => t.charId === pc.id)) return toast(`${e.name || 'Игрок'}: «${pc.name}» уже на сцене`);
       const g = (sc.grid && sc.grid.size) || 70,
         o = sc.tokens.find(t => t.charId === e.charId);
       await K.need([pc.id]);
+      // место выбрал игрок (table-summon.js): стена между хозяином и местом не пускает — тогда рядом с хозяином
+      if (at && o) {
+        const { Summon } = await need('summon'),
+          p = Summon.netAt(o, Number(pp[2]), Number(pp[3])) || [o.x + (o.size || 1) * g + g / 2, o.y + g / 2];
+        await Summon.add(o, { k: 'c:' + pc.id, name: pc.name, size: Number((pc.token || {}).size) || 1 }, ...p, 'arcane');
+        K.push();
+        return toast(`${e.name || 'Игрок'} призвал спутника «${pc.name}»`);
+      }
       K.multi.dropAdd(pc.id, '', o ? o.x + (o.size || 1) * g + g / 2 : g * 3, o ? o.y + g / 2 : g * 3);
       toast(`${e.name || 'Игрок'} поставил токен спутника «${pc.name}»`);
     })().catch(err => console.error(err));
     return;
+  }
+  // «Вернуть облик» своему превращенному токену
+  const sb = String(e.id || '').match(/^sback:([A-Za-z0-9_-]+)$/);
+  if (sb) {
+    const t = sc.tokens.find(q => q.id === sb[1]),
+      own = c => !!c && !!e.charId && (c === e.charId || (G$.Pets && G$.Pets.mineId(c, e.charId)));
+    if (!t || !t.was || !(own(t.charId) || own(t.was.charId))) return;
+    return need('summon').then(m => (m.Summon.back(t), K.push()));
   }
   // вещи на карте: взять из контейнера или с пола своему персонажу, убрать вещь с пола в контейнер
   const tm = String(e.id || '').match(/^(take|stash):([^:]+):([^:]+)(?::(.*))?$/);
