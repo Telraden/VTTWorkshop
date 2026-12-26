@@ -1,5 +1,6 @@
 import { TS } from './table-state.js';
 import { icon } from './util.js';
+import { roofOpts } from './map-3d-roof.js';
 import { Doors } from './table-doors.js';
 // Стол, инструмент «Свет»: что ставит щелчок по пустому месту — просто источник или предмет, который светит (props.js):
 // факел, жаровня, костер, фонарь. Свет предмета ставит и убирает flipSync в table-props.js. Здесь же поле «Открывается»
@@ -32,6 +33,8 @@ function makeLamp(T) {
         ([k, n, tip]) =>
           `<button type="button" class="tb-ib wide${(TS.lamp || '') === k ? ' on' : ''}" data-tlamp="${k}" aria-pressed="${(TS.lamp || '') === k}" data-tip="${tip}">${k ? '' : icon('u-plus')}${n}</button>`
       ).join('')}</div>`,
+    roofHtml: () =>
+      `<label class="f" data-tip="Дом закрыт стенами со всех сторон. Крыша снимается, когда внутри выбранный токен">Крыши домов в 3D<select data-ts="roof3">${roofOpts(TS.sc.roof3)}</select></label>`,
     // предмет со светом в точке карты; null — выбран просто источник
     put(x, y) {
       const t = TS.lamp && T.props.make(TS.lamp, 0, 0);

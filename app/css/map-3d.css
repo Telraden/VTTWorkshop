@@ -25,3 +25,13 @@
 .tb-top > .tb-fl { flex-wrap: nowrap; flex: none; align-items: center; white-space: nowrap; }
 .tb-top > .tb-fl:empty { display: none; }
 @media (max-width: 600px) { .tb-top > .tb-fl { position: absolute; top: calc(100% + 6px); left: 88px; } }
+/* пролет камеры: подпись внизу карты и список видов (map-3d-fly.js) */
+.m3d-cap { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 8; max-width: min(720px, calc(100% - 32px)); padding: 10px 20px; border-radius: 8px; background: rgb(from var(--surface-panel) r g b / .86); color: var(--text-primary); font-size: 1.25rem; line-height: 1.35; text-align: center; text-wrap: balance; pointer-events: none; animation: m3dcap .5s ease-out; }
+.m3d-cap:empty { display: none; }
+@keyframes m3dcap { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .m3d-cap { animation: none; } }
+.tb-pop.tb-pop-fly:not(.sheet) { width: min(460px, calc(100vw - 32px)); max-width: none; }
+.m3d-fly { display: grid; gap: 8px; }
+.m3d-fly ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.m3d-fly li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) 4rem 2.2rem 2.2rem; gap: 4px; align-items: center; }
+.m3d-fly li input { width: 100%; min-width: 0; }

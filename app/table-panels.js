@@ -316,7 +316,7 @@ function makePanels(T) {
       G$.TableVision
         ? G$.TableVision.settingsHtml(TS.sc, 'light')
         : `<label class="f">Темнота сцены<input type="range" min="0" max="1" step="0.05" data-ts="darkness" value="${TS.sc.darkness}"></label>`
-    }${weatherHTML()}`;
+    }${T.lamp.roofHtml()}${weatherHTML()}`;
   const scMusic = () =>
     G$.Sound && G$.Sound.sceneMusicHtml ? G$.Sound.sceneMusicHtml(TS.sc) : '<p class="small muted">Звук в этом окне недоступен.</p>';
   function sceneProps() {
@@ -1203,7 +1203,7 @@ function makePanels(T) {
       bag = me ? bagOf(me) : [];
     return HTM`<h3>${esc(t.name)}</h3><p class="muted">Партия${TS.store.camp ? ' этой кампании' : ''}: состав и общий инвентарь на всех сценах. Игроки в сетевой игре тоже их видят.</p>\
       <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>\
-      ${membersHTML()}${partySumHTML()}\
+      ${membersHTML()}${partySumHTML()}<button type="button" class="btn ghost sm" data-tbase="1">${icon('u-camp')}База партии</button>\
       <h4>${icon('u-party-stash')}В общем инвентаре <small class="muted">${L.length}</small></h4>${
         L.length
           ? HTM`<ul class="tb-loot">${L.map(

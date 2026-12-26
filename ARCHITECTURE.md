@@ -272,6 +272,7 @@
 | `gurps-wear.js` | `util.js` | — |
 | `gurps-workshop.js` | `sys-ui.js`, `util.js` | `modal.js`, `gurps-core.js`, `save-dirs.js`, `systems.js` |
 | `house-gen.js` | `util.js`, `props.js` | — |
+| `mapmaker-scatter.js` | `util.js` | — |
 | `mass-battle.js` | `util.js`, `mass-data.js`, `mass-cmd.js`, `mass-calc.js` | — |
 | `mass-move.js` | `util.js`, `mass-data.js`, `mass-calc.js` | — |
 | `pts-grant.js` | `data-io.js`, `util.js` | `gurps-core.js`, `camp-log.js`, `systems.js` |
@@ -319,6 +320,7 @@
 | `attack-log.js` | `data-io.js`, `util.js`, `engine-fom2.js`, `table-state.js` | `systems.js`, `turn-act.js` |
 | `attack-target.js` | `conds.js`, `combat.js`, `table-state.js`, `token-side.js`, `terrain.js` | `systems.js` |
 | `cheat.js` | `sys-ui.js`, `util-dice.js`, `util.js`, `books.js`, `tr-view.js`, `book-view.js`, `combat.js`, `table-state.js` | `gurps-core.js`, `conds.js`, `qol.js`, `systems.js`, `lore.js`, `app.js` |
+| `map-3d-fly.js` | `util.js`, `table-state.js`, `table-pop.js` | `qol.js` |
 | `map-nest-table.js` | `util.js`, `table-state.js`, `map-nest.js`, `table-dock.js` | `mapmaker.js`, `table.js` |
 | `recap.js` | `util.js`, `table-state.js` | `modal.js`, `camp-log.js`, `qol.js`, `lore.js`, `chat.js`, `app.js`, `turn.js` |
 | `scene-presets.js` | `util.js`, `table-state.js` | `qol.js`, `sound.js`, `table.js` |
@@ -407,6 +409,7 @@
 | `mapmaker-geom.js` | — | — |
 | `dice3d-art.js` | `dice3d-geo.js` | — |
 | `map-3d-tok.js` | `map-3d-models.js` | — |
+| `mapmaker-data.js` | — | — |
 | `mapmaker-gen.js` | `mapmaker-geom.js` | — |
 | `mapmaker-levels.js` | `mapmaker-gen.js` | — |
 | `card-grid.js` | — | — |
@@ -428,15 +431,17 @@
 | `map-3d-kinds.js` | — | — |
 | `map-3d-solid.js` | `map-3d-models.js`, `map-3d-kinds.js` | — |
 | `map-3d-floor.js` | `map-3d-tok.js`, `map-3d-solid.js` | — |
+| `map-3d-roof.js` | — | — |
 | `map-3d-sky.js` | — | — |
 | `map-3d.js` | `map-3d-sky.js` | — |
 | `fig-view.js` | `fig-src.js`, `map-3d-models.js`, `map-3d.js` | — |
 | `map-3d-cam.js` | `util.js`, `table-state.js`, `table-facing.js`, `map-3d.js` | — |
 | `map-3d-vol.js` | — | — |
-| `mapmaker-data.js` | — | — |
+| `map-3d-water.js` | `mapmaker-geom.js`, `mapmaker-data.js`, `map-3d-kinds.js` | — |
 | `mapmaker-furnish.js` | `mapmaker-gen.js`, `mapmaker-levels.js` | — |
 | `mapmaker-outdoor.js` | `mapmaker-gen.js` | — |
 | `mapmaker-scale.js` | `util.js` | — |
+| `mapmaker-stage.js` | `util.js`, `ui-select.js`, `map-nest.js`, `mapmaker-geom.js`, `mapmaker-data.js` | — |
 | `rgen-data.js` | — | — |
 | `rgen-loot.js` | — | `gurps-core.js`, `systems.js`, `shop.js`, `rules.js`, `rgen.js` |
 | `spell-fx.js` | — | `table.js` |
@@ -445,24 +450,23 @@
 | `table-props.js` | `table-state.js`, `props.js`, `wall-mats.js` | — |
 | `dice3d.js` | `util-dice.js`, `dice3d-geo.js`, `dice3d-art.js`, `dice3d-2d.js`, `dice3d-gl.js` | `roll-fx.js`, `qol.js` |
 | `gmscreen.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `table-state.js`, `bestiary-net.js`, `ui-morph.js`, `lazy.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `win-float.js`, `chron-views.js`, `table-enc.js`, `card-grid.js`, `encounter-rules.js` | `lore-win.js`, `prep.js`, `app.js`, `gm-rels.js`, `table.js` |
-| `map-3d-table.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `map-nest.js`, `table-dock.js`, `table-vfx.js`, `terrain.js`, `token-fig.js`, `mapmaker-geom.js`, `map-3d-tok.js`, `map-3d-air.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-floor.js`, `map-3d.js`, `map-3d-cam.js`, `map-3d-vol.js`, `table-doors.js`, `table-props.js` | `qol.js`, `table-vision.js`, `table.js` |
-| `mapmaker-3d.js` | `util.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d.js` | — |
-| `mapmaker-events.js` | `util.js`, `map-nest.js`, `mapmaker-levels.js`, `click-table.js`, `mapmaker-data.js` | `app.js` |
-| `mapmaker-make.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-data.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js` | `save-dirs.js`, `app.js`, `props.js`, `house-gen.js` |
-| `mapmaker-scene.js` | `util.js`, `terrain.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `mapmaker-data.js` | — |
-| `mapmaker-stage.js` | `util.js`, `ui-select.js`, `map-nest.js`, `mapmaker-geom.js`, `mapmaker-data.js` | — |
-| `mapmaker-svg.js` | `util.js`, `mapmaker-geom.js`, `mapmaker-gen.js`, `mapmaker-data.js`, `mapmaker-scale.js` | — |
+| `map-3d-table.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `map-nest.js`, `table-dock.js`, `table-vfx.js`, `terrain.js`, `map-3d-fly.js`, `token-fig.js`, `mapmaker-geom.js`, `map-3d-tok.js`, `map-3d-air.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-floor.js`, `map-3d-roof.js`, `map-3d.js`, `map-3d-cam.js`, `map-3d-vol.js`, `map-3d-water.js`, `table-doors.js`, `table-props.js` | `qol.js`, `table-vision.js`, `table.js` |
+| `mapmaker-3d.js` | `util.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-roof.js`, `map-3d.js`, `map-3d-water.js` | `qol.js` |
+| `mapmaker-events.js` | `util.js`, `map-nest.js`, `mapmaker-data.js`, `mapmaker-levels.js`, `click-table.js` | `app.js` |
+| `mapmaker-make.js` | `util.js`, `mapmaker-data.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js` | `save-dirs.js`, `app.js`, `props.js`, `house-gen.js` |
+| `mapmaker-scene.js` | `util.js`, `terrain.js`, `mapmaker-geom.js`, `mapmaker-data.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-water.js` | — |
+| `mapmaker-svg.js` | `util.js`, `mapmaker-geom.js`, `mapmaker-data.js`, `mapmaker-gen.js`, `mapmaker-scale.js` | — |
 | `rgen.js` | `util.js`, `ui-morph.js`, `lazy.js`, `lore.js`, `rgen-data.js`, `rgen-loot.js` | `conds.js`, `namegen.js`, `rtables.js`, `systems.js`, `shop.js`, `rules.js`, `table-store.js`, `chat.js`, `table.js` |
 | `sheet-gurps-click.js` | `util.js`, `campaign.js`, `gurps-wear.js`, `pts-grant.js`, `click-table.js` | `util-base.js`, `modal.js`, `conds.js`, `camp-log.js`, `gurps-fright.js`, `improve.js`, `rules.js`, `app.js`, `gurps-tech-auto.js`, `spell-browse.js` |
 | `table-click.js` | `table-click-combat.js`, `table-click-scene.js`, `table-click-token.js`, `click-table.js` | — |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `wall-mats.js`, `table-bars.js`, `table-below.js`, `table-doors.js`, `table-props.js` | `systems.js`, `turn-act.js`, `table-vision.js` |
 | `table-input.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `terrain.js`, `grid-snap.js` | `util.js`, `systems.js`, `net.js`, `quick.js`, `turn-act.js`, `table-vision.js` |
-| `table-lamp.js` | `util.js`, `table-state.js`, `table-doors.js` | — |
+| `table-lamp.js` | `util.js`, `table-state.js`, `map-3d-roof.js`, `table-doors.js` | — |
 | `table-links.js` | `data-io.js`, `util.js`, `table-state.js`, `grid-snap.js` | `pets.js` |
 | `table-panels.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `inv-move.js`, `party.js`, `ui-morph.js`, `token-side.js`, `dir-list.js`, `house-gen.js`, `pts-grant.js`, `wall-mats.js`, `table-pop.js`, `table-enc.js`, `table-sky.js`, `actor.js`, `encounter-rules.js`, `table-doors.js`, `table-props.js` | `gurps-core.js`, `camp-log.js`, `gurps-light.js`, `gurps-man-pick.js`, `item-use.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `home.js`, `chat.js`, `scene-presets.js`, `table-float.js`, `turn.js`, `party-money.js`, `travel-supply.js`, `chron.js`, `table-vision.js` |
 | `table-ruler.js` | `sys-ui.js`, `util.js`, `combat.js`, `table-state.js`, `terrain.js`, `grid-snap.js` | — |
 | `texts.js` | `util.js`, `rich-edit.js`, `checks.js` | `gurps-core.js` |
-| `mapmaker.js` | `util.js`, `map-nest.js`, `mapmaker-geom.js`, `mapmaker-gen.js`, `mapmaker-data.js`, `mapmaker-furnish.js`, `mapmaker-scale.js`, `mapmaker-3d.js`, `mapmaker-events.js`, `mapmaker-make.js`, `mapmaker-scene.js`, `mapmaker-stage.js`, `mapmaker-svg.js` | `save-dirs.js`, `lore.js`, `app.js`, `props.js`, `house-gen.js`, `table.js` |
+| `mapmaker.js` | `util.js`, `house-gen.js`, `mapmaker-scatter.js`, `map-nest.js`, `mapmaker-geom.js`, `mapmaker-data.js`, `mapmaker-gen.js`, `map-3d-roof.js`, `mapmaker-furnish.js`, `mapmaker-scale.js`, `mapmaker-stage.js`, `mapmaker-3d.js`, `mapmaker-events.js`, `mapmaker-make.js`, `mapmaker-scene.js`, `mapmaker-svg.js` | `save-dirs.js`, `lore.js`, `app.js`, `props.js`, `house-gen.js`, `table.js` |
 | `sheet-gurps.js` | `sys-ui.js`, `gurps-limbs.js`, `item-kind.js`, `util.js`, `book-view.js`, `engine-gurps.js`, `ui-morph.js`, `sheet-layout.js`, `campaign.js`, `sheet.js`, `sheet-gurps-defense.js`, `sheet-gurps-magic.js`, `sheet-gurps-rolls.js`, `sheet-gurps-equip.js`, `gurps-rec-card.js`, `gurps-view.js`, `sheet-gurps-skills.js`, `sheet-gurps-inv.js`, `sheet-gurps-traits.js`, `sheet-gurps-click.js` | `avpp-craft.js`, `conds.js`, `avpp-schools.js`, `chat.js`, `app.js`, `spell-fx.js` |
 | `table-events.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `table-enc.js`, `table-click.js` | `modal.js`, `commands.js`, `systems.js`, `sound.js`, `lore.js`, `turn-act.js`, `party-money.js`, `travel-supply.js`, `encounter-rules.js`, `table-vision.js` |
 | `table-push.js` | `table-state.js`, `terrain.js`, `table-pub.js`, `table-links.js` | — |
@@ -982,6 +986,11 @@
 - 3D: модели, сеть и переходы (26.12.2026, решения автора: «моделирование всего можно через тот же блендер», «несколько базовых моделек… привязать к персам», «конечно же своя камера», «нормально должны работать переходы со сцен»). Модели: `tools/blender/*.py` собирает `app/assets/models/*.bin` и `design/models3d/*.blend` (как — `design/models3d/README.md`), читает `map-3d-models.js`; набор грузится, только когда на карте есть предмет из него, у слабого компьютера и без видеокарты — `-lite`. Фигурка персонажа — `ch.token.fig`, статиста — `t.fig` (`token-fig.js`), пусто — карточка с картинкой. Вид у каждой сцены свой — `sc.v3` (ставит ведущий, у игрока включается сам, переключить у себя можно). Видео по сети нет: игрок рисует сам, своей камерой, а что видно, решает ведущий — `net-view.js` (`forPlayers`, чистые функции без Electron) убирает из стола токены, которых персонаж игрока не видит; кто кого видит, считает стол ведущего (`seesOf` в `table-pub.js`). Без персонажа под туманом игрок не получает ни одного токена. Отправка стола — `table-push.js` (`makePush`), просьбы игроков (дверь, переход, вещи, свой токен) — `net-zone.js`. Переходы — `table-links.js` (`T.links`): `sc.links = [{ id, x, y, name, k: stairs|hatch|portal|pass, to: { sid, id }, locked, hidden, flat, r }]`, инструмент «Переход» (J); токен переносится записью в другую сцену с меткой `via`, `keepMoved` не дает Ctrl+Z сделать двойника. Партия может разделиться: `TS.store.plOwn.m` — персонаж → сцена, игроку уходит его сцена (`payload.sub`), «Позвать всех» сбрасывает. Низ и верх стены (`w.b`, `w.t`) и рост глаз (`T.eyes`) — общие для 2D и 3D. Проверки `m3d1`, `lnk1`, `net10`, `net11`.
 - 3D: этажи, камера и области заклинаний (27.12.2026, решение автора по находкам 3D Canvas, Levels, Depth Blur и Volumetric Templates; код свой). Нижние этажи: `map-3d-floor.js` — до трех вниз, видны по галочке «ниже» (`TS.ui.below`) и только у ведущего, игроку нижний этаж не отправляется; размытие по глубине и небо по часам сцены — `map-3d-sky.js` (у слабого компьютера без размытия); в 2D то же под прозрачными местами картинки — `table-below.js`. Камера — `map-3d-cam.js`: «Следить» (выбранный токен, в бою — чей ход) и «Из глаз» (Esc, колесо назад или кнопка возвращают прежний вид). Силуэт фигурки за препятствием — stencil в `map-3d-tok.js`, поэтому холстам размытия нужен `stencilBuffer`. Области: кого задевает, решает один расчет `T.tpl.hits(t, k)` (`table-tpl.js`) — для подсветки, целей и 3D; у области свои `part` (порог), `vol` и `z` (высота), `el` (стихия), выбор панели — `vtt:tpl`; объемный вид — `map-3d-vol.js`. Проверка `v3d1`.
 - 3D: погода, огонь, двери и позы (27.12.2026, решение автора по находкам 3D Canvas): `app/map-3d-air.js` — частицы погоды и пламя, положение считает шейдер по времени, стол из-за них не перерисовывается (`TS.d3.air(вид)` говорит `table-fx.js`, что погоду рисует 3D); облака, призраки и стая — прежним рисунком поверх экрана. Пламя — у моделей со светящимися гранями слота `fire` (`fires` в `map-3d-solid.js`). `app/table-lamp.js` — что ставит щелчок инструмента «Свет» (`TS.lamp`, предметы из `props.js`). Как открывается дверь — `w.mv` (`slide`, `up`, `down`; пусто — на петлях, `w.swing = -1` — в другую сторону), доля открытия — `Doors.share`. Поза фигурки — `pose` в `map-3d-table.js`. Проверка `air1`.
+- 3D: постройка и показ (27.12.2026, решение автора по находкам 3D Canvas):
+  - `app/map-3d-roof.js` — крыши. Поле карты и сцены `roof3` (`tile`, `slate`, `thatch`, `wood`; пусто — нет). Дом — место, куда с улицы не попасть сквозь стены (`houses`), скат — расстояние до края. `sync` прячет крышу над выбранным токеном (у игрока — над его токеном) и возвращает, какие стены показать низкими. У сцены с крышами своя отметка «Низкие стены» (`lowKey`, `lowOf` в `map-3d.js`). Неразведанный снаружи дом игроку не виден.
+  - `app/map-3d-water.js` — вода. Маску (`sc.wat`, картинка до 640 точек) считает `waterOf` из областей «Вода», «Море» и рек; рябь — шейдером поверх картинки земли, под туманом и рисунками.
+  - `app/map-3d-fly.js` — пролет камеры. Виды — `sc.fly` (игрокам не уходят, `net-view.js`), показ — `sc._fly` (`{ t, pts }`, игроку уходит, в историю отмены не пишется).
+  - `app/mapmaker-scatter.js` — кисть ассетов (`opt.abrush`, `opt.aset`); `tousle` в `mapmaker-furnish.js` — «Беспорядок» (`gen.mess` 0–3). Проверка всего — `bt3d`.
 - Фигурка вместо портрета (27.12.2026, решение автора по 3D Portraits): отметка `token.pm` у персонажа, `t.pm` у статиста; адрес картинки дает `figSrc` (`app/fig-src.js`), своих проверок в экранах не писать. Любую картинку `assets/models/fig-*.webp` крупнее 72 px `app/fig-pic.js` дает повернуть: поверх встает один на приложение холст (`app/fig-view.js`, ленивый, `need('figView')`), щелчки получает сама картинка. Поэтому обложка страницы лора — просто `p.img` с адресом фигурки. Ракурс и масштаб повторяют `thumbs` из `tools/blender/kit.py`: меняешь там — меняй и здесь. Проверка `fgp1`.
 - Выбор целей (26.12.2026, решение автора «Smart Target: выбор целей - да»): `app/table-targets.js`, `T.targets` — Alt+щелчок по токену, с Shift — добавить, по шаблону или зоне — все внутри, Alt+C — снять; у цели портреты и инициалы целящихся (`sc.tgtFaces`), простой щелчок игрока — `sc.clickTgt`. По сети — сообщение `tgts` с `src`. Проверка `tgt1`.
 - Поиск Ctrl+K (26.12.2026, решение автора «Spotlight - да, но надо права игроков учитывать»): окно — `app/jump.js`, сбор и отбор — ленивый `app/jump-find.js` (`JumpFind`). Игрок сетевой игры ищет только в том, что ему прислал ведущий: новый источник поиска добавлять с проверкой `isPlayer`. Проверка `find1`.

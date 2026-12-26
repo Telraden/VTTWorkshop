@@ -623,6 +623,7 @@ const Table = (() => {
         k === 'explored' ||
         k === 'expTok' ||
         k === '_ping' ||
+        k === '_fly' ||
         k === '_fx' ||
         k === '_flt' ||
         k === '_hit' ||

@@ -8,7 +8,11 @@ import { furnishOne } from './mapmaker-furnish.js';
 import { MapNest } from './map-nest.js';
 import { KINDS, DSTYLE, AREAS, SHAPES, SWATCH, LINES, MATS, AGROUP, ASTYLE, LABELS, TOOLS, ROOM_THEMES } from './mapmaker-data.js';
 import { makeMScene } from './mapmaker-scene.js';
+// мебель и предметы: Картограф открывают и раньше стола, без них генератор оставит комнаты пустыми
+import './house-gen.js';
 import { makeM3D } from './mapmaker-3d.js';
+import { makeScatter } from './mapmaker-scatter.js';
+import { roofOpts } from './map-3d-roof.js';
 import { fmtNum, COMPASS } from './mapmaker-scale.js';
 
 import { makeMEvents } from './mapmaker-events.js';
@@ -216,7 +220,7 @@ const Maps = (() => {
     )}</div><div class="mm-sprs mm-assets">${shown
       .map(
         p =>
-          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+          `<button type="button" class="mm-spr${scat.has(p) ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
       )
       .join('')}</div></div>`;
   }
@@ -248,7 +252,7 @@ const Maps = (() => {
       )
         .map(
           p =>
-            `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+            `<button type="button" class="mm-spr${scat.has(p) ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
         )
         .join('')}</div></div>`;
     }
@@ -259,7 +263,7 @@ const Maps = (() => {
     }<label class="f small">клеток<input type="number" min="0.25" max="20" step="0.25" data-mmac="1" value="${opt.assetCells || ''}" placeholder="авто" style="width:4rem"></label></div><div class="mm-sprs mm-assets">${shown
       .map(
         p =>
-          `<button type="button" class="mm-spr${opt.asset === p && tool === 'asset' ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
+          `<button type="button" class="mm-spr${scat.has(p) ? ' on' : ''}" data-mmasset="${esc(p)}" data-tip="${esc(assetName(p))}" aria-label="${esc(assetName(p))}"><img src="assets/${esc(p)}" alt="" loading="lazy"></button>`
       )
       .join('')}</div></div>`;
   }
@@ -325,6 +329,7 @@ const Maps = (() => {
         hub: '', // центральный зал
         loops: '', // петли: пусто — по плану
         ruin: 0, // заброшенность 0–3
+        mess: 0, // беспорядок обстановки 0–3
         light: '', // свет: пусто — по уровню
         furn: '',
         seed: '',
@@ -1225,11 +1230,15 @@ const Maps = (() => {
     if (tool === 'sprite')
       h += `<label class="f inl">Размер<input type="number" min="12" max="4000" step="4" data-mmo="spriteSize" value="${opt.spriteSize}"></label><label class="f inl">Густота<input type="range" min="0.2" max="1.5" step="0.1" data-mmo="scatter" value="${opt.scatter}"></label><select data-mmo="smode" data-tip="Как ставить значки, если тянуть мышь" aria-label="Как ставить значки, если тянуть мышь"><option value="scatter"${opt.smode !== 'path' ? ' selected' : ''}>Россыпью</option><option value="path"${opt.smode === 'path' ? ' selected' : ''}>Цепочкой вдоль линии</option></select><label class="f inl">Поворот ±<input type="number" min="0" max="180" step="15" data-mmo="srot" value="${opt.srot || 0}"></label><label class="f inl">Размер ±%<input type="number" min="0" max="60" step="5" data-mmo="svar" value="${opt.svar ?? 20}"></label>${colIn(key, 'Линии', 'color')}${colIn(key, 'Заливка', 'fill')}${swatches()}${reset}${hint(opt.smode === 'path' ? 'Значок выбери справа. Веди мышью — значки встанут цепочкой по линии: забор, деревья вдоль дороги, камни берега' : 'Значок выбери справа. Щелчок ставит один, если вести мышью — рассыплются несколько')}`;
     if (tool === 'asset')
-      h += hint(
-        opt.asset
-          ? 'Щелчок ставит выбранный ассет. Размер и стиль — в разделе «Ассеты» справа; у поставленного — размер и поворот в свойствах'
-          : 'Выбери картинку в разделе «Ассеты» справа'
-      );
+      h +=
+        scat.html() +
+        hint(
+          scat.hint()
+            ? scat.hint()
+            : opt.asset
+              ? 'Щелчок ставит выбранный ассет. Размер и стиль — в разделе «Ассеты» справа; у поставленного — размер и поворот в свойствах'
+              : 'Выбери картинку в разделе «Ассеты» справа'
+        );
     if (tool === 'text') h += `${sel2('label', LABELS, opt.label)}${colIn(key, 'Цвет', 'color')}${swatches()}${reset}`;
     if (tool === 'select')
       h += `${sel && findItem(sel) ? swatches() : ''}${hint(
@@ -1350,7 +1359,7 @@ const Maps = (() => {
         M.ter3d
           ? `<label class="f">Один уровень «Высоты», м<input type="number" min="0.1" max="100" step="0.1" data-mmm="lvM" value="${M.lvM || 1.5}"></label>`
           : ''
-      }
+      }${M.kind === 'world' || M.kind === 'region' ? '' : `<label class="f">Крыши домов в 3D<select data-mmm="roof3">${roofOpts(M.roof3)}</select></label>`}
       <div class="row gap mm-exp"><button type="button" class="btn sm" data-mmex="table">${icon('u-table')}На стол</button><button type="button" class="btn ghost sm" data-mmex="png">PNG</button><button type="button" class="btn ghost sm" data-mmex="svg">SVG</button><button type="button" class="btn ghost sm" data-mmex="print">${icon('u-print')}Печать</button></div></div>
       ${lookBlock()}${keyBlock()}
       <div class="mm-blk"><div class="row between"><h4>Слои</h4><button type="button" class="x" data-mmladd="1" data-tip="Новый слой" aria-label="Новый слой">${icon('plus')}</button></div>
@@ -1674,12 +1683,12 @@ const Maps = (() => {
     const w = 2 / view.s;
     if (!draft) {
       const ab = tool === 'area' && opt.shape === 'brush',
-        br = hoverP && (ab || tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
+        br = hoverP && (ab || scat.on() || tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush'));
       if (!br) return void (g.firstChild && (g.innerHTML = ''));
       // курсор кисти — постоянный элемент: на каждое движение меняются только атрибуты (без разбора разметки в SVG)
       const r = ((ab ? Number(opt.abw) || 2 : opt.brush) * M.cell) / 2,
         [x, y] = hoverP,
-        tag = opt.bshape === 'square' ? 'rect' : 'circle';
+        tag = opt.bshape === 'square' && !scat.on() ? 'rect' : 'circle';
       let c = g.firstChild;
       if (!c || g.childNodes.length !== 1 || c.nodeName !== tag || !c.classList || !c.classList.contains('mm-bcur')) {
         g.innerHTML = '';
@@ -1874,7 +1883,7 @@ const Maps = (() => {
     paint();
     side();
   }
-  const brushMode = () => tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush');
+  const brushMode = () => scat.on() || tool === 'brush' || ((tool === 'floor' || tool === 'height') && opt.pmode === 'brush');
   // Картограф: холст — указатель (рисование, выбор, перетаскивание, кисть), клавиши, вставка, перенос и двери — в mapmaker-stage.js
   const $MStage = {
     get M() {
@@ -2073,6 +2082,8 @@ const Maps = (() => {
   // объемный вид редактора: стоит на месте холста, правка та же (mapmaker-3d.js)
   const m3d = makeM3D($MStage, { svgOf: (m, o) => svgOf(m, o), inline: () => inlineAssets(), wallsOf: k => wallsOf(k) });
   $MStage.m3d = m3d;
+  // кисть ассетов
+  const scat = ($MStage.scat = makeScatter($MStage));
   const { bindStage, onKey, setTool, onKeyUp, transform, moveItem } = makeMStage($MStage);
 
   // ---------- генератор подземелья ----------
@@ -2529,6 +2540,9 @@ const Maps = (() => {
     get loadDim() {
       return loadDim;
     },
+    get scat() {
+      return scat;
+    },
     get mainOf() {
       return mainOf;
     },
@@ -2774,7 +2788,7 @@ const Maps = (() => {
     wallSegs,
     newMap,
     m3d,
-    _dbg: () => ({ M, store, view, tool, opt, sel, areaBool, steps: hist.length, paintNow, setView }),
+    _dbg: () => ({ m3d: () => m3d, M, store, view, tool, opt, sel, areaBool, steps: hist.length, paintNow, setView }),
   };
 })();
 

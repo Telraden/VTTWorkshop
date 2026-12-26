@@ -399,6 +399,7 @@ async function makeStage(holder, o = {}) {
     unders,
     hAt,
     ground,
+    land: () => base.geometry,
     picture,
     marked,
     look,
@@ -469,6 +470,9 @@ const memo = () => {
     return { low: true };
   }
 };
+// низкие стены: у сцены с крышами своя отметка, по умолчанию стены там полные
+const lowKey = m => (m && m.roof3 ? 'lowR' : 'low');
+const lowOf = m => !!memo()[lowKey(m)];
 const memoSet = p => localStorage.setItem(KEY, JSON.stringify({ ...memo(), ...p }));
 
-export { three, makeStage, barHtml, barAct, memo, memoSet };
+export { three, makeStage, barHtml, barAct, memo, memoSet, lowKey, lowOf };

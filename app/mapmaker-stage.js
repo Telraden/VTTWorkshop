@@ -234,6 +234,7 @@ function makeMStage(X) {
         return toggleDoor(p);
       }
       if (X.tool === 'asset' && X.opt.asset) {
+        if (X.scat.on()) return X.scat.start(p, e.altKey);
         if (!X.canEdit()) return;
         X.snapshot();
         const it = X.addItem({ t: 'asset', src: X.opt.asset, x: p[0], y: p[1], size: X.assetSize(X.opt.asset), ...X.assetAr(X.opt.asset) });
@@ -389,6 +390,10 @@ function makeMStage(X) {
         X.hoverP = p;
         brushAt(p, X.drag.erase);
         return X.paint();
+      }
+      if (X.drag && X.drag.dab) {
+        X.hoverP = p;
+        return X.scat.move(p);
       }
       if (X.drag && X.drag.scatter) {
         const gap = (X.opt.spriteSize * 0.9) / X.opt.scatter;

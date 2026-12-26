@@ -25,6 +25,7 @@ function makeMMake(X) {
     hub: ['Центральный зал', { '': 'Нет', on: 'Есть' }, true],
     loops: ['Петли', { '': 'По плану', 0: 'Нет', 0.15: 'Мало', 0.3: 'Средне', 0.5: 'Много' }, true],
     ruin: ['Заброшенность', { 0: 'Нет', 1: 'Слабая', 2: 'Средняя', 3: 'Сильная' }],
+    mess: ['Беспорядок', { 0: 'Нет', 1: 'Легкий', 2: 'Заметный', 3: 'Погром' }],
     light: ['Свет', { '': 'По уровню', none: 'Нет', few: 'Мало', many: 'Много' }],
   };
   const GEN_SHAPES = {
@@ -43,7 +44,7 @@ function makeMMake(X) {
       head = `<div class="row between"><h4>${icon('u-dungeon-generate')}Создать карту</h4><button type="button" class="x" data-mmgenfold="1" data-tip="${X.opt.genOpen ? 'Свернуть' : 'Развернуть'}">${X.opt.genOpen ? '▲' : '▼'}</button></div>`;
     if (!X.opt.genOpen) return `<div class="mm-blk mm-gen">${head}</div>`;
     const field = (k, [label, vals, onlyRooms]) =>
-        (onlyRooms && (cave || outdoor)) || (outdoor && ['rough', 'ruin', 'light', 'level'].includes(k))
+        (onlyRooms && (cave || outdoor)) || (outdoor && ['rough', 'ruin', 'mess', 'light', 'level'].includes(k))
           ? ''
           : `<label class="f">${k === 'rooms' && cave ? 'Пустот' : k === 'rooms' && outdoor ? 'Густота' : label}<select data-mmg="${k}">${Object.entries(
               vals
@@ -269,6 +270,7 @@ function makeMMake(X) {
       seed,
       level: lvl,
       ruin: g.ruin,
+      mess: g.mess,
       light: g.light,
       style,
       Props: P,

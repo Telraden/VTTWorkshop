@@ -67,7 +67,7 @@ function makeCam(o) {
       sig = at ? was.id + at.map(Math.round) : '';
     if (sig === was.at || TS.drag) return;
     was.at = sig;
-    if (at && memo().follow && !eye) fly(...at);
+    if (at && memo().follow && !eye && !o.busy()) fly(...at);
   }
   // глаза стоят на высоте головы фигурки; повернули токен — повернулся и взгляд
   function look() {

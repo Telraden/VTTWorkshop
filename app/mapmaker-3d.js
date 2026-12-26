@@ -1,7 +1,10 @@
 import { toast } from './util.js';
 import { areaD } from './mapmaker-geom.js';
-import { makeStage, barHtml, barAct, memo, memoSet } from './map-3d.js';
+import { makeStage, barHtml, barAct, memo, memoSet, lowKey, lowOf } from './map-3d.js';
 import { makeSolids } from './map-3d-solid.js';
+import { G$ } from './reg.js';
+import { makeWater, waterOf } from './map-3d-water.js';
+import { makeRoofs } from './map-3d-roof.js';
 import { objsOf, raised } from './map-3d-kinds.js';
 import { heightOf, metersOf, reliefFn } from './map-3d-height.js';
 // Картограф в 3D (решение автора 23.12.2026: «смену режима в том же редакторе карт»): переключатель «3D» на холсте.
@@ -131,8 +134,20 @@ function makeM3D(X, Y) {
       st.sig.walls = st.sig.objs = st.over = '';
     });
     const L = Y.wallsOf(1).map(w => ({ ...w, kind: w.door ? 'door' : 'wall', b: null, t: w.t == null ? null : (w.t * M.cell) / 1.5 })),
-      low = memo().low;
-    part('walls', JSON.stringify([low, L]), () => W.setWalls(L, { cell: M.cell, H: (2.5 * M.cell) / 1.5, low }));
+      low = lowOf(M),
+      H = (2.5 * M.cell) / 1.5;
+    part('walls', JSON.stringify([low, L]), () => W.setWalls(L, { cell: M.cell, H, low }));
+    st.R.sync({ kind: M.roof3, walls: L, w: M.w, h: M.h, cell: M.cell, H, ground: st.sig.ground, ins: [], off: low });
+    // пока тянут мышью, маска воды прежняя
+    if (!X.drag)
+      part(
+        'wat',
+        el + JSON.stringify([M.cell, vis.map(Ly => [Ly.mat, Ly.cells, Ly.items.filter(it => it.t === 'line' || it.t === 'asset')])]),
+        () => {
+          const c = waterOf(M);
+          st.H2O.set(c, c ? 'w' + (st.wn = (st.wn || 0) + 1) : '', M.cell);
+        }
+      );
     const O = objsOf(M);
     part('objs', JSON.stringify(O), () => W.setObjs(O, M.cell));
   }
@@ -247,7 +262,7 @@ function makeM3D(X, Y) {
       await Y.inline();
       const S = await makeStage(box, { yaw: m.yaw, pitch: m.pitch });
       if (!want || !box.isConnected) return S.end();
-      st = { S, W: makeSolids(S), sig: {}, box, pic: '', over: '' };
+      st = { S, W: makeSolids(S), R: makeRoofs(S), H2O: makeWater(S, () => !!(G$.Qol && G$.Qol.still())), sig: {}, box, pic: '', over: '' };
       box.classList.add('d3-on');
       X.paint();
     } catch (e) {
@@ -264,7 +279,7 @@ function makeM3D(X, Y) {
     if (!el) return;
     el.classList.toggle('on', !!st);
     el.querySelector('[data-m3d]').setAttribute('aria-pressed', String(!!st));
-    el.querySelector('[data-m3="walls"]').setAttribute('aria-pressed', String(memo().low));
+    el.querySelector('[data-m3="walls"]').setAttribute('aria-pressed', String(lowOf(X.M)));
   }
   async function toggle(box) {
     want = !want;
@@ -281,7 +296,7 @@ function makeM3D(X, Y) {
       el = document.createElement('div');
       el.className = 'tb-3d';
       el.dataset.mkeep = '1';
-      el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="Объемный вид: правка та же. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(memo().low)}`;
+      el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="Объемный вид: правка та же. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(lowOf(X.M))}`;
       for (const k of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'dblclick']) el.addEventListener(k, e => e.stopPropagation());
       el.addEventListener('click', e => {
         const b = e.target.closest('button');
@@ -290,7 +305,7 @@ function makeM3D(X, Y) {
         if (b.dataset.m3d) return toggle(box);
         if (!st) return;
         if (b.dataset.m3 === 'walls') {
-          memoSet({ low: !memo().low });
+          memoSet({ [lowKey(X.M)]: !lowOf(X.M) });
           sync(box);
           return bodies();
         }

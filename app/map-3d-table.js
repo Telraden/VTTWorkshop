@@ -1,13 +1,16 @@
-import { TS, layerOf } from './table-state.js';
+import { TS, layerOf, netMine } from './table-state.js';
 import { Dock } from './table-dock.js';
 import { G$ } from './reg.js';
 import { Parts, toast, escLayer } from './util.js';
-import { makeStage, barHtml, barAct, memo, memoSet } from './map-3d.js';
+import { makeStage, barHtml, barAct, memo, memoSet, lowKey, lowOf } from './map-3d.js';
 import { makeSolids } from './map-3d-solid.js';
 import { makeTokens } from './map-3d-tok.js';
 import { makeFloor } from './map-3d-floor.js';
 import { makeCam, btnHtml } from './map-3d-cam.js';
+import { makeFly } from './map-3d-fly.js';
+import { makeWater, waterUrl } from './map-3d-water.js';
 import { makeVols } from './map-3d-vol.js';
+import { makeRoofs } from './map-3d-roof.js';
 import { makeAir, has as inAir } from './map-3d-air.js';
 import { Conds } from './conds.js';
 import { Vfx } from './table-vfx.js';
@@ -67,7 +70,7 @@ function wallH(sc) {
 }
 // у ведущего на прежней сцене рельеф и предметы досчитываются из карты Картографа и пишутся в сцену (дойдут и до игроков)
 async function fill(sc) {
-  if (TS.player || TS.netp || !sc.mapId || (sc.hgt !== undefined && sc.obj3)) return;
+  if (TS.player || TS.netp || !sc.mapId || (sc.hgt !== undefined && sc.obj3 && sc.wat !== undefined)) return;
   const L = await Parts.load('maps', 'maps').catch(() => null),
     m = L && MapNest.byId(L.maps || [], sc.mapId);
   if (!m) return;
@@ -77,6 +80,7 @@ async function fill(sc) {
     } catch (e) {
       sc.hgt = null;
     }
+  if (sc.wat === undefined) sc.wat = waterUrl(m);
   if (!sc.obj3) sc.obj3 = objsOf(m, sc.mapK || 1);
   const T = kit();
   if (T && T.save) T.save(false, true);
@@ -97,6 +101,29 @@ function air(sc, T) {
     M = w && inAir(w.kind) && T.indoorMask ? T.indoorMask() : null;
   if (M) M._v = [sc.id, (sc.walls || []).length, st.sig.walls ? st.sig.walls.length : 0].join();
   st.A.weather(w, d ? T.bbox(d) : [0, 0, sc.w, sc.h], T.cell(), M);
+}
+
+// крыши: дом выбранного или несомого токена открыт, у игрока — дом его персонажа, у окна для телевизора — дома героев
+function roof(sc, T, L, low, ground) {
+  const D = TS.drag || {},
+    all = TS.player || TS.preview,
+    my = t => (TS.player && TS.net ? t.charId === TS.netChar || netMine(t) : t.charId || t.pc),
+    who = all ? sc.tokens.filter(my) : [TS.sel, ...(TS.multi || []), D.tok],
+    eye = sc.tokens.find(t => t.id === Cam.eyeId()),
+    // дверь считается закрытой: проем дома не размыкает
+    walls = L.map(q => (q.ref && q.ref.door ? { ...q, x1: q.ref.x1, y1: q.ref.y1, x2: q.ref.x2, y2: q.ref.y2, b: null, t: null } : q));
+  return st.R.sync({
+    kind: sc.roof3,
+    walls,
+    w: sc.w,
+    h: sc.h,
+    cell: T.cell(),
+    H: wallH(sc),
+    ground,
+    ins: [...who, eye].filter(t => t && t.x != null).map(t => T.tc(t)),
+    off: low,
+    lum: st.lum,
+  });
 }
 
 // ---------- что построить ----------
@@ -359,6 +386,9 @@ function paint(drawNow) {
   part('pic', [src ? src.length + src.slice(-40) : '', !!im, sc.bg, !!lo.length].join('|'), () =>
     S.picture(im || null, sc.bg || '#0d1418', null, !!lo.length)
   );
+  const wim = sc.wat ? T.img(sc.wat) : null;
+  if (!sc.wat || wim)
+    part('wat', [ground, sc.wat ? sc.wat.length + sc.wat.slice(-60) : ''].join('|'), () => st.H2O.set(wim, st.sig.wat, T.cell()));
   // повернуть или сдвинуть карту — разметка та же, рисовать ее заново не нужно
   Cam.look();
   S.look({ cx: (w / 2 - V.x) / V.s, cy: (h / 2 - V.y) / V.s, s: V.s });
@@ -395,13 +425,15 @@ function paint(drawNow) {
     S.marked();
     st.drawn = true;
     const L = wallsOf(sc, T),
-      low = memo().low && !Cam.eyeId();
+      low = lowOf(sc) && !Cam.eyeId(),
+      open = roof(sc, T, L, low, ground);
+    if (open) for (const q of L) if (open(q)) q.low = true;
     part(
       'walls',
       JSON.stringify([
         low,
         L.map(q =>
-          [q.x1, q.y1, q.x2, q.y2, q.kind, q.b, q.t, q.tex, q.th, q.col].map(v => (typeof v === 'number' ? Math.round(v * 10) : v))
+          [q.x1, q.y1, q.x2, q.y2, q.kind, q.low, q.b, q.t, q.tex, q.th, q.col].map(v => (typeof v === 'number' ? Math.round(v * 10) : v))
         ),
       ]),
       () => W.setWalls(L, { cell: T.cell(), H: wallH(sc), low })
@@ -470,7 +502,10 @@ function shade(vis, sc, T) {
   st.S.sunAt(Number.isFinite(hr[0]) ? hr[0] + (hr[1] || 0) / 60 : null);
   const go = () => {
     shT = 0;
-    if (st && TS.sc === sc) st.W.shade(shadeOf(sc, T));
+    if (!st || TS.sc !== sc) return;
+    st.lum = shadeOf(sc, T);
+    st.W.shade(st.lum);
+    roof(sc, T, wallsOf(sc, T), lowOf(sc) && !Cam.eyeId(), st.sig.ground);
   };
   if (fresh) go();
   else if (!shT) shT = setTimeout(go, 150);
@@ -479,10 +514,15 @@ function shade(vis, sc, T) {
 // ---------- мышь ----------
 let last = [0, 0],
   grab = null; // за что взялись: высота и сдвиг от точки под мышью до середины токена
-const Cam = makeCam({ S: () => st && st.S, T: kit, cam: () => cam(), seen, k: pxu, sync: () => sync() });
+const Fly = makeFly({ S: () => st && st.S, T: kit, cam: () => cam(), eye: () => Cam.eyeId() });
+const Cam = makeCam({ busy: () => Fly.on(), S: () => st && st.S, T: kit, cam: () => cam(), seen, k: pxu, sync: () => sync() });
 escLayer(
   () => (Cam.eyeId() ? hud() : null),
   () => Cam.leave()
+);
+escLayer(
+  () => (Fly.on() && TS.root ? TS.cv.parentElement : null),
+  () => Fly.stop()
 );
 const near = (w, x, y) => {
   const dx = w.x2 - w.x1,
@@ -592,6 +632,8 @@ async function start() {
       W: makeSolids(S),
       P: makeTokens(S),
       V: makeVols(S, Vfx.ELEM),
+      R: makeRoofs(S),
+      H2O: makeWater(S, () => !!(G$.Qol && G$.Qol.still())),
       A: makeAir(S, () => !!(G$.Qol && G$.Qol.still())),
       sig: {},
       box,
@@ -652,7 +694,7 @@ function sync() {
   h.classList.toggle('on', !!st);
   h.querySelector('[data-m3d]').setAttribute('aria-pressed', String(!!st));
   for (const [k, on] of [
-    ['walls', memo().low],
+    ['walls', lowOf(TS.sc)],
     ['follow', memo().follow],
     ['eye', Cam.eyeId()],
   ])
@@ -663,9 +705,10 @@ function act(e) {
   if (!b) return;
   if (b.dataset.m3d) return show();
   if (!st) return;
+  if (b.dataset.m3 === 'fly') return Fly.open(b);
   if (['follow', 'eye'].includes(b.dataset.m3)) return Cam.act(b.dataset.m3);
   if (b.dataset.m3 === 'walls') {
-    memoSet({ low: !memo().low });
+    memoSet({ [lowKey(TS.sc)]: !lowOf(TS.sc) });
     sync();
     return kit().draw();
   }
@@ -708,7 +751,7 @@ function mount() {
   // окно у телевизора остается без кнопок: переключатель виден, пока мышь над окном
   el.className = 'tb-3d' + (TS.player && !TS.net ? ' tv' : '');
   el.dataset.mkeep = '1';
-  el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="${TS.player ? 'Объемный вид только на твоем экране' : 'Объемный вид этой сцены: у тебя и у игроков'}. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(memo().low, btnHtml())}`;
+  el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="${TS.player ? 'Объемный вид только на твоем экране' : 'Объемный вид этой сцены: у тебя и у игроков'}. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(lowOf(TS.sc), btnHtml() + Fly.btn())}`;
   for (const k of ['pointerdown', 'pointerup', 'wheel']) el.addEventListener(k, e => e.stopPropagation());
   el.addEventListener('click', act);
   holder.appendChild(el);
@@ -719,10 +762,11 @@ setInterval(mount, 600);
 // сменилась сцена (сам ведущий, зона перехода, «позвать всех», стол по сети) — вид новой сцены включается сразу
 let lastId = '';
 setInterval(() => {
+  Fly.recv();
   const id = TS.sc ? TS.sc.id : '';
   if (id === lastId) return;
   lastId = id;
   mount();
 }, 120);
-const Map3DTable = { show, mount, seen, stop, isOn: () => !!st, _st: () => st };
+const Map3DTable = { fly: Fly, show, mount, seen, stop, isOn: () => !!st, _st: () => st };
 export { Map3DTable };

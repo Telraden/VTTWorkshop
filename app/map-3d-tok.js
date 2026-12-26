@@ -159,13 +159,17 @@ function makeTokens(S) {
   }
   // к камере; чем круче взгляд сверху, тем сильнее карточка откинута назад: портрет не сплющивается
   S.onFrame(v => {
-    const back = -Math.min(1.45, v.pitch * 0.55 + Math.max(0, v.pitch - 1) * 1.6);
+    // глазами токена полоски вдвое мельче: фигурки рядом
+    const f = S.inEye() ? 0.45 : 1,
+      back = -Math.min(1.45, v.pitch * 0.55 + Math.max(0, v.pitch - 1) * 1.6);
     for (const m of all.values()) {
       m.face.rotation.set(back, v.yaw, 0);
       // полоски над фигуркой: край «токен — полоски» карточки держится у макушки при любом наклоне
       const up = m.fig ? (m.lie ? 0.55 : figs[m.fig].box[4] * 0.92 + 0.03) : 0;
-      if (m.fig) m.face.position.set(-Math.sin(v.yaw) * Math.sin(back), up - Math.cos(back), -Math.cos(v.yaw) * Math.sin(back));
-      else m.face.position.set(0, 0.06, 0);
+      if (m.fig) {
+        m.face.scale.setScalar(f);
+        m.face.position.set(-Math.sin(v.yaw) * Math.sin(back) * f, up - Math.cos(back) * f, -Math.cos(v.yaw) * Math.sin(back) * f);
+      } else m.face.position.set(0, 0.06, 0);
       if (!m.body) continue;
       const a = (m.body.rotation.y = m.face3 == null ? v.yaw : Math.PI - (m.face3 * Math.PI) / 180);
       // лежит на спине серединой в своей клетке

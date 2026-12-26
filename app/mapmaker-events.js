@@ -160,6 +160,7 @@ function makeMEvents(X) {
   });
   K.on('mmasset', b => {
     const ds = b.dataset;
+    X.scat.pick(ds.mmasset);
     X.opt.asset = ds.mmasset;
     X.loadDim(X.opt.asset);
     return X.setTool('asset');
@@ -422,8 +423,15 @@ function makeMEvents(X) {
     }
     X.opt[ds.mmo] = ds.mmo === 'elev' ? Number(v) : v;
     // смена вида или формы меняет набор полей и цвета вида
-    if (e.type === 'change' && ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn', 'rshape', 'deco'].includes(ds.mmo))
+    if (
+      e.type === 'change' &&
+      ['pmode', 'shape', 'area', 'line', 'label', 'mat', 'smode', 'furn', 'rshape', 'deco', 'abrush'].includes(ds.mmo)
+    )
       X.tools();
+    if (ds.mmo === 'abrush') {
+      X.opt.aset = [];
+      X.side();
+    }
     return;
   });
   // цвет и ширина до нанесения: запоминаются для этого вида
@@ -489,6 +497,10 @@ function makeMEvents(X) {
         else delete X.M.ter3d;
         // поле высоты уровня показывается только с флажком
         setTimeout(X.side);
+      }
+      if (ds.mmm === 'roof3') {
+        if (t.value) X.M.roof3 = t.value;
+        else delete X.M.roof3;
       }
       if (ds.mmm === 'lvM') {
         const v = Number(t.value);

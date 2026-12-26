@@ -64,6 +64,8 @@ function forPlayers(d) {
           : w
       );
     delete s.encs;
+    // заготовленные виды пролета камеры и подписи к ним: игрокам уходит только начатый показ (_fly)
+    delete s.fly;
     o.scene = s;
     if (o.chars && typeof o.chars === 'object') {
       const keep = new Set(s.tokens.map(t => t.charId).filter(Boolean));

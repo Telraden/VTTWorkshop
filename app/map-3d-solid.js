@@ -134,7 +134,7 @@ function makeSolids(S) {
           e1 = i < n - 1 ? 0.6 : th / 2,
           top0 = w.t != null ? gm + w.t : Math.max(...g) + H,
           bot = hung ? gm + w.b : Math.min(...g) - 1,
-          top = low ? Math.min(top0, Math.max(...g) + cut) : top0;
+          top = low || w.low ? Math.min(top0, Math.max(...g) + cut) : top0;
         if (top - bot < 1) continue;
         const q = {
           x: cx + ((e1 - e0) / 2) * (dx / L),

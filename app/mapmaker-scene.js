@@ -1,3 +1,4 @@
+import { waterUrl } from './map-3d-water.js';
 import { uid } from './util.js';
 import { hdOf, sampleB, sample, ptsOf, areaD } from './mapmaker-geom.js';
 import { LINES } from './mapmaker-data.js';
@@ -114,6 +115,9 @@ function makeMScene(X) {
       hgt: heightOf(M, areaD),
       // предметы карты, которые поднимаются в 3D (map-3d-kinds.js)
       obj3: objsOf(M, k),
+      // где вода: рябь в 3D (map-3d-water.js)
+      wat: waterUrl(M),
+      ...(M.roof3 ? { roof3: M.roof3 } : {}),
     };
     // рельеф у сцены (флажок карты): высота земли в метрах через полклетки стола (terrain.js)
     if (M.ter3d) {

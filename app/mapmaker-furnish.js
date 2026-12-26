@@ -415,7 +415,37 @@ async function furnishLevel(ctx) {
   const under = items.filter(it => it.under),
     rest = items.filter(it => !it.under);
   for (const it of under) delete it.under;
+  tousle(rest, Number(ctx.mess) || 0, rnd(ctx.seed + ':mess'), c, inFloor);
   return [...under, ...rest];
+}
+// беспорядок 0–3: мебель сдвинута и повернута, мелочь разбросана; свет и колонны на местах. Свой счет случая: расстановка та же
+const MESS = [
+  [0, 0, 0],
+  [6, 0.06, 25],
+  [14, 0.14, 70],
+  [32, 0.24, 180],
+]; // поворот крупного, сдвиг в клетках, поворот мелочи
+function tousle(items, mess, R, c, inFloor) {
+  const [big, shift, small] = MESS[Math.max(0, Math.min(3, mess))];
+  if (!shift) return;
+  for (const it of items) {
+    if (/^light-/.test(it.pid || '') || it.src === K(KIT.column)) continue;
+    const little = it.size < c * 0.95,
+      r = it.size / 2,
+      go = (x, y) =>
+        [
+          [-r, 0],
+          [r, 0],
+          [0, -r],
+          [0, r],
+        ].every(([a, b]) => inFloor(x + a * 0.9, y + b * 0.9)),
+      s = shift * c * (little ? 2 : 1),
+      x = Math.round(it.x + (R() * 2 - 1) * s),
+      y = Math.round(it.y + (R() * 2 - 1) * s),
+      rot = (R() * 2 - 1) * (little ? small : big);
+    if (go(x, y)) Object.assign(it, { x, y });
+    it.rot = Math.round(norm((it.rot || 0) + rot) * 10) / 10;
+  }
 }
 const shiftSet = (set, dx, dy) => new Set([...set].map(k => k.split(',').map(Number)).map(([i, j]) => i + dx + ',' + (j + dy)));
 
