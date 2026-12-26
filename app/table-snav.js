@@ -111,5 +111,5 @@ function toggle() {
   const b = TS.root && TS.root.querySelector('.tb-scb');
   if (b) b.classList.toggle('on', !!TS.ui.snav);
 }
-const SNav = { mount, paint, toggle };
+const SNav = { mount, paint, toggle, go };
 export { SNav };

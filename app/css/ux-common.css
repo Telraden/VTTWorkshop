@@ -16,6 +16,14 @@
   margin-left: auto;
 }
 
+/* --- палитра Ctrl+K: ряд «где искать» под строкой --- */
+.jp-f {
+  gap: 0.25rem;
+}
+.jp-b {
+  width: min(640px, 100%);
+}
+
 /* --- система просит меньше прозрачности (Windows: «Эффекты прозрачности» выкл.): сплошные подложки --- */
 @media (prefers-reduced-transparency: reduce) {
   body {

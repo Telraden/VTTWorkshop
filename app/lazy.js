@@ -116,6 +116,8 @@ export const LAZY = {
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'], qol: ['recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
+  // откуда палитра Ctrl+K берет находки и что из них видит игрок (jump.js)
+  jumpFind: { f: './jump-find.js' },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },
 };
 

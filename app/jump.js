@@ -1,9 +1,9 @@
 import { G$ } from './reg.js';
 import { $, HTM, esc } from './util.js';
 import { NAMES } from './tabs.js';
-import { normQ } from './util-base.js';
+import { need } from './lazy.js';
 // Быстрый переход и действия по Ctrl+K (палитра команд, как в Raycast, Foundry и Obsidian): одно поле ищет действия,
-// экраны, персонажей и страницы лора; у действий справа подписана клавиша — так сочетания запоминаются сами.
+// экраны, персонажей, сцены, лор, хронику, справочник, навыки и вещи персонажа, бросает кубы и считает; у действий справа подписана клавиша — так сочетания запоминаются сами.
 // Стрелки выбирают, Enter выполняет, Esc закрывает.
 // VTT Workshop © Sardor Isakhodjaev.
 // экраны в быстром переходе — те же названия, что у вкладок
@@ -24,7 +24,7 @@ function actions() {
     ord = a => ORDER.indexOf(a.id) + 1 || ORDER.length + 1,
     out = G$.Act.list()
       .sort((a, b) => ord(a) - ord(b))
-      .map(a => ({ name: a.name, kind: a.kind || 'Действие', key: a.key, go: () => G$.Act.run(a.id) }));
+      .map(a => ({ id: a.id, name: a.name, kind: a.kind || 'Действие', key: a.key, go: () => G$.Act.run(a.id) }));
   // окно приложения (app/win-frame.js): только в приложении, текущий режим не предлагается
   const W = window.vttWin;
   if (W && Array.isArray(W.MODES))
@@ -44,67 +44,58 @@ function actions() {
     });
   return out;
 }
+// экраны и действия — сразу; персонажи, лор, сцены, справочник — из jump-find.js (ленивый), там же права игрока
+let F = null,
+  info = { pl: false, sys: '' },
+  group = '',
+  refs = null;
+const own = pl => [
+  ...actions()
+    .filter(a => !pl || !F.GM_ACTS.includes(a.id))
+    .map(a => ({ g: 'act', ...a })),
+  ...SCREENS.map(([name, view]) => ({
+    g: 'act',
+    name,
+    kind: 'Экран',
+    go: () => (view === 'table' && G$.Prep && G$.Prep.table ? G$.Prep.table() : G$.go(view)),
+  })),
+];
 async function collect() {
-  const out = [
-    ...actions(),
-    ...SCREENS.map(([name, view]) => ({
-      name,
-      kind: 'Экран',
-      go: () => (view === 'table' && G$.Prep && G$.Prep.table ? G$.Prep.table() : G$.go(view)),
-    })),
-  ];
-  const chars = (await api.charList().catch(() => [])) || [];
-  for (const c of chars)
-    out.push({
-      name: c.name || 'Без имени',
-      kind: 'Персонаж',
-      sub: [c.campaign].filter(Boolean).join(''),
-      go: () => G$.go('char', { charId: c.id, tab: 'sheet', char: null }),
-      // персонажа можно перетащить из палитры прямо на стол (по мотивам quick-insert)
-      drag: ['text/vtt-char', c.id],
-    });
-  const L = G$.Lore;
-  if (L) {
-    await L.ensure();
-    for (const bb of L.books()) {
-      const b = L.book(bb.id) || bb;
-      for (const p of b.pages || [])
-        out.push({
-          name: p.title,
-          kind: 'Лор',
-          sub: b.name,
-          go: () =>
-            G$.state && G$.state.view === 'table' && L.openWindow
-              ? L.openWindow({ book: b.id, id: p.id })
-              : G$.go('lore', { loreBook: b.id, lorePage: p.id }),
-        });
-    }
-  }
-  return out;
+  F = (await need('jumpFind')).JumpFind;
+  info = await F.collect();
+  refs = null;
+  return [...own(info.pl), ...info.items];
+}
+// справочник большой: читается, когда спросили — две буквы в строке или кнопка «Справочник»
+function wantRef(q) {
+  if (refs || !(q.trim().length > 1 || group === 'ref')) return;
+  refs = [];
+  const b = box;
+  F.ref(info.sys)
+    .then(L => {
+      if (box !== b) return;
+      refs = L;
+      paint($('.jp-q', box).value);
+    })
+    .catch(e => console.warn('поиск: справочник', e));
 }
 function paint(q) {
-  const s = normQ(q.trim());
-  const hits = !s
-    ? items.slice(0, 40)
-    : items
-        .map(x => {
-          const n = normQ(x.name),
-            i = n.indexOf(s);
-          // начало названия выше, совпадение в середине или в пояснении ниже
-          const r = i === 0 ? 0 : i > 0 ? 1 : normQ(x.sub).includes(s) ? 2 : -1;
-          return [r, x];
-        })
-        .filter(([r]) => r >= 0)
-        .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name, 'ru'))
-        .slice(0, 40)
-        .map(([, x]) => x);
+  if (!F || !box) return;
+  wantRef(q);
+  const all = [...items, ...(refs || [])],
+    rec = q.trim() || group ? [] : F.recent(items),
+    ln = group && group !== 'act' ? null : F.line(q),
+    hits = [...(ln ? [ln] : []), ...rec, ...F.search(all, q, group).filter(x => !rec.includes(x))].slice(0, 40);
   cur = Math.min(cur, Math.max(0, hits.length - 1));
+  $('.jp-f', box).morphHTML = [['', 'Все'], ...F.GROUPS.filter(([k]) => k === 'ref' || items.some(x => x.g === k))]
+    .map(([k, n]) => `<button type="button" class="cs-chip" data-jpg="${k}" aria-pressed="${group === k}">${n}</button>`)
+    .join('');
   $('.jp-l', box).morphHTML =
     hits
       .map(
         (x, i) =>
           HTM`<li><button type="button" class="${i === cur ? 'on' : ''}" data-jp="${i}"${x.drag ? ` draggable="true" data-tip="Перетащи на стол, чтобы поставить токен"` : ''}><b>${esc(x.name)}</b>\
-            <small>${esc(x.kind)}${x.sub ? ' · ' + esc(x.sub) : ''}</small>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button></li>`
+            <small>${rec.includes(x) ? 'Недавнее · ' : ''}${esc(x.kind)}${x.sub ? ' · ' + esc(String(x.sub)) : ''}</small>${x.key ? `<kbd>${esc(x.key)}</kbd>` : ''}</button></li>`
       )
       .join('') || '<li class="muted">Ничего не нашлось.</li>';
   box._hits = hits;
@@ -117,11 +108,12 @@ async function open() {
   box.id = 'jump';
   box.className = 'jp';
   box.morphHTML = HTM`<div class="jp-b" role="dialog" aria-label="Быстрый переход">\
-    <input class="jp-q" type="search" placeholder="Действие, экран, персонаж или страница лора…" aria-label="Поиск">\
-    <ul class="jp-l"></ul><p class="muted small">↑ ↓ — выбрать, Enter — выполнить, Esc — закрыть</p></div>`;
+    <input class="jp-q" type="search" placeholder="Название, 2d6+3 или 12*4" aria-label="Поиск">\
+    <div class="jp-f frow" role="group" aria-label="Где искать"></div><ul class="jp-l"></ul><p class="muted small">↑ ↓ — выбрать, Enter — выполнить, Esc — закрыть</p></div>`;
   document.body.appendChild(box);
   const q = $('.jp-q', box);
   q.focus();
+  group = '';
   items = await collect();
   cur = 0;
   if (!box) return; // закрыли, пока собирался список
@@ -142,6 +134,13 @@ async function open() {
   box.ondragend = () => close();
   box.onclick = e => {
     if (e.target === box) return close();
+    const g = e.target.closest('[data-jpg]');
+    if (g) {
+      group = g.dataset.jpg;
+      cur = 0;
+      q.focus();
+      return paint(q.value);
+    }
     const b = e.target.closest('[data-jp]');
     if (b) pick(Number(b.dataset.jp));
   };
@@ -159,6 +158,7 @@ function pick(i) {
   const x = (box && box._hits) || [];
   if (!x[i]) return;
   close();
+  F.remember(x[i]);
   x[i].go();
 }
 document.addEventListener(
