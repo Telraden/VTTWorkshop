@@ -1203,7 +1203,7 @@ function makePanels(T) {
       bag = me ? bagOf(me) : [];
     return HTM`<h3>${esc(t.name)}</h3><p class="muted">Партия${TS.store.camp ? ' этой кампании' : ''}: состав и общий инвентарь на всех сценах. Игроки в сетевой игре тоже их видят.</p>\
       <label class="f">Имя<input data-tt="name" value="${esc(t.name)}"></label>\
-      ${membersHTML()}${partySumHTML()}<button type="button" class="btn ghost sm" data-tbase="1">${icon('u-camp')}База партии</button>\
+      ${membersHTML()}${partySumHTML()}<button type="button" class="btn ghost sm" data-tbase="1">${icon('u-home')}База партии</button>\
       <h4>${icon('u-party-stash')}В общем инвентаре <small class="muted">${L.length}</small></h4>${
         L.length
           ? HTM`<ul class="tb-loot">${L.map(

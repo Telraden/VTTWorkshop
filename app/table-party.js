@@ -1,10 +1,26 @@
 import { TS } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
+import { Party } from './party.js';
 import { HTM, esc, sign, toast } from './util.js';
+import { Act } from './actions.js';
+import { need } from './lazy.js';
 // Стол: «Сводка отряда» — персонажи на сцене одной таблицей: хиты, вторая полоска (ЕУ или мана), защита, восприятие,
 // языки, деньги, свет. Все значения берутся у движка системы (defOf, bars, checks, деньги магазина); чего движок не дает — «—».
 // T — доступ к состоянию и функциям стола.
 const NONE = '—';
+// база партии (camp-base.js, ленивый): время прошло — сроки стройки и занятий; модуль грузится, только если база есть
+let baseT = 0;
+bus.on('timePass', async e => {
+  if (TS.player || !Number(e && e.min)) return;
+  const camp = (TS.store && TS.store.camp) || '';
+  await Party.load();
+  const B = Party.of(camp).base;
+  if (!B) return;
+  // у стола без кампании календаря нет: счет прошедших дней
+  if (!camp) B.clock = (Number(B.clock) || 0) + Number(e.min) / 1440;
+  clearTimeout(baseT);
+  baseT = setTimeout(() => need('campBase').then(m => m.CampBase.sync()), 600);
+});
 function makeParty(T) {
   // вызов движка, который может упасть на недогруженной библиотеке: тогда значения нет
   const safe = (f, d = null) => {
@@ -101,6 +117,12 @@ function makeParty(T) {
       'wide'
     );
   }
+  Act.add('campBase', {
+    name: 'База партии: лагерь или крепость',
+    kind: 'Стол',
+    when: () => !!(TS.root && TS.root.isConnected && !TS.player),
+    run: () => need('campBase').then(m => m.CampBase.open()),
+  });
   return { partyOverview, rows };
 }
 export { makeParty };

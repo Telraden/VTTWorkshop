@@ -147,7 +147,7 @@ function makeSide(T) {
     if (miss.length)
       Promise.all(miss.map(c => api.charLoad(c.id).then(x => pics.set(c.id, (x && x.portrait) || '')))).then(() => render('actors'));
     const name = id => (all.find(c => c.id === id) || TS.chars[id] || {}).name || 'Персонаж';
-    const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1">${icon('u-party-stash')}Токен</button></span></div>${
+    const party = HTM`<div class="tb-party"><div class="row between"><b>${icon('u-party')}Партия</b><span class="row gap"><button type="button" class="btn ghost sm" data-taddp="1">${icon('u-party-stash')}Токен</button><button type="button" class="btn ghost sm" data-tbase="1" data-tip="Лагерь или крепость партии: постройки, сроки, занятия">${icon('u-home')}База</button></span></div>${
       P.members.length
         ? `<div class="tb-pmem">${P.members.map(id => `<span class="chip">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(all.find(c => c.id === id) || TS.chars[id]) : ''}${esc(name(id))}<button type="button" class="x" data-tactpart="${esc(id)}" data-on="0" data-tip="Убрать из партии" aria-label="Убрать из партии">×</button></span>`).join('')}</div>`
         : '<p class="small muted">В партии никого: «+ в партию» у персонажа ниже.</p>'

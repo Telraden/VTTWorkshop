@@ -1518,6 +1518,9 @@ const Table = (() => {
   // присланное ведущим → сцена стола игрока (выделение и вид сохраняются)
   function netTake(p) {
     if (!p || !p.scene) return false;
+    // правка игрока еще ждала отправки: уходит сейчас, иначе присланный стол затер бы ее (27.12.2026)
+    const sentSid = TS.sc && TS.sc.id,
+      sent = netSaveT ? netSend() : [];
     for (const [k, v] of Object.entries(p.big || {})) netBig.set(k, v);
     const sc = netUnpack(p.scene);
     for (const k of ['explored', 'fogMask', 'terD']) {
@@ -1528,6 +1531,12 @@ const Table = (() => {
     sc.tokens = sc.tokens || [];
     sc.walls = sc.walls || [];
     sc.combat = sc.combat || { on: false, list: [] };
+    // только что отправленное остается на экране, пока не ответит ведущий
+    if (sentSid === sc.id)
+      for (const [id, f] of sent) {
+        const t = sc.tokens.find(q => q.id === id);
+        if (t) for (const [k, v] of Object.entries(f)) v === null ? delete t[k] : (t[k] = v);
+      }
     const sid = TS.sel && TS.sel.id,
       prev = TS.sc && TS.sc.id,
       was = TS.sc && TS.sc.combat && TS.sc.combat.on ? TS.sc.combat.active || '' : null;
@@ -1674,47 +1683,55 @@ const Table = (() => {
       setTimeout(() => (TS.netLastT || 0) <= t0 && !TS.drag && netApplyTable(d), 1500);
     }
     clearTimeout(netSaveT);
-    netSaveT = setTimeout(() => {
-      const B = TS.netBase;
-      if (!B || !TS.sc || !Net.has('patch')) return;
-      const by = id => B.tokens.find(t => t.id === id),
-        same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-      for (const t of TS.sc.tokens) {
-        const o = by(t.id);
-        if (!o) continue;
-        if (netMine(t)) {
-          const f = {};
-          for (const k of NET_FIELDS) if (!same(t[k], o[k])) f[k] = t[k] ?? null;
-          // движение запрещено ведущим — место токена не уходит
-          if (!netOwn(t)) {
-            delete f.x;
-            delete f.y;
-          }
-          if (Object.keys(f).length) Net.send('patch', { sid: TS.sc.id, tokenId: t.id, f });
-        } else if (t.hp && o.hp && Number(t.hp.v) !== Number(o.hp.v)) {
-          // урон или лечение чужой цели (атака игрока): решает ведущий
-          Net.send('patch', { sid: TS.sc.id, tokenId: t.id, hp: Number(t.hp.v) - Number(o.hp.v), log: TS.lastAtk || '' });
+    netSaveT = setTimeout(netSend, 120);
+  }
+  // отправить накопленное; возвращает правки своих токенов: [id, поля]
+  function netSend() {
+    clearTimeout(netSaveT);
+    netSaveT = null;
+    const sent = [];
+    const B = TS.netBase;
+    if (!B || !TS.sc || !Net.has('patch')) return sent;
+    const by = id => B.tokens.find(t => t.id === id),
+      same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    for (const t of TS.sc.tokens) {
+      const o = by(t.id);
+      if (!o) continue;
+      if (netMine(t)) {
+        const f = {};
+        for (const k of NET_FIELDS) if (!same(t[k], o[k])) f[k] = t[k] ?? null;
+        // движение запрещено ведущим — место токена не уходит
+        if (!netOwn(t)) {
+          delete f.x;
+          delete f.y;
         }
+        if (!Object.keys(f).length) continue;
+        Net.send('patch', { sid: TS.sc.id, tokenId: t.id, f });
+        sent.push([t.id, f]);
+      } else if (t.hp && o.hp && Number(t.hp.v) !== Number(o.hp.v)) {
+        // урон или лечение чужой цели (атака игрока): решает ведущий
+        Net.send('patch', { sid: TS.sc.id, tokenId: t.id, hp: Number(t.hp.v) - Number(o.hp.v), log: TS.lastAtk || '' });
       }
-      // инициатива своих участников
-      const L = (TS.sc.combat && TS.sc.combat.list) || [],
-        L0 = (B.combat && B.combat.list) || [];
-      for (const r of L) {
-        const r0 = L0.find(x => x.tid === r.tid),
-          t = TS.sc.tokens.find(q => q.id === r.tid);
-        if (r0 && t && netMine(t) && r.init !== r0.init) Net.send('patch', { sid: TS.sc.id, tokenId: t.id, init: r.init });
-      }
-      // урон или лечение чужого персонажа (у его токена своих хитов нет — они в листе)
-      const H0 = TS.netChp || {},
-        H1 = charHp();
-      for (const [id, v] of Object.entries(H1)) {
-        const t = TS.sc.tokens.find(q => q.id === id);
-        if (t && !netMine(t) && H0[id] != null && v !== H0[id])
-          Net.send('patch', { sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
-      }
-      TS.netChp = H1;
-      TS.netBase = JSON.parse(JSON.stringify({ tokens: TS.sc.tokens, combat: TS.sc.combat }));
-    }, 120);
+    }
+    // инициатива своих участников
+    const L = (TS.sc.combat && TS.sc.combat.list) || [],
+      L0 = (B.combat && B.combat.list) || [];
+    for (const r of L) {
+      const r0 = L0.find(x => x.tid === r.tid),
+        t = TS.sc.tokens.find(q => q.id === r.tid);
+      if (r0 && t && netMine(t) && r.init !== r0.init) Net.send('patch', { sid: TS.sc.id, tokenId: t.id, init: r.init });
+    }
+    // урон или лечение чужого персонажа (у его токена своих хитов нет — они в листе)
+    const H0 = TS.netChp || {},
+      H1 = charHp();
+    for (const [id, v] of Object.entries(H1)) {
+      const t = TS.sc.tokens.find(q => q.id === id);
+      if (t && !netMine(t) && H0[id] != null && v !== H0[id])
+        Net.send('patch', { sid: TS.sc.id, tokenId: id, hp: v - H0[id], log: TS.lastAtk || '' });
+    }
+    TS.netChp = H1;
+    TS.netBase = JSON.parse(JSON.stringify({ tokens: TS.sc.tokens, combat: TS.sc.combat }));
+    return sent;
   }
   // экран «Стол» у игрока в сетевой игре: последний присланный стол ведущего; пока его нет — ожидание
   async function openNet(el) {

@@ -118,6 +118,8 @@ export const LAZY = {
   // итоги сессии: «Закончить игру» в сетевой игре и кнопка на столе
   recap: { f: './recap.js', g: ['Recap'], qol: ['recap'] },
   foundry: { f: './foundry.js', g: ['Foundry'] },
+  // база партии (кнопка «База» у партии на столе; у игрока — раздел журнала партии)
+  campBase: { f: './camp-base.js', n: ['CampBase'], on: '[data-tbase]' },
   // откуда палитра Ctrl+K берет находки и что из них видит игрок (jump.js)
   jumpFind: { f: './jump-find.js' },
   pathbuilder: { f: './pf2-pathbuilder.js', g: ['PF2PB'] },

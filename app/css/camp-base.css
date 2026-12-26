@@ -1,0 +1,139 @@
+/* База партии (camp-base.js): окно ведущего. VTT Workshop © Sardor Isakhodjaev */
+.cb h2 .i,
+.netp-pop h4 .i {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+.cb h3 {
+  margin: 1rem 0 0.35rem;
+}
+.cb-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 10px;
+}
+.cb-top {
+  margin-top: 0.5rem;
+  align-items: center;
+}
+.cb-sum b,
+.cb-a {
+  font-variant-numeric: tabular-nums;
+}
+.cb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.cb-r {
+  padding: var(--pad-box-y, 4px) var(--pad-box, 8px);
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: var(--c-panel-2);
+}
+.cb-r.open {
+  border-color: var(--c-line-strong);
+}
+.cb-l {
+  display: grid;
+  grid-template-columns: minmax(130px, 220px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+.cb-n {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+}
+button.cb-n {
+  cursor: pointer;
+}
+button.cb-n:hover b {
+  color: var(--c-turquoise);
+}
+.cb-n small,
+.cb-u {
+  color: var(--c-text-3);
+}
+.cb-u input {
+  width: 100%;
+}
+.cb-a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cb-ok {
+  color: var(--c-turquoise);
+}
+.cb-bar {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-text) 14%, var(--c-panel-1));
+}
+.cb-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--c-turquoise) 45%, var(--c-panel-1));
+}
+.cb-bar b {
+  position: relative;
+  display: block;
+  font: 600 11px/18px var(--font-ui);
+  text-align: center;
+}
+.cb-ed {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 4px;
+}
+.cb-add {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cb-add .f,
+.cb-g .f {
+  margin: 0;
+}
+.cb-add .btn {
+  min-height: 36px;
+}
+.cb-add[data-cbadd='job'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+@media (max-width: 600px) {
+  .cb-l {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cb-u {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .cb-u:empty {
+    display: none;
+  }
+  .cb-add,
+  .cb-add[data-cbadd='job'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

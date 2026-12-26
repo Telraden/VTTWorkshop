@@ -256,6 +256,36 @@ const PORT = 30991;
       );
       await p.keyboard.press('Escape');
     }
+    // база партии (camp-base.js): игрок видит ее в окне партии, цены и замыслы ему не уходят
+    await h.evaluate(async () => {
+      const r = { cost: 77123, days: 3, left: 2, lvl: 0 };
+      VTT.Party.of('').base = {
+        name: 'Застава',
+        kind: 'Крепость',
+        show: true,
+        rooms: [
+          { ...r, id: 'b1', name: 'Кузница', st: 'work' },
+          { ...r, id: 'b2', name: 'Тайный ход', st: 'plan' },
+        ],
+        jobs: [{ id: 'j1', who: 'n-hero', what: 'Чинит доспех', st: 'work', days: 3, left: 2 }],
+      };
+      await VTT.Party.save();
+    });
+    let bt = '',
+      bs = '';
+    ok(
+      'база партии видна игроку без цен и замыслов',
+      await wait(async () => {
+        bs = JSON.stringify((await p.evaluate(() => api.netStatus())).client.party.base || null);
+        bt = await p.evaluate(async () => {
+          await VTT.Net.partyPop({ x: 400, y: 300 });
+          return (document.querySelector('.netp-pop') || {}).innerText || '';
+        });
+        return /Застава/i.test(bt) && /Кузница/.test(bt) && /Чинит доспех/.test(bt) && !/77123|Тайный/.test(bs + bt);
+      }),
+      bs
+    );
+    await p.keyboard.press('Escape');
     const fi = await p.evaluate(async () => (await api.charLoad('n-hero')).data.equip.findIndex(x => x.name === 'Факел'));
     const gv = await p.evaluate(
       i => api.netReq({ op: 'give', to: 'n-mage', idx: i, name: 'Факел', n: 1 }).then(String, e => 'ERR ' + e.message),

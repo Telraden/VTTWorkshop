@@ -187,6 +187,12 @@ function draw() {
 const onClick = e => SCR && SCR.onClick(e);
 const onChange = e => SCR && SCR.onChange(e);
 // что видят игроки: участники партии по именам и общий инвентарь (без лишних полей предметов)
+// база партии (camp-base.js): игрокам — постройки и занятия без цен, если ведущий ее показывает
+const basePub = async p => {
+  const { CampBase } = await need('campBase'),
+    n = new Map(await Promise.all([...new Set((p.base.jobs || []).map(j => j.who).filter(Boolean))].map(async id => [id, ((await api.charLoad(id).catch(() => null)) || {}).name || 'Персонаж']))); // prettier-ignore
+  return CampBase.pub(p, id => (id ? n.get(id) : 'Партия'));
+};
 async function hostPartyState() {
   await Party.load();
   const p = Party.of(st.host.campId || ''),
@@ -204,6 +210,7 @@ async function hostPartyState() {
     camp: st.host.campId || '',
     members,
     stash: p.stash.map((e, k) => ({ k, name: e.it.name || 'Предмет', qty: qtyOf(e.it), by: e.by || '', sys: e.sys })),
+    ...(p.base && p.base.show ? { base: await basePub(p) } : {}),
   };
   return hostParty;
 }
@@ -450,7 +457,7 @@ function journalHtml(C) {
           <button type="button" class="btn ghost sm" data-netput="1">Положить</button></div>`
         : ''
     }
-    ${P.loot ? '' : '<p class="muted small">Ведущий не разрешил брать и класть в общий инвентарь.</p>'}</section>`;
+    ${P.loot ? '' : '<p class="muted small">Ведущий не разрешил брать и класть в общий инвентарь.</p>'}${!(p && p.base) ? '' : G$.CampBase ? G$.CampBase.pubHtml(p.base) : (need('campBase').then(refresh), '')}</section>`;
 }
 // выбранный предмет в списке: номер и название (по названию ведущий найдет вещь, если список успел сдвинуться)
 // игрок: окно партии у токена партии на столе (тот же журнал: состав, общий инвентарь, взять и положить)
