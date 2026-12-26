@@ -14,6 +14,8 @@ import {
   handsHtml,
   hashOf,
   magBtn,
+  magHtml,
+  magRow,
   sigOf,
   whereWhy,
   wvBuyHtml,
@@ -980,7 +982,8 @@ function makeGInv(X) {
       A = Inv.atts(K.L, e),
       fx = fxOf(e),
       row = (k, v) => (v === '' || v == null ? '' : `<div class="wv-kv"><small>${k}</small><span>${v}</span></div>`);
-    const ws = wsHtml(K, e, false);
+    const ws = wsHtml(K, e, false),
+      mg = magRow(K, e);
     return HTM`<b class="wv-hn${qq ? ' q-' + qq : ''}">${esc(K.nm(e))}${q !== 1 ? ` <small>× ${q}</small>` : ''}</b><small class="wv-hk">${esc(
       [kind, s ? s.n : ''].filter(Boolean).join(' · ')
     )}</small>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
@@ -988,7 +991,7 @@ function makeGInv(X) {
     }${row('Качество', esc(qualTxt(K, e)))}${row('Прочность', esc(durTxt(K, e)))}${row('Материал', mat ? esc(mat) : '')}${row(
       'Обвесы',
       A.length ? esc(A.map(K.nm).join(', ')) : ''
-    )}${row('Свойства', fx.length ? esc(fx.join(', ')) : '')}${row('Действие', eff ? esc(eff) : '')}${row(
+    )}${mg ? row(mg[0], esc(mg[1])) : ''}${row('Свойства', fx.length ? esc(fx.join(', ')) : '')}${row('Действие', eff ? esc(eff) : '')}${row(
       'Вес',
       esc(G.wf(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : '')
     )}${row('Цена', esc(G.pf(S, e)))}${row('Где лежит', esc(placeName(K, F, e)))}${
@@ -1077,7 +1080,7 @@ function makeGInv(X) {
       qq ? ' wv-qrow q-' + qq : ''
     )}${row('Прочность', esc(durTxt(K, e)), ' wv-dur')}${row('Материал', mat ? esc(mat) : '')}${row('Свойства', fx.length ? esc(fx.join(', ')) : '')}${
       use ? row('Действие', esc(IU.effText(S, e) || 'эффект не распознан: окно спросит, что дает предмет')) : ''
-    }${coat ? `<div class="wv-kv wv-coat"><small>Нанесено</small><span>${esc(coat)}</span></div>` : ''}${atts}${ins}${
+    }${coat ? `<div class="wv-kv wv-coat"><small>Нанесено</small><span>${esc(coat)}</span></div>` : ''}${magHtml(K, e, i, pic)}${atts}${ins}${
       desc ? `<p class="wv-desc">${esc(desc.length > 420 ? desc.slice(0, 420) + '…' : desc)}</p>` : ''
     }${whereHtml(K, F, e)}<div class="wv-ta">${
       s
@@ -1648,7 +1651,7 @@ function makeGInv(X) {
         popK = '';
         toast(`Вынуто из оружия: ${K.nm(x)}`);
         commit();
-        return refocus('[data-wvslot="ammo"] [data-wvopen]');
+        return refocus(t.closest('.wv-card') ? '.wv-card .wv-cx' : '[data-wvslot="ammo"] [data-wvopen]');
       }
       if (ds.wvon || ds.wvoff) {
         stop();
@@ -1722,6 +1725,15 @@ function makeGInv(X) {
         sel = K.L.indexOf(w);
         commit();
         return refocus('.wv-card [data-wvdet]');
+      }
+      const tm = e.target.closest && e.target.closest('[data-wvmag]');
+      if (tm) {
+        const L = kit().L,
+          m = L[Number(tm.value)];
+        if (!tm.value || !m) return;
+        Ammo.load(L, L[Number(tm.dataset.wvmag)], m);
+        commit();
+        return refocus('.wv-card [data-wvunl]');
       }
       // «Это контейнер»: отметка box у любой вещи (как флажок «контейнер» прежнего списка)
       const tb = e.target.closest && e.target.closest('[data-wvbox]');

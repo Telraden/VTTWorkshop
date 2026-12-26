@@ -108,6 +108,37 @@ export const magBtn = (K, e, i) =>
       ? `<button type="button" class="btn sm" data-wvon="ammo|${i}">Зарядить: ${esc(K.nm(K.gunOf(e)))}</button>`
       : '';
 
+// Какой магазин стоит в оружии (замечание автора 26.12.2026: «в карточке предмета не указывается ныне экипированный
+// магазин»): [подпись, текст] для строки карточки и подсказки; у самого магазина — в каком он оружии; иначе null
+export function magRow(K, e) {
+  if (e.mag) {
+    const w = K.L.find(x => x.loaded && x.loaded === Inv.id(e));
+    return w ? ['Стоит в оружии', K.nm(w)] : null;
+  }
+  const m = Ammo.loaded(K.L, e);
+  if (m) return ['Магазин', `${K.nm(m)} — ${ammoN(K, m)}/${m.mag.cap}${Ammo.kindName(m) ? ', ' + Ammo.kindName(m) : ''}`];
+  return Ammo.tracked(K.L, e) ? ['Магазин', 'не заряжено'] : null;
+}
+// раздел карточки оружия: магазин в оружии (нажать — его карточка), «Вынуть» и смена на другой подходящий
+export function magHtml(K, e, i, pic) {
+  const r = magRow(K, e);
+  if (!r) return '';
+  if (e.mag) return `<div class="wv-kv"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`;
+  const m = Ammo.loaded(K.L, e),
+    F = Ammo.fits(K.L, e).filter(x => x !== m);
+  return HTM`<div class="wv-sec wv-mag"><small class="wv-wh">Магазин</small>${
+    m
+      ? `<button type="button" class="wv-insb" data-wvcard="${K.L.indexOf(m)}">${pic(K, m)}<span>${esc(K.nm(m))}</span><b>${ammoN(K, m)}/${m.mag.cap}</b></button><button type="button" class="btn sm ghost" data-wvunl="${K.L.indexOf(m)}">Вынуть</button>`
+      : '<span>не заряжено</span>'
+  }${
+    F.length
+      ? `<select class="wv-attsel" data-wvmag="${i}" aria-label="${m ? 'Сменить магазин' : 'Зарядить'}"><option value="">${m ? 'Сменить…' : 'Зарядить…'}</option>${F.map(
+          x => `<option value="${K.L.indexOf(x)}">${esc(`${K.nm(x)} — ${ammoN(K, x)}/${x.mag.cap}`)}</option>`
+        ).join('')}</select>`
+      : ''
+  }</div>`;
+}
+
 // «Где лежит»: почему место недоступно этой вещи
 export const whereWhy = (K, e, o) =>
   !o.eq

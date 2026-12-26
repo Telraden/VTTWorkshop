@@ -134,6 +134,39 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'inv-check');
     await pop('data-wvoff', 'c1');
     await atk('в «Инвентаре» убрали в сумку', 'не заряжено');
     await pop('data-wvon', 'c2');
+    // карточка оружия: какой магазин стоит, вынуть и сменить; у обоймы — в каком она оружии
+    await inv();
+    const card = async id => {
+        if (await p.$('.wv-card')) await p.click('.wv-card .wv-cx');
+        const f = await p.$('.wv-inv [data-wvfold="eq"][aria-expanded="false"]');
+        if (f) await f.click();
+        await W(300);
+        const i = await p.evaluate(id => VTT.state.char.data.equip.findIndex(x => x.id === id), id);
+        await p.click(`.wv-inv [data-wvi="${i}"]`);
+        await W(400);
+      },
+      mag = () => p.innerText('.wv-card .wv-mag');
+    await card('gun');
+    ok(`${T} карточка оружия: в нем c2, 21/21`, /Обойма c2\s*21\/21/.test(await p.innerText('.wv-card .wv-mag .wv-insb')), await mag());
+    const geo = await p.evaluate(() => {
+      const r = document.querySelector('.wv-card').getBoundingClientRect();
+      return [...document.querySelectorAll('.wv-card .wv-mag *')]
+        .map(x => x.getBoundingClientRect())
+        .filter(x => x.width)
+        .every(a => a.left >= r.left + 4 && a.right <= r.right - 4);
+    });
+    ok(`${T} ничего не выходит за карточку`, geo);
+    await p.locator('.wv-card .wv-mag').scrollIntoViewIfNeeded();
+    await p.locator('.wv-card').screenshot({ path: path.join(SHOTS, `magn2-card-${w}-${sys}.png`) });
+    await p.click('.wv-card [data-wvunl]');
+    await W(400);
+    ok(`${T} вынули в карточке: не заряжено`, /не заряжено/.test(await mag()), await mag());
+    await p.selectOption('.wv-card [data-wvmag]', { label: 'Обойма c2 — 21/21' });
+    await W(400);
+    ok(`${T} зарядили в карточке`, /Обойма c2\s*21\/21/.test(await p.innerText('.wv-card .wv-mag .wv-insb')));
+    await card('c2');
+    ok(`${T} карточка обоймы: стоит в автомате`, /Стоит в оружии\s*Автомат/i.test(await p.innerText('.wv-card')));
+    await p.click('.wv-card .wv-cx');
     // уйти на другой экран и вернуться: записано то же
     await W(500);
     await openChar();
