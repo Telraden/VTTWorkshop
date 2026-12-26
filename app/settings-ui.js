@@ -152,10 +152,17 @@ function layout(v) {
   for (const [k] of GROUPS) if (!wrap.querySelector(`[data-setp="${k}"] .set-d`)) wrap.querySelector(`#setT-${k}`).hidden = true;
   v.textContent = '';
   v.append(wrap);
+  tabIntoView(wrap);
   if (allOn) revealAll();
   G$.MainMenu && G$.MainMenu.barSync && G$.MainMenu.barSync();
 }
 
+// узкий экран: разделы — одной прокручиваемой строкой, выбранный раздел не остается за краем
+function tabIntoView(w) {
+  const box = w.querySelector('.set-tabs'),
+    t = box && box.querySelector('.set-tab.on');
+  if (t && box.scrollWidth > box.clientWidth) box.scrollLeft = t.offsetLeft - box.offsetLeft - (box.clientWidth - t.offsetWidth) / 2;
+}
 function show(g) {
   const w = document.querySelector('.set-wrap');
   if (!w || !GROUPS.some(x => x[0] === g)) return;
@@ -172,6 +179,7 @@ function show(g) {
     t.tabIndex = on ? 0 : -1;
   }
   for (const p of w.querySelectorAll('[data-setp]')) p.hidden = p.dataset.setp !== g;
+  tabIntoView(w);
   G$.MainMenu && G$.MainMenu.barSync && G$.MainMenu.barSync();
 }
 

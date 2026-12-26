@@ -1229,7 +1229,7 @@ function makeGInv(X) {
     const atk = WC.filter(w => !w.natural)
       .map(
         w =>
-          `<div class="wv-atk"><span>${esc(G.ruName(K.S, 'e', { name: w.item }) || w.item)}${w.usage ? ` <small>${esc(G.usageRu(w.usage, K.S))}</small>` : ''}</span>${
+          `<div class="wv-atk"><span>${G.atkName(w, K.S)}</span>${
             w.skill == null
               ? ''
               : X.R(

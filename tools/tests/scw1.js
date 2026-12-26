@@ -383,19 +383,21 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       await esc(2);
       // лист и вкладки каждой системы
       for (const [sys, id] of Object.entries(ids)) {
-        const views = /gurps4|avpp/.test(sys) ? ['old', 'witcher'] : ['old'];
+        const gu = /gurps4|avpp/.test(sys),
+          views = gu ? ['old', 'witcher'] : ['old'];
         for (const v of views) {
           await p.evaluate(
-            async ([id, v]) => {
+            async ([id, v, gu]) => {
               const c = await window.api.charLoad(id);
-              if (v === 'witcher' ? c.view !== 'witcher' : c.view) {
-                if (v === 'witcher') c.view = 'witcher';
-                else delete c.view;
+              // «Новый» — без пометки, «Старый» — c.view = 'tabs' (app/sys-ui.js sheetNew; прежде обход дважды снимал «Новый»)
+              if (gu && (v === 'witcher' ? c.view : c.view !== 'tabs')) {
+                if (v === 'witcher') delete c.view;
+                else c.view = 'tabs';
                 await window.api.charSave(c);
               }
               await VTT.go('char', { charId: id, tab: 'sheet' });
             },
-            [id, v]
+            [id, v, gu]
           );
           await WAIT(1200);
           const pages = await p.$$eval('#view [data-ptab]', L => [

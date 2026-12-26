@@ -279,11 +279,22 @@ GURPS4.quick = (S, c, head) => {
 
 // названия для показа (gurps-names.js): типы урона, коды урона в тексте, режимы атаки, пол
 Object.assign(GURPS4, GNames);
-// режим атаки с названием навыка («Broadsword Swing» у оружия АвПП): с системой S навык тоже по-русски — «Палаш замах»
-GURPS4.usageRu = (s, S) => {
+// режим атаки с названием навыка («Broadsword Swing» у оружия АвПП): с системой S навык тоже по-русски — «Палаш замах»;
+// item — название оружия рядом: одинаковый с ним навык не повторяется («Палаш», «замах»)
+GURPS4.usageRu = (s, S, item) => {
   const t = GNames.usageRu(s);
   if (!S || !/[A-Za-z]{3}/.test(t)) return t;
-  return t.replace(/[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g, w => GURPS4.ruName(S, 's', w) || w);
+  return t
+    .replace(/[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g, w => {
+      const ru = GURPS4.ruName(S, 's', w) || w;
+      return item && ru === item ? '' : ru;
+    })
+    .trim();
+};
+// «Палаш <small>замах</small>» — оружие и его режим одной строкой («Инвентарь», «Оружие в руках»)
+GURPS4.atkName = (w, S) => {
+  const n = GURPS4.ruName(S, 'e', { name: w.item }) || w.item;
+  return esc(n) + (w.usage ? ` <small>${esc(GURPS4.usageRu(w.usage, S, n))}</small>` : '');
 };
 
 // ---------- переносы прежних данных персонажа GURPS и АвПП (char-schema.js, документ 'gurps', номер — d.schema) ----------

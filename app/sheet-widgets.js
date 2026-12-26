@@ -180,7 +180,7 @@ export const P = {
       return `<h3>Броня</h3><div class="row"><span>Доспех</span>${pool('armorP', 4)}</div><div class="row"><span>Прочее</span>${pool('armorX', 4)}</div>`;
     const ef = FOM2.effects(S, D),
       armorPts = Math.max(0, ...(C.items || []).filter(i => i.cat === 'Доспехи').map(i => Number(i.rating) || 0), 0);
-    return HTM`<h3>Броня</h3><div class="row"><span>Физическая (доспех)</span>${armorPts ? pool('armorP', armorPts) : '<span class="muted small">нет доспеха</span>'}</div>${Object.entries(
+    return HTM`<h3>Броня</h3><div class="row gap"><span>Физическая (доспех)</span>${armorPts ? pool('armorP', armorPts) : '<span class="muted small">нет доспеха</span>'}</div>${Object.entries(
       ef.armor
     )
       .map(

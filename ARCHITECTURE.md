@@ -241,7 +241,7 @@
 | `table-store.js` | `util-base.js` | `util.js`, `lore.js`, `table.js` |
 | `lore.js` | `data-io.js`, `env.js`, `sys-ui.js`, `util.js`, `lore-secrets.js`, `rich-edit.js`, `lore-names.js`, `lore-pretty.js`, `lazy.js` | `lore-win.js`, `app.js` |
 | `home.js` | `data-io.js`, `util-base.js`, `actions.js`, `util.js`, `modal.js`, `ui-select.js`, `engine-gurps.js`, `ui-morph.js`, `lazy.js`, `campaign.js`, `rules.js`, `lore.js` | `save-dirs.js`, `qol.js`, `app-menu.js`, `tabs.js`, `net.js`, `prep.js`, `pets.js`, `app.js`, `foe-maker.js` |
-| `net.js` | `util.js`, `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js`, `lazy.js` | `util.js`, `systems.js`, `sheet.js`, `sound.js`, `lore.js`, `chat.js`, `pets.js`, `app.js`, `table-pop.js`, `recap.js`, `table-items.js`, `table.js` |
+| `net.js` | `util.js`, `inv-move.js`, `party.js`, `party-notes.js`, `net-lore.js`, `lazy.js` | `util.js`, `systems.js`, `sheet.js`, `sound.js`, `lore.js`, `chat.js`, `pets.js`, `app.js`, `table-pop.js`, `recap.js`, `table-items.js`, `table.js` |
 | `prep.js` | `util-base.js`, `util.js` | `lore.js`, `net.js`, `app.js`, `table.js` |
 | `ui-tip.js` | — | — |
 | `table-copy.js` | `util-base.js`, `util.js`, `table-store.js` | `lore.js`, `table.js` |
@@ -898,7 +898,7 @@
 ## Доделка аудита 4 (13.12.2026)
 
 - Признаки систем: синхронный список систем `SysMeta` в `sys-ui.js` (приходит из `api.sysList` при запуске, `Sys.boot()` в `app.js`; до прихода — `Sys.peek`). Помощники: `gurpsy(id)` — система на движке GURPS, `capOf(id, k)` и `chCap(ch, k)` — признак из `system.json` → `caps`, `sysWith(k)`, `gurpsSystems()`, `sysOfLore(std)`. Лор системы — `lore` и `loreRef` в `system.json`. Сравнения `=== 'avpp'` и `['gurps4','avpp'].includes(…)` в коде больше не пишем.
-- Главный процесс по частям: `main.js` + `main-backup.js` (копии), `main-books.js` (книги GURPS), `main-update.js` (обновление), `main-icons.js` (значки), `main-packs.js` (`asset:json`, пакеты). Сеть: `net-main.js` + `net-wire.js` (сжатие, счетчики), `net-tunnel.js`, `net-client.js`, `net-table.js`. Резка — `tools/split-inner-cjs.js` (фабрика `make<Имя>(X)`, как `split-inner.js`). Оба резчика отказываются резать кусок, где есть своя переменная `X`.
+- Главный процесс по частям: `main.js` + `main-backup.js` (копии), `main-books.js` (книги GURPS), `main-update.js` (обновление), `main-icons.js` (значки), `main-packs.js` (`asset:json`, пакеты). Сеть: `net-main.js` + `net-wire.js` (сжатие, счетчики), `net-tunnel.js`, `net-client.js`, `net-table.js`, `net-http.js` (раздача картинок, звуков и вложений игрокам, 26.12.2026). Резка — `tools/split-inner-cjs.js` (фабрика `make<Имя>(X)`, как `split-inner.js`). Оба резчика отказываются резать кусок, где есть своя переменная `X`.
 - Движок GURPS по частям: `engine-gurps.js` (расчеты) + `gurps-lib.js` (`makeLib`: загрузка библиотеки, поправки, связь зелий Алхимии с рецептами — у зелья `recipe`, у техники `makes`), `gurps-art.js` (`makeArt`: значки и арты записей), `gurps-names.js` (чистые словари: типы урона `DMG_RU`, коды урона в тексте, режимы атаки, пол, служебные метки `svcTag`; движок отдает их же через `Object.assign`).
 - Лист GURPS по частям: `sheet-gurps.js` + `sheet-gurps-skills.js` (навыки и техники), `sheet-gurps-magic.js` (заклинания), `sheet-gurps-defense.js` (защиты и атаки), `sheet-gurps-equip.js` (снаряжение, автовкладки, кукла брони).
 - Список модулей `index.html` собирает `tools/modules.js` (`npm run modules`): по импортам, прежний порядок сохраняется, новый модуль — перед первым, кто его импортирует. `deps` сверяет список.

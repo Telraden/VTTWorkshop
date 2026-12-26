@@ -29,9 +29,10 @@
   .g-skt td.g-skl .g-del { margin-left: .2rem; }
 
   /* «Бой»: оружие карточками. 1-я строка — название, урон, навык; 2-я — режим, досягаемость, парирование; боезапас — ниже */
-  .g-wp { display: block; overflow: visible; }
-  .g-wp > tbody { display: block; }
-  .g-wp tr:not(.g-wr):not(.g-ammo) { display: none; }
+  /* только GURPS и АвПП: «Атаки» D&D (d-atk) и «Удары» PF2e (p2-wp) — обычные таблицы, их строки не прятать (26.12.2026) */
+  .g-wp:where(:not(.d-atk, .p2-wp)) { display: block; overflow: visible; }
+  .g-wp:where(:not(.d-atk, .p2-wp)) > tbody { display: block; }
+  .g-wp:where(:not(.d-atk, .p2-wp)) tr:not(.g-wr):not(.g-ammo) { display: none; }
   .g-wp tr.g-wr {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas: 'n d s' 'm g p'; gap: 3px 8px; align-items: center;

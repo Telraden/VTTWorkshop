@@ -1802,21 +1802,20 @@ button.wv-tb:hover {
 }
 .wv-filt {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  /* одной строкой; если не помещаются — переносятся: последний был обрезан краем без признака прокрутки (26.12.2026) */
+  flex-wrap: wrap;
+  gap: 3px;
   margin-bottom: 0.5rem;
 }
 .wv-f {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.2rem;
   min-height: 26px;
-  padding: 0 0.5rem;
+  padding: 0 0.35rem;
   border-radius: 13px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   white-space: nowrap;
 }
 .wv-f svg {

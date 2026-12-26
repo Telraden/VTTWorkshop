@@ -300,7 +300,14 @@ function initSide({ state, go, render, TABS }) {
     }
   });
   escLayer(el, () => close());
+  // «Добавить» (rules-compendium.js) открыта для системы прежнего персонажа: «+» положил бы чужую запись в этот лист
+  const dropAlien = () => {
+    const p = document.getElementById('cpSide');
+    if (!p || !c() || p.dataset.sys === c().system) return;
+    p.remove();
+    document.body.classList.remove('has-cpside');
+  };
   // панель живет только рядом с листом: при уходе с листа закрывается
-  return { close, open, sync: () => (state.view !== 'char' || !c() ? close() : mode && mode !== 'info' ? draw() : null) };
+  return { close, open, sync: () => (dropAlien(), state.view !== 'char' || !c() ? close() : mode && mode !== 'info' ? draw() : null) };
 }
 export { initSide };

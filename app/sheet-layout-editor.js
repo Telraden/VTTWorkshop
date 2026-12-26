@@ -272,7 +272,7 @@ function makeEditor(X) {
       const pg = page();
       // палитра: поиск по названию и сворачиваемые группы (раскрыта первая, остальные — по щелчку; состояние помнится)
       const groups =
-        `<input class="pal-q" type="search" placeholder="Найти блок или элемент" aria-label="Поиск в палитре">` +
+        `<input class="pal-q" type="search" placeholder="Найти блок" aria-label="Поиск в палитре">` +
         X.GROUPS.map((g, gi) => {
           const l = Object.values(X.W).filter(w => w.group === g && (!w.system || w.system === ctx.sys.id || w.system === ctx.sys.engine));
           const key = 'g' + gi;

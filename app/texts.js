@@ -119,8 +119,8 @@ const Texts = (() => {
         <div class="tx-head"><input class="tx-title" data-title value="${esc(t.title)}">\
       <button type="button" class="btn ghost" data-act="delsec">Удалить раздел</button></div>
         <div class="tx-tools rx-bar">${RichEdit.full({ h: 'h3', quote: 1, clear: 1, keys: ['ol', 'chk', 'table', 'tog', 'call', 'hr'] })}<span class="sp">\
-      </span><button type="button" data-act="hist">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
-      <button type="button" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn" data-act="check" data-tip="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
+      </span><button type="button" class="btn ghost sm" data-act="hist">Версии${(t.hist || []).length ? ` (${t.hist.length})` : ''}</button>\
+      <button type="button" class="btn ghost sm" data-act="tofrag">Сохранить фрагмент</button><button type="button" class="btn sm" data-act="check" data-tip="Проверить текст раздела: двойные пробелы, дефис вместо тире, латиница в русских словах, повторы слов и предложений, слова-паразиты, годы и возрасты">Проверить</button>\
       </div>
         <div class="tx-ed rx" data-rx="" contenteditable="true" spellcheck="true" lang="ru">${t.html || '<p></p>'}</div>
         <div class="tx-stat muted">\
@@ -129,8 +129,8 @@ const Texts = (() => {
       </section></div>`;
     const ed = $('.tx-ed', root);
     const stat = () => {
-      const p = Checks.plain(ed.innerHTML);
-      $('.tx-stat', root).textContent = `${p.trim() ? p.trim().split(/\s+/).length : 0} слов · ${p.length} знаков`;
+      const p = Checks.plain(ed.innerHTML).trim();
+      $('.tx-stat', root).textContent = `Слов: ${p ? p.split(/\s+/).length : 0} · знаков: ${p.length}`;
     };
     stat();
     ed.oninput = () => {

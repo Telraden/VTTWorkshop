@@ -93,7 +93,7 @@ function makeCompendium(X) {
     if (opt.side) {
       G$.Modal.close();
       box = h(
-        HTM`<aside id="cpSide" class="cp-side"><button type="button" class="x cp-x" data-cpx="1" data-tip="Закрыть панель" aria-label="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
+        HTM`<aside id="cpSide" class="cp-side" data-sys="${esc(S.id)}"><button type="button" class="x cp-x" data-cpx="1" data-tip="Закрыть панель" aria-label="Закрыть панель">${icon('close')}</button>${cpHTML.replace('<h2>Компендиум</h2>', '<h2>Добавить</h2>')}\
           </aside>`
       );
       document.body.appendChild(box);

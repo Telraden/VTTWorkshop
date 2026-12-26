@@ -396,7 +396,7 @@ const PSheet = (() => {
       }\
         
         \
-        <h3>Особенности класса</h3>${cf
+        ${cf.length ? '<h3>Особенности класса</h3>' : ''}${cf
           .map(
             f =>
               HTM`<details class="d-ft"><summary><b data-tip="${esc(f.name)}">${esc(P.featRu(f.name))}</b> <small class="p2-src">от класса</small> <small class="muted">${f.level} ур.</small></summary>${trDesc(f, t => `<p class="small">${esc(t)}</p>`)}\

@@ -467,3 +467,13 @@ body.bb-on main {
     display: none !important;
   }
 }
+/* открыта боковая панель «Добавить»: ряд сумок — слева от нее, а на узком экране не показан (закрывал «+» нижних строк) */
+/* !important: место ряда bag-bar.js пишет в style */
+body.has-cpside .bbar {
+  right: 412px !important;
+}
+@media (max-width: 760px) {
+  body.has-cpside .bbar {
+    display: none;
+  }
+}
