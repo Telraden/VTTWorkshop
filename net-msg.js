@@ -242,6 +242,8 @@ function makeNetMsg(X) {
     // на текущей версии (base = rev у ведущего): иначе ведущий успел поменять персонажа — игроку уходит его версия
     const ch = m.c;
     if (!ch || ch.id !== X.c.charId) return;
+    // лист без данных (сбой или измененное приложение игрока) не ложится поверх настоящего
+    if (!ch.data || typeof ch.data !== 'object') return X.send(X.ws, { t: 'err', text: 'Лист пришел без данных и не записан' });
     const petsGot = ch._pets;
     delete ch._pets;
     const cur = X.readJSON(X.charPath(ch.id));
@@ -290,6 +292,7 @@ function makeNetMsg(X) {
     (X.H.byPlayer = X.H.byPlayer || new Map()).set(ch.id, ch.rev);
     X.bump();
     X.ev('char', { id: ch.id, from: X.c.name });
+    X.renamed(X.c, ch);
     // для проверок: правка принята, но связь рвется до подтверждения
     if (X.H.noAck) {
       X.H.noAck = false;
@@ -410,7 +413,8 @@ function makeNetMsg(X) {
       f: m.f && typeof m.f === 'object' ? m.f : null,
       // урон или лечение и инициатива от игрока — в разумных пределах (решает все равно ведущий)
       hp: Number.isFinite(+m.hp) ? Math.max(-10000, Math.min(10000, +m.hp)) : null,
-      init: Number.isFinite(+m.init) ? Math.max(-1000, Math.min(1000, +m.init)) : null,
+      // пусто — не ноль: +null дал бы инициативу 0
+      init: m.init != null && m.init !== '' && Number.isFinite(+m.init) ? Math.max(-1000, Math.min(1000, +m.init)) : null,
       log: String(m.log || '').slice(0, 2000),
       charId: X.c.charId,
       name: X.c.name,
@@ -438,6 +442,12 @@ function makeNetMsg(X) {
       X.ev('tgts', { m: tg });
     }
     X.send(X.ws, { t: 'me', name: X.c.name, color: X.c.color });
+    // доступ к персонажам, записки и разрешения ведущий раздает и по нику: с новым ником они другие
+    if (old !== X.c.name) {
+      X.sendPerms();
+      X.pushNotes(X.c);
+      return X.refreshChars();
+    }
     return X.pushPlayers();
   });
   // метка игрока на карте: ведущему (все его окна) и другим игрокам; не чаще трех в секунду

@@ -48,6 +48,7 @@ const win = {
   send: (ch, e) => ch === 'net:ev' && gmEv.push(e),
 };
 const ipcMain = { handle: (k, f) => (H.handle[k] = f), on: (k, f) => (H.on[k] = f) };
+require('./net-rig.js'); // подмена require('electron') в node
 const NET = require(path.join(ROOT, 'net-main.js'))({
   ipcMain,
   BrowserWindow: { getAllWindows: () => [win] },

@@ -2220,6 +2220,7 @@ const Table = (() => {
     if (!t || !ok(t)) return false;
     // правило движения сцены: остановлено или только в свой ход (поворот на месте разрешен)
     const C = s.combat || {};
+    if (s.paused && (Math.abs(x - t.x) > 0.5 || Math.abs(y - t.y) > 0.5)) return false;
     if (
       (Math.abs(x - t.x) > 0.5 || Math.abs(y - t.y) > 0.5) &&
       (s.moveRule === 'none' || (s.moveRule === 'turn' && C.on && C.active && C.active !== t.id))

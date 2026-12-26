@@ -152,8 +152,15 @@ function makeClient(X) {
   }
   // перед отправкой своего персонажа: картинки по ссылке (и отложенные в extImg) — файлами, затем файлы — внутрь (imgsOut)
   async function prepOut(c) {
-    if (c && X.dirs && X.dirs().IMGDIR) await ownImgs(c, X.dirs().IMGDIR, { ext: true }).catch(() => 0);
+    // не дольше 2,5 с: правка листа не ждет чужой сервер, картинка докачается и уйдет со следующей
+    if (c && X.dirs && X.dirs().IMGDIR) await ownImgs(c, X.dirs().IMGDIR, { ext: true, wait: 2500 }).catch(() => 0);
     return imgsOut(c);
+  }
+  // правки листа дошли до ведущего (или вышел срок): до этого персонажа не менять — ведущий принимает правки только
+  // выбранного сейчас, и правка прежнего пропала бы без ответа, а правки нового ждали бы его вечно
+  async function settled(ms = 4000) {
+    for (const t = Date.now(); C.ws && C.state === 'в игре' && (C.inflight || C.pending) && Date.now() - t < ms;)
+      await new Promise(r => setTimeout(r, 30));
   }
   function sendChar(copy0) {
     // вместе со своими спутниками (pets.js): их листы лежат у игрока рядом
@@ -257,6 +264,8 @@ function makeClient(X) {
         C.charId = '';
         prepOut(X.withPets ? X.withPets(copy) : copy).then(c => X.send(ws, { t: 'upload', c }));
       } else if (C.charId) X.send(ws, { t: 'pick', id: C.charId });
+      // без персонажа (записки партии): запросы без ответа уходят снова сразу, а не после выбора персонажа
+      else for (const w of waiting.values()) X.send(ws, w.q);
       return X.ev('client', { status: clientStatus() });
     }
     if (m.t === 'char' && m.c && m.c.id) {
@@ -275,6 +284,8 @@ function makeClient(X) {
               : 'Моя правка в игре (ведущий одновременно поменял персонажа — осталась его версия)',
             C.offline ? '' : 'game'
           );
+        // картинки из непринятой правки ведущий не сохранил: со следующей правкой уйдут снова
+        C.imgSent = new Set();
         C.offline = false;
         C.inflight = false;
         C.sent = null;
@@ -303,6 +314,8 @@ function makeClient(X) {
           X.histAdd(mineOk, 'Моя версия до того, как ведущий выдал мне этого персонажа');
           C.uploaded = m.c.id;
         }
+        // ответа на правку прежнего персонажа уже не будет (см. settled): правки нового уходят сразу
+        if (!again) C.inflight = false;
         C.charId = m.c.id;
         // копия с правками, сделанными вне игры (или не дошедшими до ведущего): ведущий не менял персонажа — правки уходят ему;
         // менял — остается его версия, а версия игрока сохраняется в истории версий у обоих
@@ -370,6 +383,8 @@ function makeClient(X) {
       return X.ev('client', { status: clientStatus() });
     }
     if (m.t === 'ack') {
+      // подтверждение по прежнему персонажу: номер версии нового не трогает
+      if (C.charId && m.id !== C.charId) return;
       C.rev = Number(m.rev) || C.rev;
       C.inflight = false;
       C.sent = null;
@@ -816,6 +831,19 @@ function makeClient(X) {
   function playerWinReady(pw) {
     if (C.want && C.last && pw && !pw.isDestroyed()) pw.webContents.send('table:data', { ...C.last, big: C.big });
   }
-  return { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, clientResume, playerWinReady, imgsOut, prepOut, staleSave };
+  return {
+    C,
+    clientStatus,
+    clientReq,
+    sendChar,
+    clientConnect,
+    clientLeave,
+    clientResume,
+    playerWinReady,
+    imgsOut,
+    prepOut,
+    staleSave,
+    settled,
+  };
 }
 module.exports = { makeClient };

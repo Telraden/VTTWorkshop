@@ -1,8 +1,7 @@
 import { G$, reg, bus } from './reg.js';
-import { $, HTM, esc, icon, syncMark, toast, toastUndo } from './util.js';
+import { $, HTM, Parts, esc, icon, syncMark, toast, toastUndo } from './util.js';
 import { Party } from './party.js';
 import { bagOf, takeOut, putTo, stashPut, findIn, qtyOf } from './inv-move.js';
-import { Parts } from './util.js';
 import { shareDef, playersBook } from './net-lore.js';
 import { PNotes } from './party-notes.js';
 import { need } from './lazy.js';
@@ -730,14 +729,15 @@ function moveToken(e) {
     scenes = (dbg.store && dbg.store.scenes) || (dbg.sc ? [dbg.sc] : []),
     tk = scenes.flatMap(s => s.tokens || []).find(t => t.id === e.tokenId);
   if (!tk || !ok(tk)) return;
-  // правило движения сцены (остановлено или только в свой ход) — как у просьбы через patch; поворот на месте разрешен
+  // правило движения (пауза, остановлено или только в свой ход) — как у просьбы через patch; поворот на месте разрешен
   {
     const sc0 = scenes.find(s => (s.tokens || []).includes(tk)) || {},
       C = sc0.combat || {},
       moved = Math.abs(e.x - tk.x) > 0.5 || Math.abs(e.y - tk.y) > 0.5;
-    if (moved && (sc0.moveRule === 'none' || (sc0.moveRule === 'turn' && C.on && C.active && C.active !== tk.id))) {
+    if (moved && (sc0.paused || sc0.moveRule === 'none' || (sc0.moveRule === 'turn' && C.on && C.active && C.active !== tk.id))) {
       if (T.kit && T.kit.push) T.kit.push();
-      return toast(`${e.name || 'Игрок'}: ${sc0.moveRule === 'none' ? 'движение остановлено' : 'сейчас не его ход'}`, 'bad');
+      const why = sc0.paused ? 'пауза' : sc0.moveRule === 'none' ? 'движение остановлено' : 'сейчас не его ход';
+      return toast(`${e.name || 'Игрок'}: ${why}`, 'bad');
     }
   }
   // на открытой сцене — как ход ведущего: к сетке, сквозь стену нельзя, зоны срабатывают

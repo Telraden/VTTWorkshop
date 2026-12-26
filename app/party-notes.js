@@ -271,14 +271,13 @@ const done = async () => {
 
 // ---------- игрок: копия записок от ведущего ----------
 let net = { list: [], gm: '', t: 0 };
-let netLoaded = false;
-const loadNet = async () => {
-  if (netLoaded) return net;
-  netLoaded = true;
-  const v = window.api && api.kvGet ? await api.kvGet(KV, null) : null;
-  if (v && Array.isArray(v.list)) net = v;
-  return net;
-};
+// одно чтение на всех: иначе второй список записок, пришедший, пока копия читается с диска, затирался первым
+let netLoad = null;
+const loadNet = () =>
+  (netLoad ||= (async () => {
+    const v = window.api && api.kvGet ? await api.kvGet(KV, null) : null;
+    if (v && Array.isArray(v.list)) net = v;
+  })()).then(() => net);
 async function netSet(list, gm) {
   await loadNet();
   net = { list: Array.isArray(list) ? list : [], gm: String(gm || ''), t: Date.now() };

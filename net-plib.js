@@ -5,6 +5,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 const fs = require('fs');
 const path = require('path');
+const { pipeline } = require('stream');
 const { getRaw } = require('./net-fetch');
 
 // true — ответ отдан (адрес /plib/…)
@@ -28,7 +29,7 @@ function plibHttp(u, res, lib, H) {
     const e = path.extname(rel).slice(1).toLowerCase();
     if (p && pl[1] === 'file' && lib.MIME[e] && fs.existsSync(p) && fs.statSync(p).isFile()) {
       res.writeHead(200, head(lib.MIME[e]));
-      fs.createReadStream(p).pipe(res);
+      pipeline(fs.createReadStream(p), res, () => {});
       return true;
     }
   } catch (err) {

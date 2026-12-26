@@ -38,7 +38,8 @@ const CF_SHA256 = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082b
 const { stOf, kbpsOf, textOf, sendRaw, noExtImgNet, CHAR_MSG, cpOut, cpIn, cpFull, oldKey, ownNick, campOwn } = require('./net-wire');
 const { makeTunnel } = require('./net-tunnel');
 const { makeFetch } = require('./net-fetch');
-const { plibHttp, plibApi } = require('./net-plib');
+const { plibApi } = require('./net-plib');
+const { urlOf, makeHttp } = require('./net-http');
 const { makeDone } = require('./net-done');
 const { makeClient } = require('./net-client');
 const { makeTable } = require('./net-table');
@@ -456,46 +457,7 @@ module.exports = function initNet(ctx) {
     players: players(),
     perms: H.perms || { def: { ...PERMS }, by: {} },
   });
-  function onHttp(req, res) {
-    const u = new URL(req.url, 'http://x'),
-      m = u.pathname.match(/^\/(img|aud)\/([^/]+)$/),
-      fm = u.pathname.match(/^\/file\/([^/]+)$/);
-    // вложение: ключ соединения игрока (выдан в приветствии) и право на него сейчас — иначе 404, как нет файла
-    if (fm) {
-      const name = path.basename(fm[1]),
-        k = String(u.searchParams.get('k') || ''),
-        c = k.length >= 32 && [...H.clients.values()].find(x => x.ok && x.ftok === k),
-        p = dirs().FILEDIR && path.join(dirs().FILEDIR, name);
-      if (c && p && FILE_NAME.test(name) && filesFor(c).has(name) && fs.existsSync(p)) {
-        res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'bypass-tunnel-reminder': '1' });
-        return fs.createReadStream(p).pipe(res);
-      }
-      res.writeHead(404);
-      return res.end();
-    }
-    if (plibHttp(u, res, ctx.lib, H)) return; // папка «Игроки» кампании игры (net-plib.js)
-    // картинки и звуки — тоже только подключенному игроку с ключом соединения (внешний аудит 2, п. 9): прежде их
-    // отдавали любому, кто знал адрес сервера и имя файла
-    if (m) {
-      const k = String(u.searchParams.get('k') || ''),
-        who = k.length >= 32 && [...H.clients.values()].find(x => x.ok && x.ftok === k);
-      const name = path.basename(m[2]),
-        ok = !!who && (m[1] === 'img' ? IMG_RE.test(name) : AUD_RE.test(name)),
-        p = path.join(m[1] === 'img' ? dirs().IMGDIR : dirs().AUDIODIR, name);
-      if (ok && fs.existsSync(p)) {
-        res.writeHead(200, {
-          'content-type': m[1] === 'img' ? 'image/' + name.split('.')[1] : 'application/octet-stream',
-          'cache-control': 'private, max-age=31536000',
-          'bypass-tunnel-reminder': '1',
-        });
-        return fs.createReadStream(p).pipe(res);
-      }
-      res.writeHead(404);
-      return res.end();
-    }
-    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'bypass-tunnel-reminder': '1' });
-    res.end('VTT Workshop: сервер игры. Подключайтесь из приложения: «Сетевая игра» → «Подключиться к игре».');
-  }
+  const onHttp = makeHttp({ H, dirs, filesFor, FILE_NAME, IMG_RE, AUD_RE, lib: () => ctx.lib }); // раздача файлов игрокам (net-http.js)
   // адрес игрока: за туннелем соединение приходит с этого же компьютера, настоящий адрес — в заголовке туннеля
   const LOOP = /^(::1|127\.|::ffff:127\.)/;
   const ipOf = req => {
@@ -666,6 +628,9 @@ module.exports = function initNet(ctx) {
       get readJSON() {
         return readJSON;
       },
+      get renamed() {
+        return renamed;
+      },
       get refreshChars() {
         return refreshChars;
       },
@@ -770,7 +735,8 @@ module.exports = function initNet(ctx) {
       const srv = http.createServer(onHttp);
       const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
       srv.on('upgrade', (req, sock, head) => {
-        if (new URL(req.url, 'http://x').pathname !== '/vtt') return sock.destroy();
+        const u = urlOf(req);
+        if (!u || u.pathname !== '/vtt') return sock.destroy();
         // страница в браузере (любой сайт, открытый у ведущего) могла бы подключиться к его серверу на этом компьютере:
         // браузер всегда шлет Origin, приложение — нет
         if (req.headers.origin) return sock.destroy();
@@ -937,7 +903,7 @@ module.exports = function initNet(ctx) {
       return withPets;
     },
   };
-  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, clientResume, playerWinReady, prepOut, staleSave } =
+  const { C, clientStatus, clientReq, sendChar, clientConnect, clientLeave, clientResume, playerWinReady, prepOut, staleSave, settled } =
     makeClient($Client);
   // игрок после перезапуска приложения возвращается в свою игру сам (net-client.js clientResume): первое окно загрузилось
   require('electron').app.once('browser-window-created', (_, w) =>
@@ -990,7 +956,13 @@ module.exports = function initNet(ctx) {
         s.combat = C;
       }
       if (Array.isArray(s.notes)) s.notes = s.notes.filter(n => n && !n.gm);
-      if (Array.isArray(s.walls)) s.walls = s.walls.map(w => (w && w.secret ? { x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 } : w));
+      // тайная дверь — стена того же вида, что соседние: без материала, толщины и высоты ее выдавал бы разрыв в стене
+      if (Array.isArray(s.walls))
+        s.walls = s.walls.map(w =>
+          w && w.secret
+            ? Object.fromEntries(['x1', 'y1', 'x2', 'y2', 'mat', 'thick', 'b', 't'].filter(k => w[k] !== undefined).map(k => [k, w[k]]))
+            : w
+        );
       delete s.encs;
       o.scene = s;
       if (o.chars && typeof o.chars === 'object') {
@@ -1191,6 +1163,12 @@ module.exports = function initNet(ctx) {
       c.rev = rev + 1;
     }
   }
+  // персонажа переименовали в игре: имя в списке игроков, в чате и у шепота — новое
+  function renamed(c, ch) {
+    if ((ch.name || '') === c.charName) return;
+    c.charName = ch.name || '';
+    pushPlayers();
+  }
   function charFlush() {
     H.cqT = null;
     const ids = H.cq || new Set();
@@ -1198,7 +1176,12 @@ module.exports = function initNet(ctx) {
     if (!H.server) return;
     for (const id of ids) {
       const cur = readJSON(charPath(id));
-      if (cur) for (const x of H.clients.values()) if (x.ok && x.charId === id) send(x.ws, { t: 'char', c: pub(cur) });
+      if (!cur) continue;
+      for (const x of H.clients.values())
+        if (x.ok && x.charId === id) {
+          send(x.ws, { t: 'char', c: pub(cur) });
+          renamed(x, cur);
+        }
     }
   }
   // персонаж сохранен в этом приложении
@@ -1345,10 +1328,17 @@ module.exports = function initNet(ctx) {
   });
   ipcMain.handle('net:connect', (_, o) => clientConnect(o));
   ipcMain.handle('net:req', (_, q) => clientReq(q));
-  ipcMain.handle('net:pick', (_, id) => (C.ws ? (id && (C.charId = ''), send(C.ws, { t: 'pick', id: id || '' }), true) : false));
+  ipcMain.handle('net:pick', async (_, id) => {
+    await settled();
+    if (!C.ws) return false;
+    if (id) C.charId = '';
+    send(C.ws, { t: 'pick', id: id || '' });
+    return true;
+  });
   ipcMain.handle('net:leave', () => clientLeave());
   // игрок: свой персонаж из этого приложения — ведущему (ляжет в кампанию игры и станет моим персонажем)
   ipcMain.handle('net:upload', async (_, id) => {
+    await settled();
     if (!C.ws) return false;
     const ch = readJSON(charPath(safeId(String(id || ''))));
     if (!ch || (ch.netHost && !ch.netMine)) return false;

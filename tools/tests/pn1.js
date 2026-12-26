@@ -36,9 +36,21 @@ const PORT = 30995;
   for (const d of dirs) apps.push(await _electron.launch(elLaunch(process.argv[2], { VTT_TEST_SAVE: saveDir }, ['--user-data-dir=' + d])));
   // вложения у ведущего: A — обычная страница, B — «Только ведущему», C — записка «ведущий и владелец»,
   // D — записка «выбранные: Вася», F — записка Васе, у которой потом сузят права, E — ссылка только в закрытом секрете
+  // имя файла — хеш содержимого, как дает приложение: иначе игрок отбросит файл при сверке (net-fetch.js hashOk)
   const F = {};
   for (const k of 'ABCDEF')
-    F[k] = { n: k + '.pdf', ref: 'vttfile://f/' + (k.toLowerCase() + '0123456789abcdef012').slice(0, 20) + '.pdf', size: 1024 };
+    F[k] = {
+      n: k + '.pdf',
+      ref:
+        'vttfile://f/' +
+        require('crypto')
+          .createHash('sha1')
+          .update('файл ' + k)
+          .digest('hex')
+          .slice(0, 20) +
+        '.pdf',
+      size: 1024,
+    };
   const fileName = k => F[k].ref.slice('vttfile://f/'.length);
   const hasFile = (i, k) => fs.existsSync(path.join(dirs[i], 'files', fileName(k)));
   try {

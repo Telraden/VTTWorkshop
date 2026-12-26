@@ -90,6 +90,7 @@
     "net-msg.js",
     "net-fetch.js",
     "net-plib.js",
+    "net-http.js",
     "net-done.js",
     "book-text.js",
     "preload.js",
