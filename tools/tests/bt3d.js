@@ -200,6 +200,26 @@ const ok = (t, c, x = '') => {
       return [__M._st().H2O.run(), S.R.info.render.frame - f];
     });
     ok(`${w}: вода движется`, q[0] && q[1] > 3, q);
+    // глазами игрока: дом, который никто не видел, крышей себя не выдает
+    await pick('');
+    await p.evaluate(() => {
+      __TS.keep = __TS.sc.tokens;
+      __TS.sc.tokens = [];
+      __TS.sc.fog = true;
+      __TS.preview = __TS.dirtyVis = true;
+      VTT.Table.kit.draw();
+    });
+    await p.waitForTimeout(500);
+    q = await roofs();
+    ok(`${w}: игроку крыш неразведанных домов не видно`, !q.some(Boolean), q);
+    await p.evaluate(() => {
+      __TS.sc.tokens = __TS.keep;
+      __TS.sc.fog = __TS.preview = false;
+      __TS.dirtyVis = true;
+      VTT.Table.kit.draw();
+    });
+    await p.waitForTimeout(500);
+    ok(`${w}: туман снят — крыши снова есть`, (await roofs()).every(Boolean));
     // ---------- пролет ----------
     await p.click('[data-m3="fly"]');
     await p.click('[data-fly="add"]');
