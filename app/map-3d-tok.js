@@ -19,6 +19,21 @@ function makeTokens(S) {
   let last = null,
     figs = null; // набор фигурок: читается, когда на столе есть хоть одна
   S.scene.add(root);
+  // фигурка за домом или стеной просвечивает силуэтом цвета стороны. Свои видимые точки фигурка метит в трафарете (stencil),
+  // поэтому сама на себе и на соседях силуэт не проступает
+  const own = m => Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilZPass: T.ReplaceStencilOp });
+  const ghost = p =>
+    new T.MeshBasicMaterial({
+      ...p,
+      transparent: true,
+      opacity: 0.4,
+      depthFunc: T.GreaterDepth,
+      depthWrite: false,
+      stencilWrite: true,
+      stencilRef: 1,
+      stencilFunc: T.NotEqualStencilFunc,
+      side: T.DoubleSide,
+    });
   function make() {
     const c = document.createElement('canvas');
     c.width = Math.round(SIDE * PX);
@@ -29,14 +44,17 @@ function makeTokens(S) {
         g,
         c,
         map,
-        base: new T.Mesh(disc, new T.MeshLambertMaterial()),
-        face: new T.Mesh(card, new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.08, side: T.DoubleSide })),
+        base: new T.Mesh(disc, own(new T.MeshLambertMaterial())),
+        face: new T.Mesh(card, own(new T.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.08, side: T.DoubleSide }))),
+        veil: new T.Mesh(card, ghost({ map, alphaTest: 0.08 })),
         pin: new T.Mesh(pin, new T.MeshBasicMaterial({ color: 0x9fc4d6 })),
         sig: '',
       };
     m.base.castShadow = m.base.receiveShadow = m.face.castShadow = true;
     m.face.rotation.order = 'YXZ';
     m.face.renderOrder = 2;
+    m.veil.renderOrder = 3;
+    m.face.add(m.veil);
     g.add(m.base, m.face);
     root.add(g, m.pin);
     return m;
@@ -56,14 +74,17 @@ function makeTokens(S) {
     if (m.fig === k) return false;
     if (m.body) {
       m.g.remove(m.body);
-      for (const q of m.body.material) q.dispose();
+      for (const q of [...m.body.material, m.shade.material]) q.dispose();
       m.body = null;
     }
     m.fig = k;
     m.face.castShadow = !k;
     if (!k) return true;
     if (!geos.has(k)) geos.set(k, geometry(T, figs[k], { own: true }));
-    m.body = new T.Mesh(geos.get(k), materials(T));
+    m.body = new T.Mesh(geos.get(k), materials(T).map(own));
+    m.shade = new T.Mesh(geos.get(k), ghost({}));
+    m.shade.renderOrder = 3;
+    m.body.add(m.shade);
     m.body.castShadow = true;
     m.body.receiveShadow = true;
     m.body.position.y = 0.06;
@@ -77,7 +98,7 @@ function makeTokens(S) {
     root.remove(m.g, m.pin);
     setFig(m, '');
     m.map.dispose();
-    for (const q of [m.base, m.face, m.pin]) q.material.dispose();
+    for (const q of [m.base, m.face, m.veil, m.pin]) q.material.dispose();
   }
   // list: [{ id, x, y — середина, s — размер, up — над землей (точки карты), lift — несут, col, sig, draw(ctx, k),
   // fig — фигурка, face — куда смотрит (градусы от верха карты; пусто — к камере), dim — скрытый от игроков }]
@@ -106,6 +127,7 @@ function makeTokens(S) {
       if (m.body) {
         m.face3 = q.face;
         m.body.material[3].color.set(q.col);
+        m.shade.material.color.set(q.col);
         for (const z of m.body.material)
           if (z.transparent !== !!q.dim) Object.assign(z, { transparent: !!q.dim, opacity: q.dim ? 0.45 : 1, needsUpdate: true });
         if (m.dir !== q.face) {

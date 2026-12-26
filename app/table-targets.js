@@ -29,11 +29,12 @@ function makeTargets(T) {
     const a = aimer();
     return { ids: TS.tgts || [], src: a && !a.hidden && a.layer !== 'gm' && !a.gm ? a.id : '' };
   }
-  const inside = f => TS.sc.tokens.filter(t => real(t) && seen(t) && t !== TS.sel && f(...T.tc(t)));
+  const among = f => TS.sc.tokens.filter(t => real(t) && seen(t) && t !== TS.sel && f(t)),
+    inside = f => among(t => f(...T.tc(t)));
   // область под точкой: последний шаблон, затем замкнутый рисунок (рисунки ведущего игроку не приходят)
   function area(x, y) {
     const tp = [...(TS.sc.templates || [])].reverse().find(q => T.inTpl(q, x, y));
-    if (tp) return inside((a, b) => T.inTpl(tp, a, b));
+    if (tp) return among(t => T.tpl.hits(tp, t));
     const z = [...(TS.sc.drawings || [])].reverse().find(q => q.type !== 'text' && !q.roof && T.inZone(q, x, y));
     return z ? inside((a, b) => T.inZone(z, a, b)) : null;
   }
@@ -68,7 +69,7 @@ function makeTargets(T) {
   // шаблон последней области — кнопка «Цели из шаблона»
   function fromTpl() {
     const tp = (TS.sc.templates || []).at(-1);
-    if (tp) setAll(inside((a, b) => T.inTpl(tp, a, b)));
+    if (tp) setAll(among(t => T.tpl.hits(tp, t)));
   }
   const color = () => (TS.netp && TS.netColor ? TS.netColor : '#8fd8ff');
   // кто целится в токен: сначала сам, затем другие участники сетевой игры

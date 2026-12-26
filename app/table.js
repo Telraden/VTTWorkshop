@@ -10,6 +10,7 @@ import { makePanels } from './table-panels.js';
 import { makeZones } from './table-zones.js';
 import { snapTok } from './grid-snap.js';
 import { makeRuler } from './table-ruler.js';
+import { makeTpl } from './table-tpl.js';
 import { makeVision } from './table-vision.js';
 import { makeFog } from './table-fog.js';
 import { makeSky } from './table-sky.js';
@@ -899,7 +900,7 @@ const Table = (() => {
   const toWorld = worldOf;
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl } = makeRuler(T);
-  T.inTpl = inTpl;
+  Object.assign(T, { inTpl, tpl: makeTpl(T) });
   const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
   T.moveLimit = moveLimit;
   makeHoldPing(T);
@@ -1053,7 +1054,7 @@ const Table = (() => {
           </select>` +
         (TS.mShape !== 'line'
           ? HTM`<label class="chk small" data-tip="Шаблон области остается на карте, его видят и игроки"><input type="checkbox" data-tmk${TS.mKeep ? ' checked' : ''}>\
-            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" data-tip="Цвет шаблона области" aria-label="Цвет шаблона области">`
+            <span>Оставлять</span></label><input type="color" data-tst="color" value="${TS.style.color}" data-tip="Цвет шаблона области" aria-label="Цвет шаблона области">${T.tpl.html()}`
           : '') +
         ((TS.sc.templates || []).length
           ? `<button type="button" class="tb-ib wide" data-tmclr="1" data-tip="Убрать шаблоны областей с карты">× ${TS.sc.templates.length}</button><button type="button" class="tb-ib wide" data-tmtgt="1" data-tip="Все, кого задевает последний шаблон области, — в цели (T): дальше «Нанести» и групповой бросок идут по ним">Цели</button>`

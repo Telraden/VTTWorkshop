@@ -984,10 +984,10 @@ function makeInput(T) {
           id: uid(),
           shape: TS.mShape,
           pts: [...TS.measure],
-          color: TS.style.color,
+          ...T.tpl.props(),
           born: Date.now(),
         });
-        TS.measure = null;
+        T.tpl.placed();
         save();
         const sb = $('.tb-sub', TS.root);
         if (sb) sb.morphHTML = subBar();

@@ -1,9 +1,13 @@
 import { TS, layerOf } from './table-state.js';
 import { G$ } from './reg.js';
-import { Parts, toast } from './util.js';
+import { Parts, toast, escLayer } from './util.js';
 import { makeStage, barHtml, barAct, memo, memoSet } from './map-3d.js';
 import { makeSolids } from './map-3d-solid.js';
 import { makeTokens } from './map-3d-tok.js';
+import { makeFloor } from './map-3d-floor.js';
+import { makeCam, btnHtml } from './map-3d-cam.js';
+import { makeVols } from './map-3d-vol.js';
+import { Vfx } from './table-vfx.js';
 import { objsOf, kindOf, propModel } from './map-3d-kinds.js';
 import { heightOf, reliefFn } from './map-3d-height.js';
 import { areaD } from './mapmaker-geom.js';
@@ -171,7 +175,7 @@ function tokList(sc, T) {
     drag = TS.drag && (TS.drag.tok || TS.drag.netTok),
     group = (TS.drag && TS.drag.tok && TS.drag.group) || [];
   return sc.tokens
-    .filter(t => !t.prop && stands(t) && seen(t))
+    .filter(t => !t.prop && stands(t) && seen(t) && t.id !== Cam.eyeId())
     .map(t => {
       const [x, y] = T.tc(t),
         s = t.size * cell,
@@ -224,6 +228,23 @@ function card(t, c, px, s, T, bare) {
   }
 }
 
+// области заклинаний: поставленные и та, которую тянут (линейка — не область)
+function volsOf(sc, T) {
+  const L = (sc.templates || []).filter(t => t.shape !== 'line');
+  if (TS.measure && TS.mShape !== 'line' && !(TS.drag && TS.drag.tok))
+    L.push({ id: '~', shape: TS.mShape, pts: [...TS.measure], color: TS.style.color, ...T.tpl.props() });
+  return L.map((t, i) => ({
+    id: t.id || 't' + i,
+    shape: t.shape,
+    pts: t.pts,
+    color: t.color,
+    el: t.el,
+    vol: t.vol,
+    y: t.vol ? T.tpl.z0(t) * pxu(sc) : 0,
+    cell: T.cell(),
+  }));
+}
+
 // ---------- кадр ----------
 // яркость места по туману: −1 — не разведано; без тумана — по темноте сцены
 function shadeOf(sc, T) {
@@ -241,6 +262,34 @@ function shadeOf(sc, T) {
       a = d[(j * w + i) * 4 + 3];
     return all && fog && a > 250 ? -1 : 1 - (a / 255) * f;
   };
+}
+// этаж под открытым: только у ведущего и по галочке «ниже»
+const under = T => (!TS.player && !TS.preview && TS.ui.below ? [-1, -2, -3].map(d => T.floorNext(d)).filter(Boolean) : []);
+function floors(L, T, low) {
+  st.F = st.F || [];
+  while (st.F.length < L.length) {
+    const F = makeFloor(st.S);
+    st.F.push(F);
+    st.S.onEnd(() => F.end());
+  }
+  let drop = 0;
+  st.F.forEach((F, i) => (L[i] ? floor(F, L[i], (drop += wallH(L[i])), T, low, !!L[i + 1]) : F.hide()));
+}
+function floor(F, lo, drop, T, low, open) {
+  const src = lo.map3 || lo.map;
+  F.set({
+    sc: lo,
+    drop,
+    open,
+    src,
+    im: (src && T.img(src)) || null,
+    H: wallH(lo),
+    cell: T.cell(),
+    low,
+    walls: wallsOf(lo, T),
+    objs: objList(lo, T),
+    toks: tokList(lo, T),
+  });
 }
 // построенное раньше не трогаем: у каждой части своя подпись
 function part(k, sig, f) {
@@ -282,8 +331,12 @@ function paint(drawNow) {
   });
   const src = sc.map3 || sc.map,
     im = src && T.img(src);
-  part('pic', [src ? src.length + src.slice(-40) : '', !!im, sc.bg].join('|'), () => S.picture(im || null, sc.bg || '#0d1418'));
+  const lo = under(T);
+  part('pic', [src ? src.length + src.slice(-40) : '', !!im, sc.bg, !!lo.length].join('|'), () =>
+    S.picture(im || null, sc.bg || '#0d1418', null, !!lo.length)
+  );
   // повернуть или сдвинуть карту — разметка та же, рисовать ее заново не нужно
+  Cam.look();
   S.look({ cx: (w / 2 - V.x) / V.s, cy: (h / 2 - V.y) / V.s, s: V.s });
   st.say = st.say || [];
   if (!camOnly || !st.drawn) {
@@ -303,10 +356,14 @@ function paint(drawNow) {
     TS.ctx = c;
     TS.view = { x: 0, y: 0, s: V.s };
     TS.d3.pass = k / V.s;
+    // нижний этаж в 3D стоит на своей высоте, бледные метки его токенов на полу не нужны
+    const below = TS.ui.below;
+    TS.ui.below = false;
     try {
       drawNow();
     } finally {
       TS.d3.pass = 0;
+      TS.ui.below = below;
       TS.cv = cv;
       TS.ctx = ctx;
       TS.view = V;
@@ -314,7 +371,7 @@ function paint(drawNow) {
     S.marked();
     st.drawn = true;
     const L = wallsOf(sc, T),
-      low = memo().low;
+      low = memo().low && !Cam.eyeId();
     part(
       'walls',
       JSON.stringify([
@@ -329,6 +386,9 @@ function paint(drawNow) {
     part('objs', JSON.stringify(O.map(q => [q.s, q.x, q.y, q.w, q.h, q.r, q.f])), () => W.setObjs(O, T.cell()));
     shade(vis, sc, T);
     P.sync(tokList(sc, T));
+    floors(lo, T, low);
+    st.V.sync(volsOf(sc, T));
+    Cam.follow();
   }
   // поверх 3D: погода на весь экран, подписи линейки, «Пауза»
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
@@ -394,6 +454,11 @@ function shade(vis, sc, T) {
 // ---------- мышь ----------
 let last = [0, 0],
   grab = null; // за что взялись: высота и сдвиг от точки под мышью до середины токена
+const Cam = makeCam({ S: () => st && st.S, T: kit, cam: () => cam(), seen, k: pxu, sync: () => sync() });
+escLayer(
+  () => (Cam.eyeId() ? hud() : null),
+  () => Cam.leave()
+);
 const near = (w, x, y) => {
   const dx = w.x2 - w.x1,
     dy = w.y2 - w.y1,
@@ -450,7 +515,7 @@ function cam() {
   clearTimeout(camT);
   camT = setTimeout(() => {
     if (!st) return;
-    memoSet({ yaw: st.S.v.yaw, pitch: st.S.v.pitch });
+    if (!st.S.inEye()) memoSet({ yaw: st.S.v.yaw, pitch: st.S.v.pitch });
     kit().draw();
   }, 90);
 }
@@ -461,7 +526,8 @@ function drag(D, e) {
     dy = e.clientY - (D.py ?? D.sy);
   D.px = e.clientX;
   D.py = e.clientY;
-  if (e.buttons & 2) S.turn(-dx * 0.006, dy * 0.005);
+  if (S.inEye()) S.turn(dx * 0.004, -dy * 0.004);
+  else if (e.buttons & 2) S.turn(-dx * 0.006, dy * 0.005);
   else {
     const s = Math.sin(S.v.yaw),
       c = Math.cos(S.v.yaw),
@@ -476,6 +542,7 @@ function drag(D, e) {
 function stop() {
   if (!st) return;
   const s = st;
+  Cam.end();
   st = null;
   TS.d3 = null;
   clearTimeout(camT);
@@ -495,7 +562,7 @@ async function start() {
     if (!viewOf(TS.sc) || !TS.cv || TS.cv.parentElement !== box) return S.end();
     // окно игрока: полотно не занимает блок целиком
     if (TS.cv.classList.contains('full')) Object.assign(S.el.style, { top: TS.cv.offsetTop + 'px', height: '100vh' });
-    st = { S, W: makeSolids(S), P: makeTokens(S), sig: {}, box, tick: 0 };
+    st = { S, W: makeSolids(S), P: makeTokens(S), V: makeVols(S, Vfx.ELEM), sig: {}, box, tick: 0 };
     box.classList.add('d3-on');
     TS.d3 = {
       pass: 0,
@@ -548,13 +615,19 @@ function sync() {
   if (!h) return;
   h.classList.toggle('on', !!st);
   h.querySelector('[data-m3d]').setAttribute('aria-pressed', String(!!st));
-  h.querySelector('[data-m3="walls"]').setAttribute('aria-pressed', String(memo().low));
+  for (const [k, on] of [
+    ['walls', memo().low],
+    ['follow', memo().follow],
+    ['eye', Cam.eyeId()],
+  ])
+    h.querySelector(`[data-m3="${k}"]`).setAttribute('aria-pressed', String(!!on));
 }
 function act(e) {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.m3d) return show();
   if (!st) return;
+  if (['follow', 'eye'].includes(b.dataset.m3)) return Cam.act(b.dataset.m3);
   if (b.dataset.m3 === 'walls') {
     memoSet({ low: !memo().low });
     sync();
@@ -573,7 +646,9 @@ function place(el) {
   // узкий экран: справа под шапкой стола — внизу там карты, шторка и блок вложенных карт
   if (matchMedia('(max-width: 600px)').matches) {
     const q = holder.querySelector('.tb-top'),
-      y = (q && q.offsetHeight ? Math.round(q.getBoundingClientRect().bottom - H.top) : 0) + 8 + 'px';
+      fl = q && q.querySelector('.tb-fl:not(:empty)'),
+      low = Math.max(...[q, fl].map(z => (z && z.offsetHeight ? z.getBoundingClientRect().bottom - H.top : 0))),
+      y = Math.round(low) + 8 + 'px';
     if (el.style.top !== y) Object.assign(el.style, { top: y, bottom: 'auto' });
     return;
   }
@@ -606,7 +681,7 @@ function mount() {
   // окно у телевизора остается без кнопок: переключатель виден, пока мышь над окном
   el.className = 'tb-3d' + (TS.player && !TS.net ? ' tv' : '');
   el.dataset.mkeep = '1';
-  el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="${TS.player ? 'Объемный вид только на твоем экране' : 'Объемный вид этой сцены: у тебя и у игроков'}. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(memo().low)}`;
+  el.innerHTML = `<button type="button" class="tb-ib" data-m3d="1" aria-pressed="false" data-tip="${TS.player ? 'Объемный вид только на твоем экране' : 'Объемный вид этой сцены: у тебя и у игроков'}. Правая кнопка мыши поворачивает, колесо меняет масштаб">3D</button>${barHtml(memo().low, btnHtml())}`;
   for (const k of ['pointerdown', 'pointerup', 'wheel']) el.addEventListener(k, e => e.stopPropagation());
   el.addEventListener('click', act);
   holder.appendChild(el);

@@ -1,3 +1,4 @@
+import { below } from './table-below.js';
 import { G$ } from './reg.js';
 import { cvFont, esc } from './util.js';
 import { Conds } from './conds.js';
@@ -72,6 +73,8 @@ function makeDraw(T) {
     TS.ctx.fillStyle = TS.sc.bg || '#0d1418';
     if (!D3) TS.ctx.fillRect(0, 0, TS.sc.w, TS.sc.h);
     const m = !D3 && TS.sc.map && T.img(TS.sc.map);
+    const lo = m && below(T);
+    if (lo) TS.ctx.drawImage(lo, 0, 0, TS.sc.w, TS.sc.h);
     if (m) TS.ctx.drawImage(m, 0, 0, TS.sc.w, TS.sc.h);
     drawGrid();
     // высоты рельефа цветом, пока выбрана кисть «Рельеф» (terrain-table.js)
@@ -320,7 +323,15 @@ function makeDraw(T) {
     }
     // путь токена считается с трудной местностью; обычная линейка — по прямой
     if (TS.measure)
-      T.drawTpl({ shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape, pts: TS.measure, path: !!(TS.drag && TS.drag.tok) }, true);
+      T.drawTpl(
+        {
+          shape: TS.drag && TS.drag.tok ? 'line' : TS.mShape,
+          pts: TS.measure,
+          path: !!(TS.drag && TS.drag.tok),
+          ...((TS.drag && TS.drag.tok) || TS.mShape === 'line' ? {} : T.tpl.props()),
+        },
+        true
+      );
     // рамка выбора нескольких токенов
     if (TS.drag && TS.drag.box) {
       const [x1, y1, x2, y2] = TS.drag.box;

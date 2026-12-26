@@ -6,6 +6,7 @@
 // Тела (стены, дома, деревья) — map-3d-solid.js, фигурки токенов — map-3d-tok.js. three.js (MIT, vendor/three) грузится
 // только при первом включении 3D: слабому компьютеру обычный вид ничего не стоит.
 // VTT Workshop © Sardor Isakhodjaev
+import { makeSky, makeDepth, VOID } from './map-3d-sky.js';
 let THREE = null;
 const three = async () => THREE || (THREE = await import('./vendor/three/three.module.js'));
 const DEG = Math.PI / 180,
@@ -19,7 +20,7 @@ async function makeStage(holder, o = {}) {
   const T = await three();
   let R;
   try {
-    R = new T.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+    R = new T.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'default' });
   } catch (e) {
     throw new Error('видеокарта или драйвер не поддерживает WebGL');
   }
@@ -32,7 +33,7 @@ async function makeStage(holder, o = {}) {
   el.dataset.mkeep = '1';
   holder.insertBefore(el, o.before || null);
   R.setPixelRatio(Math.min(window.devicePixelRatio || 1, soft || slow ? 1 : 1.5));
-  R.setClearColor(0x070c10, 1);
+  R.setClearColor(VOID, 1);
   R.shadowMap.enabled = !soft;
   R.shadowMap.type = T.PCFShadowMap;
   R.shadowMap.autoUpdate = false;
@@ -49,6 +50,9 @@ async function makeStage(holder, o = {}) {
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 2;
   scene.add(sun, sun.target);
+  const sky = makeSky(T, scene),
+    unders = []; // этажи под открытым, от верхнего к нижнему (map-3d-floor.js)
+  let depth = null;
 
   // ---------- земля ----------
   const G = { w: 1000, h: 1000, a: null, nw: 2, nh: 2, lo: 0, hi: 0 };
@@ -115,6 +119,7 @@ async function makeStage(holder, o = {}) {
   function sunAt(v) {
     if (v === hour) return;
     hour = v;
+    sky.set(v);
     light();
     shadow();
   }
@@ -178,7 +183,8 @@ async function makeStage(holder, o = {}) {
     shadow();
   }
   // картинка земли: картинка или холст; fix(ctx, k) — поправить ее до отрисовки (k — точек холста на точку карты)
-  function picture(img, bg, fix) {
+  // open — под этой землей виден нижний этаж: фон не заливается, сплошная картинка становится полупрозрачной
+  function picture(img, bg, fix, open) {
     const big = Math.max(G.w, G.h),
       src = img ? Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height) : 64,
       k = Math.min(src, soft ? 2048 : 6144, maxT) / big,
@@ -187,14 +193,28 @@ async function makeStage(holder, o = {}) {
     c.height = Math.max(2, Math.round(G.h * k));
     const g = c.getContext('2d');
     g.fillStyle = bg || '#0d1418';
-    g.fillRect(0, 0, c.width, c.height);
+    if (!open || !img) g.fillRect(0, 0, c.width, c.height);
     if (img) g.drawImage(img, 0, 0, c.width, c.height);
     if (img && fix) fix(g, k);
+    Object.assign(matB, { transparent: !!open, depthWrite: !open, opacity: open && solid(c) ? 0.45 : 1 });
+    edge.visible = !open;
     if (matB.map) matB.map.dispose();
     matB.map = texOf(c);
     matB.needsUpdate = true;
     ask();
   }
+  // в картинке нет заметных прозрачных мест
+  function solid(c) {
+    const q = document.createElement('canvas');
+    q.width = q.height = 48;
+    const g = q.getContext('2d');
+    g.drawImage(c, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 128) n++;
+    return n < 48 * 48 * 0.03;
+  }
+
   // слой разметки: рисует хозяин на холсте over.c (k — точек холста на точку карты), потом marked()
   const over = {
     c: octx,
@@ -213,7 +233,26 @@ async function makeStage(holder, o = {}) {
     H = 1,
     raf = 0,
     dead = false;
+  // вид из глаз: { x, y — точка карты, h — высота глаз над картой }; поворот — общий v.yaw, наклон головы — v.nod
+  let eye = null;
+  function eyeAt(q) {
+    if (!q !== !eye) v.nod = 0;
+    eye = q;
+    place();
+    ask();
+  }
   function place() {
+    if (cam.fov !== (eye ? 62 : FOV)) cam.fov = eye ? 62 : FOV;
+    if (eye) {
+      const c = Math.cos(v.nod);
+      cam.position.set(eye.x, eye.h, eye.y);
+      cam.near = Math.max(0.5, eye.near || 4);
+      cam.far = Math.hypot(G.w, G.h) * 2 + 1000;
+      cam.lookAt(eye.x - Math.sin(v.yaw) * c, eye.h + Math.sin(v.nod), eye.y - Math.cos(v.yaw) * c);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      return;
+    }
     v.pitch = Math.max(PITCH[0], Math.min(PITCH[1], v.pitch));
     const d = H / (2 * v.s * Math.tan((FOV * DEG) / 2)),
       cp = Math.cos(v.pitch),
@@ -236,7 +275,8 @@ async function makeStage(holder, o = {}) {
   }
   const turn = (dy, dp) => {
     v.yaw = Math.atan2(Math.sin(v.yaw + dy), Math.cos(v.yaw + dy));
-    v.pitch += dp;
+    if (eye) v.nod = Math.max(-1.2, Math.min(1.2, v.nod - dp));
+    else v.pitch += dp;
     place();
     ask();
   };
@@ -251,8 +291,12 @@ async function makeStage(holder, o = {}) {
   function frame() {
     raf = 0;
     if (dead) return;
-    for (const f of hooks) f(v, cam);
-    R.render(scene, cam);
+    // карточки и рисунки стоят прямо, когда смотрят из глаз, а не сверху
+    const q = eye ? { ...v, pitch: 0.05 } : v;
+    for (const f of hooks) f(q, cam);
+    const L = soft || slow ? [] : unders.filter(g => g.visible);
+    if (L.length) (depth = depth || makeDepth(T, R, scene, cam)).render(L, sky.dome);
+    else R.render(scene, cam);
     pace();
   }
   // кадр — только по просьбе: в покое видеокарта не занята
@@ -352,12 +396,15 @@ async function makeStage(holder, o = {}) {
     G,
     v,
     over,
+    unders,
     hAt,
     ground,
     picture,
     marked,
     look,
     turn,
+    eyeAt,
+    inEye: () => !!eye,
     ray,
     onPlane,
     onGround,
@@ -374,6 +421,8 @@ async function makeStage(holder, o = {}) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       for (const f of trash) f();
+      sky.end();
+      if (depth) depth.end();
       for (const m of [base, edge]) m.geometry.dispose();
       if (matB.map) matB.map.dispose();
       if (oT) oT.dispose();
@@ -393,14 +442,16 @@ const BTN = [
   ['down', 'Наклонить ниже', '∠'],
   ['top', 'Вид сверху и обратно', '▦'],
 ];
-const barHtml = low =>
+const barHtml = (low, more = '') =>
   `<div class="m3d-b" role="group" aria-label="Камера 3D">${BTN.map(
     ([k, n, s]) => `<button type="button" class="tb-ib" data-m3="${k}" data-tip="${n}" aria-label="${n}">${s}</button>`
   ).join(
     ''
-  )}<button type="button" class="tb-ib" data-m3="walls" aria-pressed="${!!low}" data-tip="Низкие стены: видно, что за ними">Низкие стены</button></div>`;
+  )}<button type="button" class="tb-ib" data-m3="walls" aria-pressed="${!!low}" data-tip="Низкие стены: видно, что за ними">Низкие стены</button>${more}</div>`;
 let was = 52 * DEG; // наклон до «Вида сверху»
 function barAct(st, k) {
+  if (st.inEye() && k === 'top') return;
+  if (st.inEye() && k === 'down') return st.turn(0, -12 * DEG);
   if (k === 'left' || k === 'right') st.turn((k === 'left' ? 1 : -1) * 30 * DEG, 0);
   if (k === 'down') st.turn(0, st.v.pitch - 12 * DEG < PITCH[0] ? 62 * DEG - st.v.pitch : -12 * DEG);
   if (k === 'top') {

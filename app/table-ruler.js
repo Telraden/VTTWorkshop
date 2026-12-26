@@ -98,7 +98,7 @@ function makeRuler(T) {
       TS.ctx.fill();
       TS.ctx.stroke();
       // кого задевает
-      const hit = (TS.sc.tokens || []).filter(k => !(k.hidden && TS.player) && inTpl(t, ...tc(k)));
+      const hit = (TS.sc.tokens || []).filter(k => !(k.hidden && TS.player) && !k.prop && T.tpl.hits(t, k));
       TS.ctx.lineWidth = 4 / TS.view.s;
       TS.ctx.strokeStyle = '#8fb8ff';
       hit.forEach(k => {
