@@ -31,7 +31,32 @@ function angle(w) {
 }
 const busy = () => anim.size > 0;
 // створка: от петли (x1, y1) поворачивается в сторону w.swing (1 или −1)
+// w.mv: пусто — на петле; slide — уходит вдоль стены; up — поднимается (решетка), down — опускается: на плоской карте
+// поднятая и опущенная дверь убирается к краю проема, в 3D едет по высоте (map-3d-table.js, share)
+const MV = [
+  ['', 'на петлях'],
+  ['back', 'на петлях, в другую сторону'],
+  ['slide', 'сдвигается вбок'],
+  ['up', 'поднимается'],
+  ['down', 'опускается'],
+];
+const share = w => angle(w) / OPEN;
+function setMv(w, v) {
+  delete w.mv;
+  delete w.swing;
+  if (v === 'back') w.swing = -1;
+  else if (v) w.mv = v;
+}
+const mvHtml = w =>
+  `<label class="f">Открывается<select data-twmv="1">${MV.map(([k, n]) => `<option value="${k}"${(w.mv || (w.swing === -1 ? 'back' : '')) === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 function leaf(w) {
+  if (w.mv) {
+    const u = share(w) * 0.92,
+      q = w.mv === 'slide' ? u : 0,
+      dx = w.x2 - w.x1,
+      dy = w.y2 - w.y1;
+    return [w.x1 - dx * q, w.y1 - dy * q, w.x2 - dx * u, w.y2 - dy * u];
+  }
   const a = angle(w) * (w.swing === -1 ? -1 : 1),
     dx = w.x2 - w.x1,
     dy = w.y2 - w.y1,
@@ -114,5 +139,5 @@ function draw(c, seesPoint, fogOn) {
   }
   c.restore();
 }
-const Doors = { angle, leaf, busy, list, at, draw, OPEN };
+const Doors = { angle, leaf, share, setMv, mvHtml, busy, list, at, draw, OPEN };
 export { Doors };

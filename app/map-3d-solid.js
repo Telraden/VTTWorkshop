@@ -359,6 +359,38 @@ function makeSolids(S) {
     const d = 0.35;
     return Math.max(lum(o.x, o.y), lum(o.x - o.w * d, o.y), lum(o.x + o.w * d, o.y), lum(o.x, o.y - o.h * d), lum(o.x, o.y + o.h * d));
   }
+  // пламя: середина и низ светящихся граней (группа 1) у предметов с огнем: светильники, очаг, костер
+  function fireOf(b) {
+    if (b.fire !== undefined) return b.fire;
+    b.fire = null;
+    const g = b.mesh.geometry,
+      q = g.groups.find(z => z.materialIndex === 1);
+    if (!q || b.L[0].m.n.startsWith('roofs/') || !b.model.s.some(z => z[0] === 'fire')) return null;
+    const p = g.attributes.position,
+      B = new T.Box3();
+    for (let i = q.start; i < q.start + q.count; i++) B.expandByPoint(P.fromBufferAttribute(p, g.index.getX(i)));
+    return (b.fire = [
+      (B.min.x + B.max.x) / 2,
+      B.min.y,
+      (B.min.z + B.max.z) / 2,
+      Math.max(0.1, (B.max.x - B.min.x) * 0.55, (B.max.y - B.min.y) * 0.62),
+    ]);
+  }
+  function fires() {
+    const out = [];
+    for (const b of objs) {
+      const f = b.model && fireOf(b);
+      if (!f) continue;
+      b.L.forEach((o, i) => {
+        b.mesh.getMatrixAt(i, Mx);
+        if (Math.abs(Mx.determinant()) < 1e-6) return;
+        P.set(f[0], f[1], f[2]).applyMatrix4(Mx);
+        out.push({ x: P.x, y: P.y, z: P.z, s: f[3] * o.k3 });
+      });
+    }
+    return out;
+  }
+  let lit = null;
   function shadeObjs() {
     for (const b of objs) {
       b.L.forEach((it, i) => {
@@ -380,6 +412,7 @@ function makeSolids(S) {
       });
       done(b);
     }
+    if (lit) lit(fires());
   }
   // рисунки 3/4 поворачиваются лицом к камере
   let yaw = null;
@@ -416,6 +449,7 @@ function makeSolids(S) {
   });
   return {
     setWalls,
+    onFires: f => (lit = f),
     setObjs: (list, cell) => {
       lastSet = [list, cell];
       for (const L of pend) L.dead = true;

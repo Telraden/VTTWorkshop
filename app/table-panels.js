@@ -1,3 +1,4 @@
+import { Doors } from './table-doors.js';
 import { TS, tField, combatOrder, enterScene, layerOf, layRow, netMine, can, myChar } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { Morph } from './ui-morph.js';
@@ -586,7 +587,7 @@ function makePanels(T) {
       return HTM`<h3>${esc(kd[1])}</h3>\
         <label class="f">Вид<select data-twkind="1" aria-label="Вид стены">${K.map(([k, n]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${
           kd[2] ? `<p class="muted small" data-twdesc="1">${esc(kd[1])}: ${esc(kd[2])}.</p>` : ''
-        }${w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>` : ''}${
+        }${w.door ? `<label class="chk"><input type="checkbox" data-tw="open"${w.open ? ' checked' : ''}><span>Открыта</span></label>${Doors.mvHtml(w)}` : ''}${
           w.secret
             ? `<div class="row gap"><button type="button" class="btn ghost sm" data-twreveal="1" data-tip="Дверь станет обычной: игроки увидят ее значок и то, что за ней, когда она открыта">${tbIcon('u-show')}Показать игрокам</button></div>`
             : ''

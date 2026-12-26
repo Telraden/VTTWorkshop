@@ -11,6 +11,7 @@ import { makeZones } from './table-zones.js';
 import { snapTok } from './grid-snap.js';
 import { makeRuler } from './table-ruler.js';
 import { makeTpl } from './table-tpl.js';
+import { makeLamp } from './table-lamp.js';
 import { makeVision } from './table-vision.js';
 import { makeFog } from './table-fog.js';
 import { makeSky } from './table-sky.js';
@@ -900,7 +901,7 @@ const Table = (() => {
   const toWorld = worldOf;
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl } = makeRuler(T);
-  Object.assign(T, { inTpl, tpl: makeTpl(T) });
+  Object.assign(T, { inTpl, tpl: makeTpl(T), lamp: makeLamp(T) });
   const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
   T.moveLimit = moveLimit;
   makeHoldPing(T);
@@ -985,6 +986,7 @@ const Table = (() => {
     if (TS.tool === 'light' && G$.TableVision)
       return (
         HTM`<div class="tb-nl"><small>Освещение сцены</small><button type="button" class="tb-ib wide" data-tvis="day">${tbIcon('u-day', 'u-day-night')}День</button><button type="button" class="tb-ib wide" data-tvis="night">${tbIcon('u-night', 'u-day-night')}Ночь</button><button type="button" class="tb-ib wide" data-tvis="doors">${tbIcon('u-lock-doors', 'u-door')}Закрыть двери</button><button type="button" class="tb-ib wide" data-tvis="reset" data-tip="Сбросить разведанное: туман снова закроет все, что не видно сейчас">${uiIcon('u-fog-brush')}Сбросить разведанное</button></div>` +
+        T.lamp.html() +
         tip(
           'Щелчок по карте ставит источник света, щелчок по источнику — выбрать и перетащить. Настройки выбранного — во вкладке «Токен» справа.'
         )

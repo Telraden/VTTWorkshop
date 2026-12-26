@@ -78,6 +78,7 @@ function makeTokens(S) {
       m.body = null;
     }
     m.fig = k;
+    m.lie = undefined;
     m.face.castShadow = !k;
     if (!k) return true;
     if (!geos.has(k)) geos.set(k, geometry(T, figs[k], { own: true }));
@@ -126,10 +127,16 @@ function makeTokens(S) {
       if (setFig(m, q.fig)) m.sig = '';
       if (m.body) {
         m.face3 = q.face;
+        const op = q.ghost ? 0.28 : q.dim ? 0.45 : 1;
         m.body.material[3].color.set(q.col);
         m.shade.material.color.set(q.col);
-        for (const z of m.body.material)
-          if (z.transparent !== !!q.dim) Object.assign(z, { transparent: !!q.dim, opacity: q.dim ? 0.45 : 1, needsUpdate: true });
+        for (const z of m.body.material) if (z.opacity !== op) Object.assign(z, { transparent: op < 1, opacity: op, needsUpdate: true });
+        m.body.castShadow = !q.ghost;
+        if (m.lie !== !!q.lie) {
+          m.lie = !!q.lie;
+          m.body.rotation.set(m.lie ? -Math.PI / 2 : 0, 0, 0, 'YXZ');
+          moved = true;
+        }
         if (m.dir !== q.face) {
           m.dir = q.face;
           moved = true;
@@ -156,10 +163,14 @@ function makeTokens(S) {
     for (const m of all.values()) {
       m.face.rotation.set(back, v.yaw, 0);
       // полоски над фигуркой: край «токен — полоски» карточки держится у макушки при любом наклоне
-      const up = m.fig ? figs[m.fig].box[4] * 0.92 + 0.03 : 0;
+      const up = m.fig ? (m.lie ? 0.55 : figs[m.fig].box[4] * 0.92 + 0.03) : 0;
       if (m.fig) m.face.position.set(-Math.sin(v.yaw) * Math.sin(back), up - Math.cos(back), -Math.cos(v.yaw) * Math.sin(back));
       else m.face.position.set(0, 0.06, 0);
-      if (m.body) m.body.rotation.y = m.face3 == null ? v.yaw : Math.PI - (m.face3 * Math.PI) / 180;
+      if (!m.body) continue;
+      const a = (m.body.rotation.y = m.face3 == null ? v.yaw : Math.PI - (m.face3 * Math.PI) / 180);
+      // лежит на спине серединой в своей клетке
+      if (m.lie) m.body.position.set(Math.sin(a) * 0.4, 0.2, Math.cos(a) * 0.4);
+      else m.body.position.set(0, 0.06, 0);
     }
   });
   function pick(e) {

@@ -8,6 +8,8 @@ import { makeTokens } from './map-3d-tok.js';
 import { makeFloor } from './map-3d-floor.js';
 import { makeCam, btnHtml } from './map-3d-cam.js';
 import { makeVols } from './map-3d-vol.js';
+import { makeAir, has as inAir } from './map-3d-air.js';
+import { Conds } from './conds.js';
 import { Vfx } from './table-vfx.js';
 import { objsOf, kindOf, propModel } from './map-3d-kinds.js';
 import { heightOf, reliefFn } from './map-3d-height.js';
@@ -81,6 +83,22 @@ async function fill(sc) {
 }
 const num = v => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
 
+// поднятая решетка уходит вверх, опущенная — в пол: от нее остается край
+function lift(w, { b, t }, H) {
+  const u = Doors.share(w) * 0.9,
+    lo = b || 0,
+    hi = t == null ? H : t;
+  return w.mv === 'up' ? { b: lo + (hi - lo) * u || null, t: hi + (hi - lo) * u } : { b, t: hi - (hi - lo) * u };
+}
+// погода и огонь; рисунок «только ведущему» у игрока дает рамку, как в обычном виде (table-fx.js)
+function air(sc, T) {
+  const w = sc.weather,
+    d = w && w.area && (sc.drawings || []).find(q => q.id === w.area),
+    M = w && inAir(w.kind) && T.indoorMask ? T.indoorMask() : null;
+  if (M) M._v = [sc.id, (sc.walls || []).length, st.sig.walls ? st.sig.walls.length : 0].join();
+  st.A.weather(w, d ? T.bbox(d) : [0, 0, sc.w, sc.h], T.cell(), M);
+}
+
 // ---------- что построить ----------
 function wallsOf(sc, T) {
   const k = pxu(sc),
@@ -91,14 +109,15 @@ function wallsOf(sc, T) {
   for (const w of sc.walls || []) {
     if (w.kind === 'invis' && pl) continue;
     const secret = w.door && w.secret && !w.open,
-      [x1, y1, x2, y2] = w.door ? Doors.leaf(w) : [w.x1, w.y1, w.x2, w.y2];
+      tall = w.door && (w.mv === 'up' || w.mv === 'down'),
+      [x1, y1, x2, y2] = w.door && !tall ? Doors.leaf(w) : [w.x1, w.y1, w.x2, w.y2];
     out.push({
       x1,
       y1,
       x2,
       y2,
       kind: secret && pl ? 'wall' : w.door ? 'door' : w.kind || 'wall',
-      ...hb(w),
+      ...(tall ? lift(w, hb(w), wallH(sc)) : hb(w)),
       tex: w.mat && w.kind !== 'invis' ? `walls/${w.mat}.webp` : '',
       th: w.mat && Number(w.thick) ? (Number(w.thick) / 36) * T.cell() : 0,
       col: sel.includes(w) ? 0x5ee8dc : secret && !pl ? 0x6b8fc9 : undefined,
@@ -194,6 +213,7 @@ function tokList(sc, T) {
         fig: figOf(t),
         face: Facing.has(t) ? Facing.f(t) : null,
         dim: !!t.hidden,
+        ...pose(ch ? ch.data : t),
         sig: JSON.stringify([
           rest,
           s,
@@ -210,6 +230,9 @@ function tokList(sc, T) {
       };
     });
 }
+// упавший лежит, невидимый прозрачен (кому он не виден, тому токен и не придет)
+const DOWN = ['prone', 'unconscious', 'dead', 'dying'];
+const pose = d => ({ lie: DOWN.some(k => Conds.has(d || {}, k)), ghost: Conds.has(d || {}, 'invisible') });
 // карточка фигурки: тот же рисунок токена; полоски и значки — как у токена около 74 точек на экране
 function card(t, c, px, s, T, bare) {
   const V = TS.view,
@@ -389,6 +412,7 @@ function paint(drawNow) {
     P.sync(tokList(sc, T));
     floors(lo, T, low);
     st.V.sync(volsOf(sc, T));
+    air(sc, T);
     Cam.follow();
   }
   // поверх 3D: погода на весь экран, подписи линейки, «Пауза»
@@ -399,7 +423,7 @@ function paint(drawNow) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   const wx = sc.weather;
-  if (wx && wx.kind && !wx.area) {
+  if (wx && wx.kind && !wx.area && !inAir(wx.kind)) {
     const s = Math.max(w / sc.w, h / sc.h);
     TS.view = { x: 0, y: 0, s };
     ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
@@ -563,9 +587,20 @@ async function start() {
     if (!viewOf(TS.sc) || !TS.cv || TS.cv.parentElement !== box) return S.end();
     // окно игрока: полотно не занимает блок целиком
     if (TS.cv.classList.contains('full')) Object.assign(S.el.style, { top: TS.cv.offsetTop + 'px', height: '100vh' });
-    st = { S, W: makeSolids(S), P: makeTokens(S), V: makeVols(S, Vfx.ELEM), sig: {}, box, tick: 0 };
+    st = {
+      S,
+      W: makeSolids(S),
+      P: makeTokens(S),
+      V: makeVols(S, Vfx.ELEM),
+      A: makeAir(S, () => !!(G$.Qol && G$.Qol.still())),
+      sig: {},
+      box,
+      tick: 0,
+    };
+    st.W.onFires(L => st && st.A.flames(L));
     box.classList.add('d3-on');
     TS.d3 = {
+      air: inAir,
       pass: 0,
       card: false,
       paint,

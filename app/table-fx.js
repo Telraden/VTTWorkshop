@@ -359,7 +359,10 @@ function makeFx(T) {
   // ---------- кадры ----------
   let tick = 0;
   // «Без анимаций» (настройки, раздел «Удобства»): кадры живого света и погоды не идут
-  const busy = () => !(G$.Qol && G$.Qol.still()) && !!TS.sc && (lively() || !!(TS.sc.weather && CAP[TS.sc.weather.kind]));
+  const busy = () =>
+    !(G$.Qol && G$.Qol.still()) &&
+    !!TS.sc &&
+    (lively() || (!!(TS.sc.weather && CAP[TS.sc.weather.kind]) && !(TS.d3 && TS.d3.air(TS.sc.weather.kind))));
   // после каждого кадра: если на сцене есть живой свет или погода — следующий кадр через 33 мс;
   // скрытая вкладка или ушли со стола (полотно уже не на странице) — пауза
   function kick() {

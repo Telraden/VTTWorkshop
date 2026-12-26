@@ -916,8 +916,8 @@ function makeInput(T) {
       if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) {
         if (d.add) return draw();
         // щелчок по пустому месту — новый источник света
-        const n = { id: uid(), x: x1, y: y1, bright: 2, dim: 4 };
-        TS.sc.lights.push(n);
+        const n = T.lamp.put(x1, y1) ? null : { id: uid(), x: x1, y: y1, bright: 2, dim: 4 };
+        if (n) TS.sc.lights.push(n);
         TS.selLight = n;
         TS.selLights = [];
         TS.dirtyVis = true;
