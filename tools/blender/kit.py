@@ -291,7 +291,7 @@ def vcol(o):
 
 
 # картинки для выбора в приложении: каждая модель отдельно, прозрачный фон
-def thumbs(objs, folder, res=192):
+def thumbs(objs, folder, res=384):
     sc = bpy.context.scene
     keep = list(sc.collection.objects)
     cam = bpy.data.cameras.new('tc'); co = bpy.data.objects.new('tc', cam); sc.collection.objects.link(co); sc.camera = co

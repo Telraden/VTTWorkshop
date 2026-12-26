@@ -99,6 +99,7 @@ const FOE_KEEP = [
   'anon',
   'img',
   'fig',
+  'pm',
   'face',
   'elev',
   'layer',

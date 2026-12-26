@@ -1,7 +1,7 @@
 import { TS, can } from './table-state.js';
 import { bus, reg } from './reg.js';
 import { HTM, esc, icon, escLayer } from './util.js';
-import { figOf, figHtml, setFig } from './token-fig.js';
+import { figOf, figHtml, setFig, setPm, pmOf } from './token-fig.js';
 // Стол: окно «Настройки токена» (как Token Configuration в Foundry). Плавающее, его двигают за шапку и растягивают за угол;
 // место и размер помнятся (localStorage). Вкладки: Основное, Вид, Зрение, Свет и ауры, Ресурсы и бой. Поля — те же, что в боковой
 // панели (tokParts в table-panels.js, data-tt, data-tvt и др.): их разбирают обычные обработчики стола. На время разбора выбранным
@@ -73,10 +73,10 @@ function makeTokCfg(T) {
   function body(t) {
     const P = T.tokParts(t);
     if (TS.player)
-      return `${P.name}<h4>Картинка</h4>${PLAYER_IMG}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t))}<p class="small muted">Остальное в настройках токена меняет ведущий.</p>`;
+      return `${P.name}<h4>Картинка</h4>${PLAYER_IMG}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t), pmOf(t))}<p class="small muted">Остальное в настройках токена меняет ведущий.</p>`;
     switch (W.tab) {
       case 'look':
-        return `${P.img}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t))}<h4>Размер и высота</h4>${P.size}${P.snd}<h4>Привязка</h4>${P.att}`;
+        return `${P.img}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t), pmOf(t))}<h4>Размер и высота</h4>${P.size}${P.snd}<h4>Привязка</h4>${P.att}`;
       case 'sight':
         return P.sight + P.pc;
       case 'light':
@@ -154,6 +154,11 @@ function makeTokCfg(T) {
     });
     el.addEventListener('change', e => {
       if (!e.target.closest('.tkc-b') || own(e)) return;
+      if (e.target.dataset.tkpm) {
+        const t = tok();
+        if (t && can('look', t) && !setPm(t, e.target.checked)) T.save();
+        return render();
+      }
       const re = e.target.tagName === 'SELECT' || e.target.type === 'checkbox';
       run(() => T.onField(e, true)).then(() => {
         if (!W) return;

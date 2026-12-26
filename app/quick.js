@@ -11,6 +11,8 @@ import { LOC_SHORT } from './util-dice.js';
 import { atkRu, dmgRuShort } from './attack-util.js';
 import './spell-cast-d20.js';
 import { Chars } from './data-io.js';
+import { figSrc } from './fig-src.js';
+import './fig-pic.js';
 import { QSide } from './quick-side.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Quick: () => Quick });
@@ -468,7 +470,7 @@ const Quick = (() => {
           : E === G$.PF2
             ? '<button type="button" class="btn ghost sm" data-fw="1" data-prest="1">Отдых</button>'
             : '';
-    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" data-tip="Панель персонажа: оформление, токен, лавка, разделы">${c0.portrait ? `<img src="${c0.portrait}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
+    return HTM`<div class="shead"><button type="button" class="sh-pic" data-chside="1" data-tip="Панель персонажа: оформление, токен, лавка, разделы">${figSrc(c0) || c0.portrait ? `<img src="${esc(figSrc(c0) || c0.portrait)}" alt="">` : icon('character')}</button>      <span class="sh-nm"><b>${esc(c0.name || 'Без имени')}</b>${info ? `<small>${esc(info)}</small>` : ''}${man ? `<span class="q-man">${man}</span>` : ''}</span>      <span class="sh-rs">${res}${rest ? `<span class="sh-rest">${icon('u-refresh-points')}${rest}</span>` : ''}</span><span class="sh-rl q-sk">${ric(rolls)}</span></div>`;
   }
   // нажатие в шапке листа: тот же разбор, что у быстрого листа, но для открытого персонажа
   function headClick(e) {
@@ -645,7 +647,7 @@ const Quick = (() => {
       c0 = X.c;
     X.el.querySelector('.qw-nm').textContent = c0.name || 'Без имени';
     const pic = X.el.querySelector('.qw-pic');
-    pic.morphHTML = c0.portrait ? `<img src="${esc(c0.portrait)}" alt="">` : icon('character');
+    pic.morphHTML = figSrc(c0) || c0.portrait ? `<img src="${esc(figSrc(c0) || c0.portrait)}" alt="">` : icon('character');
     // сверху — избранные броски персонажа (fav.js)
     b.innerHTML = (G$.Fav ? G$.Fav.quickHtml(X.id) : '') + (await winBody(X));
     b.scrollTop = top;

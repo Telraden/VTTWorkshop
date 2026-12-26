@@ -26,7 +26,8 @@ function figOf(t) {
     k = ch ? (ch.token && ch.token.fig) || '' : t.fig || '';
   return isFig(k) ? k : '';
 }
-const figHtml = cur =>
+// pm — «вместо портрета» (fig-src.js), null — без этой отметки
+const figHtml = (cur, pm) =>
   `<div class="tkf" role="group" aria-label="Фигурка на 3D-столе">${[['', 'Картинка'], ...FIGS]
     .map(
       ([k, n]) =>
@@ -34,25 +35,34 @@ const figHtml = cur =>
           k ? `<img src="assets/models/fig-${k}.webp" alt="" loading="lazy">` : '<i class="tkf-0" aria-hidden="true"></i>'
         }<span>${n}</span></button>`
     )
-    .join('')}</div>`;
-// выбрать фигурку токену; true — поменялась у персонажа, false — у самого токена
-function setFig(t, k) {
-  const ch = t.charId && TS.chars[t.charId],
-    v = isFig(k) ? k : '';
+    .join(
+      ''
+    )}</div>${cur && pm !== null ? `<label class="chk small"><input type="checkbox" data-tkpm="1"${pm ? ' checked' : ''}><span>Показывать фигурку вместо портрета</span></label>` : ''}`;
+// записать в токен персонажа или статиста; true — поменялось у персонажа, false — у самого токена
+function put(t, o) {
+  const ch = t.charId && TS.chars[t.charId];
   if (!ch) {
-    if (v) t.fig = v;
-    else delete t.fig;
+    for (const [k, v] of Object.entries(o))
+      if (v) t[k] = v;
+      else delete t[k];
     return false;
   }
-  ch.token = { ...(ch.token || {}), fig: v };
+  ch.token = { ...(ch.token || {}), ...o };
   // у игрока на столе урезанная копия листа: пишется полный лист (его примет или отклонит ведущий)
   if (!ch._netSlim) Chars.commit(ch, 'фигурка');
   else
     api.charLoad(ch.id).then(c => {
       if (!c) return;
-      c.token = { ...(c.token || {}), fig: v };
+      c.token = { ...(c.token || {}), ...o };
       return Chars.commit(c, 'фигурка');
     });
   return true;
 }
-export { FIGS, isFig, figOf, figHtml, setFig };
+const setFig = (t, k) => put(t, { fig: isFig(k) ? k : '' });
+// «Показывать фигурку вместо портрета»
+const setPm = (t, on) => put(t, { pm: !!on });
+function pmOf(t) {
+  const ch = t.charId && TS.chars[t.charId];
+  return !!(ch ? ch.token || {} : t).pm;
+}
+export { FIGS, isFig, figOf, figHtml, setFig, setPm, pmOf };

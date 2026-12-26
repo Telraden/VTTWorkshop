@@ -156,7 +156,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     </label><label class="f">Темное зрение<input type="number" min="0" data-tv="dark" value="${c.token.vision.dark}">\
     </label><label class="f">Свой свет: яркий<input type="number" min="0" data-tl="bright" value="${c.token.light.bright}">\
     </label><label class="f">Свой свет: тусклый<input type="number" min="0" data-tl="dim" value="${c.token.light.dim}">\
-    </label></div><h4>Фигурка на 3D-столе</h4>${figHtml(c.token.fig)}</section>`;
+    </label></div><h4>Фигурка на 3D-столе</h4>${figHtml(c.token.fig, c.token.pm)}</section>`;
   // одна разметка на обе вкладки: «Оформление» оставляет свой раздел, «Экспорт» — все остальные
   const look = [...root.children].find(x => x.tagName === 'SECTION' && ($('h2', x) || {}).textContent === 'Оформление');
   if (look) {
@@ -271,6 +271,10 @@ function exportTab(root, c, S, E, save, mode = 'export') {
   };
   root.onchange = async e => {
     const t = e.target;
+    if (t.dataset.tkpm) {
+      c.token.pm = t.checked;
+      return save(true);
+    }
     if (t.dataset.fnt) {
       let v = t.value;
       if (v === '__own') {

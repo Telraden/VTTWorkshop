@@ -1,7 +1,7 @@
 import { reg, G$ } from './reg.js';
 import { Env } from './env.js';
-import { Chars } from './data-io.js';
-import { Net } from './data-io.js';
+import { Chars, Net } from './data-io.js';
+import { figSrc } from './fig-src.js';
 // Основа: выбор элементов, разметка HTM, экранирование, сообщения, значки, окно ввода, чистка чужой разметки, хранение частями
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // Общие помощники
@@ -912,7 +912,7 @@ function extBtn(C, slot = 'portrait', label = 'Загрузить по ссыл�
 }
 // портрет листа: картинка, кнопка «Загрузить по ссылке» (чужой персонаж с портретом по ссылке) или «выбрать»
 function portraitHtml(C, alt = '') {
-  if (C && C.portrait) return `<img src="${esc(C.portrait)}" alt="${esc(alt)}">`;
+  if (C && (figSrc(C) || C.portrait)) return `<img src="${esc(figSrc(C) || C.portrait)}" alt="${esc(alt)}">`;
   const at = (C && C.extAt) || {},
     u = C && Array.isArray(C.extImg) && C.extImg.find(x => (at[x] || 'portrait') === 'portrait');
   if (u)

@@ -111,7 +111,8 @@
 | `api.js` | — | `util.js` |
 | `data-io.js` | — | `util.js`, `app.js` |
 | `env.js` | — | — |
-| `util-base.js` | `data-io.js`, `data-io.js`, `env.js` | `util-dice.js`, `qol.js`, `sound.js`, `app.js`, `table.js` |
+| `fig-src.js` | — | — |
+| `util-base.js` | `data-io.js`, `env.js`, `fig-src.js` | `util-dice.js`, `qol.js`, `sound.js`, `app.js`, `table.js` |
 | `pick-win.js` | — | `modal.js` |
 | `actions.js` | — | — |
 | `util-themes.js` | `pick-win.js` | `app.js` |
@@ -188,8 +189,8 @@
 | `party-notes.js` | `data-io.js`, `util-base.js`, `util.js`, `rich-edit.js`, `lore-hist.js`, `bestiary-net.js` | `lore.js` |
 | `attack-util.js` | `util.js`, `engine-gurps.js` | — |
 | `dmg-apply.js` | `data-io.js`, `sys-ui.js`, `util-dice.js`, `util.js`, `engine-gurps.js`, `table-state.js`, `spell-dmg.js`, `gurps-def.js` | `conds.js`, `avpp-schools.js`, `systems.js`, `chat.js`, `table.js` |
-| `spell-cast.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-gurps.js`, `spell-dmg.js`, `dmg-apply.js` | `util.js`, `modal.js`, `gurps-core.js`, `conds.js`, `systems.js`, `quick.js`, `chat.js`, `spell-browse.js` |
-| `item-use.js` | `gurps-throw.js`, `item-kind.js`, `util.js`, `table-state.js`, `dmg-apply.js` | `util.js`, `modal.js`, `gurps-core.js`, `conds.js`, `camp-log.js`, `spell-cast.js`, `systems.js`, `quick.js`, `chat.js`, `app.js`, `table.js` |
+| `spell-cast.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-gurps.js`, `spell-dmg.js`, `dmg-apply.js` | `util.js`, `modal.js`, `gurps-core.js`, `conds.js`, `systems.js`, `chat.js`, `quick.js`, `spell-browse.js` |
+| `item-use.js` | `gurps-throw.js`, `item-kind.js`, `util.js`, `table-state.js`, `dmg-apply.js` | `util.js`, `modal.js`, `gurps-core.js`, `conds.js`, `camp-log.js`, `spell-cast.js`, `systems.js`, `chat.js`, `quick.js`, `app.js`, `table.js` |
 | `item-give.js` | `data-io.js`, `util.js`, `inv-move.js` | `modal.js`, `camp-log.js`, `app.js` |
 | `spell-cast-d20.js` | `util.js`, `tr-view.js`, `table-state.js` | `sys-ui.js`, `conds.js`, `systems.js`, `chat.js`, `turn-act.js` |
 | `quick-side.js` | `sys-ui.js`, `util.js`, `gurps-wv-sum.js` | `gurps-core.js`, `conds.js`, `gurps-man-pick.js`, `quick-more.js`, `spell-cast.js`, `spell-cast-d20.js`, `fav.js`, `tabs.js`, `app.js`, `prof-win.js` |
@@ -223,7 +224,6 @@
 | `shop.js` | `util.js`, `systems.js` | `modal.js` |
 | `hot-drag.js` | `util.js`, `table-state.js` | `app.js` |
 | `fav.js` | `util.js`, `ui-after.js`, `hot-drag.js` | `sheet.js`, `ui-common.js`, `app.js`, `table-hotbar.js` |
-| `quick.js` | `data-io.js`, `actions.js`, `util-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `attack-util.js`, `spell-cast-d20.js`, `quick-side.js`, `systems.js`, `hot-drag.js` | `gurps-core.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `gurps-man-pick.js`, `quick-more.js`, `spell-cast.js`, `spell-cast-d20.js`, `fav.js`, `tabs.js`, `app.js`, `token-cfg.js` |
 | `sheet-layout.js` | `util.js`, `lazy.js` | `app.js` |
 | `campaign.js` | `data-io.js`, `cal-calc.js`, `util.js`, `rich-edit.js`, `sheet-layout.js` | `lore.js` |
 | `sheet-widgets.js` | `util.js`, `icons.js`, `engine-fom2.js`, `rich-edit.js`, `campaign.js` | — |
@@ -249,13 +249,16 @@
 | `hotkeys.js` | `data-io.js`, `sys-ui.js`, `util.js` | `app-menu.js`, `net.js`, `pets.js`, `bag-bar.js`, `app.js`, `book-frame.js`, `prof-win.js`, `spellbook.js`, `table.js` |
 | `win-float.js` | — | `table-store.js`, `app.js` |
 | `chat.js` | `data-io.js`, `util-dice.js`, `util.js`, `dmg-apply.js`, `win-float.js` | `gurps-core.js`, `conds.js`, `save-dirs.js`, `roll-fx.js`, `commands.js`, `qol.js`, `turn-act.js`, `table.js` |
-| `pets.js` | `data-io.js`, `util.js`, `table-state.js`, `ui-morph.js`, `lazy.js`, `sheet-layout.js` | `gurps-core.js`, `engine-dnd.js`, `engine-pf2.js`, `systems.js`, `quick.js`, `tabs.js`, `net.js`, `pets-add.js`, `app.js` |
+| `pets.js` | `data-io.js`, `util.js`, `table-state.js`, `ui-morph.js`, `lazy.js`, `sheet-layout.js` | `gurps-core.js`, `engine-dnd.js`, `engine-pf2.js`, `systems.js`, `tabs.js`, `net.js`, `pets-add.js`, `quick.js`, `app.js` |
 | `win-float-adapters.js` | `win-float.js` | — |
 | `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `hotkeys.js`, `app.js`, `table.js` |
 | `pets-add.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `ui-morph.js`, `lazy.js`, `pets.js` | `gurps-core.js`, `systems.js`, `lore.js`, `pets.js`, `app.js`, `foe-maker.js` |
 | `sheet-head-fold.js` | — | — |
 | `tpl-migrate.js` | `char-schema.js`, `util.js`, `pets.js` | — |
-| `app.js` | `data-io.js`, `actions.js`, `sys-ui.js`, `ui-flags.js`, `char-schema.js`, `util.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `ui-morph.js`, `lazy.js`, `rtables.js`, `systems.js`, `quick.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js`, `tpl-migrate.js` | `util-themes.js`, `modal.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `soft-rules.js`, `versions.js`, `app-menu.js`, `rtables.js`, `sound.js`, `top-hide.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps-workshop.js`, `table-cal.js`, `mini-sheet.js`, `chron.js`, `gmscreen.js`, `mapmaker.js`, `token-cfg.js`, `table.js` |
+| `fig-pic.js` | `fig-src.js`, `lazy.js` | — |
+| `quick.js` | `data-io.js`, `fig-src.js`, `actions.js`, `util-dice.js`, `util.js`, `engine-fom2.js`, `conds.js`, `table-state.js`, `attack-util.js`, `spell-cast-d20.js`, `quick-side.js`, `systems.js`, `hot-drag.js`, `fig-pic.js` | `gurps-core.js`, `conds.js`, `engine-dnd.js`, `engine-pf2.js`, `gurps-man-pick.js`, `quick-more.js`, `spell-cast.js`, `spell-cast-d20.js`, `fav.js`, `tabs.js`, `app.js`, `token-cfg.js` |
+| `app.js` | `data-io.js`, `actions.js`, `sys-ui.js`, `ui-flags.js`, `char-schema.js`, `util.js`, `icons.js`, `engine-gurps.js`, `table-state.js`, `settings.js`, `side-panel.js`, `ui-morph.js`, `lazy.js`, `rtables.js`, `systems.js`, `sheet-layout.js`, `sheet.js`, `rules.js`, `sound.js`, `ui-common.js`, `tabs.js`, `jump.js`, `keys.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `ui-tip.js`, `table-copy.js`, `hotkeys.js`, `pets.js`, `win-float-adapters.js`, `pets-add.js`, `sheet-head-fold.js`, `tpl-migrate.js`, `quick.js` | `util-themes.js`, `modal.js`, `avpp-craft.js`, `xp-level.js`, `party.js`, `settings.js`, `soft-rules.js`, `versions.js`, `app-menu.js`, `rtables.js`, `sound.js`, `top-hide.js`, `lore.js`, `home.js`, `net.js`, `prep.js`, `chat.js`, `gurps-workshop.js`, `table-cal.js`, `mini-sheet.js`, `chron.js`, `gmscreen.js`, `mapmaker.js`, `token-cfg.js`, `table.js` |
+| `map-3d-models.js` | — | — |
 | `mass-data.js` | — | — |
 | `mass-cmd.js` | `sys-ui.js` | `gurps-core.js`, `systems.js` |
 | `token-side.js` | — | — |
@@ -323,13 +326,13 @@
 | `table-below.js` | `table-state.js` | — |
 | `table-click-combat.js` | `data-io.js`, `env.js`, `sys-ui.js`, `util.js`, `conds.js`, `table-state.js`, `token-side.js` | `qol.js`, `sound.js`, `turn.js`, `table.js` |
 | `table-click-scene.js` | `util.js`, `table-state.js`, `table-enc.js`, `table-sky.js` | `table-vision.js` |
-| `table-click-token.js` | `data-io.js`, `util.js`, `conds.js`, `combat.js`, `table-state.js`, `token-side.js`, `house-gen.js` | `camp-log.js`, `systems.js`, `shop.js`, `quick.js`, `tabs.js`, `app.js`, `foe-maker.js`, `party-money.js`, `chron.js` |
+| `table-click-token.js` | `data-io.js`, `util.js`, `conds.js`, `combat.js`, `table-state.js`, `token-side.js`, `house-gen.js` | `camp-log.js`, `systems.js`, `shop.js`, `tabs.js`, `quick.js`, `app.js`, `foe-maker.js`, `party-money.js`, `chron.js` |
 | `table-float.js` | `table-state.js` | `table.js` |
 | `table-fog.js` | `util.js`, `table-state.js` | — |
 | `table-fx.js` | `table-state.js` | `qol.js` |
 | `table-help.js` | `util.js`, `table-state.js` | — |
 | `table-hold-ping.js` | `data-io.js`, `util.js`, `table-state.js` | — |
-| `table-hud.js` | `data-io.js`, `sys-ui.js`, `util.js`, `tr-view.js`, `conds.js`, `combat.js`, `table-state.js`, `token-side.js`, `table-pop.js` | `conds.js`, `systems.js`, `quick.js`, `tabs.js`, `app.js`, `mini-sheet.js` |
+| `table-hud.js` | `data-io.js`, `sys-ui.js`, `util.js`, `tr-view.js`, `conds.js`, `combat.js`, `table-state.js`, `token-side.js`, `table-pop.js` | `conds.js`, `systems.js`, `tabs.js`, `quick.js`, `app.js`, `mini-sheet.js` |
 | `table-menus.js` | `util.js`, `table-state.js`, `token-side.js`, `table-pop.js` | `systems.js`, `table-vision.js` |
 | `table-party.js` | `util.js`, `table-state.js` | `modal.js`, `systems.js`, `shop.js` |
 | `table-player.js` | `util.js`, `table-state.js` | `roll-fx.js` |
@@ -341,7 +344,7 @@
 | `ongoing.js` | `util.js`, `table-state.js`, `actor.js` | `gurps-core.js`, `conds.js`, `systems.js`, `chat.js`, `table.js` |
 | `turn-act.js` | `sys-ui.js`, `table-state.js`, `actor.js` | `gurps-core.js`, `conds.js`, `table.js` |
 | `turn.js` | `data-io.js`, `sys-ui.js`, `util.js`, `table-state.js`, `ongoing.js` | `gurps-core.js`, `conds.js`, `qol.js`, `systems.js`, `sound.js`, `chat.js`, `turn-act.js`, `table.js` |
-| `table-zones.js` | `data-io.js`, `sys-ui.js`, `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `gurps-man-pick.js`, `rtables.js`, `systems.js`, `quick.js`, `sound.js`, `chat.js` |
+| `table-zones.js` | `data-io.js`, `sys-ui.js`, `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `table-pop.js` | `gurps-man-pick.js`, `rtables.js`, `systems.js`, `sound.js`, `chat.js`, `quick.js` |
 | `table-items.js` | `data-io.js`, `util.js`, `table-state.js`, `inv-move.js`, `table-pop.js` | `gurps-core.js`, `systems.js` |
 | `mass-camp.js` | `util.js`, `table-state.js`, `party.js`, `mass-calc.js`, `mass-battle.js` | `modal.js`, `camp-log.js`, `lore.js` |
 | `party-money.js` | `data-io.js`, `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
@@ -358,7 +361,7 @@
 | `bestiary.js` | `data-io.js`, `util.js`, `lore-secrets.js`, `table-state.js`, `bestiary-net.js`, `party-notes.js`, `ui-morph.js` | `save-dirs.js`, `rules.js`, `lore.js`, `table.js` |
 | `book-frame.js` | `util.js`, `ui-morph.js` | `util.js`, `modal.js`, `quick.js`, `app.js` |
 | `lib-win.js` | `util-base.js`, `util.js`, `ui-morph.js` | `save-dirs.js`, `lore.js` |
-| `mini-sheet.js` | `util.js`, `table-state.js`, `ui-morph.js` | `gurps-core.js`, `quick.js`, `tabs.js`, `lore.js`, `home.js`, `app.js` |
+| `mini-sheet.js` | `fig-src.js`, `util.js`, `table-state.js`, `ui-morph.js` | `gurps-core.js`, `tabs.js`, `lore.js`, `home.js`, `quick.js`, `app.js` |
 | `net-screen.js` | `util.js`, `net-lore.js`, `ui-morph.js` | `gurps-core.js`, `prep.js`, `app.js` |
 | `sheet-layout-editor.js` | `util.js`, `ui-select.js`, `ui-morph.js` | — |
 | `spell-browse-d20.js` | `util.js`, `tr-view.js`, `ui-morph.js` | `modal.js`, `engine-dnd.js`, `engine-pf2.js` |
@@ -368,16 +371,17 @@
 | `prof-win.js` | `data-io.js`, `sys-ui.js`, `gurps-gear-kind.js`, `util.js`, `gurps-wv-sum.js`, `qol.js`, `ui-morph.js`, `book-frame.js` | `gurps-core.js`, `avpp-craft.js`, `app.js` |
 | `spellbook-d20.js` | `data-io.js`, `sys-ui.js`, `util.js`, `tr-view.js`, `ui-select.js`, `book-frame.js` | `spell-cast-d20.js` |
 | `spellbook.js` | `sys-ui.js`, `spell-cols.js`, `util.js`, `book-view.js`, `ui-select.js`, `book-frame.js` | `sys-ui.js`, `gurps-core.js`, `avpp-schools.js`, `spell-dmg.js`, `spell-cast.js` |
+| `token-fig.js` | `data-io.js`, `table-state.js` | — |
 | `char-import.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `modal.js`, `engine-gurps.js`, `lazy.js` | `versions.js`, `home.js`, `app.js`, `import-warn.js` |
 | `chron-graph.js` | `util.js`, `lazy.js`, `graph-core.js` | `app.js` |
 | `chron-play.js` | `util.js`, `lazy.js` | — |
-| `lore-events.js` | `util.js`, `modal.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `lore-names.js`, `lazy.js`, `lore-io.js`, `lore-pv.js` | `save-dirs.js`, `party-notes.js`, `app.js` |
+| `lore-events.js` | `fig-src.js`, `util.js`, `modal.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `lore-names.js`, `lazy.js`, `lore-io.js`, `lore-pv.js`, `token-fig.js` | `save-dirs.js`, `party-notes.js`, `app.js` |
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |
 | `table-notes.js` | `util.js`, `table-state.js`, `lore-pv.js` | `lore.js` |
 | `lore-screen.js` | `util-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `ui-morph.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
 | `gurps-wv-card.js` | `item-kind.js`, `util.js`, `shop.js` | `gurps-hands.js`, `app.js` |
 | `rules-compendium.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `spell-cols.js`, `gurps-gear-kind.js`, `util.js`, `books.js`, `tr-view.js`, `book-view.js`, `systems.js`, `shop.js` | `modal.js`, `gurps-core.js`, `tabs.js`, `cart.js`, `lore.js`, `app.js` |
-| `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js`, `hot-drag.js`, `table-vfx.js` | `util-dice.js`, `modal.js`, `systems.js`, `quick.js`, `chat.js`, `app.js` |
+| `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js`, `hot-drag.js`, `table-vfx.js` | `util-dice.js`, `modal.js`, `systems.js`, `chat.js`, `quick.js`, `app.js` |
 | `layout-tab.js` | `sys-ui.js`, `util.js`, `lazy.js`, `sheet-layout.js` | — |
 | `sheet-gurps-inv.js` | `sys-ui.js`, `gurps-gear-kind.js`, `gurps-limbs.js`, `item-kind.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `sheet-layout.js`, `gurps-wear.js`, `gurps-wv-card.js` | `conds.js`, `item-use.js`, `item-give.js`, `gurps-hands.js`, `app-menu.js`, `chat.js`, `app.js` |
 | `sheet-gurps-traits.js` | `util.js`, `book-view.js`, `engine-gurps.js`, `sheet-layout.js` | `app.js` |
@@ -386,10 +390,9 @@
 | `chron-events.js` | `util.js`, `lazy.js`, `campaign.js` | `save-dirs.js`, `app.js` |
 | `fom2-grow.js` | `util.js`, `modal.js`, `engine-fom2.js`, `campaign.js` | — |
 | `table-travel.js` | `util.js`, `table-state.js`, `campaign.js`, `travel-rules.js` | `systems.js`, `lore.js`, `travel-supply.js`, `table.js` |
-| `table-side.js` | `data-io.js`, `util.js`, `table-state.js`, `party.js`, `party-notes.js`, `ui-morph.js`, `dir-list.js`, `table-pop.js`, `cal-edit.js` | `actions.js`, `gurps-core.js`, `gurps-light.js`, `qol.js`, `quick.js`, `rules.js`, `sound.js`, `tabs.js`, `lore.js`, `home.js`, `chat.js`, `app.js`, `table-ref.js` |
+| `table-side.js` | `data-io.js`, `util.js`, `table-state.js`, `party.js`, `party-notes.js`, `ui-morph.js`, `dir-list.js`, `table-pop.js`, `cal-edit.js` | `actions.js`, `gurps-core.js`, `gurps-light.js`, `qol.js`, `rules.js`, `sound.js`, `tabs.js`, `lore.js`, `home.js`, `chat.js`, `quick.js`, `app.js`, `table-ref.js` |
 | `sheet-export.js` | `ui-flags.js`, `util.js`, `sheet-layout.js` | `save-dirs.js`, `app.js` |
-| `token-fig.js` | `data-io.js`, `table-state.js` | — |
-| `export-tab.js` | `util.js`, `engine-gurps.js`, `lazy.js`, `sheet.js`, `sheet-export.js`, `token-fig.js` | `util-themes.js`, `save-dirs.js` |
+| `export-tab.js` | `util.js`, `engine-gurps.js`, `lazy.js`, `sheet.js`, `token-fig.js`, `sheet-export.js` | `util-themes.js`, `save-dirs.js` |
 | `sheet-dnd.js` | `sys-ui.js`, `util.js`, `tr-view.js`, `icons.js`, `conds.js`, `engine-dnd.js`, `sheet-layout.js`, `campaign.js`, `sheet.js` | `gurps-core.js`, `dnd-extra.js`, `craft-dnd.js`, `item-use.js`, `item-give.js`, `soft-rules.js`, `rules.js`, `spell-browse-d20.js` |
 | `sheet-pf2.js` | `sys-ui.js`, `util.js`, `tr-view.js`, `conds.js`, `engine-pf2.js`, `sheet-layout.js`, `campaign.js`, `sheet.js` | `modal.js`, `gurps-core.js`, `craft-pf2.js`, `item-use.js`, `item-give.js`, `soft-rules.js`, `rules.js`, `spell-browse-d20.js` |
 | `jump-find.js` | `data-io.js`, `util.js`, `conds.js`, `systems.js`, `rules.js` | `sound.js`, `lore.js`, `net.js`, `app.js`, `table.js` |
@@ -401,6 +404,7 @@
 | `dice3d-geo.js` | — | — |
 | `mapmaker-geom.js` | — | — |
 | `dice3d-art.js` | `dice3d-geo.js` | — |
+| `map-3d-tok.js` | `map-3d-models.js` | — |
 | `mapmaker-gen.js` | `mapmaker-geom.js` | — |
 | `mapmaker-levels.js` | `mapmaker-gen.js` | — |
 | `card-grid.js` | — | — |
@@ -415,12 +419,11 @@
 | `terrain-table.js` | `util.js`, `table-state.js`, `map-nest.js`, `terrain.js`, `mapmaker-geom.js`, `map-3d-height.js` | — |
 | `table-vision.js` | `util.js`, `table-state.js`, `gurps-light.js`, `table-facing.js`, `terrain.js`, `terrain-table.js` | `conds.js`, `item-light.js`, `systems.js` |
 | `map-3d-kinds.js` | — | — |
-| `map-3d-models.js` | — | — |
-| `map-3d-solid.js` | `map-3d-kinds.js`, `map-3d-models.js` | — |
-| `map-3d-tok.js` | `map-3d-models.js` | — |
-| `map-3d-floor.js` | `map-3d-solid.js`, `map-3d-tok.js` | — |
+| `map-3d-solid.js` | `map-3d-models.js`, `map-3d-kinds.js` | — |
+| `map-3d-floor.js` | `map-3d-tok.js`, `map-3d-solid.js` | — |
 | `map-3d-sky.js` | — | — |
 | `map-3d.js` | `map-3d-sky.js` | — |
+| `fig-view.js` | `fig-src.js`, `map-3d-models.js`, `map-3d.js` | — |
 | `map-3d-cam.js` | `util.js`, `table-state.js`, `table-facing.js`, `map-3d.js` | — |
 | `map-3d-vol.js` | — | — |
 | `mapmaker-data.js` | — | — |
@@ -435,7 +438,7 @@
 | `table-props.js` | `table-state.js`, `props.js`, `wall-mats.js` | — |
 | `dice3d.js` | `util-dice.js`, `dice3d-geo.js`, `dice3d-art.js`, `dice3d-2d.js`, `dice3d-gl.js` | `roll-fx.js`, `qol.js` |
 | `gmscreen.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `table-state.js`, `bestiary-net.js`, `ui-morph.js`, `lazy.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `win-float.js`, `chron-views.js`, `table-enc.js`, `card-grid.js`, `encounter-rules.js` | `lore-win.js`, `prep.js`, `app.js`, `gm-rels.js`, `table.js` |
-| `map-3d-table.js` | `util.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `map-nest.js`, `table-vfx.js`, `terrain.js`, `token-fig.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-tok.js`, `map-3d-floor.js`, `map-3d.js`, `map-3d-cam.js`, `map-3d-vol.js`, `table-doors.js`, `table-props.js` | `table-vision.js`, `table.js` |
+| `map-3d-table.js` | `util.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `map-nest.js`, `table-vfx.js`, `terrain.js`, `token-fig.js`, `mapmaker-geom.js`, `map-3d-tok.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-floor.js`, `map-3d.js`, `map-3d-cam.js`, `map-3d-vol.js`, `table-doors.js`, `table-props.js` | `table-vision.js`, `table.js` |
 | `mapmaker-3d.js` | `util.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d.js` | — |
 | `mapmaker-events.js` | `util.js`, `map-nest.js`, `mapmaker-levels.js`, `click-table.js`, `mapmaker-data.js` | `app.js` |
 | `mapmaker-make.js` | `util.js`, `mapmaker-gen.js`, `mapmaker-levels.js`, `mapmaker-data.js`, `mapmaker-furnish.js`, `mapmaker-outdoor.js`, `mapmaker-scale.js` | `save-dirs.js`, `app.js`, `props.js`, `house-gen.js` |
@@ -446,7 +449,7 @@
 | `sheet-gurps-click.js` | `util.js`, `campaign.js`, `gurps-wear.js`, `pts-grant.js`, `click-table.js` | `util-base.js`, `modal.js`, `conds.js`, `camp-log.js`, `gurps-fright.js`, `improve.js`, `rules.js`, `app.js`, `gurps-tech-auto.js`, `spell-browse.js` |
 | `table-click.js` | `table-click-combat.js`, `table-click-scene.js`, `table-click-token.js`, `click-table.js` | — |
 | `table-draw.js` | `util.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `wall-mats.js`, `table-bars.js`, `table-below.js`, `table-doors.js`, `table-props.js` | `systems.js`, `turn-act.js`, `table-vision.js` |
-| `table-input.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `terrain.js`, `grid-snap.js` | `util.js`, `systems.js`, `quick.js`, `net.js`, `turn-act.js`, `table-vision.js` |
+| `table-input.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `conds.js`, `combat.js`, `table-state.js`, `table-facing.js`, `terrain.js`, `grid-snap.js` | `util.js`, `systems.js`, `net.js`, `quick.js`, `turn-act.js`, `table-vision.js` |
 | `table-links.js` | `data-io.js`, `util.js`, `table-state.js`, `grid-snap.js` | `pets.js` |
 | `table-panels.js` | `data-io.js`, `sys-ui.js`, `util.js`, `engine-fom2.js`, `conds.js`, `combat.js`, `table-state.js`, `inv-move.js`, `party.js`, `ui-morph.js`, `token-side.js`, `dir-list.js`, `house-gen.js`, `pts-grant.js`, `wall-mats.js`, `table-pop.js`, `table-enc.js`, `table-sky.js`, `actor.js`, `encounter-rules.js`, `table-props.js` | `gurps-core.js`, `camp-log.js`, `gurps-light.js`, `gurps-man-pick.js`, `item-use.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `home.js`, `chat.js`, `scene-presets.js`, `table-float.js`, `turn.js`, `party-money.js`, `travel-supply.js`, `chron.js`, `table-vision.js` |
 | `table-path.js` | `grid-snap.js` | — |
@@ -973,6 +976,7 @@
 - 3D карт и стола (13.12.2026, рабочий режим с 23.12.2026) — не окно, а второй вид того же холста; по умолчанию 2D, на столе каждый включает у себя (`localStorage` `vtt:3d` хранит только ракурс и высоту стен). `map-3d.js` — сцена three.js `makeStage` (земля по высотам, камера, солнце `sunAt(час)`, слой разметки — холст 2D поверх земли; `three.js` грузится `import()` при первом включении); `map-3d-solid.js` — стены, двери, окна, предметы (одинаковое одной пачкой `InstancedMesh`; дома и деревья — слои той же картинки); `map-3d-kinds.js` — какая картинка встает и на какую высоту (высоты — для вида, не правила); `map-3d-tok.js` — фигурки токенов; `map-3d-height.js` — высоты. Стол: `map-3d-table.js`, мост `TS.d3` — рисует прежний `drawNow` в разметку, точку карты под мышью дает луч (`worldOf`, `scr` в `table-state.js`), поэтому инструменты стола общие для 2D и 3D. Картограф: `mapmaker-3d.js`, сцена для стола — `mapmaker-scene.js` (`sc.map3` — картинка без поднятых предметов, `sc.obj3` — сами предметы, `sc.hgt` — высоты; при смене карты их снимает `dropMap3`). Игроку — то же, что в 2D: туман, скрытые токены, стены неразведанного спрятаны; рельеф земли под туманом виден силуэтом. Новое на столе, что рисуется в точках экрана, брать через `scr`, а не считать от `TS.view`. Проверка `m3d1`.
 - 3D: модели, сеть и переходы (26.12.2026, решения автора: «моделирование всего можно через тот же блендер», «несколько базовых моделек… привязать к персам», «конечно же своя камера», «нормально должны работать переходы со сцен»). Модели: `tools/blender/*.py` собирает `app/assets/models/*.bin` и `design/models3d/*.blend` (как — `design/models3d/README.md`), читает `map-3d-models.js`; набор грузится, только когда на карте есть предмет из него, у слабого компьютера и без видеокарты — `-lite`. Фигурка персонажа — `ch.token.fig`, статиста — `t.fig` (`token-fig.js`), пусто — карточка с картинкой. Вид у каждой сцены свой — `sc.v3` (ставит ведущий, у игрока включается сам, переключить у себя можно). Видео по сети нет: игрок рисует сам, своей камерой, а что видно, решает ведущий — `net-view.js` (`forPlayers`, чистые функции без Electron) убирает из стола токены, которых персонаж игрока не видит; кто кого видит, считает стол ведущего (`seesOf` в `table-pub.js`). Без персонажа под туманом игрок не получает ни одного токена. Отправка стола — `table-push.js` (`makePush`), просьбы игроков (дверь, переход, вещи, свой токен) — `net-zone.js`. Переходы — `table-links.js` (`T.links`): `sc.links = [{ id, x, y, name, k: stairs|hatch|portal|pass, to: { sid, id }, locked, hidden, flat, r }]`, инструмент «Переход» (J); токен переносится записью в другую сцену с меткой `via`, `keepMoved` не дает Ctrl+Z сделать двойника. Партия может разделиться: `TS.store.plOwn.m` — персонаж → сцена, игроку уходит его сцена (`payload.sub`), «Позвать всех» сбрасывает. Низ и верх стены (`w.b`, `w.t`) и рост глаз (`T.eyes`) — общие для 2D и 3D. Проверки `m3d1`, `lnk1`, `net10`, `net11`.
 - 3D: этажи, камера и области заклинаний (27.12.2026, решение автора по находкам 3D Canvas, Levels, Depth Blur и Volumetric Templates; код свой). Нижние этажи: `map-3d-floor.js` — до трех вниз, видны по галочке «ниже» (`TS.ui.below`) и только у ведущего, игроку нижний этаж не отправляется; размытие по глубине и небо по часам сцены — `map-3d-sky.js` (у слабого компьютера без размытия); в 2D то же под прозрачными местами картинки — `table-below.js`. Камера — `map-3d-cam.js`: «Следить» (выбранный токен, в бою — чей ход) и «Из глаз» (Esc, колесо назад или кнопка возвращают прежний вид). Силуэт фигурки за препятствием — stencil в `map-3d-tok.js`, поэтому холстам размытия нужен `stencilBuffer`. Области: кого задевает, решает один расчет `T.tpl.hits(t, k)` (`table-tpl.js`) — для подсветки, целей и 3D; у области свои `part` (порог), `vol` и `z` (высота), `el` (стихия), выбор панели — `vtt:tpl`; объемный вид — `map-3d-vol.js`. Проверка `v3d1`.
+- Фигурка вместо портрета (27.12.2026, решение автора по 3D Portraits): отметка `token.pm` у персонажа, `t.pm` у статиста; адрес картинки дает `figSrc` (`app/fig-src.js`), своих проверок в экранах не писать. Любую картинку `assets/models/fig-*.webp` крупнее 72 px `app/fig-pic.js` дает повернуть: поверх встает один на приложение холст (`app/fig-view.js`, ленивый, `need('figView')`), щелчки получает сама картинка. Поэтому обложка страницы лора — просто `p.img` с адресом фигурки. Ракурс и масштаб повторяют `thumbs` из `tools/blender/kit.py`: меняешь там — меняй и здесь. Проверка `fgp1`.
 - Лор по разбору vvd.world (13.12.2026): `app/lore-names.js` — другие имена страниц и ссылки по падежам; `app/lore-hist.js` — история версий страниц и записок; `app/lore-pv.js` — превью страницы (ссылки, заметки стола со страницей лора); `app/lore-io.js` и `main-lore.js` — импорт Markdown (Obsidian, Notion) и выгрузка архивом .zip. Проверка `lnx1`.
 - Вид листа «Инвентарь» в духе «Ведьмака 3» (13.12.2026): `app/sheet-gurps-inv.js` — сетка вещей, манекен по расе и полу или `C.fullArt`, слоты, подсказка (выбор у персонажа `C.view = 'witcher'`, по умолчанию обычный); `app/gurps-wear.js` — общее «надеть броню» для куклы и этого вида; цвета `assets/tokens/sheet-new.css`, раскладка `css/sheet-new.css`. Проверка `wv1`; геометрия замером (симметрия фигуры, ряды, размеры ячеек и зазоры, контраст кнопок, ничего не наезжает; 1440, 1280, 390, обе темы) — `invg1` (в `npm run ui`), функции вещей (граната «Бросить», яд «Нанести», прочность, колчан, СП по видам урона, «Переименовать») — `invf1`, снимки `notes/inv-check`; строка разделов «Нового» — кнопки всех разделов сразу, проверка `wvt1`. Книга профессий АвПП (`app/prof-win.js`) в том же виде: круг ингредиентов, карточка вещи, листание закладок; раскладка `css/prof-new.css`, общие части — `wvMoney`, `wvLoad` из `sheet-gurps-inv.js`. Проверка `pw3`.
 - Общее меню в духе «Ведьмака 3» (13–14.12.2026; решения автора: Tab, цвет «бирюза / золото», главная = открытое меню, названия Мир, Компендиум, Инструменты; полоса разделов — вид «А» по умолчанию, меню поверх экрана — вид «Б»): `app/app-menu.js` (`G$.MainMenu`) — меню поверх экрана по Tab и кнопке «Меню» (`#menuBtn`), сводка персонажа, 6 разделов с подразделами («Играть» — прежние «Стол» и «Сеть», плитки выбора; `app/prep.js` — «Подготовка»: стол кампании без сервера, `G$.Prep.camp()/on()`, событие `prep-camp`); `app/hotkeys.js` — клавиши персонажа I (инвентарь), K (профессии), J (журнал), Y (навыки), P (заклинания) по `e.code`, метка стола — G, проверка `key5`; `app/table-store.js` — у каждой кампании свое хранилище сцен и заготовок врагов, `app/table-copy.js` — «Взять из другой кампании», проверки `tcs1`, `el-tcs2`, урезанное меню игрока; главная (`home.js`) — те же разделы сверху (`MainMenu.homeHtml`), под ними вкладки кампаний; стили `css/ux-menu.css` (префикс `mnu-`), цвета `assets/tokens/menu.css`, цвет — акцент вида оформления (`uiLook.getAcc`). Вид меню — `Qol` `uiMode` (14.12.2026): `bar` — «А — полоса разделов» (по умолчанию: разделы в шапке, вторая строка — подразделы, `#topAct` и сводка; на узком экране — 5 кнопок внизу), `tab` — «Б — меню поверх экрана»; Tab открывает меню поверх экрана при обоих. «Старого интерфейса» нет (убран 22.12.2026, решение автора; сохраненный вид `old` открывается как меню поверх экрана). Подраздел открывает сразу свою часть экрана (у «Сети» — `state.netPart`). Счетчики на разделах — только из готовых чисел (замечания «Создания», персонажи, записи лора). Проверка `mnu1`. Строка поиска в шапке «Поиск по правилам и справочнику…» (14.12.2026, оба вида меню): Enter, лупа `#compBtn` внутри строки и Ctrl+Q открывают компендиум с набранным текстом (`MainMenu.hdrQ`); кнопкам экрана в шапке место нужнее — строка сжимается до лупы; на узком экране — лупа; проверка `hq1`. Кнопки экрана в шапке (`#topAct`) в обоих видах меню — одной строкой: сначала строка поиска сжимается до лупы, потом вкладки и кнопки становятся значками, потом лишние уходят в «⋯» сразу за ними (`barFit`, `body.ui-fit`); проверка `hfit1`. На узком экране (до 700 px, решение автора 17.12.2026) шапка — одним рядом: «Меню», значки шапки и кнопки экрана, не влезшие — в «⋯» в конце ряда (`app/menu-row1.js`, `body.ui-row1`), фон шапки непрозрачный; проверки `hfit1`, `au6`. Плавающие окна (14.12.2026): `app/win-float.js` (`WinFloat.register({name, sel, head, key, camp, min, modal, dock, edges, match, onBox})`) — перетаскивание за заголовок, размер за любой край и угол, ручка в углу, наименьший размер, окно ниже шапки и на экране (и после смены размера и вида меню), место и размер в localStorage `vtt:wf:<ключ>[:кампания]`, двойной щелчок по заголовку — размер по умолчанию, Alt+стрелки — место, Alt+Shift+стрелки — размер; подключение окон — `app/win-float-adapters.js` (быстрый лист, книги, мини-лист, лор и журналы стола, окно броска, «Свободный бросок», Компендиум, «Звук», лавка — боковая панель только по ширине; с 17.12.2026 — бестиарий и настройки токена; своего кода перетаскивания у окон нет, после перетаскивания рукой окно получает событие `wf-end`); стили `css/win-float.css`; проверка `wf1`. Ряды фильтров (15.12.2026): общий класс `.frow` (`css/ux-frow.css`, базовые правила через `:where`, своя раскладка экрана сильнее) — перенос вместо наслоения, поле поиска забирает место, кнопки не сжимаются; у рядов главной, библиотеки и книги лора, лавки, книги заклинаний, профессий, бестиария, настроек и мастерской; проверка `frw1` (1920, 1440, 1280, 390). Окно выбора с превью (15.12.2026): `app/pick-win.js` (`PickWin.html({title, cur, groups})` — кнопка с текущим и скрытые настоящие карточки; `PickWin.open({title, groups, onPick})` — из кода; стили `css/pick-win.css`) — окно карточек по группам с поиском, щелчок по копии нажимает настоящую карточку (обработчики экранов прежние); тема листа в «Макет» → «Оформление» и на первом шаге создания (`sheetThemeMenu`); проверка `pkw1`. Значки шапки и кубы (15.12.2026, решение автора): в шапке нет кнопок с одним текстом — «±» модификаторов к броску (`#bskBtn`, свой значок, число рядом только при модификаторах; `BSK_SVG` в `util-dice.js`), справка — значок, этап персонажа GURPS — значок; кнопки экрана (`#topAct`) в новом интерфейсе всегда значками, подпись — в `aria-label` и подсказке ui-tip (`barIcons` в `app-menu.js`); «Свободный бросок» — ряд кубов d4–d100 со своими значками (`TRAY_DICE`, стили `css/ux-dice.css`); проверка `hic1`. Разным действиям — разные значки (замечание автора 15.12.2026): «Создание» — палочка, «Изменить» — карандаш, этап «создание» — человечек с карандашом, этап «игра» — «пуск», «Хроника» — блокнот, «История версий» — часы, «Проверка правил» — лист с лупой; на узком экране у значков шапки подпись — в aria-label и подсказке ui-tip через 1 с (`topAct` в `app.js`, не системный title); проверки `icd1` (все экраны и системы, 1440, 1280, 390) и `el-icd` (Electron). Главная (15.12.2026): порядок блоков списка — вкладки кампаний, сведения о кампании, «Персонажи» и действия, поиск, действия над выбранными, список; подпись строки на узком экране переносится; проверка `hom1` (1920, 1440, 1280, 390). Настройки в новом интерфейсе (14.12.2026): `app/settings-ui.js` (`SetUi`) раскладывает готовую страницу `settings.js` по группам слева (Вид, Звук, Листы и броски, Стол, Данные, Помощь, О программе), блоки сворачиваются, поиск по всем группам; карта — `notes/menu-witcher/settings-map.md`; для проверок `SetUi.revealAll()`. Проверка `set1`.

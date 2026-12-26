@@ -471,4 +471,4 @@ const memo = () => {
 };
 const memoSet = p => localStorage.setItem(KEY, JSON.stringify({ ...memo(), ...p }));
 
-export { makeStage, barHtml, barAct, memo, memoSet };
+export { three, makeStage, barHtml, barAct, memo, memoSet };

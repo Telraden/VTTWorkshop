@@ -125,7 +125,8 @@ function makeViews(X) {
       ${filesHTML(p, true)}<p class="muted small">Ссылка на страницу: <code>[[Название]]</code> или <code>[[Название|текст]]</code>. «Секрет» скрывает абзац, ячейку таблицы или пункт списка от игроков. ${RichEdit.HINT} «@» — упоминание персонажа, сцены или страницы.</p>
       <div class="row gap">\
         <button type="button" class="btn ghost sm" data-lfadd="1">${icon('import')}Прикрепить файл</button>\
-        <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>${
+        <button type="button" class="btn ghost sm" data-limg="1">${icon('import')}${p.img ? 'Заменить обложку' : 'Обложка'}</button>\
+        <button type="button" class="btn ghost sm" data-lfig="1" data-tip="Объемная фигурка вместо картинки: ее можно повернуть">${icon('character')}Фигурка</button>${
           p.img ? `<button type="button" class="btn ghost sm" data-limgx="1">Убрать обложку</button>` : ''
         }\
         <span \

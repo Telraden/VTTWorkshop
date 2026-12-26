@@ -1,6 +1,7 @@
 import { TS, netOwn, can, charOwn } from './table-state.js';
 import { G$, bus, reg } from './reg.js';
 import { Morph } from './ui-morph.js';
+import { figSrc } from './fig-src.js';
 import { HTM, cleanHTML, esc, extBtn, icon, escLayer } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
 // его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
@@ -79,7 +80,7 @@ function makeMini(T) {
   }
   // ---------- содержимое ----------
   function descHTML(t, ch) {
-    const pic = (ch && (ch.portrait || ch.pic)) || t.img || (ch && ch.token && ch.token.img) || '',
+    const pic = figSrc(ch || t) || (ch && (ch.portrait || ch.pic)) || t.img || (ch && ch.token && ch.token.img) || '',
       name = (T.shownName ? T.shownName(t) : t.name) || 'Без имени',
       facts = ch ? (ch.facts || []).filter(x => x && x.v && LOOK.test(String(x.k || '').trim())) : [],
       // у чужого персонажа игрок получает только внешность (look из сети: [[k, v]])
@@ -156,7 +157,7 @@ function makeMini(T) {
     const el = W.el;
     el.querySelector('.mns-nm').textContent = (T.shownName ? T.shownName(t) : t.name) || 'Токен';
     el.querySelector('.mns-cls').morphHTML = ch && G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(ch) : '';
-    const pic = (ch && ch.portrait) || t.img || '';
+    const pic = figSrc(ch || t) || (ch && ch.portrait) || t.img || '';
     el.querySelector('.mns-pic').morphHTML = pic ? `<img src="${esc(pic)}" alt="">` : icon('character');
     el.querySelector('.mns-tabs').morphHTML = own
       ? [

@@ -1,5 +1,7 @@
 import { Icons } from './icons.js';
 import { Modal } from './modal.js';
+import { figHtml } from './token-fig.js';
+import { figKey, figUrl } from './fig-src.js';
 import { $, $$, HTM, askText, clone, esc, icon, toast, uid, askOk } from './util.js';
 import { later } from './lazy.js';
 // стол — ленивый модуль: вызов метода загружает его (lazy.js)
@@ -272,6 +274,18 @@ function makeEvents(X) {
         X.persist();
         X.draw();
       }
+      return;
+    }
+    if (t.dataset.lfig) {
+      const box = Modal.open(`<h2>Фигурка на обложке</h2>${figHtml(figKey(p.img), null)}`);
+      box.addEventListener('click', e => {
+        const f = e.target.closest('[data-tkfig]');
+        if (!f) return;
+        p.img = figUrl(f.dataset.tkfig);
+        Modal.close();
+        X.persist();
+        X.draw();
+      });
       return;
     }
     if (t.dataset.limgx) {

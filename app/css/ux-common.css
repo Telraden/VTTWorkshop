@@ -1232,3 +1232,27 @@ body.f-pgwide .side-art {
   opacity: 0;
   cursor: pointer;
 }
+
+/* фигурка вместо картинки: портрет, обложка страницы лора (fig-pic.js, fig-view.js) */
+img[src*='assets/models/fig-'] {
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+img.fig3 {
+  cursor: grab;
+  touch-action: pan-y;
+}
+img.fig3:active {
+  cursor: grabbing;
+}
+img.fig3-on {
+  opacity: 0;
+}
+.fig3-cv {
+  position: fixed;
+  z-index: 100000;
+  pointer-events: none;
+}
+.lr-cover[src*='assets/models/fig-'] {
+  height: 300px;
+}
