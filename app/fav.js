@@ -165,17 +165,37 @@ document.addEventListener('focusin', e => {
   if (b) showStar(b);
 });
 // ---------- блок «Избранное» над листом ----------
+// Пока избранного нет, вместо блока — звезда в шапке листа (решение автора 26.12.2026): щелчок показывает, как собрать броски
+const EMPTY = 'Здесь соберутся любимые броски: наведи на бросок листа и нажми звезду рядом с ним.';
+function headStar(on) {
+  const head = $('.shead'),
+    old = $('.shead .sh-fav');
+  // лист закрыт: сверка разметки могла оставить звезду (data-mkeep) на другом экране
+  document.querySelectorAll('.sh-fav').forEach(x => (!on || x !== old) && x.remove());
+  if (!head || !on) return;
+  if (old) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sh-fav';
+  b.dataset.favhelp = '1';
+  b.dataset.mkeep = '1';
+  b.dataset.tip = 'Избранное: пока пусто';
+  b.setAttribute('aria-label', 'Избранное: пока пусто');
+  b.textContent = '☆';
+  const nm = head.querySelector('.sh-nm');
+  if (nm) nm.after(b);
+  else head.append(b);
+}
 const chip = (x, i, del) =>
   `<span class="fav-c"><button type="button" class="fav-run" data-favrun="${i}" data-tip="${esc(x.name)}${x.val ? ' ' + esc(x.val) : ''} — бросить">${esc(x.name)}${
     x.val ? ` <b>${esc(x.val)}</b>` : ''
   }</button>${del ? `<button type="button" class="fav-x" data-favdel="${i}" data-tip="Убрать из избранного" aria-label="Убрать из избранного: ${esc(x.name)}">×</button>` : ''}</span>`;
 function boxHtml(id) {
-  const L = list(id);
   return (
     '<b class="fav-h" data-tip="Избранные броски этого персонажа">★ Избранное</b>' +
-    (L.length
-      ? L.map((x, i) => chip(x, i, true)).join('')
-      : '<span class="fav-empty small muted">Здесь соберутся любимые броски: наведи на бросок листа и нажми звезду рядом с ним.</span>')
+    list(id)
+      .map((x, i) => chip(x, i, true))
+      .join('')
   );
 }
 let busy = false;
@@ -186,6 +206,7 @@ function paint() {
     old = $('#favBox');
   const editing = G$.Sheet && G$.Sheet.editing && G$.Sheet.editing();
   if (!id || !sheet || editing) {
+    headStar(false);
     if (old) old.remove();
     return;
   }
@@ -208,6 +229,11 @@ function paint() {
       }
     });
     if (dirty) persist();
+    headStar(!list(id).length);
+    if (!list(id).length) {
+      if (old) old.remove();
+      return;
+    }
     // не на первой вкладке блок прячется, а не убирается: при возврате он на месте, без пересоздания (без мигания)
     if (!firstTab()) {
       if (old) old.hidden = true;
@@ -281,10 +307,16 @@ function quickHtml(id) {
 document.addEventListener(
   'click',
   e => {
-    const t = e.target.closest && e.target.closest('[data-favst], [data-favrun], [data-favdel]');
+    const t = e.target.closest && e.target.closest('[data-favst], [data-favrun], [data-favdel], [data-favhelp]');
     if (!t) return;
     e.preventDefault();
     e.stopPropagation();
+    if (t.dataset.favhelp) {
+      const r = t.getBoundingClientRect(),
+        P = G$.InfoPop;
+      if (P) P.toggle(P.tipHTML('Избранное', '', EMPTY), r.left - 12, r.bottom - 6, t);
+      return;
+    }
     if (t.dataset.favst) {
       const b = t.previousElementSibling;
       if (b && b.matches(SEL)) toggle(b);

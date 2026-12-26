@@ -76,6 +76,11 @@ async function run(b, W) {
   // ---------- прокрутка и щелчки: журнал GURPS, страница после щелчка становится короче ----------
   await p.evaluate(() => document.querySelector('#view [data-ptab="jt"]').click());
   await T(500);
+  // дата кампании свернута до кнопки (решение автора 26.12.2026)
+  await p.evaluate(() => (document.querySelector('[data-calopen="1"]') || { click() {} }).click());
+  await T(400);
+  await p.evaluate(() => scrollTo(0, 0));
+  await T(300);
   let s = await st();
   if (SHOTS && W === 1440) await p.screenshot({ path: path.join(DIR, 'top-1440-full.png') });
   ok('у начала страницы шапка видна', !s.up, s);

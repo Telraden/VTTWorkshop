@@ -13,20 +13,36 @@
 .g-skt .g-skn > .g-ic, .g-skt .g-skn > img, .g-skt .g-skn > .ico { width: 20px; height: 20px; margin: 1px 0 0; vertical-align: top; }
 .g-skt .g-skn > img.g-ic.g-art { width: 20px; height: 20px; }
 .g-skt td.g-skl { white-space: nowrap; }
+/* очки — по центру своего столбца, ровно под «Оч.» */
+.g-skt tr:not(.g-grp-h) > :nth-child(3) { text-align: center; }
 .g-skt .g-skr { display: none; }
 
 /* «Бой»: подсказка у буквы парирования (U, F) */
 .g-wp td.g-wpa[data-tip] { cursor: help; }
 
 @media (max-width: 600px) {
-  /* навыки: таблица не шире блока, длинное название переносится, × остается рядом с уровнем */
-  .g-skt { table-layout: auto; }
-  .g-skt td:first-child { overflow-wrap: break-word; width: 100%; }
-  .g-skt td, .g-skt th { padding-left: .3rem; padding-right: .3rem; }
-  /* «Отн.» — под названием, а не своим столбцом: так уровень и × помещаются в ширину */
+  /* навыки и черты (решение автора 26.12.2026): строка плотная — название, под ним английское и уровень от атрибута; карандаша,
+     «×» и «описание» в строке нет, они в карточке по нажатию на название. Столбцы очков и уровня — одной ширины у всех групп */
+  .g-skt { table-layout: fixed; }
+  .g-skt td, .g-skt th { padding: .3rem .3rem; }
   .g-skt td.g-skrc, .g-skt thead th:nth-child(2) { display: none; }
-  .g-skt .g-skr { display: block; font-size: .8em; }
-  .g-skt td.g-skl .g-del { margin-left: .2rem; }
+  .g-skt thead th:nth-child(3) { width: 2rem; }
+  .g-skt thead th:nth-child(4) { width: 3.8rem; }
+  .g-skt :is(td, thead th):is(:nth-child(3), :nth-child(4)) { text-align: center; padding-inline: 0; }
+  .g-skt td:first-child { overflow-wrap: break-word; }
+  .g-skt td.gy-host { padding-right: .3rem; }
+  .g-skt td.g-skl .roll { width: 3.4rem; }
+  .g-skt .g-skn { line-height: 1.25; }
+  .g-skt .g-skn .nm2 { display: inline; }
+  .g-skt .g-skn .nm2 > span { display: block; }
+  .g-skt .g-skn .nm2 > small { display: inline; }
+  .g-skt .g-skr { display: inline; font-size: .8em; white-space: nowrap; }
+  .g-skt .g-skr::before { content: ' · '; }
+  .g-skt :is(.gy-pen, .g-del) { display: none; }
+  .g-tr li > :is(.gy-pen, .g-del), .g-tr li .g-td, .g-tr li .g-tbr { display: none; }
+  .g-tr li { padding: .35rem 0; }
+  .g-tr li > b { min-width: 2.6em; }
+  .g-tr li > .g-lock { order: 3; }
 
   /* «Бой»: оружие карточками. 1-я строка — название, урон, навык; 2-я — режим, досягаемость, парирование; боезапас — ниже */
   /* только GURPS и АвПП: «Атаки» D&D (d-atk) и «Удары» PF2e (p2-wp) — обычные таблицы, их строки не прятать (26.12.2026) */
@@ -189,11 +205,12 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 /* раны и усталость: пороги */
 .g-wnd { margin: 0.4rem 0; }
 .g-wnd > summary { cursor: pointer; font-weight: 600; }
+.g-wnd > summary > small { margin-left: 0.6rem; font-weight: 400; }
+.g-wnd > summary > .g-wnd-now { color: var(--bad); font-weight: 600; }
 .g-wnd-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.5rem; margin-top: 0.3rem; }
 .g-wnd-t td:first-child { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .g-wnd-t tr.past td { color: var(--c-text-3, #8a9aa8); }
 .g-wnd-t tr.cur td { color: var(--bad, #ef4a5f); font-weight: 600; }
-.blk.g-ad > .g-wnd { grid-column: 1 / -1; }
 .g-wnd-t { align-items: start; }
 .qw-shots { width: 3.2em; padding: 0.1rem 0.25rem; margin-right: 0.25rem; }
 .ch-burst { color: var(--c-text-2); }
@@ -226,6 +243,7 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 /* число у выбранной плашки — цветом надписи: приглушенное на золоте не читалось */
 .sb-t.on small { color: inherit; opacity: .8; }
 .sb-t.on { background: var(--c-accent, #2fb8ff); color: #04141c; border-color: transparent; font-weight: 600; }
+.sb-fb { display: none; }
 .sb-flt { flex-wrap: wrap; margin: 8px 0 2px; align-items: end; }
 .sb-l { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-ui-xs, .75rem); color: var(--c-text-3); }
 .sb-note { margin: 2px 0 6px; min-height: 1.1em; }
@@ -241,8 +259,12 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 .sb-foot { align-items: center; margin-top: 8px; }
 @media (max-width: 720px) {
   .sb-row { grid-template-columns: 1fr auto; } .sb-chip { display: none; }
-  /* отборы — по два в ряд: столбиком они занимали пол-экрана */
-  .sb-flt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .sb-flt select { width: 100%; min-width: 0; }
+  /* отборы свернуты под одну кнопку, раскрытые — по два в ряд */
+  .sb-fb { display: flex; justify-content: center; align-items: center; gap: .4rem; width: 100%; margin: 6px 0 2px; }
+  .sb-fb::after { content: '▾'; }
+  .sb-fb[aria-expanded='true']::after { content: '▴'; }
+  .sb-flt:not(.open) { display: none; }
+  .sb-flt.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .sb-flt select { width: 100%; min-width: 0; }
 }
 /* список заклинаний листа: поиск, вкладки школ, эффект */
 .sp-bar { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
@@ -289,28 +311,44 @@ tr[hidden] { display: none; }
 .inv-view { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; min-width: 0; }
 .inv-view .inv-q { flex: 1 1 12rem; min-width: 8rem; }
 .inv-view .seg { flex: none; }
-/* «Атрибуты и вторичные» в узком блоке (Макет, свои сетки): колонки переносятся, а не наезжают на соседний блок «Очки» */
-.w.w-gurps\.derived {
-  container-type: inline-size;
-  min-width: 0;
-}
-.blk.g-ad > * {
-  min-width: 0;
-}
-@container (max-width: 720px) {
-  .blk.g-ad {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 1.4rem;
-  }
-  .blk.g-ad > .g-der {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-}
-@container (max-width: 420px) {
-  .blk.g-ad {
-    display: block;
-  }
+/* «Карточка» (решение автора 26.12.2026): портрет и поля слева, рядом атрибуты с ЕЖ и ЕУ, под ними вторичные одним рядом.
+   Каждая ячейка — подпись и значение: подписи ряда на одной линии, значения — одной высоты (--g-val). */
+.w.w-gurps\.derived { container-type: inline-size; min-width: 0; }
+.g-card { --g-val: 2.25rem; margin-bottom: 0.7rem; }
+.g-card.has-id { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.8rem 1.4rem; align-items: start; }
+.g-id { display: grid; gap: 0.5rem; min-width: 0; }
+.g-id > .portrait { width: 7.5rem; height: 7.5rem; aspect-ratio: auto; max-width: none; }
+.g-id > .portrait > span { font-size: 0.85rem; line-height: 1.2; padding: 0 var(--pad-box); }
+.g-id > .portrait > span small { display: block; font-size: 0.72rem; }
+.g-id > .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+.g-id .fact { display: flex; align-items: baseline; gap: 0.4rem; }
+.g-nums { display: grid; gap: 0.9rem; min-width: 0; }
+.g-top { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem 1.8rem; }
+.g-card .g-attrs { display: grid; grid-template-columns: repeat(4, minmax(3.4rem, auto)); gap: 0.6rem; }
+.g-card .g-trks { gap: 0.6rem 1.2rem; margin: 0; }
+/* место под две цифры: «10» → «9» не сдвигает кнопки справа */
+.g-card .g-trk .stepper b { display: inline-block; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.g-card :is(.g-at, .g-trk, .g-der > div) { display: grid; grid-template-rows: auto var(--g-val); gap: 0.2rem; min-width: 0; align-items: center; justify-items: start; }
+.g-card .g-at { justify-items: stretch; text-align: center; }
+.g-card :is(.g-at, .g-trk, .g-der > div) > small { line-height: 1.2; font-size: var(--fs-ui-xs); }
+.g-card :is(.g-at, .g-der > div) :is(.roll, .lim > .roll) { min-width: 3.2rem; height: var(--g-val); padding-block: 0; }
+.g-card .g-at > :is(.roll, .lim) { width: 100%; }
+.g-card .g-at > .lim > .roll { width: 100%; }
+.g-card .g-der { display: flex; flex-wrap: wrap; gap: 0.7rem 1.2rem; align-items: end; }
+.g-card .g-der b { font-variant-numeric: tabular-nums; }
+.g-acts { min-height: var(--g-val); align-items: center; }
+@container (max-width: 560px) {
+  /* узкий лист: портрет с полями строкой, атрибуты — четыре равных столбца, вторичные — три, под столбцами атрибутов */
+  .g-card.has-id { grid-template-columns: minmax(0, 1fr); }
+  .g-id { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+  .g-id > .portrait { width: 4.5rem; height: 4.5rem; }
+  .g-id > .facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+  .g-top { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .g-card .g-attrs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .g-card .g-trks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .g-card .g-der { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem 0.6rem; }
+  .g-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .g-acts > .btn { justify-content: center; padding-inline: 0.4rem; }
 }
 /* лист GURPS на узком экране: поля шапки не выходят за край */
 div.fact {
@@ -325,3 +363,13 @@ div.fact {
 .tg:not(.editing) > .w.w-gurps\.points {
   align-self: start;
 }
+
+/* карточка записи в попапе «Описание» (gurps-rec-card.js): бросок и очки сверху, «Изменить» и «Убрать» снизу */
+.rc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; padding-bottom: 0.5rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--ln); }
+.rc-roll { font-variant-numeric: tabular-nums; }
+.rc-inf { color: var(--mu); font-size: 0.88rem; }
+.rc-inf b { color: var(--tx); }
+.rc-st { display: inline-flex; gap: 0.4rem; margin-left: auto; }
+.rc-more { margin: 0.5rem 0; }
+.rc-more > summary { color: var(--mu); font-size: 0.88rem; cursor: pointer; }
+.rc-bot { display: flex; gap: 0.5rem; margin-top: 0.6rem; }

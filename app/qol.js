@@ -645,7 +645,7 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
   let raf = 0;
   const keep = () => {
     raf = 0;
-    for (const t of document.querySelectorAll('.stabs')) {
+    for (const t of document.querySelectorAll('.stabs, .wv-tabs')) {
       if (t.scrollWidth <= t.clientWidth + 2) continue;
       const on = t.querySelector('.on');
       if (!on) continue;

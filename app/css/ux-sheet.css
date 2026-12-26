@@ -169,6 +169,51 @@
 #topAct > * {
   flex: none;
 }
+/* звезда «Избранного» в шапке, пока оно пусто (fav.js), и группа спасбросков D&D с общей подписью */
+.shead > .sh-fav {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--ln);
+  border-radius: var(--lk-r-ctl, var(--r-md));
+  background: transparent;
+  color: var(--ac);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.shead > .sh-fav:hover {
+  border-color: var(--ac);
+}
+.sh-sv {
+  display: inline-flex;
+  align-items: center;
+  padding-left: var(--pad-box);
+  background: var(--pan);
+  border: 1px solid var(--ln);
+  border-radius: var(--r-md);
+}
+/* на широком экране спасброски не сжимаются: не влезают рядом с хитами — броски уходят второй строкой */
+@media (min-width: 761px) {
+  .shead > .sh-rl:has(> .sh-sv) {
+    min-width: min(42rem, 100%);
+  }
+}
+.sh-rl button {
+  align-items: center;
+}
+.sh-sv > small {
+  margin-right: 0.3rem;
+  color: var(--mu);
+  font-size: 0.8rem;
+}
+.sh-rl .sh-sv button {
+  padding-inline: 0.35rem;
+  border-color: transparent;
+  background: none;
+}
 /* шапка листа на узком экране: «▾» сворачивает ее до портрета, имени и очков (по умолчанию свернута, аудит 3); на широком кнопки нет */
 .shead > .sh-fold {
   display: none;
@@ -187,8 +232,43 @@
     color: var(--tx);
     font-size: 1.1rem;
   }
-  .shead.sh-min > .sh-rs,
-  .shead.sh-min > .sh-rl {
+  .shead > .sh-fav {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: auto;
+  }
+  .shead > .sh-fav + .sh-fold {
+    margin-left: 0;
+  }
+  /* свернутая шапка (решение автора 26.12.2026): имя, под ним ЕЖ и ЕУ (хиты) одной строкой с кнопками; остальное — по «▾» */
+  .shead.sh-min > .sh-nm {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .shead.sh-min > .sh-nm > b {
+    max-width: 100%;
+  }
+  .shead.sh-min > .sh-rs {
+    order: 5;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 0.4rem 1rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .shead.sh-min > .sh-rs > .sh-res {
+    flex: none;
+    gap: 0.3rem;
+  }
+  .shead.sh-min > .sh-rs > .sh-res > .i {
+    display: none;
+  }
+  .shead > .sh-rl {
+    order: 6;
+  }
+  .shead.sh-min > :is(.sh-rl, .sh-ptsw),
+  .shead.sh-min > .sh-rs > .sh-rest {
     display: none;
   }
   /* 15.12.2026: раскрытая шапка — не больше 45% высоты экрана, лишнее прокручивается внутри нее */
@@ -203,7 +283,7 @@
     gap: 0.5rem;
     padding-block: var(--pad-box-sm);
   }
-  .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-ptsw),
+  .shead.sh-auto > :is(.sh-pic, .sh-rl, .sh-ptsw, .sh-fav),
   .shead.sh-auto > .sh-nm > :not(b),
   .shead.sh-auto .sh-res > .i,
   .shead.sh-auto .sh-rs > :is(.sh-rest, .sh-res:nth-child(n + 3)),
@@ -236,7 +316,7 @@
     background: none;
   }
   .shead.sh-auto > .sh-fold {
-    order: 1;
+    order: 7;
     margin-left: 0;
     flex: none;
   }

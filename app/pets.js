@@ -338,6 +338,18 @@ async function act(b, owner, c) {
   }
   if (k === 'del') return remove(owner, c);
 }
+// «Куда» у атак спутника — как в окне персонажа
+document.addEventListener(
+  'change',
+  e => {
+    const card = e.target.dataset && e.target.dataset.qwloc && e.target.closest('.w-pets .pet-card');
+    if (!card) return;
+    e.stopPropagation();
+    G$.Quick.embLoc(card.dataset.pet, e.target.value);
+    refresh(card.closest('.w-pets').dataset.pown);
+  },
+  true
+);
 // нажатия в разделе: свои кнопки и окно персонажа спутника. Ловятся раньше обработчиков листа хозяина (фаза захвата):
 // бросок или «−» по ЕЖ спутника не должны уйти листу хозяина
 async function onClick(e) {

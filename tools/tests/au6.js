@@ -205,6 +205,9 @@ const W = ms => new Promise(r => setTimeout(r, ms));
     await W(2200);
     await q.evaluate(() => VTT.go('char', { charId: VTT.state.char.id, tab: 'sheet' }));
     await W(1500);
+    // сначала «Карточка»: в «Инвентаре» ряд сумок не показан (решение автора 26.12.2026)
+    await q.evaluate(() => [...document.querySelectorAll('#view [data-ptab]')].find(x => /Карточка/.test(x.textContent)).click());
+    await W(700);
     const bb = await q.evaluate(() => {
       const bar = document.getElementById('bagBar'),
         m = document.querySelector('main');

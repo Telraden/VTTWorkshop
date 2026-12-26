@@ -772,7 +772,7 @@ const Sound = (() => {
       .join('') || '<p class="muted small">Файлов нет. Добавь свои звуки: mp3, ogg, wav, flac, m4a.</p>';
   const setBlock = s =>
     HTM`<section class="snd-set"><div class="snd-row"><input data-sv="setname" data-id="${s.id}" value="${esc(s.name)}">\
-      ${btn('set', s.id, playing === s.id ? icon('u-pause') + 'Остановить' : icon('u-play') + 'Включить', playing === s.id ? 'on' : '')}\
+      ${btn('set', s.id, playing === s.id ? icon('u-pause') + 'Остановить' : icon('u-play') + 'Включить', playing === s.id ? 'on' : 'ghost')}\
       ${btn('delset', s.id, icon('delete'))}</div>${s.tracks
         .map(
           t =>
@@ -816,7 +816,7 @@ const Sound = (() => {
     return HTM`<section class="snd-set snd-list${on ? ' on' : ''}" data-lrow="${esc(l.name)}"${lfind && !l.name.toLowerCase().includes(lfind) ? ' hidden' : ''}>\
       <div class="snd-row"><button type="button" class="x" data-sk="lfold" data-id="${l.id}" data-tip="${l.fold ? 'Развернуть' : 'Свернуть'}" aria-label="${l.fold ? 'Развернуть' : 'Свернуть'}">${icon(l.fold ? 'u-chevron-right' : 'u-chevron-down')}</button>\
       <input data-sv="lname" data-id="${l.id}" value="${esc(l.name)}" aria-label="Название плейлиста">\
-      ${btn('lplay', l.id, on ? icon('u-stop') + 'Стоп' : icon('u-play') + 'Играть', on ? 'on' : '')}</div>${
+      ${btn('lplay', l.id, on ? icon('u-stop') + 'Стоп' : icon('u-play') + 'Играть', on ? 'on' : 'ghost')}</div>${
         l.fold
           ? ''
           : HTM`<div class="snd-row"><select data-sv="lmode" data-id="${l.id}" data-tip="Порядок дорожек" aria-label="Порядок дорожек">${MODES.map(
@@ -915,7 +915,7 @@ const Sound = (() => {
       </div>
       <h3>Музыка: плейлисты</h3>\
       <div class="snd-row">${btn('newlist', '', icon('plus') + 'Плейлист', '')}${btn('newfolder', '', icon('u-folder') + 'Папка')}</div>${listsHTML()}
-      <h3>Файлы</h3>${fileRows()}<p>${btn('files', '', icon('u-upload') + 'Добавить файлы', '')}</p>
+      <h3>Файлы</h3>${fileRows()}<p>${btn('files', '', icon('u-upload') + 'Добавить файлы')}</p>
       <h3>Обстановка</h3><p class="muted small">Набор из нескольких дорожек по кругу. У каждой своя громкость.</p>${S.sets
         .map(setBlock)
         .join('')}<p>${btn('newset', '', icon('plus') + 'Набор')}</p>

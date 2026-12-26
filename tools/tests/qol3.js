@@ -50,8 +50,8 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await wait(1500);
     // ---------- 1. избранное ----------
     ok(
-      'избранное: пустой блок с подсказкой над листом',
-      /Здесь соберутся любимые броски/.test(await p.$eval('#favBox', x => x.textContent).catch(() => ''))
+      'избранное: пока пусто — одна звезда в шапке, без строки над листом',
+      !!(await p.$('.shead .sh-fav')) && !/\S/.test(await p.$eval('#favBox', x => x.textContent).catch(() => ''))
     );
     const rollSel = '#cv .sheet button.roll[data-wroll]';
     await p.hover(rollSel);

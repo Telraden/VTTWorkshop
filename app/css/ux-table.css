@@ -822,6 +822,15 @@
 /* ---------- из файлов ревизий 0.039 и 0.043 (аудит 4, п. 5) ---------- */
 /* окно персонажа: выбор части тела у заголовка «Атаки» */
 .qw-ah { display: flex; align-items: center; gap: .5rem; }
+/* защиты под атаками мини-листа: кнопки по ширине подписи */
+.qw-def { display: flex; flex-wrap: wrap; }
+.qw-def button { gap: .5rem; }
+.mns-atk { display: grid; gap: .3rem; }
+.mns-atk .qw-loc select { height: 28px; }
+/* маневр и цель — в одном ряду поровну; одна цель (не GURPS) — на всю ширину */
+.tb-tgt { display: grid; gap: .45rem; }
+.tb-mt { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .45rem; }
+.tb-mt select { width: 100%; min-width: 0; }
 .qw-loc { margin-left: auto; display: flex; align-items: center; gap: .3rem; font: 400 .75rem var(--font, inherit); color: var(--c-text-2, var(--mu)); }
 .qw-loc select { height: var(--ctl-h-sm); font-size: .75rem; padding: 0 .25rem; max-width: 9.5rem; }
 /* трекер боя как в Foundry: портрет, имя, мелкие значки, инициатива справа */
@@ -981,7 +990,6 @@
 .g-res { margin: 0.4rem 0; }
 .g-res > summary { cursor: pointer; font-weight: 600; }
 .g-res-r { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.15rem 0; }
-.blk.g-ad > .g-res { grid-column: 1 / -1; }
 /* заклинания, техники и дополнительные разделы окна персонажа (spell-cast.js, quick-more.js) */
 .sp-ctl { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
 .sp-ctl .sp-en { width: 3.2em; }

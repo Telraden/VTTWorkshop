@@ -144,7 +144,7 @@ const { chromium } = require('playwright');
     'атаки:',
     await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | ')),
     '| поля:',
-    await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | '))
+    await p.$$eval('.tb-menu label.f, .tb-tgt > div label.f', x => x.map(y => y.firstChild.textContent).join(' | '))
   );
   // остальные поля токена — в окне «Настройки токена»
   console.log('поля, окно настроек:', await require('./tok-ui').cfgFields(p));

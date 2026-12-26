@@ -473,6 +473,10 @@ body.bb-on main {
 body.has-cpside .bbar {
   right: 412px !important;
 }
+/* открыт «Инвентарь»: сумки уже на экране, ряд закрывал угол «Оружия в руках» (решение автора 26.12.2026) */
+body:has(#view .wv-inv) .bbar {
+  display: none;
+}
 /* то же у меню слота «Инвентаря»: ряд закрывал «Снять» и «Закрыть» */
 @media (max-width: 760px) {
   body:has(.wv-pop) .bbar,

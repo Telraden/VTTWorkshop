@@ -436,14 +436,17 @@ const Quick = (() => {
       man = (G$.ManPick ? G$.ManPick.html : () => '')(c0.id, '', 'sm');
     } else if (E === G$.DND) {
       const K = E.calc(S0, D),
-        R = (t, n, k = 'chk', a = '') =>
-          `<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" data-tip="d20 ${E.sg(n)}"><span>${esc(t)}</span><b>${E.sg(n)}</b></button>`,
+        R = (t, n, k = 'chk', a = '', lab = t) =>
+          `<button type="button" data-qd="${esc(t)}|${n}|${k}|${a}" data-tip="${lab === t ? '' : esc(t) + ': '}d20 ${E.sg(n)}"><span>${esc(lab)}</span><b>${E.sg(n)}</b></button>`,
         per = (K.skills || []).find(x => x.id === 'perception' || /perception/i.test(x.name || ''));
       res = st('Хиты', K.hp - ((D.hp || {}).lost || 0), K.hp, 'data-qdhp="1"', 'data-qdhp="-1"');
+      // спасброски — одной группой с общей подписью (решение автора 26.12.2026)
       rolls =
         R('Инициатива', K.init, 'init') +
         (per ? R('Восприятие', per.v, 'skill') : '') +
-        E.AB.map(a => R('Спас ' + E.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0) + (K.svb || 0), 'save', a)).join('');
+        `<span class="sh-sv" role="group" aria-label="Спасброски"><small>Спасброски</small>${E.AB.map(a =>
+          R('Спас ' + E.ABR[a], K.M[a] + (K.saves.has(a) ? K.pb : 0) + (K.svb || 0), 'save', a, E.ABR[a])
+        ).join('')}</span>`;
       info = `КД ${K.ac}`;
     } else if (E === G$.PF2) {
       const K = E.calc(S0, D),
@@ -505,7 +508,8 @@ const Quick = (() => {
     const S0 = await api.sysGet(ch.system),
       E = Sys.eng(S0);
     if (E && E.lib) await E.lib(S0);
-    const X = { id, c: ch, S: S0, draw: draw || (() => {}) };
+    // часть тела для атак («Куда») помнится между перерисовками
+    const X = { id, c: ch, S: S0, loc: (emb.get(id) || {}).loc, draw: draw || (() => {}) };
     emb.set(id, X);
     return X;
   }
@@ -515,11 +519,35 @@ const Quick = (() => {
     return X ? head(X.S, X.c) : '';
   }
   // тело: характеристики, защиты, навыки, атаки, заклинания, разделы; conds: false — без состояний (они есть в мини-листе)
-  async function embBody(id, draw, conds = true) {
+  async function embBody(id, draw, conds = true, atk = true) {
     const X = await embX(id, draw);
     if (!X) return '';
-    return winBody(X, conds);
+    return winBody(X, conds, atk);
   }
+  // атаки и защиты отдельно (мини-лист, решение автора 26.12.2026): они нужны чаще всего и стоят первыми
+  async function embAtk(id, draw) {
+    const X = await embX(id, draw),
+      E = X && Sys.eng(X.S);
+    if (!E) return '';
+    let def = '';
+    if (E === G$.GURPS4) {
+      const d = E.defOf(X.S, X.c.data),
+        cm = G$.Conds.gurps(X.c.data, 'def', '');
+      def = [
+        ['Уклонение', E.calc(X.c.data).dodge + cm],
+        d.parry != null ? ['Парирование', d.parry] : ['Парирование без оружия', d.parryU],
+        ['Блок', d.block],
+      ]
+        .filter(x => x[1] != null)
+        .map(([n, v]) => `<button type="button" data-qg="${n}|${v}"><span>${n}</span><b>${v}</b></button>`)
+        .join('');
+    }
+    return `${atkHTML(X, E)}${def ? `<h4>Защиты</h4><div class="q-sk qw-def">${def}</div>` : ''}`;
+  }
+  const embLoc = (id, v) => {
+    const X = emb.get(id);
+    if (X) X.loc = v;
+  };
   // нажатие в мини-листе: true — разобрано здесь
   function embClick(id, e) {
     const X = emb.get(id),
@@ -535,7 +563,8 @@ const Quick = (() => {
     swap(X, () => onClick({ target: b }));
     return true;
   }
-  async function winBody(X, conds = true) {
+  // atk: false — без атак: в мини-листе они стоят выше, сразу под маневром и целью (embAtk)
+  async function winBody(X, conds = true, atk = true) {
     const E = Sys.eng(X.S);
     if (E && E.lib) await E.lib(X.S);
     let body = E && E.quick ? E.quick(X.S, X.c, '') : X.S.engine === 'fate-fom2' ? fomBody(X.S, X.c) : '';
@@ -543,7 +572,7 @@ const Quick = (() => {
     body = body.replace(/<div class="row gap">\s*<button type="button" class="btn ghost sm" data-qopen="1">[\s\S]*?<\/div>/, '');
     const eng = G$.Conds ? G$.Conds.eng(X.c.system) : '',
       cnd = G$.Conds ? G$.Conds.chips(eng, X.c.data, { rounds: true }) : '';
-    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atkHTML(X, E)}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c, { head: !conds }) : ''}${conds ? `<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>` : ''}`;
+    return HTM`${body || '<p class="muted">Быстрый лист для этой системы еще не готов.</p>'}${atk ? atkHTML(X, E) : ''}${G$.SpellCast ? G$.SpellCast.winHtml(X.S, X.c) : ''}${G$.SpellCast5 ? G$.SpellCast5.winHtml(X.S, X.c) : ''}${G$.QuickMore ? G$.QuickMore.html(X.S, X.c, { head: !conds }) : ''}${conds ? `<h4>Состояния</h4><div class="qw-cnd">${cnd}</div>` : ''}`;
   }
   // атаки и урон в окне персонажа: те же броски, что на листе (кнопки data-wroll: бросок и перетаскивание на панель стола)
   function atkHTML(X, E) {
@@ -739,6 +768,8 @@ const Quick = (() => {
     replay,
     embHead,
     embBody,
+    embAtk,
+    embLoc,
     embClick,
     wins: () => [...wins.keys()],
     // персонаж из открытого окна (для списания ресурса заклинанием и счетчиков окна)

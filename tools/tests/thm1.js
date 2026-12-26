@@ -133,7 +133,7 @@ async function run(b, sys, mode) {
           const L = document.querySelector('.sheet.wv'),
             H = document.querySelector('#view .shead'),
             F = document.querySelector('#view .fav-box');
-          const c3 = [L, H, F].map(e => val(e, 'var(--deco-c)'));
+          const c3 = [L, H, F].filter(Boolean).map(e => val(e, 'var(--deco-c)'));
           if (new Set(c3).size > 1) frames.push(t.id + ' ' + c3.join(' / '));
           for (const e of [L, H])
             for (const [f, g, min] of [
@@ -156,7 +156,7 @@ async function run(b, sys, mode) {
   ok(`${nm}: все вкладки в теме листа`, !r.noTheme.length, r.noTheme);
   ok(`${nm}: раскраска приложения в лист не попадает (узлов ${r.n})`, r.n > 500 && !r.leaks.length, r.leaks.slice(0, 12));
   if (r.themes) {
-    ok(`${nm}: рамки шапки, «Избранного» и листа одного цвета, тем ${r.themes}`, r.themes > 30 && !r.frames.length, r.frames.slice(0, 6));
+    ok(`${nm}: рамки шапки и листа одного цвета, тем ${r.themes}`, r.themes > 30 && !r.frames.length, r.frames.slice(0, 6));
     ok(`${nm}: подписи и числа читаются во всех темах`, !r.low.length, r.low);
   }
 }

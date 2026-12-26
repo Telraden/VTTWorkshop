@@ -37,8 +37,6 @@
 .sheet.wv :is(.blk > h3, .blk > h2, .w-head, h4) {
   color: var(--wv-gold);
   font-family: var(--serif);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .sheet.wv .blk > h3 {
   border-bottom: 1px solid color-mix(in srgb, var(--wv-gold) 35%, transparent);
@@ -68,8 +66,6 @@
   color: var(--wv-gold-2);
   font-family: var(--serif);
   font-size: 1.35rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   text-align: center;
 }
 .wv-nav .wv-nt {
@@ -77,8 +73,6 @@
   border: 0;
   color: var(--wv-text-2);
   font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   cursor: pointer;
   padding: 0.2rem;
   justify-self: end;
@@ -404,7 +398,6 @@ button.wv-tb:hover {
 .wv-doll figcaption b {
   color: var(--wv-gold-2);
   font-family: var(--serif);
-  letter-spacing: 0.08em;
 }
 .wv-doll figcaption small {
   color: var(--wv-text-2);
@@ -1123,15 +1116,11 @@ button.wv-tb:hover {
   color: var(--wv-gold-2);
   font-family: var(--serif);
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 #view.sh-wv .shead .sh-nm small,
 #view.sh-wv .shead .sh-res > small,
 #view.sh-wv .shead .sh-rest {
   color: var(--wv-text-2);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 #view.sh-wv .shead .sh-res > .i {
   color: var(--wv-gold);
@@ -1175,8 +1164,6 @@ button.wv-tb:hover {
 #view.sh-wv .shead .sh-pts-t {
   color: var(--wv-gold);
   font-family: var(--serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 #view.sh-wv .shead .sh-pts-n b {
   color: var(--wv-text);
@@ -1217,8 +1204,6 @@ button.wv-tb:hover {
 #view.sh-wv .fav-box .fav-h {
   color: var(--wv-gold);
   font-family: var(--serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 #view.sh-wv .fav-box .fav-empty {
   color: var(--wv-text-2);
@@ -1338,8 +1323,8 @@ button.wv-tb:hover {
 }
 
 /* выбранная тема листа: фон, плитки и линии нового вида — тоже из нее, как на остальных вкладках персонажа и у листов других
-   систем (замечание автора 26.12.2026 «не синхронится с темой чарника»). Светлая тема дает светлый лист. Тема по умолчанию ('forged') — прежняя темная основа */
-body[data-sheet]:not([data-sheet='forged'])
+   систем (замечание автора 26.12.2026 «не синхронится с темой чарника»). Светлая тема дает светлый лист. С 26.12.2026 (решение автора) так же и у темы по умолчанию ('forged') */
+body[data-sheet]
   :is(.sheet.wv, #view.sh-wv .shead, #view.sh-wv .fav-box) {
   /* шапка и «Избранное» задают --sh-* из --wv-*: здесь наоборот, поэтому --sh-* — как у листа */
   --sh-bg: inherit;
@@ -1364,7 +1349,7 @@ body[data-sheet]:not([data-sheet='forged'])
 }
 
 /* цвета качества вещей в выбранной теме — ближе к цвету текста, чтобы название читалось на ее ячейке */
-body[data-sheet]:not([data-sheet='forged']) .sheet.wv {
+body[data-sheet] .sheet.wv {
   --wv-q-mix: 76%;
   --wv-q-gray: color-mix(in srgb, var(--wv-q-gray-def) var(--wv-q-mix), var(--sh-text));
   --wv-q-green: color-mix(in srgb, var(--wv-q-green-def) var(--wv-q-mix), var(--sh-text));
@@ -1592,7 +1577,6 @@ body[data-sheet]:is([data-sheet='light'], [data-sheet='forged-light'], [data-she
   font-family: var(--font);
   font-size: 0.74rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1693,8 +1677,6 @@ body[data-sheet]:is([data-sheet='light'], [data-sheet='forged-light'], [data-she
   margin-bottom: 0.3rem;
   color: var(--wv-text-2);
   font-size: 0.68rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 .wv-seg {
   display: grid;
@@ -2049,7 +2031,6 @@ body.bb-on .wv-card.wv-sheetb {
   color: var(--wv-gold-2);
   font-family: var(--serif);
   font-size: 0.95rem;
-  letter-spacing: 0.03em;
 }
 .wv-hn small {
   color: var(--wv-text-2);
@@ -2429,8 +2410,8 @@ body.bb-on .wv-card.wv-sheetb {
   }
 }
 
-/* разделы листа — кнопки всех разделов в одной строке (отзыв игрока 15.12.2026), вместо «◀ прежний · текущий · следующий ▶» и точек;
-   на узком экране строка переносится, все разделы видны сразу */
+/* разделы листа — кнопки всех разделов в одной строке (отзыв игрока 15.12.2026); вид — общий со вкладками листов других систем
+   (.stab, решение автора 26.12.2026), на узком экране — одна строка с прокруткой, как у них */
 .wv-nav.wv-nav-all {
   display: flex;
   align-items: center;
@@ -2440,33 +2421,12 @@ body.bb-on .wv-card.wv-sheetb {
 .wv-nav-all .wv-tabs {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.35rem;
   flex: 1 1 auto;
   min-width: 0;
-}
-.wv-nav-all .wv-tab {
-  min-height: 34px;
-  padding: 0.25rem 0.85rem;
-  border-radius: 17px;
-  border: 1px solid var(--wv-gold-dim);
-  background: var(--wv-cell);
-  color: var(--wv-text-2);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.wv-nav-all .wv-tab:hover {
-  background: var(--wv-cell-hi);
-  color: var(--wv-gold-2);
-}
-.wv-nav-all .wv-tab.on {
-  border-color: var(--wv-gold);
-  background: var(--wv-cell-hi);
-  color: var(--wv-gold-2);
-  box-shadow: inset 0 -2px 0 var(--wv-gold);
+  /* место под ромб выбранной вкладки вида «Кованый» */
+  padding-bottom: 6px;
+  margin-bottom: -6px;
 }
 .wv-nav-all .wv-tab[hidden] {
   display: none;
@@ -2477,15 +2437,32 @@ body.bb-on .wv-card.wv-sheetb {
   flex: none;
   align-self: center;
 }
+:is(.stabs, .wv-nav-all) .stabs-m > summary {
+  border-radius: var(--lk-r-ctl, var(--r-md));
+}
+/* «⋯» одной высоты с вкладками */
+.wv-nav-all .stabs-m > summary {
+  min-height: 28px;
+}
 @media (max-width: 760px) {
   .wv-nav-all .wv-tabs {
-    gap: 0.3rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    padding-right: 1.5rem;
+    -webkit-mask-image: linear-gradient(90deg, black 88%, transparent);
+    mask-image: linear-gradient(90deg, black 88%, transparent);
+  }
+  .wv-nav-all .stabs-m > summary {
+    min-height: 32px;
+  }
+  .wv-nav-all .wv-tabs::-webkit-scrollbar {
+    display: none;
   }
   .wv-nav-all .wv-tab {
-    min-height: 32px;
-    padding: 0.2rem 0.6rem;
-    font-size: 0.78rem;
-    letter-spacing: 0.04em;
+    flex: none;
+    white-space: nowrap;
   }
 }
 

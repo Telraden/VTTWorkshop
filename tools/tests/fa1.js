@@ -70,7 +70,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(500);
   console.log(
     'поля:',
-    await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | ')),
+    await p.$$eval('.tb-menu label.f, .tb-tgt > div label.f', x => x.map(y => y.firstChild.textContent).join(' | ')),
     '| атаки:',
     await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | '))
   );

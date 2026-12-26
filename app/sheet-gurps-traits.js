@@ -13,6 +13,32 @@ function makeGTraits(X) {
     const flat = on.some(nm => /Androgynous|Impressive|Universal/.test(nm)) && lv[2] ? lv[2] : null;
     return flat != null ? [flat, flat] : lv[1];
   }
+  // раны и усталость: пороги в потерянных очках, пройденные отмечены, текущий — выделен (Basic Set, с. 419, 426).
+  // Таблица свернута (решение автора 26.12.2026): в заголовке — что действует сейчас и сколько осталось до следующего порога
+  function woundsHtml(c) {
+    if (!X.G.thresholds) return '';
+    const TH = X.G.thresholds(c),
+      lost = { hp: Number(X.D.hpLost) || 0, fp: Number(X.D.fpLost) || 0 },
+      curOf = k => TH[k].reduce((i, r, j) => (lost[k] >= r[0] ? j : i), -1),
+      rows = k => {
+        const cur = curOf(k);
+        return TH[k]
+          .map(([n, t], j) => `<tr class="${j === cur ? 'cur' : j < cur ? 'past' : ''}"><td>${n}</td><td>${esc(t)}</td></tr>`)
+          .join('');
+      },
+      now = ['hp', 'fp'].filter(k => curOf(k) >= 0).map(k => TH[k][curOf(k)][1]),
+      left = [
+        ['hp', 'ЕЖ'],
+        ['fp', 'ЕУ'],
+      ]
+        .map(([k, n]) => [n, TH[k][curOf(k) + 1], lost[k]])
+        .filter(x => x[1])
+        .map(([n, r, l]) => `${n} ${r[0] - l}`);
+    return HTM`<details class="g-wnd" data-gwnd="1"><summary>Раны и усталость${now.map(t => `<small class="g-wnd-now">${esc(t)}</small>`).join('')}${
+      left.length ? `<small class="muted">${now.length ? 'до следующего' : 'до'} штрафа: ${left.join(', ')}</small>` : ''
+    }</summary><div class="g-wnd-t"><table class="g-sk"><tr><th>Потеряно ЕЖ</th><th>Что происходит</th></tr>${rows('hp')}</table>\
+      <table class="g-sk"><tr><th>Потеряно ЕУ</th><th>Что происходит</th></tr>${rows('fp')}</table></div></details>`;
+  }
   // «Модификатор реакции: +1 от Appearance, −2 от Social Stigma = −1» — как на листе GCS: сумма поправок реакции из черт (reaction_bonus)
   function reactLine() {
     const L = [];
@@ -219,6 +245,6 @@ function makeGTraits(X) {
     ext: 'Кисть или стопа',
     groin: 'Пах',
   };
-  return { reactLine, cmods, tplFixed, tplFloor, traitBlock, DT, LOC };
+  return { woundsHtml, reactLine, cmods, tplFixed, tplFloor, traitBlock, DT, LOC };
 }
 export { makeGTraits };

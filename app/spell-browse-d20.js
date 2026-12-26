@@ -78,6 +78,7 @@ function open(o) {
       <div class="sb-top"><input type="search" class="sb-q" placeholder="Название, школа, метка…" aria-label="Поиск заклинаний"></div>\
       <div class="sb-tabs sb-lv" role="tablist"></div>\
       ${pf ? '<div class="sb-tabs sb-tr" role="tablist"></div>' : ''}\
+      <button type="button" class="btn ghost sm sb-fb" aria-expanded="false">Отбор: ${pf ? 'время, известные' : 'школа, время, доступность'}…<b class="sb-fn"></b></button>\
       <div class="sb-flt row gap">\
       ${pf ? '' : `<label class="sb-l">Школа<select class="sb-sch"><option value="">Любая</option>${schools.map(x => `<option value="${esc(x)}">${esc(SCHOOLS[x] || x)}</option>`).join('')}</select></label>`}\
       <label class="sb-l">Время<select class="sb-tm"><option value="">Любое</option>${times.map(x => `<option value="${esc(x)}">${esc(ruT(E, pf, x))}</option>`).join('')}</select></label>\
@@ -194,6 +195,16 @@ function open(o) {
     li.classList.add('kn');
     a.outerHTML = '<span class="sb-known">✓ известно</span>';
   };
+  // узкий экран: отборы свернуты под кнопку (решение автора 26.12.2026); на кнопке — сколько отборов изменено
+  const fSel = [...box.querySelectorAll('.sb-flt select')].map(x => [x, x.value]);
+  box.querySelector('.sb-flt').addEventListener('change', () => {
+    const n = fSel.filter(([x, v]) => x.value !== v).length;
+    $('.sb-fn').textContent = n ? ` (${n})` : '';
+  });
+  $('.sb-fb').addEventListener('click', e => {
+    const on = $('.sb-flt').classList.toggle('open');
+    e.currentTarget.setAttribute('aria-expanded', String(on));
+  });
   box.addEventListener('click', e => {
     const l = e.target.closest('[data-sbl]');
     if (l) {

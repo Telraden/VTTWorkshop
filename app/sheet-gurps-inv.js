@@ -6,6 +6,7 @@ import { gearOf, MATS } from './gurps-gear-kind.js';
 import { Wear } from './gurps-wear.js';
 import { Kind } from './item-kind.js';
 import './wv-icons.js';
+import { Tpl } from './sheet-layout.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
 import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
@@ -1293,7 +1294,7 @@ function makeGInv(X) {
     return HTM`<nav class="wv-nav wv-nav-all${extra ? ' has-m' : ''}" aria-label="Разделы листа"><h2 class="wv-cur sr-only">${esc(pages[k].title)}</h2><div class="wv-tabs" role="tablist" aria-label="Все разделы">${pages
       .map(
         (p, i) =>
-          `<button type="button" role="tab" class="wv-tab${i === k ? ' on' : ''}" aria-selected="${i === k}" data-ptab="${p.id}">${esc(p.title)}</button>`
+          `<button type="button" role="tab" class="stab wv-tab${i === k ? ' on' : ''}" aria-selected="${i === k}" data-ptab="${p.id}">${icon(Tpl.tabIcon(p.title))}${esc(p.title)}</button>`
       )
       .join('')}</div>${extra || ''}</nav>`;
   }
@@ -1302,7 +1303,7 @@ function makeGInv(X) {
   // t — экранный макет листа, ctx — контекст виджетов, tab — текущая вкладка; ответ — вкладка, которая показана
   // rail — кнопки окон персонажа для боковой колонки листа (Tpl.rail: «Профессии», «Книга заклинаний»)
   let lastMenu = '';
-  function render(root, t, ctx, tab, Tpl, rail = '') {
+  function render(root, t, ctx, tab, rail = '') {
     const U = G$.UI || {},
       hid = ((U.sheetTabs || {})[U.cid] || []).filter(id => t.pages.some(p => p.id === id)),
       vis = t.pages.filter(p => !hid.includes(p.id)),

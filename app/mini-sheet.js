@@ -5,8 +5,8 @@ import { HTM, cleanHTML, esc, extBtn, icon, escLayer } from './util.js';
 // Стол: мини-лист токена (как лист актера в Foundry и Roll20, но маленький). Плавающее окно у токена: открывается щелчком по токену,
 // его двигают за шапку и растягивают за угол; место (после перетаскивания) и размер помнятся у пользователя (localStorage).
 // Вкладки: «Лист» и «Описание». «Лист» в трех видах:
-//   компактный — ресурсы с «+»/«−», маневр, главные броски (шапка листа из quick.js), состояния, цель и атаки, предметы в руках;
-//   гибридный — то же плюс характеристики, защиты, навыки, все атаки, заклинания (тело окна персонажа) и журнал атак токена;
+//   компактный — ресурсы с «+»/«−», маневр и цель, атаки и защиты, состояния, главные броски, предметы в руках;
+//   гибридный — то же плюс характеристики, навыки, заклинания (тело окна персонажа) и журнал атак токена;
 //   полный — полный лист открывается вкладкой или отдельным окном (лист Forge не встраивается: он завязан на экран листа).
 // Вид по умолчанию задает ведущий в «Настройках стола» (у кампании), свой выбор пользователя важнее. «Описание» — портрет
 // и внешность из листа; его видят все, а игрок, которому персонаж не принадлежит, видит только его (без чисел листа).
@@ -110,15 +110,16 @@ function makeMini(T) {
           )}${x.undone ? '<small class="muted">отменено</small>' : x.id ? `<button type="button" class="btn ghost sm" data-tundo="${esc(x.id)}">Отменить</button>` : ''}</li>`
     ).join('')}</ul>`;
   }
-  // шапка окна персонажа (quick.js head) делится на верх (имя, маневр, ресурсы) и кнопки бросков (.sh-rl)
-  function splitHead(html) {
+  // шапка окна персонажа (quick.js head) делится на верх (имя, ресурсы) и кнопки бросков (.sh-rl). Маневр и уклонение стоят
+  // один раз — в блоке цели и в «Защитах» под атаками (решение автора 26.12.2026)
+  function splitHead(html, atk) {
     if (!html) return ['', ''];
     const tp = document.createElement('template');
     tp.innerHTML = html;
+    tp.content.querySelectorAll(`.q-man${atk ? ', .sh-rl [data-qg^="Уклонение|"]' : ''}`).forEach(x => x.remove());
     const rl = tp.content.querySelector('.sh-rl');
-    if (!rl || !rl.children.length) return [html, ''];
-    rl.remove();
-    return [tp.innerHTML, rl.outerHTML];
+    if (rl) rl.remove();
+    return [tp.innerHTML, rl && rl.children.length ? rl.outerHTML : ''];
   }
   async function sheetHTML(t, ch, m) {
     const P = T.tokParts(t),
@@ -132,14 +133,16 @@ function makeMini(T) {
         <div class="row gap"><button type="button" class="btn sm" data-mnsfull="tab">${icon('sheet')}Открыть вкладкой</button><button type="button" class="btn ghost sm" data-mnsfull="win">${icon('u-window-detach')}Отдельным окном</button></div>`;
     const Q = G$.Quick,
       h0 = Q && Q.embHead ? await Q.embHead(ch.id, redraw) : '',
-      // шапка: имя, маневр, ЕЖ/ЕУ; кнопки бросков (атрибуты, чувства, уклонение) — ниже цели и атаки
-      [head, rolls] = splitHead(h0),
-      top = `<div class="mns-q mns-head">${head}</div><div class="mns-tbl">${P.tgt}${P.conds}</div>${
-        rolls ? `<div class="mns-q mns-rolls">${rolls}</div>` : ''
-      }`,
+      // цель выбрана — кнопки «атака по цели» уже в ее блоке, обычные атаки остаются ниже, в теле листа
+      atk = Q && Q.embAtk && P.tgt && !TS.sc.tokens.some(q => q.id === t.tgt) ? await Q.embAtk(ch.id, redraw) : '',
+      // порядок: ресурсы, маневр и цель, атаки и защиты, состояния, остальные броски
+      [head, rolls] = splitHead(h0, atk),
+      top = `<div class="mns-q mns-head">${head}</div>${P.tgt ? `<div class="mns-tbl">${P.tgt}</div>` : ''}${
+        atk ? `<div class="mns-q mns-atk">${atk}</div>` : ''
+      }<div class="mns-tbl">${P.conds}</div>${rolls ? `<div class="mns-q mns-rolls">${rolls}</div>` : ''}`,
       tbl = `<div class="mns-tbl">${P.use}${P.give}${P.fom}</div>`;
     if (m === 'compact') return top + tbl;
-    const body = Q && Q.embBody ? await Q.embBody(ch.id, redraw, false) : '';
+    const body = Q && Q.embBody ? await Q.embBody(ch.id, redraw, false, !atk) : '';
     return `${top}${tbl}<div class="mns-q q-body">${body}</div><div class="mns-tbl">${logHTML(t)}</div>`;
   }
   async function render() {
@@ -311,7 +314,12 @@ function makeMini(T) {
         return void render();
       }
       if (inTbl(e)) return void run(() => T.onField(e, true)).then(() => refresh(true));
-      // часть тела для атак в теле окна персонажа — как в окне персонажа (Quick)
+      // часть тела для атак («Куда») — как в окне персонажа
+      if (e.target.dataset.qwloc && G$.Quick.embLoc) {
+        const ch = chOf(tok());
+        if (ch) G$.Quick.embLoc(ch.id, e.target.value);
+        refresh(true);
+      }
     });
     el.addEventListener('click', async e => {
       const b = e.target.closest('button');

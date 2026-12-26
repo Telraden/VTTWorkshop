@@ -88,7 +88,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
           hbg: cs(h).backgroundImage + '|' + cs(h).backgroundColor + '|' + cs(h).borderTopColor,
           nmT: cs(nm).textTransform + '|' + cs(nm).color + '|' + cs(nm).fontFamily,
           fav: f ? cs(f).borderTopColor + '|' + cs(f).backgroundImage : '',
-          favH: f ? cs(f.querySelector('.fav-h')).textTransform : '',
+          star: !!document.querySelector('.shead .sh-fav'),
         };
       });
     // окно открывается кнопкой колонки (на 390 колонка скрыта — нажатие из кода), закрывается Esc
@@ -141,10 +141,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
     const nw = await look();
     ok(`${vw}: новый вид — метка .sh-wv у листа`, nw.on);
     ok(`${vw}: шапка в оформлении нового вида (фон и рамка другие)`, nw.hbg !== old0.hbg && /gradient/.test(nw.hbg), nw.hbg);
-    ok(`${vw}: имя в шапке — капителью (uppercase), как заголовки нового вида`, /^uppercase/.test(nw.nmT) && nw.nmT !== old0.nmT, nw.nmT);
-    ok(`${vw}: «Избранное» без рамки старого вида, заголовок капителью`, nw.fav !== old0.fav && nw.favH === 'uppercase', nw.fav);
+    ok(`${vw}: имя в шапке — шрифтом заголовков, без капса`, /^none.*Cormorant/.test(nw.nmT) && nw.nmT !== old0.nmT, nw.nmT);
+    ok(`${vw}: пустое «Избранное» — звезда в шапке`, nw.star && !nw.fav, nw.fav);
     const pts = await p.$('.shead .sh-pts-t');
-    if (pts) ok(`${vw}: полоса очков — заголовок капителью`, (await pts.evaluate(x => getComputedStyle(x).textTransform)) === 'uppercase');
+    if (pts) ok(`${vw}: полоса очков — заголовок без капса`, (await pts.evaluate(x => getComputedStyle(x).textTransform)) === 'none');
     const titles = await p.$$eval('.wv-tab', x => x.map(d => d.textContent.trim()));
     ok(
       `${vw}: в новом виде нет раздела «Снаряжение»`,
@@ -255,7 +255,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
         cross = (a, b) => !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
       const m = R('.wv-nav .stabs-m > summary'),
         tabs = [...document.querySelectorAll('.wv-nav .wv-tab')],
-        dots = tabs.map(d => d.getBoundingClientRect().toJSON());
+        // на узком экране вкладки прокручиваются: считается видимая часть, обрезанная рядом
+        box = R('.wv-nav .wv-tabs'),
+        dots = tabs.map(d => {
+          const r = d.getBoundingClientRect().toJSON();
+          return { ...r, right: Math.min(r.right, box.right), left: Math.min(r.left, box.right) };
+        });
       return {
         m: !!m,
         hit: dots.some(d => cross(m, d)),

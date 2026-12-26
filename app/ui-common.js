@@ -1,5 +1,6 @@
 import { $, $$, HTM, esc, h, icon, toast } from './util.js';
 import { reg, G$, bus } from './reg.js';
+import { Morph } from './ui-morph.js';
 import { Rules } from './rules.js';
 import { Sheet } from './sheet.js';
 import { trAlt, trEntry, trHtml } from './tr-view.js';
@@ -104,7 +105,8 @@ function makeInfo(state) {
     }
     return null;
   };
-  const entryHTML = e => {
+  // R — части карточки строки листа GURPS и АвПП (gurps-rec-card.js): бросок и очки сверху, сведения свернуты, кнопки снизу
+  const entryHTML = (e, R = null) => {
     const props = (e.props || []).filter(x => x[1] !== '' && x[1] != null),
       tables = (e.tables || []).filter(t => t.rows && t.rows.length),
       text = String(e.text || '')
@@ -120,11 +122,11 @@ function makeInfo(state) {
           .join('');
     return HTM`<div class="ipop-h"><div><b>${esc(e.name)}</b>${alt ? `<small${enLang(alt)}>${esc(alt)}</small>` : ''}</div>\
       <button type="button" class="x" data-ipx="1" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>\
-      <div class="ipop-b"><p class="ipop-k">${esc(Rules.TYPES[e.type] || e.type || '')}${e.packName ? ' · ' + esc(e.packName) : ''}</p>${
+      <div class="ipop-b">${R ? R.top + (R.desc || trHtml(trEntry(e), e.text, para)) + '<details class="rc-more"><summary>Сведения и книга</summary>' : ''}<p class="ipop-k">${esc(Rules.TYPES[e.type] || e.type || '')}${e.packName ? ' · ' + esc(e.packName) : ''}</p>${
         props.length
           ? `<table class="ipop-t">${props.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(Rules.catRu ? (k === 'Категория' ? String(v).split(' | ').map(Rules.catRu).join(', ') : v) : v)}</td></tr>`).join('')}</table>`
           : ''
-      }${trHtml(trEntry(e), e.text, para)}${tables
+      }${R ? '' : trHtml(trEntry(e), e.text, para)}${tables
         .map(
           t =>
             `<h5>${esc(t.title)}</h5><table class="ipop-t ipop-w"><tr>${t.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${t.rows
@@ -134,16 +136,19 @@ function makeInfo(state) {
         )
         .join('')}${!text.length && e.nodesc ? `<p class="muted">${esc(e.nodesc)}</p>` : ''}${
         !text.length && !props.length && !tables.length && !e.nodesc ? '<p class="muted">Описания нет.</p>' : ''
-      }</div>`;
+      }${R ? '</details>' + R.bottom : ''}</div>`;
   };
-  const tipHTML = (title, sub, text) =>
+  const tipHTML = (title, sub, text, R = null) =>
     HTM`<div class="ipop-h"><div><b>${esc(title)}</b>${sub ? `<small${enLang(sub)}>${esc(sub)}</small>` : ''}</div>\
       <button type="button" class="x" data-ipx="1" data-tip="Закрыть" aria-label="Закрыть">${icon('close')}</button></div>\
-      <div class="ipop-b">${String(text || '')
-        .split('\n')
-        .filter(p => p.trim())
-        .map(p => `<p>${esc(p)}</p>`)
-        .join('')}</div>`;
+      <div class="ipop-b">${R ? R.top : ''}${
+        (R && R.desc) ||
+        String(text || '')
+          .split('\n')
+          .filter(p => p.trim())
+          .map(p => `<p>${esc(p)}</p>`)
+          .join('')
+      }${R ? R.bottom : ''}</div>`;
   const close = () => {
     if (box) {
       // открыто с клавиатуры — фокус обратно на строку
@@ -169,7 +174,23 @@ function makeInfo(state) {
     document.body.append(box);
     place(x, y);
   };
+  // то же по кнопке: повторное нажатие закрывает
+  const toggle = (html, x, y, from) => {
+    if (shut.el === from && Date.now() - shut.at < 700) return (shut = { el: null, at: 0 });
+    show(html, x, y, from);
+  };
   // описание для строки: запись компендиума или подсказка data-tip; false — показывать нечего
+  const contentFor = (t, rows, R) => {
+    for (const rr of rows) {
+      const e = find(rr);
+      if (e) return entryHTML(e, R);
+    }
+    const r = rows[0],
+      tp = t.closest('[data-tip]') || (r.matches('[data-tip]') ? r : r.querySelector('[data-tip]'));
+    if (!R && !(tp && tp.dataset.tip)) return '';
+    const n = namesOf(tp || r);
+    return tipHTML(n[0] || 'Описание', n[1] && n[1] !== n[0] ? n[1] : '', (tp && tp.dataset.tip) || '', R);
+  };
   const showFor = (t, x, y) => {
     // щелчок в промежуток ряда плиток (у ряда своя подсказка, у плиток — свои): это пустое место, а не первая плитка
     // (замечание автора 16.12.2026: щелчок мимо плитки «СП по частям тела» открывал «Голову»)
@@ -179,18 +200,34 @@ function makeInfo(state) {
     const rows = rowsOf(t);
     if (!rows.length) return false;
     if (shut.el && shut.el === rows[0] && Date.now() - shut.at < 700) return ((shut = { el: null, at: 0 }), true);
-    for (const rr of rows) {
-      const e = find(rr);
-      if (e) return (show(entryHTML(e), x, y, rows[0]), true);
-    }
-    const r = rows[0];
-    const tp = t.closest('[data-tip]') || (r.matches('[data-tip]') ? r : r.querySelector('[data-tip]'));
-    if (tp && tp.dataset.tip) {
-      const n = namesOf(tp);
-      return (show(tipHTML(n[0] || 'Описание', n[1] && n[1] !== n[0] ? n[1] : '', tp.dataset.tip), x, y, rows[0]), true);
+    const R = G$.GRecCard ? G$.GRecCard.parts(rows[0]) : null,
+      html = contentFor(t, rows, R);
+    if (html) {
+      show(html, x, y, rows[0]);
+      if (R) box.dataset.rc = R.key;
+      return true;
     }
     return false;
   };
+  // открытая карточка строки листа — по новой строке после перерисовки (очки, уровень); строки не стало — закрыть
+  const refresh = row => {
+    if (!box) return;
+    const R = row && G$.GRecCard ? G$.GRecCard.parts(row) : null;
+    if (!R) return close();
+    box._from = row;
+    Morph.html(box, contentFor(row, rowsOf(row), R));
+  };
+  // экран сменился без щелчка мышью (клавиша, меню): строки или кнопки, у которой открыто описание, больше нет на экране.
+  // Пауза — чтобы перерисованная строка успела вернуться (refresh)
+  let gone = 0;
+  bus.on('dom', () => {
+    if (!box || gone) return;
+    gone = setTimeout(() => {
+      gone = 0;
+      const f = box && box._from;
+      if (f && f.getClientRects && !f.getClientRects().length) close();
+    }, 400);
+  });
   document.addEventListener('contextmenu', e => {
     if (e.defaultPrevented || !e.target.closest || e.target.closest('input, textarea, [contenteditable], canvas')) return;
     if (e.target.closest('.ipop')) return e.preventDefault();
@@ -240,7 +277,7 @@ function makeInfo(state) {
     true
   );
   addEventListener('resize', close);
-  return { open: () => !!box, close, show, showFor, entryHTML, tipHTML };
+  return { open: () => !!box, close, show, toggle, showFor, refresh, entryHTML, tipHTML };
 }
 
 function initUi({ UI, go, render, state, uiFlip, uiSave }) {

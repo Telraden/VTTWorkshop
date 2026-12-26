@@ -1,6 +1,6 @@
 import { G$, reg } from './reg.js';
 import { HTM, Inv, esc, uid } from './util.js';
-import { COL_RU, sclRu, spRu } from './spell-cols.js';
+import { COL_RU, sclRu, specRu, spRu } from './spell-cols.js';
 import { sysCap } from './sys-ui.js';
 import { Schema } from './char-schema.js';
 import { makeArt } from './gurps-art.js';
@@ -1079,7 +1079,7 @@ const GURPS4 = (() => {
         .replace(/\[[^\]]*\]/g, '')
         .replace(/[:\s-]+$/, '')
         .trim(),
-      tr = t => (N.x || {})[t] || t;
+      tr = t => specRu(N.x || {}, t);
     // навык с уточнением целиком в словаре («Guns (Pistol)» — по книге у каждого навыка свое слово): как есть
     if (m[3] && (K[full] || K[base + ' (' + m[3] + ')'])) return K[full] || K[base + ' (' + m[3] + ')'];
     let ru = K[full] || K[base],

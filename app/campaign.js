@@ -195,7 +195,7 @@ const Campaign = (() => {
       <button type="button" class="pal-i" data-cal="morning">До утра</button><button type="button" class="pal-i" data-cal="24">+1 день</button>\
       <button type="button" class="pal-i" data-cal="168">+7 дней</button></div>
       ${
-        setOpen || (!t.log.length && !t.touchedOnce)
+        setOpen
           ? HTM`<div class="card pad cal-setbox"><h4>Дата и время${!t.log.length ? ' начала кампании' : ''}</h4>
         <div class="grid3 cal-set">\
             <label class="f">День<input type="number" min="1" max="${mdays(t.m, t.y)}" data-cals="d" value="${t.d}"></label>\
@@ -550,7 +550,6 @@ const Campaign = (() => {
     if (b.dataset.calopen) {
       setOpen = b.dataset.calopen === '1';
       if (!setOpen) {
-        cal().touchedOnce = true;
         touched();
         save(true);
       } else rerender();

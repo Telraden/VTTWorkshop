@@ -198,6 +198,12 @@ const { chromium } = require('playwright');
   }
   ok('физическая атака без пометок школы', /травма/.test(phys) && !/школ/.test(phys), phys.slice(0, 300));
   if (hasSchool) {
+    // школа урона — в свернутой строке «Обманная, быстрый удар…» (решение автора 26.12.2026)
+    await p.evaluate(() => {
+      const d = document.querySelector('[data-ttschool]').closest('details');
+      if (d && !d.open) d.querySelector('summary').click();
+    });
+    await p.waitForTimeout(200);
     await p.selectOption('[data-ttschool]', 'holy');
     await p.waitForTimeout(300);
     for (let k = 0; k < 12 && !/травма/.test(holy); k++) {

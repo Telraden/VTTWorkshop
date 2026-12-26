@@ -226,8 +226,14 @@ const SHOTS = path.join(__dirname, '..', '..', 'shots', 'rec-edit');
       () => [...document.querySelectorAll('[data-grec^="s|"]')].find(x => /Guns|Огнестрел/.test(x.textContent)).dataset.grec
     );
     // на сенсорном экране карандаш виден всегда; в проверке — наведение и щелчок
-    await p.hover(`[data-grec="${r}"] td`);
-    await p.click(`[data-grec="${r}"] .gy-pen`);
+    // на узком экране карандаша в строке нет: правка — из карточки навыка (решение автора 26.12.2026)
+    if (w < 600) {
+      await p.click(`[data-grec="${r}"] .nm2`);
+      await p.click('.ipop [data-rcedit]');
+    } else {
+      await p.hover(`[data-grec="${r}"] td`);
+      await p.click(`[data-grec="${r}"] .gy-pen`);
+    }
     await p.waitForTimeout(250);
     const m = await p.evaluate(() => {
       const d = document.querySelector('.gy-dlg').getBoundingClientRect(),

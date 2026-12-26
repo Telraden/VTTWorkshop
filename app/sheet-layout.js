@@ -681,7 +681,7 @@ const Tpl = (() => {
       f => f(...a),
       e => ((ED = null), console.error(e))
     );
-  return { markOver, W, reg, formula, blank, render, rail, editor, toGrid, toCanvas, settle, pageHTML };
+  return { markOver, W, reg, formula, blank, render, rail, tabIcon, editor, toGrid, toCanvas, settle, pageHTML };
 })();
 
 export { Tpl };

@@ -138,7 +138,9 @@ async function run(b, w) {
   // «Подбор заклинаний»
   await go('dnd2024', 'p4');
   await p.evaluate(() => [...document.querySelectorAll('#view button')].find(x => /Добавить заклинание/.test(x.textContent)).click());
-  await p.waitForSelector('.sb-flt select');
+  await p.waitForSelector('.sb-flt select', { state: 'attached' });
+  // на узком экране отборы под кнопкой (решение автора 26.12.2026)
+  if (w < 600) await p.click('.sb-fb');
   await T(400);
   const f = await p.evaluate(() => {
     const L = [...document.querySelectorAll('.sb-flt select')].map(x => Math.round(x.getBoundingClientRect().top)),
@@ -167,15 +169,15 @@ async function run(b, w) {
   await T(300);
   // ряд сумок: под меню слота не лежит, на столе — над шторкой, а не поверх ее вкладок
   await go('gurps4', 'p1');
-  await p.evaluate(() => [...document.querySelectorAll('#view [data-ptab]')].find(x => /Инвентарь/i.test(x.textContent)).click());
-  await p.waitForSelector('#view [data-wvslot] [data-wvopen]');
-  await T(500);
   const seen = () =>
     p.evaluate(() => {
       const e = document.querySelector('.bbar');
       return !!e && e.getClientRects().length > 0;
     });
   const was = await seen();
+  await p.evaluate(() => [...document.querySelectorAll('#view [data-ptab]')].find(x => /Инвентарь/i.test(x.textContent)).click());
+  await p.waitForSelector('#view [data-wvslot] [data-wvopen]');
+  await T(500);
   await p.evaluate(() => document.querySelector('#view [data-wvslot] [data-wvopen]').click());
   await p.waitForSelector('.wv-pop');
   await T(200);

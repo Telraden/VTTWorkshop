@@ -104,6 +104,7 @@ require('./oldview'); // лист с вкладками («Старый» вид
       tab.slice(0, 6).join(' | ')
     );
     const nMine = Number((await p.$eval('.sb-n', x => x.textContent)).replace(/\D/g, ''));
+    if (await p.isVisible('.sb-fb')) await p.click('.sb-fb'); // узкий экран: отборы под кнопкой
     await p.selectOption('.sb-av', '');
     await W(400);
     const nAll = Number((await p.$eval('.sb-n', x => x.textContent)).replace(/\D/g, ''));

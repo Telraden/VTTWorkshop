@@ -73,7 +73,11 @@ function makeGDefense(X) {
                     : `<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}">${esc(X.G.dmgRu(w.damage))}</button>`
                 }\
                   </td>\
-                  <td class="muted g-wg" data-l="${w.ranged ? 'Дальн.' : 'Досяг.'}">${esc(X.G.rangeF(X.S, X.D, w.ranged ? w.range : w.reach, w.ranged))}</td><td class="g-wpa${w.parryWhy ? ' g-why' : ''}" data-l="Парир."${
+                  <td class="muted g-wg" data-l="${w.ranged ? 'Дальн.' : 'Досяг.'}">${esc(
+                    X.G.rangeF(X.S, X.D, w.ranged ? w.range : w.reach, w.ranged)
+                      .replace(/^x(?=\d)|(\/)x(?=\d)/g, '$1×')
+                      .replace(/(\d)\.(\d)/g, '$1,$2')
+                  )}</td><td class="g-wpa${w.parryWhy ? ' g-why' : ''}" data-l="Парир."${
                     w.parryWhy || parryTagTip(w.parryTag)
                       ? ` data-tip="${esc([w.parryWhy ? 'Парирование ' + w.parry + ': ' + w.parryWhy : '', parryTagTip(w.parryTag)].filter(Boolean).join('\n'))}"`
                       : ''

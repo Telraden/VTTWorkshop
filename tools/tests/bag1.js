@@ -79,6 +79,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
   });
   await p.evaluate(id => VTT.go('char', { charId: id, tab: 'sheet' }), id);
   await W(1800);
+  // сначала «Карточка»: в «Инвентаре» ряд сумок не показан (решение автора 26.12.2026)
+  await p.evaluate(() => [...document.querySelectorAll('#view [data-ptab]')].find(x => /Карточка/.test(x.textContent)).click());
+  await W(700);
   // ряд сумок
   const bar = await p.evaluate(() => {
     const el = document.querySelector('#bagBar');

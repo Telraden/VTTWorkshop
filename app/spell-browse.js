@@ -66,6 +66,7 @@ function open(o) {
       HTM`<h2>${esc(title)}</h2>\
         <div class="sb-top"><input type="search" class="sb-q" placeholder="Название, школа, вид…" aria-label="Поиск заклинаний"></div>\
         <div class="sb-tabs" role="tablist"></div>\
+        <button type="button" class="btn ghost sm sb-fb" aria-expanded="false">Отбор: вид, сложность, доступность…<b class="sb-fn"></b></button>\
         <div class="sb-flt row gap">\
         <label class="sb-l">Вид<select class="sb-scl"><option value="">Любой</option>${Object.keys(sclCnt)
           .sort((a, b) => (SCL_RU[a] || a).localeCompare(SCL_RU[b] || b, 'ru'))
@@ -241,6 +242,16 @@ function open(o) {
     li.classList.add('kn');
     a.outerHTML = '<span class="sb-known">✓ известно</span>';
   };
+  // узкий экран: отборы свернуты под кнопку (решение автора 26.12.2026); на кнопке — сколько отборов изменено
+  const fSel = [...box.querySelectorAll('.sb-flt select')].map(x => [x, x.value]);
+  box.querySelector('.sb-flt').addEventListener('change', () => {
+    const n = fSel.filter(([x, v]) => x.value !== v).length;
+    $('.sb-fn').textContent = n ? ` (${n})` : '';
+  });
+  $('.sb-fb').addEventListener('click', e => {
+    const on = $('.sb-flt').classList.toggle('open');
+    e.currentTarget.setAttribute('aria-expanded', String(on));
+  });
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-sbt]');
     if (t) {

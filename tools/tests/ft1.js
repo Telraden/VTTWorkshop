@@ -71,7 +71,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(500);
   console.log(
     'поля:',
-    await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | ')),
+    await p.$$eval('.tb-menu label.f, .tb-tgt > div label.f', x => x.map(y => y.firstChild.textContent).join(' | ')),
     '| атаки:',
     await p.$$eval('[data-tatk]', x => x.map(y => y.textContent.trim()).join(' | '))
   );
@@ -104,7 +104,7 @@ const { chromium } = require('playwright');
   }
   await step('tgt2', () => p.selectOption('[data-ttgt]', { label: 'Статист 1' }));
   await p.waitForTimeout(400);
-  console.log('поля статиста:', await p.$$eval('.tb-menu label.f', x => x.map(y => y.firstChild.textContent).join(' | ')));
+  console.log('поля статиста:', await p.$$eval('.tb-menu label.f, .tb-tgt > div label.f', x => x.map(y => y.firstChild.textContent).join(' | ')));
   console.log('поля статиста, окно настроек:', await cfgFields());
   console.log(errs.length ? errs.join('\n') : 'OK');
   await b.close();

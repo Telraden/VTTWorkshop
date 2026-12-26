@@ -4,7 +4,7 @@
 // кнопки атак. Каждая часть — отдельная функция, разметка та же, что у прежней единой targetBox.
 import { TS } from './table-state.js';
 import { G$ } from './reg.js';
-import { HTM, Ammo, esc, icon, sign } from './util.js';
+import { HTM, Ammo, esc, icon, numRu, sign } from './util.js';
 import { GURPS4 } from './engine-gurps.js';
 import { LightFx } from './light-fx.js';
 import { dmgRu } from './attack-util.js';
@@ -59,10 +59,10 @@ export function makeTargetBox(h) {
       return '';
     }
   }
-  // GURPS: маневр, обманная атака и быстрый удар
-  const manOpts = (t, G) =>
+  // GURPS: обманная атака и быстрый удар
+  const trickOpts = (t, G) =>
     G
-      ? `<label class="f">Маневр${manSel(t, 'data-ttman="a"')}</label><div class="row gap tb-aopt"><label class="f sm" data-tip="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select data-ttdec="1">${[
+      ? `<div class="row gap tb-aopt"><label class="f sm" data-tip="Basic Set, с. 369: за каждые −2 к навыку защиты цели −1; итог не ниже 10">Обманная<select data-ttdec="1">${[
           0, 1, 2, 3, 4,
         ]
           .map(n => `<option value="${n}"${(Number(t.tdec) || 0) === n ? ' selected' : ''}>${n ? '−' + n + ' к защите' : 'нет'}</option>`)
@@ -98,7 +98,7 @@ export function makeTargetBox(h) {
   // расстояние до цели; GURPS — поправки дальности, размера и позы цели кнопками в корзину
   const rangeLine = (r, G, postM) =>
     G
-      ? HTM`<p class="small">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')} (${r.yd} ярд.${r.up ? `, цель ${r.up > 0 ? 'выше' : 'ниже'}: ${sign(r.up)}` : ''}): дальность <b>${sign(r.range)}</b>${r.sm ? ` · размер цели <b>${sign(r.sm)}</b>` : ''}\
+      ? HTM`<p class="small">До цели ${numRu(r.dist)} ${esc(TS.sc.grid.unitName || '')} (${numRu(r.yd)} ярд.${r.up ? `, цель ${r.up > 0 ? 'выше' : 'ниже'}: ${sign(r.up)}` : ''}): дальность <b>${sign(r.range)}</b>${r.sm ? ` · размер цели <b>${sign(r.sm)}</b>` : ''}\
         ${r.post ? ` · цель ${r.post[0]} <b>${postM ? sign(postM) : 'без поправки'}</b> (дальний бой${postM ? '' : ': не по торсу, паху и ногам'})` : ''}</p>
         \
         <div class="row gap">\
@@ -110,7 +110,7 @@ export function makeTargetBox(h) {
             : ''
         }\
         </div>`
-      : `<p class="small">До цели ${r.dist} ${esc(TS.sc.grid.unitName || '')}.</p>`;
+      : `<p class="small">До цели ${numRu(r.dist)} ${esc(TS.sc.grid.unitName || '')}.</p>`;
   // защиты статиста: GURPS — уклонение, парирование, блок; FoM — навык и броня; D&D и PF2e — КД
   const tgtNums = (g, gch, G, F) =>
     gch
@@ -313,9 +313,7 @@ export function makeTargetBox(h) {
       gch = g && g.charId && chars[g.charId],
       // поза цели — стрелку только по торсу, паху и ногам (Basic Set, с. 548); по другим частям тела ее нет
       postM = r.post && postOn(t.tloc) ? r.post[1] : 0;
-    return HTM`${rangeLine(r, G, postM)}\
-      
-        \
+    return HTM`<div class="tb-atk">${atkButtons(L, S)}</div>${rangeLine(r, G, postM)}\
       <div class="grid2 small">${tgtNums(g, gch, G, F)}\
       ${defLoc(t, G)}\
       ${fateOpts(t, gch, F)}\
@@ -336,9 +334,7 @@ export function makeTargetBox(h) {
       </p>
         \
       <div class="row gap">\
-      <button type="button" class="btn ghost sm ico-lead" data-tvs="1">${icon('u-dice-roller')}Встречный бросок</button></div>
-        <div class="tb-atk">${atkButtons(L, S)}\
-      </div>`;
+      <button type="button" class="btn ghost sm ico-lead" data-tvs="1">${icon('u-dice-roller')}Встречный бросок</button></div>`;
   }
   // ---------- панель целиком ----------
   function targetBox(t) {
@@ -356,19 +352,23 @@ export function makeTargetBox(h) {
       /* сбой не мешает работе: остается значение по умолчанию */
     }
     const marked = markedTargets(t);
-    return HTM`<details class="tb-menu tb-fold" data-fold="atk"${(TS.ui.fold || {}).atk === false ? '' : ' open'}><summary>Цель и атака</summary><div>${manOpts(t, G)}${techSel(t, G, ch, S, L)}${schoolSel(t, G, ch)}${
-      marked.length > 1
-        ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
-        : ''
-    }${lightLine(t, r, G, ch)}<select data-tip="Цель атаки. Быстрее: наведи мышь на токен и нажми T (Shift+T — добавить еще цель)" aria-label="Цель атаки. Быстрее: наведи мышь на токен и нажми T" \
+    // маневр и цель — в одном ряду, приемы атаки свернуты: раскрыты, если что-то из них выбрано (решение автора 26.12.2026)
+    const extra = `${trickOpts(t, G)}${techSel(t, G, ch, S, L)}${schoolSel(t, G, ch)}`,
+      on = Number(t.tdec) || t.trapid || t.ttech || t.tschool,
+      nm = `Обманная, быстрый удар${extra.includes('data-tttech') ? ', техника' : ''}${extra.includes('data-ttschool') ? ', школа урона' : ''}`;
+    return HTM`<div class="tb-tgt"><div class="tb-mt">${G ? manSel(t, 'data-ttman="a" aria-label="Маневр"') : ''}<select data-tip="Цель атаки. Быстрее: наведи мышь на токен и нажми T (Shift+T — добавить еще цель)" aria-label="Цель атаки" \
       data-ttgt="1"><option value="">— цель —</option>${others
         .map(q => `<option value="${q.id}"${t.tgt === q.id ? ' selected' : ''}>${esc(q.name || 'Токен')}</option>`)
         .join('')}\
-      </select>
-      \
-      ${r ? hitBlock(t, r, { G, F, ch, S, L }) : '<p class="small muted">Выбери цель: атака посчитается сама, урон снимется с цели.</p>'}\
-      </div>\
-      </details>`;
+      </select></div>${
+        marked.length > 1
+          ? `<p class="small tb-tgts">Цели (отмечены клавишей T): <b>${marked.map(q => esc(q.name || 'Токен')).join(', ')}</b>. Атака пойдет по каждой.</p>`
+          : ''
+      }${lightLine(t, r, G, ch)}${r ? hitBlock(t, r, { G, F, ch, S, L }) : ''}${
+        extra
+          ? `<details class="tb-menu tb-fold" data-fold="atkx"${on || (TS.ui.fold || {}).atkx ? ' open' : ''}><summary>${nm}</summary><div>${extra}</div></details>`
+          : ''
+      }</div>`;
   }
   return { targetBox, markedTargets };
 }

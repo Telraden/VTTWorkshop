@@ -137,10 +137,10 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     const order = await p.evaluate(() => {
       const m = document.querySelector('.mns .mns-b'),
         h = m.querySelector('.mns-head'),
-        tg = [...m.querySelectorAll('summary, h4')].find(x => /Цель и атака/.test(x.textContent));
+        tg = m.querySelector('[data-ttgt]');
       return h && tg ? !!(h.compareDocumentPosition(tg) & Node.DOCUMENT_POSITION_FOLLOWING) && !m.querySelector('.mns-head .sh-rl') : null;
     });
-    ok('«Цель и атака» сразу под ЕЖ/ЕУ, броски — ниже', order === true, String(order));
+    ok('маневр и цель сразу под ЕЖ/ЕУ, броски — ниже', order === true, String(order));
     const senses = await p.$$eval(
       '.mns .mns-b button',
       L =>

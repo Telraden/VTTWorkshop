@@ -55,7 +55,7 @@ function exportTab(root, c, S, E, save, mode = 'export') {
           <span class="row gap"><label class="chk"><input type="checkbox" value="spells" checked><span>Заклинания</span>\
           </label><label class="chk"><input type="checkbox" value="weapons" checked><span>Оружие</span></label><label class="chk">\
           <input type="checkbox" value="items"><span>Предметы</span></label><label class="chk"><input type="checkbox" value="stunts" checked>\
-          <span>Трюки</span></label></span><button type="button" class="btn sm" data-ex="cards">Сохранить PDF</button></div>`
+          <span>Трюки</span></label></span><button type="button" class="btn ghost sm" data-ex="cards">Сохранить PDF</button></div>`
         : ''
     }\
     
@@ -71,9 +71,9 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     ${
       S.engine === 'gurps4'
         ? HTM`<div class="sys"><b>GCS 5 (.gcs)</b>\
-          <button type="button" class="btn sm" data-ex="gcs">Сохранить .gcs</button></div>\
+          <button type="button" class="btn ghost sm" data-ex="gcs">Сохранить .gcs</button></div>\
           <div class="sys"><b>GMentor (.xml)</b><small>В GMentor: «Загрузить файл поверх текущего персонажа».</small>\
-          <button type="button" class="btn sm" data-ex="gmx">Сохранить .xml</button></div>`
+          <button type="button" class="btn ghost sm" data-ex="gmx">Сохранить .xml</button></div>`
         : ''
     }\
     
@@ -81,13 +81,13 @@ function exportTab(root, c, S, E, save, mode = 'export') {
     ${
       S.engine === 'fate-fom2'
         ? HTM`<div class="sys"><b>Foundry VTT</b><small>Fate Core Official. В Foundry: правой кнопкой по персонажу → «Импорт данных».</small>\
-          <button type="button" class="btn sm" data-ex="foundry">Сохранить для Foundry</button></div>`
+          <button type="button" class="btn ghost sm" data-ex="foundry">Сохранить для Foundry</button></div>`
         : ''
     }\
     ${
       ['dnd2024', 'pf2e'].includes(S.engine)
         ? HTM`<div class="sys"><b>Foundry VTT (пробный)</b><small>${S.engine === 'pf2e' ? 'pf2e' : 'dnd5e'}. В Foundry: правой кнопкой по персонажу → «Импорт данных». После импорта проверь числа.</small>\
-          <button type="button" class="btn sm" data-ex="foundry">Сохранить для Foundry</button></div>`
+          <button type="button" class="btn ghost sm" data-ex="foundry">Сохранить для Foundry</button></div>`
         : ''
     }\
     </div>

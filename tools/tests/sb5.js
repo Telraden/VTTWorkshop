@@ -48,6 +48,7 @@ const { chromium } = require('playwright');
       lv.join(' | ')
     );
     const mine = Number((await p.$eval('.sb-n', x => x.textContent)).replace(/\D/g, ''));
+    if (await p.isVisible('.sb-fb')) await p.click('.sb-fb'); // узкий экран: отборы под кнопкой
     await p.selectOption('.sb-av', '');
     await W(400);
     const all = Number((await p.$eval('.sb-n', x => x.textContent)).replace(/\D/g, ''));

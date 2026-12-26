@@ -1,4 +1,9 @@
 /* VTT Workshop © Sardor Isakhodjaev. Цвета, шрифты и формы — из дизайн-системы (assets/tokens). */
+/* сплошной текст — по ширине; на узком экране и в узких окнах — по левому краю: в коротких строках между словами дыры
+   (решение автора 26.12.2026) */
+:root { --ta-text: justify; }
+@media (max-width: 760px) { :root { --ta-text: left; } }
+.ipop, .mns, .quick, .qwin, .tb-r, .tb-pop { --ta-text: left; }
 :root { --fs: 16px; --r: var(--r-lg); --font: var(--font-ui); --serif: var(--font-display); --body: var(--font-body); }
 /* приложение: темная или светлая тема (html[data-theme]) */
 :root, [data-theme] { --bg: var(--c-bg); --pan: var(--c-panel-1); --pan2: var(--c-panel-2); --pan3: var(--c-panel-3); --ln: var(--c-line); --ln2: var(--c-line-strong);
@@ -29,7 +34,7 @@ button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 button { cursor: pointer; }
 h1, h2, h3, h4 { font-family: var(--serif); font-weight: 600; margin: .2em 0 .5em; line-height: 1.2; letter-spacing: var(--ls-display); }
 h1 { font-size: 2rem; color: var(--title); } h2 { font-size: 1.55rem; color: var(--title); } h3 { font-size: 1.2rem; } h4 { font-size: 1.05rem; color: var(--mu); }
-p { margin: .4em 0; text-align: justify; }
+p { margin: .4em 0; text-align: var(--ta-text); }
 .muted { color: var(--mu); } small { color: var(--mu); }
 .row { display: flex; align-items: center; } .gap { gap: .5rem; flex-wrap: wrap; } .between { justify-content: space-between; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8rem; }
@@ -159,7 +164,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
 .tx-tools button:not(.btn) { background: var(--pan2); border: 1px solid var(--ln); border-radius: 6px; padding: .25rem .6rem; }
 .tx-tools .sp { flex: 1; }
 .tx-ed { min-height: 50vh; background: var(--bg); border: 1px solid var(--ln); border-radius: 8px; padding: 1rem 1.2rem; font-family: var(--serif); line-height: 1.6; }
-.tx-ed p { text-indent: 1.25em; text-align: justify; } .tx-ed blockquote { border-left: 3px solid var(--ac); margin: .5rem 0; padding-left: .8rem; color: var(--mu); }
+.tx-ed p { text-indent: 1.25em; text-align: var(--ta-text); } .tx-ed blockquote { border-left: 3px solid var(--ac); margin: .5rem 0; padding-left: .8rem; color: var(--mu); }
 .tx-stat { font-size: .85rem; margin: .4rem 0; }
 .chk-r { margin: .4rem 0; border-left: 3px solid var(--mu); padding-left: .6rem; } .chk-r.err { border-color: var(--bad); } .chk-r.warn { border-color: var(--warn); }
 .chk-r summary { cursor: pointer; font-weight: 600; } .chk-r ul { margin: .3rem 0; padding-left: 1.2rem; color: var(--mu); font-size: .9rem; }
@@ -408,7 +413,7 @@ body[data-sheet] { background: var(--sh-bg); }
 .gu-parts li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) 5.5rem 1fr auto; gap: .4rem; align-items: center; }
 .gu-parts li.muted { display: block; } .gu-parts .f.sm { margin: 0; font-size: .75rem; } .gu-parts .f.sm input { width: 100%; }
 .gu-card { padding: .8rem 1rem; background: var(--pan2); border: 1px solid var(--ln); border-radius: var(--r-sm, 8px); }
-.gu-card h4 { margin: 0 0 .2rem; } .gu-card p { text-align: justify; }
+.gu-card h4 { margin: 0 0 .2rem; } .gu-card p { text-align: var(--ta-text); }
 @media (max-width: 1100px) { .gu { grid-template-columns: 1fr; } .gu-l, .gu-r { position: static; max-height: none; } }
 
 
@@ -447,7 +452,7 @@ main.f-tbw { padding: 0; max-width: none; }
 .cp-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--c-line); padding: .4rem .6rem; color: inherit; cursor: pointer; }
 .cp-list button:hover, .cp-list button.on { background: var(--c-panel-2); } .cp-list button.on b { color: var(--c-turquoise); }
 .cp-list small { display: block; color: var(--c-text-3); font-size: var(--fs-ui-xs); }
-.cp-r { overflow: auto; max-height: 66vh; text-align: justify; } .cp-r h3 { margin-top: 0; } .cp-rules li { margin: .15rem 0; }
+.cp-r { overflow: auto; max-height: 66vh; text-align: var(--ta-text); } .cp-r h3 { margin-top: 0; } .cp-rules li { margin: .15rem 0; }
 .hbr { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; padding: .35rem 0; border-bottom: 1px dashed var(--c-line); }
 .hbr select, .hbr input { min-width: 0; } .sp { flex: 1; }
 .chz-l { list-style: none; padding: 0; margin: 0 0 .6rem; } .chz-l li { display: flex; gap: .6rem; align-items: center; justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--c-line); flex-wrap: wrap; }
@@ -506,14 +511,14 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-ui-xs); padding: .1rem .4
 .lr-list button.on, .lr-list button:hover { background: var(--c-panel-2); } .lr-list img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; } .lr-list small { display: block; color: var(--c-text-3); font-size: var(--fs-ui-xs); }
 .lr-h { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; } .lr-h h2 { margin: 0; } .lr-title { flex: 1; font-size: 1.3rem; }
 .lr-cover { max-width: 100%; max-height: 420px; border-radius: 8px; display: block; margin: .6rem 0; }
-.lr-v { text-align: justify; line-height: 1.6; } .lr-v img, .lr-ed img { max-width: 100%; border-radius: 6px; } .lr-ed { min-height: 320px; }
+.lr-v { text-align: var(--ta-text); line-height: 1.6; } .lr-v img, .lr-ed img { max-width: 100%; border-radius: 6px; } .lr-ed { min-height: 320px; }
 .lk { color: var(--c-turquoise); text-decoration: none; border-bottom: 1px solid currentColor; cursor: pointer; } .lk.miss { color: var(--c-text-3); border-bottom-style: dashed; }
 .lk.soft { color: inherit; border-bottom: 1px dotted var(--c-turquoise); } .lk.soft:hover { color: var(--c-turquoise); }
 .lr-aka { margin: 2px 0; color: var(--c-text-2); } .lr-ment { margin: 4px 0 8px; padding-left: 18px; } .lr-ment li { margin: 2px 0; } .lr-soft { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lr-pview { margin: .4rem 0 .8rem; padding: .5rem .7rem; border: 1px dashed var(--c-sea); border-radius: 8px; } .lr-pv-h { display: flex; align-items: center; gap: 6px; margin: 0 0 .3rem; color: var(--c-sea); } .lr-pv-h .i { width: 16px; height: 16px; }
 .lr-empty { max-width: 760px; margin: 2rem auto; }
 .handout { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(2,6,8,.7); padding: 2rem; }
-.ho-b { position: relative; max-width: min(900px, 92vw); max-height: 90vh; overflow: auto; background: var(--c-panel-1); border: 1px solid var(--c-turquoise); border-radius: 12px; padding: 1.2rem 1.5rem; text-align: justify; }
+.ho-b { position: relative; max-width: min(900px, 92vw); max-height: 90vh; overflow: auto; background: var(--c-panel-1); border: 1px solid var(--c-turquoise); border-radius: 12px; padding: 1.2rem 1.5rem; text-align: var(--ta-text); }
 .ho-b img { max-width: 100%; max-height: 60vh; display: block; margin: .6rem auto; border-radius: 8px; } .ho-x { position: absolute; right: .6rem; top: .6rem; }
 .grw-f { margin: .6rem 0; display: flex; flex-direction: column; gap: .3rem; } .grw-l li { margin: .4rem 0; }
 @media (max-width: 900px) { .lr { grid-template-columns: 1fr; } .lr-l { position: static; max-height: none; } }
@@ -1409,7 +1414,7 @@ body[data-view="char"] .crumbs { display: none; }
 .tabs > .tab { display: flex; align-items: center; min-width: 0; max-width: 14rem; flex: 0 1 auto; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--c-muted, #93a4ae); }
 .tabs > .tab:hover { background: color-mix(in srgb, var(--c-panel-2, #18232b) 70%, transparent); }
 .tabs > .tab.on { background: var(--c-bg, #07090b); border-color: var(--c-line); color: var(--c-text); }
-.tab-b { flex: 1; min-width: 0; padding: .3rem .4rem .3rem .65rem; background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-ui-xs, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; cursor: pointer; }
+.tab-b { flex: 1; min-width: 0; padding: .3rem .4rem .3rem .65rem; background: none; border: 0; color: inherit; font: 500 var(--fs-ui-xs, 12px) / 1.3 var(--font-ui); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; cursor: pointer; }
 .tab-x { width: 22px; height: 22px; margin-right: 3px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: 11px; cursor: pointer; opacity: .55; }
 .tab-x:hover { opacity: 1; background: color-mix(in srgb, var(--c-accent, #34d6c8) 18%, transparent); }
 .tab-add { width: 26px; height: 26px; margin: 0 0 2px 4px; border: 0; border-radius: 6px; background: none; color: var(--c-muted, #93a4ae); font-size: 18px; line-height: 1; cursor: pointer; }
@@ -2232,7 +2237,8 @@ body.tb-on.f-nor .dice { right: 56px; bottom: 76px; }
 
 /* фон листа по классу или расе: картинка под плотным затемнением цвета темы листа */
 .has-sheet-bg { background-image: linear-gradient(color-mix(in srgb, var(--bg) 84%, transparent), color-mix(in srgb, var(--bg) 93%, transparent)), var(--sheet-bg); background-size: cover; background-position: center top; background-repeat: no-repeat; }
-.qw-atk { display: grid; gap: 3px; } .qw-arow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; align-items: center; font-size: 12px; } .qw-arow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qw-arow .roll { min-width: 2.6rem; }
+/* строки атак — общей сеткой: выстрелы, попадание и урон стоят столбцами */
+.qw-atk { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 3px 4px; } .qw-arow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 12px; } .qw-arow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qw-arow .roll { min-width: 2.6rem; grid-column: 3; justify-content: center; text-align: center; } .qw-arow .roll + .roll { grid-column: 4; }
 
 /* цветной значок предмета (assets/items) вместо одноцветного */
 img.g-ic.g-art { background: none; -webkit-mask: none; mask: none; opacity: 1; width: 1.7em; height: 1.7em; object-fit: contain; vertical-align: -0.5em; margin-right: 0.35em; }
@@ -2306,16 +2312,6 @@ body.f-shbg #view, body.f-shbg main { background: transparent; }
   .side-art.no-room { display: none; }
 }
 
-/* GURPS: «Атрибуты и вторичные» одним блоком — атрибуты, полоски ЕЖ и ЕУ, вторичные числа в один ряд, состояния ниже */
-.blk.g-ad { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0.6rem 2.2rem; align-items: start; }
-.blk.g-ad > h3, .blk.g-ad > h4, .blk.g-ad > .cnd, .blk.g-ad > .btn { grid-column: 1 / -1; }
-.blk.g-ad > h4 { margin: 0.2rem 0 0; }
-.blk.g-ad > .g-attrs { grid-column: 1; grid-row: 2 / span 2; }
-.blk.g-ad > .g-trks { grid-column: 2; grid-row: 2; }
-.blk.g-ad > .row { grid-column: 2; grid-row: 3; }
-.blk.g-ad > .g-der { grid-column: 3; grid-row: 2 / span 2; align-content: start; }
-@media (max-width: 900px) { .blk.g-ad { display: block; } }
-
 /* ================= Ревизия интерфейса: плотность листов, малые окна у кнопки, единый вид ================= */
 
 /* лист: блоки рядом — одной высоты в своем ряду не тянутся, шапка без пустоты под полями */
@@ -2334,14 +2330,18 @@ body.f-shbg #view, body.f-shbg main { background: transparent; }
 @media (min-width: 1100px) {
   .tg:not(.editing) > .w-wide table.g-sk2 { display: block; columns: 2; column-gap: 2.2rem; }
   .tg:not(.editing) > .w-wide table.g-sk2 > thead { display: flex; gap: 2.2rem; column-span: all; }
+  /* шапка и группы — отдельные таблицы с одними и теми же ширинами столбцов: заголовки стоят ровно над числами (26.12.2026) */
   .tg:not(.editing) > .w-wide table.g-sk2 > thead tr, .tg:not(.editing) > .w-wide table.g-sk2 > thead tr + tr { display: table; flex: 1 1 0; min-width: 0; }
   .tg:not(.editing) > .w-wide table.g-sk2 > tbody { display: table; width: 100%; }
   .tg:not(.editing) > .w-wide table.g-sk2 tr > :first-child { width: 100%; }
   .tg:not(.editing) > .w-wide table.g-sk2 tr { break-inside: avoid; }
-  .tg:not(.editing) > .w-wide table.g-sk2 tr.g-grp-h { break-after: avoid; }
-  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(2) { width: 8.2rem; min-width: 8.2rem; white-space: nowrap; }
-  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(3) { width: 3rem; min-width: 3rem; }
-  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(4) { width: 5.8rem; min-width: 5.8rem; white-space: nowrap; }
+  /* небольшая группа не рвется между колонками: заголовок не остается без строк */
+  .tg:not(.editing) > .w-wide table.g-sk2 > tbody:not(:has(> tr:nth-child(9))) { break-inside: avoid; }
+  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(n + 2) { padding-inline: 0.3rem; white-space: nowrap; }
+  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(2) { width: 8.2rem; min-width: 8.2rem; }
+  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(3) { width: 3rem; min-width: 3rem; text-align: center; }
+  .tg:not(.editing) > .w-wide table.g-sk2 tr > :nth-child(4) { width: 6rem; min-width: 6rem; }
+  .tg:not(.editing) > .w-wide table.g-sk2 > thead th:nth-child(4) { text-indent: 0.95rem; }
   .tg:not(.editing) > .w-wide table.g-sk2 tr.g-grp-h > th { width: auto; }
   /* D&D и PF2e: список навыков в две колонки, если блок шире половины листа */
   .tg:not(.editing) > :is(.w-wide, .w-mid):is(.w-dnd\.skills, .w-pf2\.skills) table.g-sk { display: block; columns: 2; column-gap: 2rem; }
@@ -2365,12 +2365,6 @@ body.f-shbg #view, body.f-shbg main { background: transparent; }
 /* GURPS: «Очки» и «Нагрузка» в узком блоке — числа рядом с подписью */
 .w-gurps\.points table td:last-child, .w-gurps\.points table th:last-child { text-align: right; }
 .tg:not(.editing) > .w-wide.w-gurps\.enc table.g-sk, .tg:not(.editing) > .w-wide.w-gurps\.points table { max-width: 44rem; }
-
-/* GURPS: «Атрибуты и вторичные» в блоке на две трети листа — атрибуты и полоски в ряд, вторичные числа строкой ниже */
-@media (min-width: 901px) {
-  .tg:not(.editing) > .w-mid .blk.g-ad { grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 1.6rem; }
-  .tg:not(.editing) > .w-mid .blk.g-ad > .g-der { grid-column: 1 / -1; grid-row: auto; }
-}
 
 /* характеристики D&D и PF2e в узком блоке — плитки в три колонки, подписи не налезают друг на друга */
 .tg:not(.editing) > .w-nar .d-ab { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }

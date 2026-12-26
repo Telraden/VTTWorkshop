@@ -1,6 +1,6 @@
 import { Morph } from './ui-morph.js';
 import { G$, reg, bus } from './reg.js';
-import { HTM, $$, Ammo, Dice, Inv, esc, icon, setTheme, toast, escLayer, portraitHtml } from './util.js';
+import { HTM, $$, Ammo, Dice, Inv, esc, icon, numRu, setTheme, toast, escLayer, portraitHtml } from './util.js';
 import { Tpl } from './sheet-layout.js';
 import { BookView } from './book-view.js';
 import { Campaign } from './campaign.js';
@@ -20,6 +20,7 @@ import { makeGClick } from './sheet-gurps-click.js';
 import { makeGRolls } from './sheet-gurps-rolls.js';
 import { makeGTraits } from './sheet-gurps-traits.js';
 import { Kind } from './item-kind.js';
+import { RecCard } from './gurps-rec-card.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GSheet: () => GSheet });
 // Лист GURPS 4e: виджеты для шаблонов (gurps.*), броски 3d6 под уровень, ЕЖ и ЕУ, защиты, оружие, нагрузка.
@@ -120,23 +121,6 @@ const GSheet = (() => {
     if (!Array.isArray(lines) || !lines.length) return;
     if (G$.Chat) G$.Chat.add({ kind: 'sys', who: (C && C.name) || 'Персонаж', text: lines.join(String.fromCharCode(10)) });
     else toast(lines.join('. '));
-  };
-  // раны и усталость: пороги в потерянных очках, пройденные отмечены, текущий — выделен (Basic Set, с. 419, 426)
-  const woundsHtml = c => {
-    if (!G.thresholds) return '';
-    const TH = G.thresholds(c),
-      lostH = Number(D.hpLost) || 0,
-      lostF = Number(D.fpLost) || 0,
-      rows = (L, lost) => {
-        const cur = L.reduce((i, r, j) => (lost >= r[0] ? j : i), -1);
-        return L.map(([n, t], j) => `<tr class="${j === cur ? 'cur' : j < cur ? 'past' : ''}"><td>${n}</td><td>${esc(t)}</td></tr>`).join(
-          ''
-        );
-      };
-    return `<details class="g-wnd"${D.wndOpen === false ? '' : ' open'} data-gwnd="1"><summary>Раны и усталость<small class="muted"> · потеряно ЕЖ ${lostH}, ЕУ ${lostF}</small></summary><div class="g-wnd-t"><table class="g-sk"><tr><th>Потеряно ЕЖ</th><th>Что происходит</th></tr>${rows(
-      TH.hp,
-      lostH
-    )}</table><table class="g-sk"><tr><th>Потеряно ЕУ</th><th>Что происходит</th></tr>${rows(TH.fp, lostF)}</table></div></details>`;
   };
   // скорострельность оружия: «3», «3×9» (дробь — по выстрелам), «1(2)»
   const rofOf = w => Number(String(w.rof || 1).match(/\d+/)) || 1;
@@ -539,6 +523,12 @@ const GSheet = (() => {
     const j = JSON.stringify(tplNow || (C.tpl || {}).screen || '');
     return j.includes('gurps.attrs') && j.includes('gurps.derived');
   };
+  // шапка с портретом и «Атрибуты и вторичные» на одной вкладке: на экране листа они показываются одним блоком
+  const heroIn = () => {
+    if (!ptsInHead() || !joined()) return false;
+    const L = (tplNow || (C.tpl || {}).screen || {}).pages || [];
+    return L.some(g => ['hero', 'attrs', 'derived'].every(k => JSON.stringify(g).includes('gurps.' + k)));
+  };
   // персонаж на этапе «Создание» без мастера: на листе напоминание, что действуют стартовые лимиты
   const phaseBar = () =>
     !blank && !ED() && !C.wiz && phaseNow() === 'create'
@@ -747,9 +737,32 @@ const GSheet = (() => {
   const { blkEquip } = makeGEquip($GEquip);
   // вид листа «Инвентарь» (как в «Ведьмаке 3»): сетка вещей, манекен со слотами, подсказка — в sheet-gurps-inv.js
   const WInv = makeGInv($GEquip);
+  const factsHtml = () =>
+    [
+      ...(ED()
+        ? (C.facts || [])
+            .map(
+              (f, i) =>
+                HTM`<div class="fact"><input data-gfk="${i}" value="${esc(f.k)}" placeholder="Поле"><input data-gfv="${i}" value="${esc(f.v)}" placeholder="Значение">\
+                  <button type="button" class="x" data-gfdel="${i}" data-tip="Убрать поле" aria-label="Убрать поле">×</button></div>`
+            )
+            .concat('<button type="button" class="btn ghost sm" data-gfadd="1">+ поле</button>')
+        : (C.facts || [])
+            .filter(f => f.v)
+            .map(f => {
+              // рост и вес — в единицах листа; в записи остается как было (видно в подсказке)
+              const v = G.factF(S, D, f.k, f.v);
+              return `<div class="fact"${v !== String(f.v) ? ` data-tip="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
+            })),
+      `<div class="fact" data-tip="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
+      // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
+      hasBlk('points') || ptsInHead() ? '' : ptsFacts(),
+    ].join('');
   const B = {
-    hero: () =>
-      HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
+    hero: () => {
+      // портрет и поля стоят в блоке «Атрибуты и вторичные» (решение автора 26.12.2026): своего блока нет
+      if (heroIn()) return phaseBar();
+      return HTM`${phaseBar()}<section class="blk hero"><div class="portrait"${blank ? '' : ' data-act="portrait"'}>${
         blank ? '<span>Портрет</span>' : portraitHtml(C)
       }</div>\
         <div>${
@@ -764,29 +777,11 @@ const GSheet = (() => {
         <div class="facts">${
           blank
             ? ['Игрок', 'Рост', 'Вес', 'Возраст', 'ТУ', 'Очки'].map(k => `<div class="fact"><b>${k}</b>${line('f_' + k)}</div>`).join('')
-            : [
-                ...(ED()
-                  ? (C.facts || [])
-                      .map(
-                        (f, i) =>
-                          HTM`<div class="fact"><input data-gfk="${i}" value="${esc(f.k)}" placeholder="Поле"><input data-gfv="${i}" value="${esc(f.v)}" placeholder="Значение">\
-                            <button type="button" class="x" data-gfdel="${i}" data-tip="Убрать поле" aria-label="Убрать поле">×</button></div>`
-                      )
-                      .concat('<button type="button" class="btn ghost sm" data-gfadd="1">+ поле</button>')
-                  : (C.facts || [])
-                      .filter(f => f.v)
-                      .map(f => {
-                        // рост и вес — в единицах листа; в записи остается как было (видно в подсказке)
-                        const v = G.factF(S, D, f.k, f.v);
-                        return `<div class="fact"${v !== String(f.v) ? ` data-tip="${esc('В записи: ' + f.v)}"` : ''}><b>${esc(f.k)}</b>${esc(v)}</div>`;
-                      })),
-                `<div class="fact" data-tip="Технологический уровень (TL)"><b>ТУ</b>${D.tl ?? '—'}</div>`,
-                // очки под именем — только если в макете нет блока «Очки» (там те же числа и кнопка «+ очки»)
-                hasBlk('points') || ptsInHead() ? '' : ptsFacts(),
-              ].join('')
+            : factsHtml()
         }\
         </div>\
-        </div></section>`,
+        </div></section>`;
+    },
     // inner === true — внутри блока «Атрибуты и вторичные»; из макета приходит запись блока (объект), а не «внутри»: раньше
     // она считалась «внутри», и отдельный блок «Атрибуты» печатался рядом с «Атрибутами и вторичными» дважды и без заголовка
     attrs: arg => {
@@ -849,12 +844,25 @@ const GSheet = (() => {
           )
           .join('');
       const J = joined();
-      return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>${J ? B.attrs(true) : ''}<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}${resTracks()}</div>
-        <div class="row \
-        gap">\
+      const der = HTM`<div class="g-der">\
+        <div><small>Воля</small>${lim('will', R('Воля', c.will))}</div><div><small>Восприятие</small>${lim('per', R('Восприятие', c.per))}</div>\
+        <div><small>Базовая скорость</small>${lim('bs', `<b>${numRu(c.bs)}</b>`)}</div><div><small>Базовый ход</small>${lim('bm', `<b>${G.lf(S, D, c.bm)}</b>`)}</div>\
+        <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div>\
+        <div><small>Укол</small><button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол">${c.thr}</button></div>\
+        <div><small>Замах</small><button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах">${c.sw}</button></div>\
+        <div><small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div></div>`;
+      const top = HTM`<div class="g-trks">${track('hpLost', 'ЕЖ', c.hp)}${track('fpLost', 'ЕУ', c.fp)}${resTracks()}</div>\
+        <div class="row gap g-acts">\
         <button type="button" class="btn ghost sm ico-lead" data-ginj="1" data-tip="Посчитать травму: урон, СП, тип урона, часть тела">${icon('u-damage')}Получить урон…</button>\
         <button type="button" class="btn ghost sm" data-gfright="1" data-tip="Проверка страха: Воля с поправками, провал — по таблице (B360)">Проверка страха…</button>\
-        </div>${woundsHtml(c)}${resHtml()}
+        </div>`;
+      const me = heroIn()
+        ? HTM`<div class="g-id"><div class="portrait" data-act="portrait">${portraitHtml(C)}</div><h1 class="w-h1 sr-only">${esc(C.name || 'Без имени')}</h1><div class="facts">${factsHtml()}</div></div>`
+        : '';
+      // порядок (решение автора 26.12.2026): атрибуты, ЕЖ и ЕУ, вторичные; раны, ресурсы и состояния — под ними
+      return HTM`<section class="blk${J ? ' g-ad' : ''}"><h3>${J ? 'Атрибуты и вторичные' : 'Вторичные'}</h3>\
+        <div class="g-card${me ? ' has-id' : ''}">${me}<div class="g-nums"><div class="g-top">${J ? B.attrs(true) : ''}${top}</div>${der}</div></div>\
+        ${woundsHtml(c)}${resHtml()}
         <h4>Состояния</h4>${G$.Conds.chips('gurps4', D)}${[
           ['stun', 'ЗД', c.ht, 'Оглушение'],
           ['mstun', 'ИН', c.iq, 'Ошеломление'],
@@ -865,16 +873,7 @@ const GSheet = (() => {
               HTM`<button type="button" class="btn ghost sm" data-gend="${id}|${v}|${n}" data-tip="Бросок в конце хода: успех снимает состояние">${n}: бросок ${a} (${v}), \
                 чтобы прийти в себя</button>`
           )
-          .join('')}\
-        
-        \
-        <div class="g-der">\
-        <div><small>Воля</small>${lim('will', R('Воля', c.will))}</div><div><small>Восприятие</small>${lim('per', R('Восприятие', c.per))}</div>\
-        <div><small>Базовая скорость</small>${lim('bs', `<b>${String(c.bs).replace('.', ',')}</b>`)}</div><div><small>Базовый ход</small>${lim('bm', `<b>${G.lf(S, D, c.bm)}</b>`)}</div>\
-        <div><small>Ход сейчас</small>${lim('move', `<b>${G.lf(S, D, c.move)}</b>`)}</div>${moveModes(c)}<div><small>Уклонение</small>${lim('dodge', `<b>${c.dodge}</b>`)}</div><div>\
-        <small>Базовый груз</small><b>${G.wf(S, D, c.bl)}</b></div><div><small>Урон</small><b>укол <button type="button" class="roll" data-gdmg="${esc(c.thr)}" data-gdt="Укол">${c.thr}</button> · замах \
-        <button type="button" class="roll" data-gdmg="${esc(c.sw)}" data-gdt="Замах">${c.sw}</button></b></div>\
-        </div>${reactLine()}${ED() ? ovBlock(c) : ovNote(c)}</section>`;
+          .join('')}${reactLine()}${ED() ? ovBlock(c) : ovNote(c)}</section>`;
     },
     points: () => {
       if (blank)
@@ -1006,7 +1005,7 @@ const GSheet = (() => {
       return tipOf;
     },
   };
-  const { reactLine, cmods, tplFixed, tplFloor, traitBlock, DT, LOC } = makeGTraits($GTraits);
+  const { woundsHtml, reactLine, cmods, tplFixed, tplFloor, traitBlock, DT, LOC } = makeGTraits($GTraits);
   // расчет травмы — общий с атакой по цели на столе (GURPS4.injury)
   // пол персонажа — для удара в пах (Basic Set, с. 399)
   const injury = (o, hp) => G.injury({ ...o, hp, flex: o.flex === '1', half: o.half === '1', sex: G.sexOf ? G.sexOf(D) : '' });
@@ -1061,7 +1060,7 @@ const GSheet = (() => {
     try {
       // вид «Инвентарь» (sheetNew, по умолчанию): своя вкладка и листание разделов; в режиме правки — обычный лист
       const rx = railX();
-      curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, Tpl, rx) : Tpl.render(root, t, ctx(), { tab: curTab, rail: rx });
+      curTab = WInv.on() && !ED() ? WInv.render(root, t, ctx(), curTab, rx) : Tpl.render(root, t, ctx(), { tab: curTab, rail: rx });
     } finally {
       onScreen = false;
     }
@@ -1278,15 +1277,19 @@ const GSheet = (() => {
       SysUi.get('gurps4').recMenu && SysUi.get('gurps4').recMenu(e, el, S, C, () => save(true));
     };
     // карандаш в строках записей — полное окно правки, как в GMentor (gurps-edit-full.js); строка атаки — сразу на «Атаках»
-    if (!blank && G.penBind)
-      G.penBind(root, el => {
+    if (!blank && G.penBind) {
+      const openRec = el => {
         const [k, si] = String(el.dataset.grec || '').split('|'),
           L = C.data[{ t: 'traits', s: 'skills', p: 'spells', e: 'equip' }[k]] || [],
           rec = L[Number(si)];
         // строка атаки — окно на «Атаках»; у Врожденной атаки режим собирается на лету (своих режимов у черты нет) — окно с начала
         const atk = el.dataset.gatk != null && (rec || {}).weapons && rec.weapons.length;
         if (rec) SysUi.get('gurps4').recEdit(S, C, k, rec, { onSave: () => save(true), big: true, sec: atk ? 'atk' : '' });
-      });
+      };
+      G.penBind(root, openRec);
+      // карточка записи по щелчку на названии (gurps-rec-card.js): те же нажатия и то же окно правки
+      RecCard.bind({ click: (e, b) => GClick.click(e, b), open: openRec, fixed: tplFixed });
+    }
     root.oninput = root.onchange = e => {
       const t = e.target,
         live = e.type === 'change';
