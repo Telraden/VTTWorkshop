@@ -180,6 +180,7 @@ button.wv-tb:hover {
   background: var(--wv-cell);
 }
 .wv-money {
+  position: relative; /* крестик .wv-cx в углу */
   margin: -0.4rem 0 0.8rem;
   padding: 0.6rem;
   background: var(--wv-panel);

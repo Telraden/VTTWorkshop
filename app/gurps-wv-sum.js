@@ -22,3 +22,8 @@ export function wvLoad(G, S, D, c) {
     c.enc ? `, ход ×${String([1, 0.8, 0.6, 0.4, 0.2][c.enc]).replace('.', ',')}` : ''
   }</small></span>`;
 }
+// вид «Инвентарь»: сумма-кнопка в верхней строке и панель денег под ней; закрывают панель крестик, Esc и сама сумма
+export const wvMoneyBtn = (G, S, D, open) =>
+  `<button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${open}" data-tip="Деньги: нажми, чтобы ${open ? 'закрыть' : 'изменить'}">${icon('u-coins')}<b>${esc(wvMoney(G, S, D))}</b></button>`;
+export const wvMoneyBox = (G, S, D) =>
+  `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}<button type="button" class="wv-cx" data-wvmoney="1" data-tip="Закрыть (Esc)" aria-label="Закрыть деньги">×</button></div>`;

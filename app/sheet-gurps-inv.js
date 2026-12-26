@@ -8,7 +8,7 @@ import { Kind } from './item-kind.js';
 import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
-import { wvMoney, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
+import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (по умолчанию «Новый», sheetNew в sys-ui.js; «Старый» — C.view = 'tabs')
@@ -1273,11 +1273,9 @@ function makeGInv(X) {
     const { G, S, D } = K,
       c = X.calc(),
       P = c.pts;
-    return HTM`<div class="wv-top"><button type="button" class="wv-tb" data-wvmoney="1" aria-expanded="${moneyOpen}" data-tip="Деньги: нажми, чтобы изменить">${icon('u-coins')}<b>${esc(
-      wvMoney(G, S, D)
-    )}</b></button>${wvLoad(G, S, D, c)}<span class="wv-tb" data-tip="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
+    return HTM`<div class="wv-top">${wvMoneyBtn(G, S, D, moneyOpen)}${wvLoad(G, S, D, c)}<span class="wv-tb" data-tip="Очки персонажа: осталось потратить">${icon('u-points')}<small>очки</small><b class="${P.left < 0 ? 'bad' : ''}">${P.left}</b><small>из ${
       P.start + P.earned
-    }</small></span></div>${moneyOpen ? `<div class="wv-money">${G.moneyHtml(S, D, 'Деньги')}</div>` : ''}`;
+    }</small></span></div>${moneyOpen ? wvMoneyBox(G, S, D) : ''}`;
   }
   // то, что было во вкладке «Снаряжение» (в этом виде ее нет, аудит 5): своя запись, добавить или купить, поиск и порядок
   function toolsHtml(K) {
@@ -1591,7 +1589,8 @@ function makeGInv(X) {
       if (ds.wvmoney) {
         stop();
         moneyOpen = !moneyOpen;
-        return X.rerender();
+        X.rerender();
+        return refocus('.wv-tb[data-wvmoney]');
       }
       if (ds.wvart) {
         stop();
@@ -2026,26 +2025,22 @@ function makeGInv(X) {
     () => document.querySelector('.wv-page .wv-card'),
     () => closeCard()
   );
-  // Esc закрывает окно состояния частей тела
-  escLayer(
-    () => document.querySelector('.wv-page .wv-lpop'),
-    () => {
-      const k = limbK;
-      limbK = '';
-      X.rerender();
-      refocus(`[data-wvlimb="${k}"]`);
-    }
-  );
+  // Esc закрывает часть страницы q; shut снимает ее признак и отдает место фокуса
+  const escShut = (q, shut) =>
+    escLayer(
+      () => document.querySelector('.wv-page ' + q),
+      () => {
+        const a = document.activeElement;
+        if (a && a.closest(q)) a.blur(); // набранное в поле записывается, а не теряется
+        const back = shut();
+        X.rerender();
+        refocus(back);
+      }
+    );
+  escShut('.wv-money', () => ((moneyOpen = false), '.wv-tb[data-wvmoney]'));
+  escShut('.wv-lpop', () => [`[data-wvlimb="${limbK}"]`, (limbK = '')][0]);
   // Esc закрывает окно слота; [ и ] листают разделы (раскладка не важна — по коду клавиши)
-  escLayer(
-    () => document.querySelector('.wv-page .wv-pop'),
-    () => {
-      const k = popK;
-      popK = '';
-      X.rerender();
-      refocus(`[data-wvslot="${k}"] [data-wvopen]`);
-    }
-  );
+  escShut('.wv-pop', () => [`[data-wvslot="${popK}"] [data-wvopen]`, (popK = '')][0]);
   if (typeof document !== 'undefined')
     document.addEventListener('keydown', e => {
       if (e.key !== 'Delete' || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
@@ -2109,4 +2104,4 @@ function makeGInv(X) {
   });
   return { on, render, INV, SLOTS, kit };
 }
-export { makeGInv, INV as WV_INV, wvMoney, wvLoad, locRu };
+export { makeGInv };
