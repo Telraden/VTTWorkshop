@@ -1,0 +1,307 @@
+/* Боевая панель стола (table-argon.js). Место — --dk-arg… из table-dock.js. VTT Workshop © Sardor Isakhodjaev */
+.tb-arg {
+  position: fixed;
+  left: var(--dk-arg-x, 60px);
+  bottom: var(--dk-arg, 80px);
+  z-index: 55;
+  width: max-content;
+  max-width: var(--dk-arg-w, 90vw);
+  color: var(--c-text);
+  font-size: 12px;
+}
+.tb-arg[hidden],
+.arg-pop[hidden],
+body:not([data-view='table']) .tb-arg {
+  display: none;
+}
+.arg-row,
+.arg-pop {
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-panel-1) 96%, transparent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--c-bg) 60%, transparent);
+}
+.arg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--pad-box-sm, 4px) var(--pad-box, 8px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.arg-row > * {
+  flex: none;
+}
+/* раскрытая группа — над строкой: карту и соседние блоки строка не двигает */
+.arg-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: min(420px, 100%);
+  min-width: min(300px, 100%);
+  padding: var(--pad-box, 8px);
+  overflow: auto;
+}
+.arg-pop h4 {
+  margin: 0.3rem 0 0.25rem;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.arg-pop h4:first-child {
+  margin-top: 0;
+}
+.arg-pic {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--ln);
+  border-radius: 50%;
+  background: var(--c-panel-2);
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+.arg-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.arg-pic:hover,
+.arg-g:hover,
+.arg-set:hover {
+  border-color: var(--c-turquoise);
+}
+.arg-who {
+  display: grid;
+  gap: 2px;
+  width: 104px;
+}
+.arg-who > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arg-bar,
+.arg-mv {
+  position: relative;
+  display: block;
+  height: 13px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-text) 14%, var(--c-panel-2));
+}
+.arg-bar i,
+.arg-mv i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--bc, var(--c-turquoise)) 55%, var(--c-panel-2));
+}
+.arg-bar.b0 i {
+  background: color-mix(in srgb, var(--bc, var(--danger)) 55%, var(--c-panel-2));
+}
+.arg-bar b,
+.arg-mv b {
+  position: relative;
+  display: block;
+  font: 600 10px/13px var(--font-ui);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.arg-mv {
+  width: 84px;
+  height: 18px;
+}
+.arg-mv b {
+  font-size: 11px;
+  line-height: 18px;
+}
+.arg-mv.over i {
+  background: color-mix(in srgb, var(--danger) 60%, var(--c-panel-2));
+}
+.arg-sets {
+  display: grid;
+  gap: 2px;
+}
+.arg-set {
+  width: 26px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--ln);
+  border-radius: 4px;
+  background: var(--c-panel-2);
+  color: var(--c-text-2);
+  font: 600 10px/1 var(--font-ui);
+  cursor: pointer;
+}
+.arg-set.on {
+  border-color: var(--c-turquoise);
+  color: var(--c-turquoise);
+}
+.arg-set.none {
+  border-style: dashed;
+  color: var(--c-text-3);
+}
+.arg-ed {
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+}
+.arg-atk {
+  display: flex;
+  gap: 6px;
+}
+.arg-a {
+  display: grid;
+  gap: 2px;
+  max-width: 170px;
+}
+.arg-a small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+.arg-a > span {
+  display: flex;
+  gap: 3px;
+}
+.arg-a .roll {
+  min-width: 30px;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.arg-gr {
+  display: flex;
+  gap: 4px;
+}
+.arg-g {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 48px;
+  max-width: 92px;
+  height: 42px;
+  padding: 4px 6px;
+  border: 1px solid var(--ln);
+  border-radius: 7px;
+  background: var(--c-panel-2);
+  color: var(--c-text);
+  font: 11px/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.arg-g .i {
+  width: 18px;
+  height: 18px;
+  color: var(--c-turquoise);
+}
+.arg-g span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arg-g.on {
+  border-color: var(--c-turquoise);
+  box-shadow: inset 0 0 0 1px var(--c-turquoise);
+}
+.arg-ctl {
+  display: grid;
+  gap: 2px;
+}
+.arg-ctl .x {
+  width: 24px;
+  height: 20px;
+  min-height: 0;
+}
+.arg-mans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.arg-st {
+  width: 100%;
+}
+.arg-st :is(th, td):not(:first-child) {
+  width: 44px;
+  text-align: center;
+}
+.arg-st :is(th, td):first-child {
+  text-align: left;
+}
+/* компактный вид: значки без подписей, одна невысокая строка */
+.tb-arg.mini .arg-who > b,
+.tb-arg.mini .arg-g > span:last-child {
+  display: none;
+}
+.tb-arg.mini .arg-pic {
+  width: 30px;
+  height: 30px;
+}
+.tb-arg.mini .arg-who {
+  width: 76px;
+}
+.tb-arg.mini :is(.arg-sets, .arg-ctl) {
+  display: flex;
+}
+.tb-arg.mini .arg-g {
+  min-width: 32px;
+  height: 30px;
+  place-content: center;
+}
+.tb-arg.mini .arg-set {
+  height: 24px;
+}
+/* круги дальности — поверх карты, нажатия пропускают */
+.arg-rng {
+  position: fixed;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.arg-rng circle {
+  fill: color-mix(in srgb, var(--c-turquoise) 9%, transparent);
+  stroke: var(--c-turquoise);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+.arg-rng circle.r1 {
+  fill: none;
+  stroke: var(--ac);
+}
+.arg-rng text {
+  fill: var(--c-text);
+  paint-order: stroke;
+  stroke: var(--c-bg);
+  stroke-width: 3px;
+  font: 600 12px var(--font-ui);
+  text-anchor: middle;
+}
+.tb-arg.tight .arg-atk,
+.tb-arg.two .arg-g > span:last-child {
+  display: none;
+}
+.tb-arg.two .arg-row {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.tb-arg.two .arg-g {
+  min-width: 34px;
+  height: 30px;
+  place-content: center;
+}
+.tb-arg.two :is(.arg-gr, .arg-mv, .arg-end) {
+  order: 2;
+}
+.tb-arg.two .arg-mv {
+  width: 64px;
+}
+/* раскрытая группа выше ряда сумок (z-index 60), строка — ниже него */
+.tb-arg:has(.arg-pop:not([hidden])) {
+  z-index: 61;
+}

@@ -25,6 +25,8 @@ GURPS4.strikeList = (S, d) => {
         // номер предмета в снаряжении: яд на оружии (coat-hit.js), трата гранаты при броске
         eqi: w.eqi,
         natural: !!w.natural,
+        // досягаемость ближнего боя: круги у токена (table-draw.js, «Досягаемость») и боевая панель
+        reach: w.ranged ? '' : w.reach || '',
         thrust: /thrust|укол/i.test(w.usage || ''),
         // метательное: парируется с −1, мелкое (до 1 фунта) — с −2 (Basic Set, с. 376)
         thrown: /thrown|бросок|метани/i.test(w.usage || ''),

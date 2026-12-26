@@ -327,7 +327,7 @@ function makeSide(T) {
         <h4>Справка</h4><div class="tb-gmb">${gb('help', 'u-compendium', 'Справка и клавиши', 'Горячие клавиши и подсказки (F1)')}${gb('tour', 'u-play', 'Обучение', 'Короткий тур по экрану')}${gb('new', 'u-scroll', 'Что нового', 'Изменения по версиям')}</div></div>`;
     return HTM`${gm}<h3>Настройки стола</h3>\
       ${ch('autoTok', 'Щелчок по токену открывает мини-лист', 'Окно у токена: ресурсы, цель, атаки, состояния, описание. Выключено — мини-лист двойным щелчком или кнопкой', false)}\
-      ${miniHTML()}\
+      ${miniHTML()}${T.argon && !(TS.player && !TS.netp) ? T.argon.settings() : ''}\
       ${ch('tgtFaces', 'Портреты целящихся у цели', 'Над целью видно, кто в нее целится: портрет или инициалы')}\
       ${TS.netp ? ch('clickTgt', 'Щелчок по чужому токену отмечает цель', 'Без Alt и клавиши T; с Shift — добавить к целям', false) : ''}\
       ${ch('clock', 'Часы календаря внизу карты', 'Время, дата и луны кампании; щелчок — календарь. У ведущего — быстрый сдвиг времени и свет по времени суток')}\
@@ -551,6 +551,10 @@ function makeSide(T) {
   }
   function onField(t, fin) {
     const d = t.dataset;
+    if (d.targshow && T.argon) {
+      T.argon.setShow(t.value);
+      return true;
+    }
     if (d.tmns && T.mini) {
       if (d.tmns === 'camp') T.mini.setCampMode(t.value);
       else T.mini.setUserMode(t.value);

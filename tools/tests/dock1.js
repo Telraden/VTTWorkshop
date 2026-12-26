@@ -91,6 +91,7 @@ const look = p =>
       '3D': '.tb-c > .tb-3d',
       часы: '.tb-clock',
       слоты: '.tb-hot',
+      'боевая панель': '.tb-arg',
       игроки: '.tb-users',
       масштаб: '.tb-nest',
       сумки: '.bbar',

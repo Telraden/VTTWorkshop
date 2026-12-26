@@ -34,6 +34,7 @@ import { makeTableCal } from './table-cal.js';
 import { helpBtn, helpBox } from './table-help.js';
 import { makeHoldPing } from './table-hold-ping.js';
 import { makeMini } from './mini-sheet.js';
+import { makeArgon } from './table-argon.js';
 import { Pop, tbIcon } from './table-pop.js';
 import { Enc } from './table-enc.js';
 import { Vfx } from './table-vfx.js';
@@ -1160,6 +1161,8 @@ const Table = (() => {
   const tcal = makeTableCal(T);
   // мини-лист у токена (mini-sheet.js)
   const mini = makeMini(T);
+  // боевая панель над быстрыми действиями (table-argon.js)
+  T.argon = makeArgon(T);
   side.loadUi();
   const { onClick, onField } = makeEvents(T);
   // ---------- открыть стол ----------
@@ -1281,6 +1284,7 @@ const Table = (() => {
         <button type="button" class="tb-ib" data-tfit="1" data-tip="Вписать всю карту в экран" aria-label="Вписать всю карту в экран">${tbIcon('u-fit')}</button>
         ${GM ? HTM`<button type="button" class="tb-ib" data-tov="1" data-tip="Сводка отряда: хиты, защита, восприятие, языки, деньги, свет" aria-label="Сводка отряда">${icon('u-party-overview')}</button>` : ''}
         <button type="button" class="tb-ib${TS.ui.hot === false ? '' : ' on'}" data-thot="1" data-tip="Панель быстрых действий внизу: показать или спрятать" aria-label="Панель быстрых действий">${tbIcon('u-hotbar', 'u-more')}</button>
+        ${TS.player && !TS.netp ? '' : HTM`<button type="button" class="tb-ib${T.argon.visible() ? ' on' : ''}" data-targon="1" data-tip="Боевая панель: атаки, наборы оружия, магия, конец хода" aria-label="Боевая панель">${tbIcon('u-attack', 'u-attack')}</button>`}
         ${can('pause') ? HTM`<button type="button" class="tb-ib${TS.sc && TS.sc.paused ? ' on' : ''}" data-tpause="1" data-tip="Пауза игры: игроки не двигают токены и не открывают двери, у всех надпись «Пауза»" aria-label="Пауза игры">${icon('u-pause')}</button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide${(TS.store.curtain || {}).on ? ' on' : ''}" data-tcurtain="1" aria-label="Занавес">${tbIcon('u-curtain')}<span>Занавес</span></button>` : ''}
         ${GM ? HTM`<button type="button" class="tb-ib wide" data-tplayer="1" aria-label="Окно игроков">${tbIcon('u-player-window', 'export')}<span>Окно игроков</span></button>` : ''}\

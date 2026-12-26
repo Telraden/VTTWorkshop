@@ -1743,6 +1743,7 @@ function makePanels(T) {
     if (T.notes) T.notes.place();
     // мини-лист и настройки токена у токена — те же данные
     if (T.mini) T.mini.refresh();
+    if (T.argon) T.argon.refresh();
   }
 
   function centerOn(t) {

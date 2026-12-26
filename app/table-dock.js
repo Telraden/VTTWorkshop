@@ -10,6 +10,7 @@ const GAP = 6,
   LEFT = 46; // правее колонки инструментов
 const BLOCKS = {
   hot: '.tb-hot',
+  arg: '.tb-arg',
   nest: '.tb-nest',
   d3: '.tb-c > .tb-3d',
   clock: '.tb-clock',
@@ -59,6 +60,18 @@ function place() {
     const b = low(hot.left, hot.width, hot.height);
     set('--dk-hot', up(b));
     put(hot.left, hot.width, b, hot.height);
+  }
+  // боевая панель (table-argon.js): по центру карты над быстрыми действиями, не шире карты без колонки инструментов
+  const arg = rect($('arg')),
+    pad = wide ? LEFT + 8 : 8;
+  set('--dk-arg-w', Math.round(H.width - pad * 2) + 'px');
+  if (arg) {
+    const w = Math.min(arg.width, H.width - pad * 2),
+      x = (H.left + H.right - w) / 2,
+      b = low(x, w, arg.height);
+    set('--dk-arg', Math.round(innerHeight - b) + 'px');
+    set('--dk-arg-x', Math.round(x) + 'px');
+    put(x, w, b, arg.height);
   }
   // колонка инструментов кончается над тем, что под ней, лишнее прокручивается
   const R = rect($('rail'));

@@ -93,6 +93,7 @@ export function sceneRules(X, on, NEXT) {
     X.T.layout();
     return X.T.side.render('settings');
   });
+  on('targon', () => X.T.argon.toggle());
   // боевые встречи сцены: следующая и предыдущая, новая, переименовать, убрать
   on('tenc', (b, e) => {
     return (async () => {
