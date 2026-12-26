@@ -9,6 +9,7 @@ import './wv-icons.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
 import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
+import { whereWhy, wvBuyHtml, wvBuyBind } from './gurps-wv-card.js';
 // Лист GURPS и АвПП, вид «Инвентарь» в духе инвентаря «Ведьмака 3» (решение автора 13.12.2026): сверху деньги, нагрузка и очки,
 // листание разделов листа «◀ … ▶»; слева сетка вещей с фильтрами и контейнерами, в центре манекен по расе и полу или свой арт
 // в полный рост (C.fullArt), вокруг слоты; справа подсказка предмета и главные числа. Вид выбирается у персонажа (по умолчанию «Новый», sheetNew в sys-ui.js; «Старый» — C.view = 'tabs')
@@ -910,16 +911,6 @@ function makeGInv(X) {
       bags: bagsFor(K, e),
     };
   }
-  const whereWhy = (K, e, o) =>
-    !o.eq
-      ? '«Надето» — только для вещей, у которых есть место на фигуре.'
-      : o.inv
-        ? ''
-        : K.isCons(e)
-          ? 'Расходник при себе висит на поясе: это «Надето».'
-          : K.isBox(e)
-            ? 'Сумка при себе — в слоте «Сумки»: это «Надето».'
-            : 'Боеприпасы при себе — в слоте «Боеприпасы»: это «Надето».';
   const bagOpt = (K, b, curK) => {
     const cap = capOf(K, b),
       w = wIn(K, b),
@@ -1111,7 +1102,7 @@ function makeGInv(X) {
       K.isBox(e)
         ? ''
         : `<span class="stepper"><button type="button" data-geq="${i}|-1" aria-label="Меньше">−</button><b>${q}</b><button type="button" data-geq="${i}|1" aria-label="Больше">+</button></span>`
-    }<button type="button" class="btn sm ghost gy-pen wv-edit" data-gypen="1">Редактировать</button>${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" data-tip="Продать одну штуку за полцены" aria-label="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" data-tip="Убрать предмет" aria-label="Убрать предмет">×</button></div>${more}</div>`;
+    }<button type="button" class="btn sm ghost gy-pen wv-edit" data-gypen="1">Редактировать</button>${G$.ItemGive ? G$.ItemGive.btn(i) : ''}<button type="button" class="ib" data-gesell="${i}" data-tip="Продать одну штуку за полцены" aria-label="Продать одну штуку за полцены">½</button><button type="button" class="ib x" data-gedel="equip|${i}" data-tip="Убрать предмет" aria-label="Убрать предмет">×</button></div>${wvBuyHtml(K, e, i)}${more}</div>`;
   }
   // главные числа: ЕЖ и ЕУ (нажать — ввести), защиты, СП по частям тела, урон надетого оружия
   // части тела: что не в порядке — строкой (подписи для чтеца; под фигурой не пишется — замечание автора 16.12.2026)
@@ -1717,6 +1708,7 @@ function makeGInv(X) {
         } else openCard(i, e.detail === 0);
       }
     });
+    wvBuyBind(el, X);
     // выбор сумки в поле «Где лежит»
     el.addEventListener('change', e => {
       // прикрепить обвес к оружию из карточки

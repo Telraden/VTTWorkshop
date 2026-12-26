@@ -293,7 +293,6 @@
 | `gurps-gmx.js` | `util.js`, `engine-gurps.js`, `gurps-gcs.js` | — |
 | `sheet-gurps-skills.js` | `util.js`, `gurps-tech-auto.js` | `spell-cast.js`, `gurps-tech-auto.js` |
 | `wizard-gurps.js` | `sys-ui.js`, `sys-ui.js`, `util.js`, `engine-gurps.js`, `gurps-rules.js`, `wizard-common.js`, `gurps-view.js` | `avpp-pick.js`, `soft-rules.js`, `shop.js`, `rules.js`, `cart.js`, `lore.js`, `app.js`, `spell-browse.js` |
-| `sheet-gurps-inv.js` | `sys-ui.js`, `util.js`, `gurps-gear-kind.js`, `ui-select.js`, `icons.js`, `gurps-limbs.js`, `item-kind.js`, `wv-icons.js`, `gurps-wv-sum.js`, `gurps-wear.js` | `conds.js`, `item-use.js`, `item-give.js`, `gurps-hands.js`, `app-menu.js`, `chat.js`, `app.js` |
 | `level-dnd.js` | `sys-ui.js`, `util.js`, `modal.js`, `engine-dnd.js` | — |
 | `wizard-dnd.js` | `sys-ui.js`, `util.js`, `tr-view.js`, `engine-dnd.js`, `wizard-common.js` | `soft-rules.js`, `shop.js`, `rules.js`, `cart.js`, `spell-browse-d20.js` |
 | `foundry.js` | `util.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js` | `save-dirs.js`, `systems.js` |
@@ -371,8 +370,10 @@
 | `lore-views.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `net-lore.js` | `home.js` |
 | `table-notes.js` | `util.js`, `table-state.js`, `lore-pv.js` | `lore.js` |
 | `lore-screen.js` | `util-base.js`, `util.js`, `icons.js`, `lore-secrets.js`, `lore-hist.js`, `ui-morph.js`, `lore-graph.js`, `lore-events.js`, `lore-views.js` | — |
+| `gurps-wv-card.js` | `util.js`, `item-kind.js`, `shop.js` | `app.js` |
 | `rules-compendium.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `books.js`, `tr-view.js`, `spell-cols.js`, `gurps-gear-kind.js`, `book-view.js`, `systems.js`, `shop.js` | `modal.js`, `gurps-core.js`, `tabs.js`, `cart.js`, `lore.js`, `app.js` |
 | `wall-mats.js` | — | — |
+| `sheet-gurps-inv.js` | `sys-ui.js`, `util.js`, `gurps-gear-kind.js`, `ui-select.js`, `icons.js`, `gurps-limbs.js`, `item-kind.js`, `wv-icons.js`, `gurps-wv-sum.js`, `gurps-wear.js`, `gurps-wv-card.js` | `conds.js`, `item-use.js`, `item-give.js`, `gurps-hands.js`, `app-menu.js`, `chat.js`, `app.js` |
 | `table-vfx.js` | `util.js`, `table-state.js`, `wall-mats.js` | — |
 | `table-hotbar.js` | `util.js`, `engine-fom2.js`, `table-state.js`, `hot-drag.js`, `table-vfx.js` | `util-dice.js`, `modal.js`, `systems.js`, `quick.js`, `chat.js`, `app.js` |
 | `layout-tab.js` | `sys-ui.js`, `util.js`, `lazy.js`, `sheet-layout.js` | — |

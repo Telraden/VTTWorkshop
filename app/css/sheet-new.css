@@ -1289,6 +1289,28 @@ button.wv-tb:hover {
 .wv-ta2 .stepper {
   margin-right: auto;
 }
+/* быстрая докупка в карточке вещи (gurps-wv-card.js) */
+.wv-buyr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wv-buyr .stepper input {
+  width: 4.2rem;
+  min-width: 0;
+  text-align: center;
+  appearance: textfield;
+}
+.wv-buyr .stepper input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.wv-buyr .btn {
+  margin-left: auto;
+}
+.wv-buy .wv-why:empty {
+  display: none;
+}
 @media (max-width: 900px) {
   .wv-tools .wv-find {
     max-width: none;
@@ -1955,6 +1977,10 @@ button.wv-tb:hover {
   width: auto;
   max-height: 72vh;
   border-radius: 12px 12px 0 0;
+}
+/* снизу — ряд сумок поверх карточки: ее последние строки должны быть над ним */
+body.bb-on .wv-card.wv-sheetb {
+  padding-bottom: 68px;
 }
 .wv-hov {
   position: fixed;
