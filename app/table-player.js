@@ -136,7 +136,7 @@ function makePlayer(T) {
         text: String(d.text || '').slice(0, 200),
         t: Date.now(),
         // грани для 3D-кубов в окне игроков (roll-fx.js, dice3d)
-        ...(Array.isArray(d.parts) ? { parts: d.parts.slice(0, 12) } : {}),
+        ...(Array.isArray(d.parts) ? { parts: d.parts.slice(0, 12), dl: d.dl } : {}),
       };
       T.push();
     });
@@ -155,7 +155,7 @@ function makePlayer(T) {
     }
     box.morphHTML = HTM`<small>${esc(r.title)}</small><b>${esc(r.total == null ? '' : String(r.total))}</b>${r.text ? `<span>${esc(r.text)}</span>` : ''}`;
     box.hidden = false;
-    if (r.parts && G$.RollFx && G$.RollFx.dice3d) G$.RollFx.dice3d({ parts: r.parts, who: r.title, total: r.total });
+    if (r.parts && G$.RollFx && G$.RollFx.dice3d) G$.RollFx.dice3d({ parts: r.parts, who: r.title, total: r.total, dl: r.dl });
     clearTimeout(box._t);
     box._t = setTimeout(() => (box.hidden = true), 5000);
   }

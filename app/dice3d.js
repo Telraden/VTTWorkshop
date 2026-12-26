@@ -6,26 +6,24 @@
 // Отрисовка: three.js (dice3d-gl.js) или без видеокарты — Canvas 2D (dice3d-2d.js): сам, когда WebGL нет
 // или он программный, и по выбору «2D». Слой — отдельный холст поверх всего, мимо щелчков: стол и окна не перерисовываются.
 // Щелчок в любом месте или Esc — сразу итог; после итога — подпись «кто: сколько» цветом исхода и плавное исчезновение.
-// Настройки у каждого свои (Qol: dice3d, d3speed, d3color, d3mat, d3mode). Откуда броски — roll-fx.js.
+// Настройки у каждого свои (Qol: dice3d, d3speed, d3mode; вид — dice-look.js). Откуда броски — roll-fx.js.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$ } from './reg.js';
 import { parseExpr, rollExpr } from './util-dice.js';
 import { simulate, fixTo, upIndex, qMul, solid } from './dice3d-geo.js';
 import { labelOf } from './dice3d-art.js';
+import { base, unpack } from './dice-look.js';
 import { make2D } from './dice3d-2d.js';
 import { makeGL } from './dice3d-gl.js';
 
 const SPEED = { slow: 0.7, normal: 1, fast: 1.6, turbo: 2.6 };
-const MATS = ['plastic', 'metal', 'glass', 'stone'];
 const STD = [4, 6, 8, 10, 12, 20];
 const MAX = 24,
   HOLD = 1300,
   FADE = 350;
 const Q = k => (G$.Qol && G$.Qol.get ? G$.Qol.get(k) : undefined);
-const look = () => ({
-  color: /^#[0-9a-f]{6}$/i.test(Q('d3color') || '') ? Q('d3color') : '#1f6fb2',
-  mat: MATS.includes(Q('d3mat')) ? Q('d3mat') : 'plastic',
-});
+// вид кубов: из броска; чужой по сети — если у себя не выключен
+const look = x => ((!x.net || Q('d3their') !== false) && unpack(x.dl)) || base();
 
 // ---------- что бросили ----------
 // грани из броска util-dice.js: [{f, r, keep}] → [{f, v, drop}]
@@ -258,7 +256,8 @@ async function play(x) {
     dice[i].fr = s.fr;
     dice[i].fix = fixTo(s.S, s.qf, dice[i].target);
   });
-  R.start({ dice }, look());
+  const lk = look(x);
+  R.start({ dice }, lk);
   box.hidden = false;
   box.style.opacity = '';
   cap.hidden = true;
@@ -274,6 +273,7 @@ async function play(x) {
   // для проверок: какие числа легли сверху (по последнему кадру и повороту модели)
   last = {
     mode: R.kind,
+    look: lk,
     dice: dice.map(d => {
       const S = solid(d.n),
         fr = d.fr[d.fr.length - 1],
@@ -287,9 +287,9 @@ async function play(x) {
   return true;
 }
 // пробный бросок из настроек: по одному кубу каждого вида
-function test() {
+function test(dl) {
   const r = rollExpr('1d4+1d6+1d8+1d10+1d12+1d20+1d100');
-  return play({ parts: r.parts, who: 'Пробный бросок', total: r.total });
+  return play({ parts: r.parts, who: 'Пробный бросок', total: r.total, dl });
 }
 const Dice3D = {
   play,

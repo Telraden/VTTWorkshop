@@ -174,7 +174,8 @@
 | `gurps-man-pick.js` | `util.js`, `combat.js`, `table-state.js` | `table.js` |
 | `avpp-schools.js` | `table-state.js` | `sys-ui.js`, `systems.js` |
 | `save-dirs.js` | — | `lore.js`, `app.js`, `table.js` |
-| `roll-fx.js` | `env.js`, `table-state.js` | `qol.js`, `lazy.js`, `table-float.js` |
+| `dice-look.js` | — | `util.js`, `qol.js`, `app.js`, `table.js` |
+| `roll-fx.js` | `env.js`, `table-state.js`, `dice-look.js` | `qol.js`, `lazy.js`, `table-float.js` |
 | `commands.js` | `data-io.js`, `sys-ui.js`, `util.js`, `combat.js`, `table-state.js` | `util.js`, `gurps-core.js`, `conds.js`, `combat.js`, `gurps-fright.js`, `rtables.js`, `systems.js`, `sound.js`, `chat.js`, `app.js`, `actor.js`, `ongoing.js`, `turn-act.js`, `spell-fx.js`, `table.js` |
 | `gurps-fright.js` | `data-io.js`, `util.js` | `modal.js`, `gurps-core.js`, `conds.js`, `chat.js` |
 | `spell-dmg.js` | — | — |
@@ -215,7 +216,7 @@
 | `namegen.js` | `util.js` | `modal.js`, `qol.js`, `app.js` |
 | `net-lore.js` | `lore-secrets.js`, `bestiary-net.js`, `lore-names.js` | — |
 | `menu-row1.js` | — | — |
-| `app-menu.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `gurps-wv-sum.js`, `qol.js`, `menu-row1.js` | `actions.js`, `gurps-core.js`, `settings-ui.js`, `qol.js`, `campaign.js`, `rules.js`, `sound.js`, `lore.js`, `net.js`, `prep.js`, `app.js`, `foe-maker.js`, `bestiary.js`, `prof-win.js`, `spellbook.js` |
+| `app-menu.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `gurps-wv-sum.js`, `qol.js`, `menu-row1.js` | `actions.js`, `gurps-core.js`, `settings-ui.js`, `qol.js`, `lazy.js`, `campaign.js`, `rules.js`, `sound.js`, `lore.js`, `net.js`, `prep.js`, `app.js`, `foe-maker.js`, `bestiary.js`, `prof-win.js`, `spellbook.js` |
 | `ui-morph.js` | — | — |
 | `lazy.js` | `sys-ui.js` | `qol.js` |
 | `rtables.js` | `util.js`, `lazy.js` | `modal.js`, `save-dirs.js`, `qol.js`, `lore.js`, `chat.js` |
@@ -356,6 +357,12 @@
 | `ongoing.js` | `util.js`, `table-state.js`, `actor.js` | `gurps-core.js`, `conds.js`, `systems.js`, `chat.js`, `table.js` |
 | `turn-act.js` | `sys-ui.js`, `table-state.js`, `actor.js` | `gurps-core.js`, `conds.js`, `table.js` |
 | `turn.js` | `data-io.js`, `sys-ui.js`, `util.js`, `table-state.js`, `ongoing.js` | `gurps-core.js`, `conds.js`, `qol.js`, `systems.js`, `sound.js`, `chat.js`, `turn-act.js`, `table.js` |
+| `dice3d-geo.js` | — | — |
+| `dice3d-art.js` | `dice3d-geo.js` | — |
+| `dice3d-2d.js` | `dice3d-geo.js`, `dice3d-art.js` | — |
+| `dice3d-gl.js` | `dice3d-geo.js`, `dice3d-art.js` | — |
+| `dice3d.js` | `util-dice.js`, `dice-look.js`, `dice3d-geo.js`, `dice3d-art.js`, `dice3d-2d.js`, `dice3d-gl.js` | `roll-fx.js`, `qol.js` |
+| `dice-win.js` | `data-io.js`, `util.js`, `dice-look.js`, `dice3d-geo.js`, `dice3d-2d.js`, `dice3d-gl.js`, `dice3d.js` | `modal.js`, `qol.js` |
 | `table-items.js` | `data-io.js`, `util.js`, `table-state.js`, `inv-move.js`, `table-pop.js` | `gurps-core.js`, `systems.js` |
 | `party-money.js` | `data-io.js`, `util.js`, `table-state.js`, `inv-move.js`, `party.js` | `camp-log.js`, `systems.js`, `shop.js` |
 | `camp-base.js` | `cal-calc.js`, `util.js`, `table-state.js`, `party.js`, `party-money.js` | `modal.js`, `camp-log.js`, `chat.js`, `table.js` |
@@ -416,9 +423,7 @@
 | `chron.js` | `data-io.js`, `util.js`, `ui-morph.js`, `lore.js`, `chron-views.js`, `chron-graph.js`, `chron-play.js`, `chron-events.js`, `chron-clues.js` | `modal.js`, `app.js` |
 | `gm-rels.js` | `env.js`, `util.js`, `bestiary-net.js`, `ui-morph.js`, `lore.js`, `graph-core.js`, `gm-rels-draw.js`, `chron.js` | `lore-win.js`, `app.js` |
 | `jump-find.js` | `data-io.js`, `util.js`, `conds.js`, `systems.js`, `rules.js`, `chat-find.js` | `sound.js`, `lore.js`, `net.js`, `chat.js`, `app.js`, `table.js` |
-| `dice3d-geo.js` | — | — |
 | `mapmaker-geom.js` | — | — |
-| `dice3d-art.js` | `dice3d-geo.js` | — |
 | `map-3d-tok.js` | `map-3d-models.js` | — |
 | `mapmaker-data.js` | — | — |
 | `mapmaker-gen.js` | `mapmaker-geom.js` | — |
@@ -426,8 +431,6 @@
 | `card-grid.js` | — | — |
 | `checks.js` | — | — |
 | `click-table.js` | — | — |
-| `dice3d-2d.js` | `dice3d-geo.js`, `dice3d-art.js` | — |
-| `dice3d-gl.js` | `dice3d-geo.js`, `dice3d-art.js` | — |
 | `encounter-rules.js` | — | — |
 | `grid-snap.js` | — | — |
 | `table-path.js` | `grid-snap.js` | — |
@@ -460,7 +463,6 @@
 | `table-break.js` | — | — |
 | `table-doors.js` | `table-state.js` | — |
 | `table-props.js` | `table-state.js`, `props.js`, `wall-mats.js` | — |
-| `dice3d.js` | `util-dice.js`, `dice3d-geo.js`, `dice3d-art.js`, `dice3d-2d.js`, `dice3d-gl.js` | `roll-fx.js`, `qol.js` |
 | `gmscreen.js` | `util.js`, `lore-secrets.js`, `rich-edit.js`, `table-state.js`, `bestiary-net.js`, `ui-morph.js`, `lazy.js`, `rtables.js`, `systems.js`, `sound.js`, `lore.js`, `win-float.js`, `chron-views.js`, `table-enc.js`, `card-grid.js`, `encounter-rules.js` | `lore-win.js`, `prep.js`, `app.js`, `gm-rels.js`, `table.js` |
 | `map-3d-table.js` | `util.js`, `conds.js`, `table-state.js`, `table-facing.js`, `token-side.js`, `map-nest.js`, `table-dock.js`, `table-vfx.js`, `terrain.js`, `map-3d-fly.js`, `token-fig.js`, `mapmaker-geom.js`, `map-3d-tok.js`, `map-3d-air.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-floor.js`, `map-3d-roof.js`, `map-3d.js`, `map-3d-cam.js`, `map-3d-vol.js`, `map-3d-water.js`, `table-doors.js`, `table-props.js` | `qol.js`, `table-vision.js`, `table.js` |
 | `mapmaker-3d.js` | `util.js`, `mapmaker-geom.js`, `map-3d-height.js`, `map-3d-kinds.js`, `map-3d-solid.js`, `map-3d-roof.js`, `map-3d.js`, `map-3d-water.js` | `qol.js` |
@@ -1013,6 +1015,7 @@
 - Следы крови (26.12.2026, решение автора «Splatter - да»): `app/table-blood.js` (`T.blood`), прежние `splats()` из `table-draw.js`. Пятна — `sc.splats` (до 240, старые бледнеют), край по стенам считается один раз, когда пятно появилось. `sc.splat` — `kind` (цвет по группе бестиария) или один цвет, `sc.splatTrail` — след, `sc.splatTok` — кровь на портрете; у токена — `t.blood` (выбор ведущего) и `t.bk` (вид, посчитанный у ведущего: метки врага игроку не уходят). Прошлое состояние хранится по объекту токена: после «Отменить» токены новые, и отмена следов не оставляет. Под туманом игрок пятен не видит, при скрытом здоровье врага — и крови на портрете. Проверка `bld1`.
 - Боевая панель стола (26.12.2026, решение автора по Argon Combat HUD): `app/table-argon.js` (`T.argon`), стили `app/css/table-argon.css`. Своих правил и бросков нет: атаки и броски — `Quick.embAtk` и `embBody`, предметы и состояния — `T.tokParts`, маневр — `ManPick`; нажатия — `Quick.embClick` и `T.onClick`, пока выбран токен панели. Показ — `vtt:argon` → `show` (`auto` — только в бою, `on`, `off`). Место считает `table-dock.js` (`BLOCKS.arg`, переменные `--dk-arg…`); уже 1080 px атаки уходят из строки в свою группу, уже 700 px строка в два ряда, на телефоне при открытой шторке панель скрыта. Наборы оружия — `data.wsets = { cur, L: [[метки вещей]] }`: набор меняет то же поле «в руках», что и инвентарь (`worn` у GURPS и PF2e, `equipped` у D&D). Дальность под курсором — `reachOf`; `strikeList` GURPS теперь отдает `reach`, от этого заработали и круги «Досягаемость» сцены. Проверка `arg1`.
 - База партии (26.12.2026, решение автора «Camp: лагерь или крепость партии да»): ленивый `app/camp-base.js` (`CampBase`), стили `app/css/camp-base.css`, данные — `Party.of(кампания).base`. Постройки (`plan` → `work` → `done`, уровни), оплата из казны (`PartyMoney.cashOf`), занятия персонажей, сцена базы. Цены, сроки и пользу пишет ведущий, своих чисел у приложения нет. Время — день календаря кампании; без кампании — `base.clock`, его ведет `table-party.js` по `timePass`. Игрокам — `CampBase.pub` (без цен и замыслов), только при «Показывать игрокам», в журнале партии. Проверки `cbs1`, `net1`.
+- Вид кубов (26.12.2026, решение автора по Polyhedron): `app/dice-look.js` (`G$.DiceLook`) — вид `{color, mat, ink, font}`: общий (Qol `d3color`, `d3mat`, `d3ink`, `d3font`) или свой у персонажа (`c.dice`, `on`); урон стихией — `byDamage` (Qol `d3dmg`). Вид уходит с броском полем `dl` события `vtt-roll` и записи чата, чужой принимается через `unpack` (Qol `d3their`). Окно — ленивый `diceWin` (`dice-win.js`), материалы — `DECOR` в `dice3d-art.js`. Проверка `dlk1`.
 - Головоломки-замки (26.12.2026, решение автора по Puzzle Locks): поле `puz` у двери, открываемого контейнера и заметки карты. `app/table-puz.js` (`T.puz`, грузится со столом) — где стоит, `shut(o)`, `solved(o)`, просьба игрока `puz:<место>:<id>` с полем `ans`; ленивый `puzzle` — `puzzle.js` (окна), `puzzle-kinds.js` (девять видов: `make` → `pub` и `ans`, `ok`), `puzzle-ui.js` (поля). Игрокам не уходят `ans`, `o` и закрытое содержимое (`puzOut` в `net-view.js`); ответ проверяет компьютер ведущего. Проверка `puz1`.
 - Выключатели света (26.12.2026, решение автора по Lightswitch), `app/table-lightsw.js` (`T.lsw`): `l.off` — погашен, `l.sw` — кто переключает (`''` — ведущий, `near` — игрок вплотную, `see` — игрок, который видит); горящие источники для зрения — `T.lsw.lit()`; настройка сцены `lampMarks`; просьба игрока `lamp:<id>`. Проверка `lsw1`.
 - Облики токена (26.12.2026, решение автора по Token Flip), `app/table-faces.js` (`T.faces`): `t.faces` — `{ id, name, img, as, size, gm }`, `t.fid` — какой сейчас; облики персонажа из хроники (`c.looks`) добавляются сами. Переворот при смене картинки — у любого токена (`turn`, `squash`). Просьба игрока `face:<токен>:<облик>`, облики `gm` к игрокам не уходят. Проверка `lsw1`.

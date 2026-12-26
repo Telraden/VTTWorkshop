@@ -84,6 +84,8 @@ export const LAZY = {
   backups: { f: './backups.js', g: ['Backups'] },
   // 3D-кубы поверх экрана при броске (у игрока включены в настройках): полет, отрисовка three.js или Canvas 2D
   dice3d: { f: './dice3d.js' },
+  // окно «Вид кубов» (dice-look.js)
+  diceWin: { f: './dice-win.js', n: ['DiceWin'] },
   // живая фигурка поверх своей картинки: портрет, обложка страницы лора (fig-pic.js)
   figView: { f: './fig-view.js' },
   // листы систем: при первом листе персонажа этой системы (app.js charView0 и пустой бланк — needSheet(S)).

@@ -125,17 +125,20 @@ const T = (c, m) => (c ? (ok++, console.log('OK  ', m)) : (bad++, console.log('F
   const st = await p.evaluate(() => ({
     on: !!document.querySelector('input[data-qset="dice3d"]'),
     sp: !!document.querySelector('select[data-qset="d3speed"]'),
-    mat: !!document.querySelector('select[data-qset="d3mat"]'),
-    col: document.querySelectorAll('[data-d3col]').length,
-    own: !!document.querySelector('input[type="color"][data-qset="d3color"]'),
+    look: !!document.querySelector('[data-qol="diceLook"]'),
+    dmg: !!document.querySelector('input[data-qset="d3dmg"]'),
+    their: !!document.querySelector('input[data-qset="d3their"]'),
     mode: !!document.querySelector('select[data-qset="d3mode"]'),
     tr: !!document.querySelector('[data-qol="dice3dTry"]'),
   }));
-  T(st.on && st.sp && st.mat && st.col >= 5 && st.own && st.mode && st.tr, 'настройки кубов: ' + JSON.stringify(st));
-  await p.click('[data-d3col="#8a1c2b"]');
+  T(Object.values(st).every(Boolean), 'настройки кубов: ' + JSON.stringify(st));
+  await p.click('[data-qol="diceLook"]');
+  await p.waitForSelector('.dwn [data-dw="color"]');
+  await p.click('[data-dw="color"][data-v="#8a1c2b"]');
   T(await p.evaluate(() => VTT.Qol.get('d3color') === '#8a1c2b'), 'цвет кубов выбран щелчком');
-  await p.evaluate(() => document.querySelector('select[data-qset="d3mat"]').closest('.qch').querySelector('[data-qch="metal"]').click());
+  await p.click('[data-dw="mat"][data-v="metal"]');
   T(await p.evaluate(() => VTT.Qol.get('d3mat') === 'metal'), 'материал «Металл»');
+  await p.keyboard.press('Escape');
   await p.evaluate(() => document.querySelector('.qol-d3').scrollIntoView({ block: 'center' }));
   await p.screenshot({ path: path.join(OUT, 'd3-settings.png') });
   await p.evaluate(() => VTT.Qol.set('d3mode', '3d'));

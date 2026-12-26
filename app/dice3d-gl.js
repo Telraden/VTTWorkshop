@@ -94,7 +94,7 @@ export async function makeGL(canvas, { force = false } = {}) {
   }
   // материалы граней куба: по картинке на грань; dim — бледные (отброшенный куб в 4d6kh3)
   function mats(d, look, dim) {
-    const key = d.kind + '|' + d.n + '|' + look.color + '|' + look.mat + '|' + (dim ? 1 : 0);
+    const key = d.kind + '|' + d.n + '|' + [look.color, look.mat, look.ink, look.font].join('|') + '|' + (dim ? 1 : 0);
     if (MAT[key]) return MAT[key];
     const S = solid(d.n);
     return (MAT[key] = S.F.map((f, fi) => {
@@ -108,11 +108,15 @@ export async function makeGL(canvas, { force = false } = {}) {
       const m = look.mat,
         o = {
           map: TEX[tk],
-          shininess: m === 'metal' ? 140 : m === 'glass' ? 110 : m === 'stone' ? 6 : 55,
-          specular: new T.Color(m === 'metal' ? 0xd8e6f2 : m === 'glass' ? 0xffffff : m === 'stone' ? 0x151515 : 0x3a3a3a),
+          shininess: { metal: 140, glass: 110, gem: 70, marble: 90, stone: 6, wood: 14 }[m] || 55,
+          specular: new T.Color(
+            { metal: 0x77828c, glass: 0x7c7c7c, gem: 0x5a5a5a, marble: 0x6a6a6a, stone: 0x151515, wood: 0x1c1712 }[m] || 0x3a3a3a
+          ),
           flatShading: true,
         };
-      if (m === 'glass' || dim) Object.assign(o, { transparent: true, opacity: dim ? 0.4 : 0.8 });
+      if (m === 'glow' || m === 'stars')
+        Object.assign(o, { emissive: new T.Color(0xffffff), emissiveMap: TEX[tk], emissiveIntensity: m === 'glow' ? 0.75 : 0.35 });
+      if (m === 'glass' || m === 'gem' || dim) Object.assign(o, { transparent: true, opacity: dim ? 0.4 : m === 'gem' ? 0.9 : 0.8 });
       return new T.MeshPhongMaterial(o);
     }));
   }
@@ -174,6 +178,11 @@ export async function makeGL(canvas, { force = false } = {}) {
     project(p) {
       const v = new T.Vector3(p[0], p[1], p[2]).project(cam);
       return [((v.x + 1) / 2) * view.w, ((1 - v.y) / 2) * view.h];
+    },
+    dispose() {
+      this.clear();
+      R.dispose();
+      R.forceContextLoss();
     },
     clear() {
       for (const x of set) {

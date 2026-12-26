@@ -3,7 +3,7 @@
 // и по выбору «2D» в настройках. Часть dice3d.js.
 // VTT Workshop © Sardor Isakhodjaev
 import { solid, qMul, qSlerp, qRot, dot, add } from './dice3d-geo.js';
-import { faceBasis, labelOf, rgb, ink, shade } from './dice3d-art.js';
+import { faceBasis, labelOf, rgb, inkOf, shade, backArt, FONT } from './dice3d-art.js';
 
 const L = (() => {
   const v = [-0.35, 0.85, 0.4],
@@ -34,8 +34,9 @@ export function make2D(canvas) {
       Pj = W.map(pr),
       c = rgb(d.look.color),
       dim = d.dim && f >= fr.length - 1,
-      glass = d.look.mat === 'glass',
-      col = ink(d.look.color);
+      m0 = d.look.mat,
+      glass = m0 === 'glass' || m0 === 'gem',
+      col = inkOf(d.look);
     // тень
     const sp = pr([p[0] + p[1] * 0.25, 0, p[2] + p[1] * 0.12]),
       sr = S.r * 1.15 * view.ppu * (1 + p[1] * 0.05);
@@ -54,12 +55,24 @@ export function make2D(canvas) {
       .sort((m, k) => m.cy - k.cy);
     for (const o of faces) {
       const lit = Math.max(0, dot(o.n, L)),
-        spec = d.look.mat === 'metal' ? Math.pow(lit, 12) * 0.9 : d.look.mat === 'stone' ? 0 : Math.pow(lit, 24) * 0.35;
+        spec = m0 === 'metal' || m0 === 'gem' ? Math.pow(lit, 12) * 0.9 : m0 === 'stone' || m0 === 'wood' ? 0 : Math.pow(lit, 24) * 0.35;
       x.beginPath();
       o.F.ids.forEach((vi, k) => (k ? x.lineTo(Pj[vi][0], Pj[vi][1]) : x.moveTo(Pj[vi][0], Pj[vi][1])));
       x.closePath();
-      x.fillStyle = shade(c, 0.42 + 0.7 * lit + spec);
+      x.fillStyle = shade(c, m0 === 'glow' ? 1.05 + 0.3 * lit : 0.42 + 0.7 * lit + spec);
       x.fill();
+      // узорный материал: картинка грани, сверху — свет
+      if (['stone', 'marble', 'wood', 'stars', 'gem'].includes(m0)) {
+        const xs = o.F.ids.map(vi => Pj[vi][0]),
+          ys = o.F.ids.map(vi => Pj[vi][1]),
+          [l, t] = [Math.min(...xs), Math.min(...ys)];
+        x.save();
+        x.clip();
+        x.drawImage(backArt(d.look, o.fi), l, t, Math.max(...xs) - l, Math.max(...ys) - t);
+        x.fillStyle = `rgba(0,0,0,${Math.max(0, 0.55 - 0.6 * lit)})`;
+        x.fillRect(l, t, Math.max(...xs) - l, Math.max(...ys) - t);
+        x.restore();
+      }
       x.strokeStyle = shade(c, 0.45);
       x.lineWidth = 1;
       x.stroke();
@@ -76,7 +89,7 @@ export function make2D(canvas) {
       x.fillStyle = col;
       x.textAlign = 'center';
       x.textBaseline = 'middle';
-      x.font = `700 ${Math.max(7, Math.round(fs))}px "Segoe UI", "Arial", sans-serif`;
+      x.font = `700 ${Math.max(7, Math.round(fs))}px ${FONT[d.look.font] || FONT.sans}`;
       const put = (s, wp, an) => {
         const sp2 = pr(wp);
         x.save();

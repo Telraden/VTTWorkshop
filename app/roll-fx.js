@@ -7,6 +7,7 @@
 import { G$, reg } from './reg.js';
 import { TS } from './table-state.js';
 import { Env } from './env.js';
+import './dice-look.js';
 
 // k: crit | ok | bad | cfail | '' ; ic — значок; col — цвет для карты (темный фон стола)
 const OUT = {
@@ -95,7 +96,7 @@ const dice3d = x =>
 document.addEventListener('vtt-roll', e => {
   const r = e.detail || {};
   if (Array.isArray(r.parts) && r.parts.length)
-    dice3d({ parts: r.parts, who: r.who || r.title, total: r.total, verdict: r.verdict, crit: r.crit });
+    dice3d({ parts: r.parts, who: r.who || r.title, total: r.total, verdict: r.verdict, crit: r.crit, dl: r.dl });
 });
 if (typeof window !== 'undefined' && window.api && window.api.onNet)
   window.api.onNet(e => {
@@ -103,7 +104,7 @@ if (typeof window !== 'undefined' && window.api && window.api.onNet)
     if (!m || m.kind !== 'roll' || m.hidden || !m.parts) return;
     // несколько окон приложения: кубы — в окне, где работают сейчас, или где открыт стол
     if (!(document.hasFocus() || (TS.root && TS.root.isConnected))) return;
-    dice3d({ html: m.parts, expr: m.expr, who: m.who, total: m.total, verdict: m.verdict, crit: m.crit });
+    dice3d({ html: m.parts, expr: m.expr, who: m.who, total: m.total, verdict: m.verdict, crit: m.crit, dl: m.dl, net: 1 });
   });
 const RollFx = { outcome, cls, badge, on, OUT, dice3d };
 reg({ RollFx: () => RollFx });

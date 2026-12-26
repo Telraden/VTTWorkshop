@@ -10,8 +10,7 @@ import { ChatFind } from './chat-find.js';
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
 // «только ведущему» — нет, «вслепую» — игроки видят, что бросок был, но не результат.
 // «Только себе» (vis: 'self') — запись живет только в этом окне: в другие окна не уходит и на диск не пишется.
-// Лента хранится в api.kvGet('chat-log') (последние 500 записей).
-// VTT Workshop © Sardor Isakhodjaev
+// Лента хранится в api.kvGet('chat-log') (последние 500 записей). VTT Workshop © Sardor Isakhodjaev
 reg({ Chat: () => Chat });
 const KEY = 'chat-log',
   MAX = 500;
@@ -649,6 +648,7 @@ document.addEventListener('vtt-roll', e => {
     total: r.total,
     verdict: r.verdict,
     ...(r.crit ? { crit: r.crit } : {}),
+    ...(r.dl ? { dl: String(r.dl).slice(0, 60) } : {}),
     vis: r.vis || 'open',
     parts: r.parts ? partsHTML(r.parts) : '',
     detail: r.detail || '',

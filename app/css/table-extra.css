@@ -489,3 +489,32 @@ button.tmr:hover {
 .pz-p.set {
   border-color: var(--c-turquoise);
 }
+/* окно «Вид кубов» (dice-win.js) */
+.dwn {
+  width: min(560px, calc(100vw - 24px));
+}
+.dwn-cv {
+  width: 100%;
+  max-width: 520px;
+  height: 92px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.dwn-cv canvas {
+  display: block;
+  width: 100%;
+  height: 276px;
+  margin-top: -92px;
+}
+.dwn .off {
+  opacity: 0.45;
+}
+.dwn-m {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qol-d3sw.auto {
+  background: var(--bg);
+  color: var(--tx);
+}

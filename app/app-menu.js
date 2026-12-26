@@ -8,8 +8,7 @@
 // Главная — это же меню, открытое на месте (home.js зовет MainMenu.homeHtml / homeMount): раздел «Персонажи» со списком,
 // у остальных разделов — плитки подразделов. Игрок в сетевой игре видит урезанное меню (PLAYER ниже).
 // Цвет выбранного — акцент оформления («Удобства» → «Акцент»: золото по умолчанию, бирюза; window.uiLook.getAcc);
-// body[data-mnuc], токены — assets/tokens/menu.css.
-// VTT Workshop © Sardor Isakhodjaev
+// body[data-mnuc], токены — assets/tokens/menu.css. VTT Workshop © Sardor Isakhodjaev
 import { G$, reg, bus } from './reg.js';
 import { $, $$, esc, toast, uiIcon, h, HTM } from './util.js';
 import { dlgOpen, dlgClose } from './util-base.js';
@@ -252,6 +251,7 @@ function subsOf(sec) {
       },
       { k: 'layout', n: 'Макет', tab: 'layout', run: () => charTab(c, 'layout') },
       { k: 'look', n: 'Оформление', run: () => charTab(c, 'look') },
+      { k: 'dice', n: 'Кубы', run: () => G$.Lazy.need('diceWin').then(m => m.DiceWin.open(c)) },
       {
         k: 'export',
         n: 'Экспорт',

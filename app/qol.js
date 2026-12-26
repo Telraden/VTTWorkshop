@@ -52,6 +52,10 @@ const DEF = {
   d3speed: 'normal',
   d3color: '#1f6fb2',
   d3mat: 'plastic',
+  d3ink: '',
+  d3font: 'sans',
+  d3dmg: true,
+  d3their: true,
   d3mode: 'auto',
   // вкладки, которые открывает приложение (лист со стола, лор, хроника…), не перехватывают экран: остаются на панели, «Перейти» — в сообщении
   bgTabs: true,
@@ -219,17 +223,7 @@ function winHtml() {
   );
 }
 // 3D-кубы (dice3d.js): настройка только у этого игрока, на других за столом не действует
-const D3_COLORS = [
-  ['#1f6fb2', 'Синий'],
-  ['#16857e', 'Бирюзовый'],
-  ['#e8eef2', 'Белый'],
-  ['#22272b', 'Черный'],
-  ['#8a1c2b', 'Красный'],
-  ['#c9a227', 'Золотой'],
-  ['#5b3d8f', 'Фиолетовый'],
-];
 function dice3dHtml() {
-  const col = /^#[0-9a-f]{6}$/i.test(Q.d3color || '') ? Q.d3color : '#1f6fb2';
   return (
     chk(
       'dice3d',
@@ -248,23 +242,8 @@ function dice3dHtml() {
       ],
       Q.d3speed || 'normal'
     ) +
-    choice(
-      'data-qset="d3mat"',
-      'Материал кубов',
-      [
-        ['plastic', 'Пластик', 'Гладкий блеск'],
-        ['metal', 'Металл', 'Яркие блики, переливы цвета'],
-        ['glass', 'Стекло', 'Полупрозрачные'],
-        ['stone', 'Камень', 'Матовые, с крапинами'],
-      ],
-      Q.d3mat || 'plastic'
-    ) +
-    `<div class="f qol-d3c"><span class="qch-l">Цвет кубов</span><div class="row gap wrap">${D3_COLORS.map(
-      ([v, n]) =>
-        `<button type="button" class="qol-d3sw${v === col ? ' on' : ''}" data-d3col="${v}" style="background:${v}" aria-label="${n}" aria-pressed="${v === col}" data-tip="${n}"></button>`
-    ).join(
-      ''
-    )}<label class="qol-d3own" data-tip="Свой цвет"><input type="color" data-qset="d3color" value="${col}" aria-label="Свой цвет кубов"></label></div></div>` +
+    chk('d3dmg', 'Цвет по типу урона', 'Урон огнем — огненные кубы, холодом — ледяные; обычный урон оружия вида не меняет') +
+    chk('d3their', 'Чужие броски — чужими кубами', 'Выключено: броски остальных за столом катятся твоими кубами') +
     choice(
       'data-qset="d3mode"',
       'Как рисовать',
@@ -275,7 +254,7 @@ function dice3dHtml() {
       ],
       Q.d3mode || 'auto'
     ) +
-    `<button type="button" class="btn ghost sm" data-qol="dice3dTry">${icon('dice')}Бросить для пробы</button></div>`
+    `<button type="button" class="btn ghost sm" data-qol="diceLook" data-tip="Материал, цвет, цифры. Свои кубы персонажа — в меню «Персонаж»">Вид кубов…</button> <button type="button" class="btn ghost sm" data-qol="dice3dTry">${icon('dice')}Бросить для пробы</button></div>`
   );
 }
 const chk = (k, text, tip = '') =>
@@ -574,26 +553,11 @@ if (typeof window !== 'undefined' && window.api && window.api.onWinState)
 document.addEventListener('ui-look', () => apply());
 document.addEventListener('change', e => e.target.dataset && e.target.dataset.qset && onField(e.target, true));
 // 3D-кубы: готовый цвет — щелчком; выключили кубы — их настройки прячутся; «Бросить для пробы» — модуль кубов
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-d3col]');
-  if (!b) return;
-  set('d3color', b.dataset.d3col);
-  const box = b.closest('.qol-d3c');
-  for (const x of box.querySelectorAll('[data-d3col]')) {
-    x.classList.toggle('on', x === b);
-    x.setAttribute('aria-pressed', String(x === b));
-  }
-  const inp = box.querySelector('input[type="color"]');
-  if (inp) inp.value = b.dataset.d3col;
-});
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.qset === 'dice3d') $$('.qol-d3').forEach(x => (x.hidden = !t.checked));
-  if (t.dataset && t.dataset.qset === 'd3color')
-    $$('[data-d3col]').forEach(
-      x => (x.classList.toggle('on', x.dataset.d3col === t.value), x.setAttribute('aria-pressed', String(x.dataset.d3col === t.value)))
-    );
 });
+acts.diceLook = () => G$.Lazy.need('diceWin').then(m => m.DiceWin.open());
 acts.dice3dTry = () =>
   G$.Lazy &&
   G$.Lazy.need('dice3d').then(m =>
