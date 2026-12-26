@@ -20,6 +20,7 @@ import { makeTravel } from './table-travel.js';
 import { makePlayer } from './table-player.js';
 import { makeUvtt } from './table-uvtt.js';
 import { makeParty } from './table-party.js';
+import { AutoFx } from './table-autofx.js';
 import { Party } from './party.js';
 import { makeMulti } from './table-multi.js';
 import { makeSide } from './table-side.js';
@@ -2129,6 +2130,7 @@ const Table = (() => {
   }
   function mark(m) {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
+    if (m.fx) return AutoFx.recv(m);
     // метка с разрешенным сдвигом: экран переходит к ней (своя сцена)
     if (m.pull && TS.cv && TS.sc && (!m.sid || m.sid === TS.sc.id)) {
       TS.view.x = TS.cv.clientWidth / 2 - +m.x * TS.view.s;

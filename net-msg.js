@@ -484,8 +484,12 @@ function makeNetMsg(X) {
   on('mark', (m, raw, now) => {
     // вход: сообщение не того вида, размера или без нужных полей не разбирается
     if (!(Number.isFinite(+m.x) && Number.isFinite(+m.y))) return;
-    if (now - (X.c.markT || 0) < 300) return;
-    X.c.markT = now;
+    // эффект атаки игрока (table-autofx.js): вид, стихия и числа; свой предел частоты
+    const F = m.fx && typeof m.fx === 'object' ? m.fx : null,
+      kT = F ? 'fxT' : 'markT';
+    if (now - (X.c[kT] || 0) < (F ? 100 : 300)) return;
+    X.c[kT] = now;
+    const n6 = v => Math.max(-1e6, Math.min(1e6, Number(v) || 0));
     // сдвиг экранов к метке — только с разрешением ведущего
     const mk = {
       x: Math.max(0, +m.x),
@@ -495,6 +499,20 @@ function makeNetMsg(X) {
       color: X.c.color,
       t: now,
       pull: !!m.pull && !!X.permsOf(X.c).pull,
+      ...(F
+        ? {
+            fx: {
+              k: String(F.k).slice(0, 10),
+              el: String(F.el).slice(0, 12),
+              x: n6(F.x),
+              y: n6(F.y),
+              x2: n6(F.x2),
+              y2: n6(F.y2),
+              n: n6(F.n),
+              h: F.h ? 1 : 0,
+            },
+          }
+        : {}),
     };
     for (const o of X.H.clients.values()) if (o !== X.c && o.ok) X.send(o.ws, { t: 'mark', m: mk });
     return X.ev('mark', { m: mk });

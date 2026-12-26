@@ -1,5 +1,5 @@
 import { TS } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { HTM, Ammo, Basket, esc, sign, toast, roll3d6 } from './util.js';
 import { Pop } from './table-pop.js';
 import { GURPS4 } from './engine-gurps.js';
@@ -172,6 +172,7 @@ function makeAttack(T) {
       E = G$.Sys.eng(S),
       a = E.strikeList(S, ch.data, ch)[i];
     if (!a) return;
+    let fxOn = false;
     // атака заклинанием или врожденной атакой (не оружием из снаряжения): снаряд, луч или струя к цели
     if (G$.SpellFx && r.g) {
       const nm = String(a.item || a.name || ''),
@@ -183,7 +184,7 @@ function makeAttack(T) {
           ? null
           : G$.SpellFx.spellFx(sp || { name: a.name, item: a.item }, { school: sc, type: a.type, force: !!sp || !!a.natural });
       if (fx && !(a.natural && !sp && !/burn|cor|tox/.test(a.type || '') && !G$.SpellFx.spellFx({ name: a.name })))
-        G$.SpellFx.play(fx, t, r.g);
+        fxOn = G$.SpellFx.play(fx, t, r.g);
     }
     const gch = g.charId && chars[g.charId],
       GS = gch && (await G$.Sys.get(gch.system)),
@@ -410,7 +411,9 @@ function makeAttack(T) {
         if (gch) rec.after = JSON.stringify(gch.data);
       }
     }
-    TS.beam = { a: tc(t), b: tc(g), t: Date.now(), hit: dmg > 0 };
+    // эффект атаки (table-autofx.js); у заклинания свой уже пошел — прежний след остается у него
+    if (!fxOn) bus.emit('strike', { att: t, tgt: g, a, shots, hit: dmg > 0 || !/промах|Провал атаки/.test(L.join(' ')) });
+    if (fxOn || !G$.Qol || G$.Qol.get('autoFx') === false) TS.beam = { a: tc(t), b: tc(g), t: Date.now(), hit: dmg > 0 };
     TS.sc.atkLog = [rec, ...(TS.sc.atkLog || [])].slice(0, 12);
     save();
     panel();

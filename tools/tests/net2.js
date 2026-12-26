@@ -20,7 +20,7 @@ const { elLaunch } = require('./el-launch.js');
       p = await pl.firstWindow();
     await h.waitForSelector('.home', { timeout: 30000 });
     await p.waitForSelector('.home', { timeout: 30000 });
-    await h.evaluate(() => api.charSave({ id: 't-hero', name: 'Путник', system: 'gurps4', data: { total: 150 }, fields: {} }));
+    await h.evaluate(() => api.charSave({ id: 't-hero', name: 'Путник', system: 'gurps4', data: { total: 150 }, fields: {}, netAccess: { mode: 'all' } }));
     await h.evaluate(() => api.netHostStart({ port: 30992, pw: 'pw', name: 'Мастер' }));
     const st = await h.evaluate(() => api.netTunnel('localtunnel').catch(e => ({ err: e.message })));
     const url = st.tunnel && st.tunnel.url;

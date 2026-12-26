@@ -1193,7 +1193,8 @@ module.exports = function initNet(ctx) {
   // метка на карте: у игрока — ведущему; у ведущего — всем игрокам (своим цветом)
   ipcMain.on('net:mark', (_, m) => {
     if (!m || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
-    if (C.ws) send(C.ws, { t: 'mark', x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), pull: !!m.pull });
+    if (C.ws)
+      send(C.ws, { t: 'mark', x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), pull: !!m.pull, ...(m.fx ? { fx: m.fx } : {}) });
     if (H.server) {
       const mk = { x: +m.x, y: +m.y, sid: String(m.sid || '').slice(0, 40), name: H.name, color: H.color, t: Date.now(), gm: true };
       for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'mark', m: mk });

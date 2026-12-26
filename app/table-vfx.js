@@ -1,4 +1,5 @@
 import { TS } from './table-state.js';
+import { G$ } from './reg.js';
 import { uid } from './util.js';
 import { vfxTex } from './wall-mats.js';
 // Визуальные эффекты на столе (по мотивам эффектов Roll20): взрыв, волна, луч, струя (конус) и брызги разных стихий.
@@ -53,6 +54,10 @@ const DOT = {
 };
 // радуга магии: цвет по номеру частицы
 const RB = ['255,90,90', '255,210,80', '90,240,110', '80,230,255', '110,120,255', '240,100,255'];
+// виды и стихии, которые рисуют другие модули (table-autofx.js): вид → рисование и длительность; в списки выбора не входят
+const EXTRA = {},
+  TINT = {};
+const kick = () => G$.Table && G$.Table.kit && G$.Table.kit.draw && G$.Table.kit.draw();
 const LIVE = 6000; // сколько миллисекунд эффект хранится в сцене для игроков
 const seen = new Set(),
   act = []; // идущие эффекты: { e, t0, P }
@@ -73,6 +78,7 @@ function build(e) {
   const add = (n, f) => {
     for (let i = 0; i < n; i++) P.push(f(i));
   };
+  if (EXTRA[e.k]) return { P, R, L, ang };
   if (e.k === 'burst')
     add(110, () => {
       const a = rnd(0, 6.283),
@@ -201,7 +207,7 @@ function draw(c) {
     const A = act[i],
       t = (tn - A.t0) / 1000,
       e = A.e,
-      [, col0, mode] = ELEM[e.el] || ELEM.fire,
+      [, col0, mode] = ELEM[e.el] || TINT[e.el] || ELEM.fire,
       col = col0[1] === 'rainbow' ? [col0[0], RB[Math.floor(t * 6) % 6], RB[(Math.floor(t * 6) + 2) % 6]] : col0;
     if (t > (DUR[e.k] || 1.2)) {
       act.splice(i, 1);
@@ -209,6 +215,11 @@ function draw(c) {
     }
     c.save();
     c.globalCompositeOperation = mode;
+    if (EXTRA[e.k]) {
+      EXTRA[e.k](c, A, t, col);
+      c.restore();
+      continue;
+    }
     // вспышка и волна
     if (e.k === 'burst' && t < 0.35) glow(c, e.x, e.y, A.R * (0.6 + t * 1.6), col, 1 - t / 0.35);
     if (e.k === 'nova') {
@@ -322,5 +333,12 @@ const Vfx = {
   busy: () => act.length > 0,
   ranged: k => k === 'beam' || k === 'cone' || k === 'rocket',
   hold: k => k === 'burn' || k === 'glow',
+  // только здесь, без сцены: скрытый токен или эффект, пришедший меткой по сети
+  local: e => (start({ id: uid(), t: Date.now(), r: 2, ...e }), kick(), e),
+  extra(draws, dur, tint) {
+    Object.assign(EXTRA, draws);
+    Object.assign(DUR, dur);
+    Object.assign(TINT, tint);
+  },
 };
 export { Vfx };
