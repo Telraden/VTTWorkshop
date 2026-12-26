@@ -116,6 +116,36 @@
   --glass-line: var(--ln-box);
   --glass-line-top: var(--ln-box);
 }
+/* лист той же яркости, что приложение: все, что берет цвета приложения (--c-…), — тоже из темы листа, вместе с шапкой и окнами
+   (замечание автора 26.12.2026 «рамки и т.д. по цветам расходятся в темах»: часть рамок шла из раскраски приложения).
+   Лист другой яркости — то же только в main, правило ниже и в style.css; шапка и окна там остаются в теме приложения */
+:root:not([data-theme='light']):not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft)[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']),
+:root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft):is([data-sheet='light'], [data-sheet='forged-light']) {
+  --c-bg: var(--sh-bg);
+  --c-panel-1: var(--sh-panel);
+  --c-panel-2: var(--sh-panel-2);
+  --c-panel-3: var(--sh-panel-2);
+  --c-line: var(--sh-line);
+  --c-line-strong: var(--sh-frame);
+  --c-text: var(--sh-text);
+  --c-text-2: var(--sh-text-2);
+  --c-text-3: var(--sh-text-2);
+  --c-turquoise: var(--sh-accent);
+  --c-turquoise-strong: var(--sh-accent);
+  --c-turquoise-deep: color-mix(in srgb, var(--sh-accent) 55%, black);
+  --c-turquoise-tint: color-mix(in srgb, var(--sh-accent) 12%, transparent);
+  --c-sea: var(--sh-accent-2);
+  --c-sea-strong: var(--sh-accent-2);
+  --c-sea-tint: color-mix(in srgb, var(--sh-accent-2) 14%, transparent);
+  --c-on-accent: var(--sh-on-accent);
+  --c-focus: var(--sh-accent);
+  --c-selection: color-mix(in srgb, var(--sh-accent) 20%, transparent);
+  --c-crimson: var(--sh-danger);
+  --c-success: var(--sh-success);
+  --c-mana: var(--sh-mana);
+  --steel: color-mix(in srgb, var(--sh-frame) 80%, var(--sh-text));
+  --steel-hi: var(--sh-text-2);
+}
 /* тема листа другой яркости, чем приложение (светлое приложение и темный лист — и наоборот): акцент и тона кнопок
    в листе — из темы листа, иначе текст цвета акцента приложения ложится на панель листа без контраста */
 :root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft)[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main,
@@ -127,6 +157,8 @@
   --c-focus: var(--sh-accent);
   --c-crimson: var(--sh-danger);
   --c-success: var(--sh-success);
+  --steel: color-mix(in srgb, var(--sh-frame) 80%, var(--sh-text));
+  --steel-hi: var(--sh-text-2);
 }
 :root[data-theme='light']:not([data-skin]) body:is(.look-forged, .look-quiet, .look-soft)[data-sheet]:not([data-sheet='light']):not([data-sheet='forged-light']):not([data-sheet^='diary-']) main {
   --lk-ac-deep: color-mix(in srgb, var(--sh-accent) 32%, black);
@@ -467,7 +499,7 @@
     0 0 18px color-mix(in srgb, var(--c-turquoise) 25%, transparent);
 }
 :root:not([data-skin]) body.look-forged .btn.danger:not(:disabled):not(.on) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c-crimson-fill) 80%, white 10%), var(--c-crimson-fill));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-crimson-fill) 80%, white 10%), var(--c-crimson-fill)) var(--c-crimson-fill);
   border-color: var(--c-crimson);
 }
 :root[data-theme='light']:not([data-skin]) body.look-forged .btn.danger:not(:disabled):not(.on) {
@@ -736,11 +768,36 @@
   background-repeat: no-repeat, repeat;
   background-size: 100% 100%, 512px 512px;
 }
+/* уголки — градиентами в цветах той же рамки (до 26.12.2026 картинка с вписанным бежевым цветом: в темах с другой рамкой
+   уголки оставались золотистыми). --deco-c — свой цвет рамки у вида листа «Новый» (sheet-new.css) */
 :root:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
-  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-plate-1) 95%, transparent), color-mix(in srgb, var(--lk-plate-2) 95%, transparent)), url('../assets/ui/hq/tex-metal.webp');
-  background-position: left top, right top, left bottom, right bottom, 0 0, 0 0, 0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat, repeat;
-  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px, 100% 100%, 512px 512px;
+  --dc-1: color-mix(in srgb, var(--deco-c, var(--ln2)) 66%, var(--tx));
+  --dc-2: var(--ln-box);
+  --dc-3: color-mix(in srgb, var(--ac) 40%, var(--tx));
+  --deco-corners:
+    radial-gradient(circle, var(--dc-3) 1.4px, transparent 1.9px) left 1.5px top 1.5px / 6px 6px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) left top / 20px 1.5px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) left top / 1.5px 20px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) left 4px top 4px / 9px 1px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) left 4px top 4px / 1px 9px no-repeat,
+    radial-gradient(circle, var(--dc-3) 1.4px, transparent 1.9px) right 1.5px top 1.5px / 6px 6px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) right top / 20px 1.5px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) right top / 1.5px 20px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) right 4px top 4px / 9px 1px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) right 4px top 4px / 1px 9px no-repeat,
+    radial-gradient(circle, var(--dc-3) 1.4px, transparent 1.9px) left 1.5px bottom 1.5px / 6px 6px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) left bottom / 20px 1.5px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) left bottom / 1.5px 20px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) left 4px bottom 4px / 9px 1px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) left 4px bottom 4px / 1px 9px no-repeat,
+    radial-gradient(circle, var(--dc-3) 1.4px, transparent 1.9px) right 1.5px bottom 1.5px / 6px 6px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) right bottom / 20px 1.5px no-repeat,
+    linear-gradient(var(--dc-1) 0 0) right bottom / 1.5px 20px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) right 4px bottom 4px / 9px 1px no-repeat,
+    linear-gradient(var(--dc-2) 0 0) right 4px bottom 4px / 1px 9px no-repeat;
+}
+:root:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
+  background: var(--deco-corners), var(--deco-scratch) 0 0 / 420px 420px repeat, linear-gradient(180deg, color-mix(in srgb, var(--lk-plate-1) 95%, transparent), color-mix(in srgb, var(--lk-plate-2) 95%, transparent)) 0 0 / 100% 100% no-repeat, url('../assets/ui/hq/tex-metal.webp') 0 0 / 512px 512px repeat var(--lk-plate-2);
 }
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
   background-color: var(--lk-paper, var(--pan));
@@ -748,8 +805,7 @@
   background-size: 100% 100%, 1024px 1024px;
 }
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
-  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent), color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent)), url('../assets/diary/a/page.webp');
-  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px, 100% 100%, 1024px 1024px;
+  background: var(--deco-corners), var(--deco-scratch) 0 0 / 420px 420px repeat, linear-gradient(180deg, color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent), color-mix(in srgb, var(--lk-paper, var(--pan)) 60%, transparent)) 0 0 / 100% 100% no-repeat, url('../assets/diary/a/page.webp') 0 0 / 1024px 1024px repeat var(--lk-paper, var(--pan));
 }
 /* лист с темой: уголки и царапины (у крупных) поверх цвета листа, без бумаги и металла (их яркость под тему листа не подходит) */
 :root:not([data-skin]) body.look-forged.deco[data-sheet] :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) {
@@ -757,30 +813,54 @@
   background-image: none;
 }
 :root:not([data-skin]) body.look-forged.deco[data-sheet] :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side).lk-big {
-  background-image: var(--deco-corners), var(--deco-scratch);
-  background-position: left top, right top, left bottom, right bottom, 0 0;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
-  background-size: 28px 28px, 28px 28px, 28px 28px, 28px 28px, 420px 420px;
+  background: var(--deco-corners), var(--deco-scratch) 0 0 / 420px 420px repeat var(--pan);
 }
 /* вложенный блок внутри крупного — без своего металла, уголков и царапин: фон и детали дает внешний */
 :root:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side) .blk {
   background-image: none;
 }
-/* мазок чернил под заголовками окон и блоков, гравированный разделитель */
+/* мазок чернил под заголовками окон и блоков, гравированный разделитель: рисунок — маской, цвет — акцент и рамка темы */
 :root:not([data-skin]) body.look-forged.deco :is(.mdl-b > h2, .blk > h2, .home > section > h2) {
-  background: var(--deco-ink) left bottom / min(100%, 16rem) 9px no-repeat;
+  position: relative;
+  background: none;
   padding-bottom: 0.5rem;
+}
+:root:not([data-skin]) body.look-forged.deco :is(.mdl-b > h2, .blk > h2, .home > section > h2)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(100%, 16rem);
+  height: 9px;
+  background: var(--ac);
+  -webkit-mask: var(--deco-ink) 0 0 / 100% 100% no-repeat;
+  mask: var(--deco-ink) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco:not(.acc-teal) :is(.mdl-b > h2, .blk > h2, .home > section > h2)::after {
+  background: var(--tx);
 }
 :root:not([data-skin]) body.look-forged.deco .mdl-b > h2 {
   border-bottom: 0;
-  background: var(--deco-ink) left bottom / min(100%, 16rem) 9px no-repeat, var(--deco-div) center bottom / 100% 12px no-repeat;
   padding-bottom: 1rem;
+}
+:root:not([data-skin]) body.look-forged.deco .mdl-b > h2::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 12px;
+  background: color-mix(in srgb, var(--ln2) 85%, var(--ln));
+  -webkit-mask: var(--deco-div) 0 0 / 100% 100% no-repeat;
+  mask: var(--deco-div) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
 }
 :root:not([data-skin]) body.look-forged.deco :is(.tab-menu, .ted-ctx) hr {
   border: 0;
   height: 12px;
   margin: 2px 4px;
-  background: var(--deco-div) center / 100% 12px no-repeat;
+  background: color-mix(in srgb, var(--ln2) 85%, var(--ln));
+  -webkit-mask: var(--deco-div) center / 100% 12px no-repeat;
+  mask: var(--deco-div) center / 100% 12px no-repeat;
 }
 @media (prefers-reduced-transparency: reduce) {
   :root:not([data-skin]) body.look-forged.deco :is(.blk, .home > section, .mdl-b, .qwin, .tray, .ch-side, .cp-side, .card, .citem, .tb-hot) {

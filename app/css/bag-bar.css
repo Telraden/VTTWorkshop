@@ -157,6 +157,7 @@ body.bb-on main {
   vertical-align: middle;
 }
 .bgw-t {
+  color: var(--bb-text); /* окно — в теме приложения: заголовок темной темы листа на светлом окне не читался */
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -472,7 +473,9 @@ body.bb-on main {
 body.has-cpside .bbar {
   right: 412px !important;
 }
+/* то же у меню слота «Инвентаря»: ряд закрывал «Снять» и «Закрыть» */
 @media (max-width: 760px) {
+  body:has(.wv-pop) .bbar,
   body.has-cpside .bbar {
     display: none;
   }

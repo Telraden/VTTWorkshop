@@ -5,7 +5,7 @@ import { Campaign } from './campaign.js';
 import { Sheet } from './sheet.js';
 import { Conds } from './conds.js';
 import { PF2 } from './engine-pf2.js';
-import { ruSub, trDesc, trHtml } from './tr-view.js';
+import { pfU, ruSub, trDesc, trHtml } from './tr-view.js';
 import { SysUi } from './sys-ui.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ PSheet: () => PSheet });
@@ -308,16 +308,15 @@ const PSheet = (() => {
               HTM`<h4>${Number(r) ? r + ' ранг' : 'Чары'}</h4>${byR[r]
                 .map(
                   s =>
-                    HTM`<details class="d-ft"><summary><b>${esc(s.name)}</b>${ruSub(s, 'muted')} <small class="muted">${esc(
+                    HTM`<details class="d-ft"><summary><b>${esc(s.name)}</b> ${ruSub(s, 'muted')} <small class="muted">${esc(
                       s.time ? (/^\d$/.test(s.time) ? '◆'.repeat(Number(s.time)) : s.time) : ''
-                    )} \
-                      · ${esc(s.range || s.target || '')}${
-                        s.save
-                          ? ' · спасбросок: ' +
-                            ({ fortitude: 'Стойкость', reflex: 'Реакция', will: 'Воля' }[s.save] || s.save) +
-                            (s.basic ? ' (простой)' : '')
-                          : ''
-                      }\
+                    )}${s.range || s.target ? ' · ' + esc(pfU(s.range || s.target)) : ''}${
+                      s.save
+                        ? ' · спасбросок: ' +
+                          ({ fortitude: 'Стойкость', reflex: 'Реакция', will: 'Воля' }[s.save] || s.save) +
+                          (s.basic ? ' (простой)' : '')
+                        : ''
+                    }\
                       </small>${(s.dmg || [])
                         .filter(x => x[0])
                         .map(
@@ -326,7 +325,7 @@ const PSheet = (() => {
                               JSON.stringify({ kind: 'expr', title: s.name, expr: x[0].replace(/@[^ +]*/g, '0') })
                             )}\
                               '>${esc(x[0])} \
-                              ${esc(x[1] || '')}</button>`
+                              ${esc(x[1] === 'untyped' ? '' : P.dtRu(x[1]) || x[1] || '')}</button>`
                         )
                         .join('')}\
                       </summary>\

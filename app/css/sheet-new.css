@@ -1242,7 +1242,10 @@ button.wv-tb:hover {
 }
 /* «Кованый» в светлой теме кладет на блоки бумагу (ux-look.css): в виде «Новый» блоки остаются темными, уголки и царапины — поверх */
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco .sheet.wv .blk {
-  background-image: var(--deco-corners), var(--deco-scratch), linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
+  background: linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
+}
+:root[data-theme='light']:not([data-skin]) body.look-forged.deco .sheet.wv .blk.lk-big {
+  background: var(--deco-corners), var(--deco-scratch) 0 0 / 420px 420px repeat, linear-gradient(180deg, var(--wv-panel), var(--wv-bg-2));
 }
 :root[data-theme='light']:not([data-skin]) body.look-forged.deco .sheet.wv .blk .blk {
   background-image: var(--deco-scratch);
@@ -1326,7 +1329,51 @@ button.wv-tb:hover {
 #view.sh-wv .fav-box {
   --wv-gold: var(--sh-accent, var(--wv-gold-def));
   --wv-gold-2: color-mix(in srgb, var(--wv-gold) 62%, white);
-  --wv-gold-dim: color-mix(in srgb, var(--wv-gold) 62%, var(--wv-bg));
+  /* рамки — цвет рамки темы, как у блоков и у листов других систем; акцент — у чисел, кнопок броска и выбранного (26.12.2026) */
+  --wv-gold-dim: color-mix(in srgb, var(--sh-frame, var(--wv-gold)) 88%, var(--wv-bg));
+  --deco-c: var(--wv-gold-dim);
+  --ln-box: color-mix(in srgb, var(--sh-line, var(--wv-line)) 50%, var(--sh-frame, var(--wv-line-2)));
+  --glass-line: var(--ln-box);
+  --glass-line-top: var(--ln-box);
+}
+
+/* выбранная тема листа: фон, плитки и линии нового вида — тоже из нее, как на остальных вкладках персонажа и у листов других
+   систем (замечание автора 26.12.2026 «не синхронится с темой чарника»). Светлая тема дает светлый лист. Тема по умолчанию ('forged') — прежняя темная основа */
+body[data-sheet]:not([data-sheet='forged'])
+  :is(.sheet.wv, #view.sh-wv .shead, #view.sh-wv .fav-box) {
+  /* шапка и «Избранное» задают --sh-* из --wv-*: здесь наоборот, поэтому --sh-* — как у листа */
+  --sh-bg: inherit;
+  --sh-panel: inherit;
+  --sh-panel-2: inherit;
+  --sh-line: inherit;
+  --sh-text: inherit;
+  --sh-text-2: inherit;
+  --sh-on-accent: inherit;
+  --wv-bg: var(--sh-bg);
+  --wv-bg-2: color-mix(in srgb, var(--sh-bg) 50%, var(--sh-panel));
+  --wv-panel: var(--sh-panel);
+  --wv-cell: color-mix(in srgb, var(--sh-panel) 40%, var(--sh-panel-2));
+  --wv-cell-hi: color-mix(in srgb, var(--sh-panel-2) 88%, var(--sh-text));
+  --wv-line: color-mix(in srgb, var(--sh-line) 80%, var(--sh-text-2));
+  --wv-line-2: color-mix(in srgb, var(--sh-line) 60%, var(--sh-text-2));
+  --wv-text: var(--sh-text);
+  --wv-text-2: var(--sh-text-2);
+  --wv-gold-2: color-mix(in srgb, var(--wv-gold) 62%, var(--sh-text));
+  --wv-teal: color-mix(in srgb, var(--wv-teal-def) 62%, var(--sh-text));
+  --wv-green: color-mix(in srgb, var(--wv-green-def) 62%, var(--sh-text));
+}
+
+/* цвета качества вещей в выбранной теме — ближе к цвету текста, чтобы название читалось на ее ячейке */
+body[data-sheet]:not([data-sheet='forged']) .sheet.wv {
+  --wv-q-mix: 76%;
+  --wv-q-gray: color-mix(in srgb, var(--wv-q-gray-def) var(--wv-q-mix), var(--sh-text));
+  --wv-q-green: color-mix(in srgb, var(--wv-q-green-def) var(--wv-q-mix), var(--sh-text));
+  --wv-q-blue: color-mix(in srgb, var(--wv-q-blue-def) var(--wv-q-mix), var(--sh-text));
+  --wv-q-purple: color-mix(in srgb, var(--wv-q-purple-def) var(--wv-q-mix), var(--sh-text));
+  --wv-q-orange: color-mix(in srgb, var(--wv-q-orange-def) var(--wv-q-mix), var(--sh-text));
+}
+body[data-sheet]:is([data-sheet='light'], [data-sheet='forged-light'], [data-sheet^='diary-']) .sheet.wv {
+  --wv-q-mix: 38%;
 }
 
 /* ---------- где лежат вещи (решение автора 15.12.2026, макет notes/inventory-status-mockups, вариант 4) ----------

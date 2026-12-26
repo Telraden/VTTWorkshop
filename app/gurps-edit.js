@@ -557,7 +557,7 @@ function recEdit(S, c, k, rec, { isNew = false, onSave = () => {}, onCancel = ()
   }
   // фокус — в окно: Tab идет по его полям, Esc закрывает
   {
-    const f = OV.querySelector('[data-gxph], .gx-dlg input:not([type=checkbox]):not([type=radio]), .gx-dlg button');
+    const f = OV.querySelector('[data-gxph], .gx-dlg input:not([type=checkbox]):not([type=radio])') || OV.querySelector('.gx-dlg button');
     if (f) f.focus({ preventScroll: true });
   }
   setTimeout(() => {

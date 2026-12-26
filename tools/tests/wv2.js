@@ -417,7 +417,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
             document.querySelector('.sheet.wv').appendChild(t);
             const r = getComputedStyle(t).color;
             t.remove();
-            return r;
+            // color-mix дает color(srgb …): число — через холст
+            const x = document.createElement('canvas').getContext('2d');
+            x.fillStyle = r;
+            x.fillRect(0, 0, 1, 1);
+            return `rgb(${[...x.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ')})`;
           };
         return {
           cell: probe(s.getPropertyValue('--wv-cell').trim()),

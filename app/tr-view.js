@@ -113,6 +113,30 @@ const trTip = (x, f = 'desc') => {
 };
 // русское имя второй строкой (где сейчас только английское)
 const ruSub = (x, cls = 'tr-rn') => (x && x.ruName ? `<small class="${cls}" lang="ru">${esc(x.ruName)}</small>` : '');
+// PF2e: дистанция и длительность — простые замены единиц (до 26.12.2026 вместо «\b» стоял знак 0x08, и замены не срабатывали)
+const pfU = v =>
+  String(v)
+    .replace(/(\d)-foot\b/gi, '$1 фт.')
+    .replace(/\bmiles?\b/gi, 'миль')
+    .replace(/\bsee text\b/gi, 'см. описание')
+    .replace(/\bvaries\b/gi, 'разная')
+    .replace(/\binterplanar\b/gi, 'между планами')
+    .replace(/\bplanetary\b/gi, 'вся планета')
+    .replace(/\bburst only\b/gi, 'только взрыв')
+    .replace(/\bor\b/gi, 'или')
+    .replace(/\bradius\b/gi, 'радиус')
+    .replace(/\btall cylinder\b/gi, 'высота, цилиндр')
+    .replace(/\bon each side\b/gi, 'с каждой стороны')
+    .replace(/\bcube\b/gi, 'куб')
+    .replace(/\bfeet\b|\bfoot\b/gi, 'фт.')
+    .replace(/\btouch\b/gi, 'касание')
+    .replace(/\bsustained up to\b/gi, 'поддержка до')
+    .replace(/\bunlimited\b/gi, 'без предела')
+    .replace(/\bminutes?\b/gi, 'мин.')
+    .replace(/\brounds?\b/gi, 'раунд.')
+    .replace(/\bhours?\b/gi, 'ч')
+    .replace(/\bdays?\b/gi, 'дн.')
+    .replace(/\bto\b/gi, '–');
 // текст для поиска: русские имя и описание
 const trFind = x => (x ? [x.ruName, x.ruDesc, x.ruHigher].filter(Boolean).join(' ') : '');
 // запись компендиума (e.tr или e.raw — запись библиотеки): тот же текст, где английские desc и higher заменены русскими
@@ -156,4 +180,4 @@ if (typeof document !== 'undefined')
   );
 
 const TR = { FILES, loadTr, trHtml, trDesc, trHigher, trSpan, trTip, ruSub, trFind, trEntry, trAlt, trRec, isOrig, setOrig };
-export { TR, loadTr, trHtml, trDesc, trHigher, trSpan, trTip, ruSub, trFind, trEntry, trAlt, trRec };
+export { pfU, TR, loadTr, trHtml, trDesc, trHigher, trSpan, trTip, ruSub, trFind, trEntry, trAlt, trRec };

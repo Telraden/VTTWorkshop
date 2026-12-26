@@ -507,3 +507,161 @@ body.dense .mdl-b.syspick .tiles .sys > svg.i {
   flex-wrap: wrap;
   row-gap: 0.3rem;
 }
+
+/* --- эргономика листов и карточек, 26.12.2026 --- */
+/* «Магия» GURPS и АвПП: значок слева от названия, кнопки броска одной строкой */
+.g-spt .g-skn {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 0.4rem;
+  align-items: start;
+}
+@media (min-width: 1100px) {
+  .g-spt td:last-child {
+    white-space: nowrap;
+  }
+}
+/* флажки в таблицах листа: 13 px мало для точного попадания */
+.sheet table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.asp-act {
+  flex-wrap: wrap;
+}
+/* FoM2: «Призвать» и «Навязать» — под текстом аспекта, а не в узкой колонке под его видом */
+@media (min-width: 761px) {
+  .aspect > .asp-act {
+    grid-column: 2;
+  }
+}
+.asp-act .btn,
+.d-cb .stepper {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  /* список заклинаний: название и бросок — первой строкой, остальное под ними. Прежде броски были за правым краем */
+  :is(.g-spt, .d-spt),
+  :is(.g-spt, .d-spt) > tbody {
+    display: block;
+    overflow: visible;
+  }
+  :is(.g-spt, .d-spt) tr:has(> th) {
+    display: none;
+  }
+  :is(.g-spt, .d-spt) tr:not([hidden]):has(> td) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--ln, var(--c-line));
+  }
+  :is(.g-spt, .d-spt) tr > td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    order: 4;
+    font-size: 0.85em;
+  }
+  :is(.g-spt, .d-spt) tr > td:empty {
+    display: none;
+  }
+  .g-spt tr > td:first-child,
+  .d-spt tr > td:has(> details) {
+    flex: 1 1 8rem;
+    min-width: 0;
+    order: 1;
+    font-size: inherit;
+  }
+  .d-spt tr > td:has(> details[open]) {
+    flex-basis: calc(100% - 40px);
+  }
+  .d-spt tr > td:has(> input, > small:only-child):first-child {
+    flex: 0 0 24px;
+    order: 0;
+  }
+  :is(.g-spt, .d-spt) tr > td:last-child {
+    order: 2;
+    margin-left: auto;
+    font-size: inherit;
+  }
+  /* перенос перед второй строкой */
+  :is(.g-spt, .d-spt) tr:has(> td)::after {
+    content: '';
+    order: 3;
+    flex: 0 0 100%;
+  }
+  .g-spt .sp-cost::before {
+    content: 'цена ';
+  }
+  .g-spt .sp-pts::before {
+    content: 'оч. ';
+  }
+  /* карандаш — у правого края последней строки: у названия он закрывал буквы */
+  .g-spt tr:has(> .gy-host) {
+    position: relative;
+  }
+  .g-spt td.gy-host {
+    position: static;
+  }
+  .g-spt td.gy-host > .gy-pen {
+    right: 0;
+    top: auto;
+    bottom: 4px;
+    transform: none;
+    width: 28px;
+    height: 28px;
+  }
+  .g-spt tr > td.sp-pts {
+    margin-right: 36px;
+    padding: 4px 0;
+  }
+  /* «Атаки» D&D и «Удары» PF2e: название, под ним броски, ниже свойства — без прокрутки вбок */
+  .g-sk:is(.d-atk, .p2-wp),
+  .g-sk:is(.d-atk, .p2-wp) > tbody {
+    display: block;
+    overflow: visible;
+  }
+  .g-sk:is(.d-atk, .p2-wp) tr:has(> th) {
+    display: none;
+  }
+  .g-sk:is(.d-atk, .p2-wp) tr:has(> td) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--ln, var(--c-line));
+  }
+  .g-sk:is(.d-atk, .p2-wp) tr > td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .g-sk:is(.d-atk, .p2-wp) tr > td:first-child {
+    flex: 0 0 100%;
+  }
+  .g-sk:is(.d-atk, .p2-wp) tr > td:empty {
+    display: none;
+  }
+  /* «Бой» GURPS и АвПП: карандаш — во второй строке у режима, а не поверх названия оружия */
+  .g-wp tr.g-wr:has(.gy-pen) {
+    position: relative;
+  }
+  .g-wp tr.g-wr > td.gy-host {
+    position: static;
+  }
+  .g-wp tr.g-wr > td.gy-host > .gy-pen {
+    left: 0;
+    right: auto;
+    top: auto;
+    bottom: 4px;
+    transform: none;
+    width: 28px;
+    height: 28px;
+  }
+  .g-wp tr.g-wr:has(.gy-pen) > td.g-wm {
+    padding: 6px 0 6px 36px;
+  }
+}

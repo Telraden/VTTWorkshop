@@ -978,8 +978,8 @@ async function charView0(v) {
       await Chars.save(c);
     }
   }
-  // создание — в схеме, выбранной на первом шаге (замечание автора 14.12.2026: «должна совпадать с выбранной при создании»)
-  setTheme(['sheet', 'layout'].includes(state.tab) || (state.tab === 'wizard' && c.themeSet) ? c.theme : null, c.colors);
+  // создание — в схеме, выбранной на первом шаге (замечание автора 14.12.2026: «должна совпадать с выбранной при создании»), остальные вкладки — в теме листа (26.12.2026)
+  setTheme(state.tab !== 'wizard' || c.themeSet ? c.theme || 'sea-night' : null, c.colors);
   setBg(state.tab === 'sheet' ? c.bg : null, c.bgDim, c.bgPal);
   crumbs(['Home', c.name || 'Без имени']);
   const P = Rules.pending(S, c),

@@ -11,5 +11,5 @@
   "map": ["mmg1", "mmx1", "mmt2", "rtc1", "nst2", "m3d1", "prv1"],
   "create": ["wzq1", "wzc1", "rc2", "ng1", "wsp1", "gcs2", "gmx1", "imp-over", "sch1", "mig1"],
   "tools": ["chs1", "tkx1", "mc3", "enc1", "std1", "d3d1"],
-  "look": ["flk1", "jmp1", "pad1", "frm1", "shf1", "dia1", "scn2"]
+  "look": ["flk1", "jmp1", "pad1", "frm1", "shf1", "dia1", "scn2", "erg1", "thm1"]
 }

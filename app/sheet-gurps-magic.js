@@ -29,7 +29,7 @@ function makeGMagic(X) {
       spRow = s => {
         const r = X.G.skillLevel(X.D, { ...s, _spell: true }, c),
           ix = X.D.spells.indexOf(s);
-        return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(X.tipOf(s))}"${X.bkTip('p', s)}>${X.G.iconOf(X.S, 'p', s)}${X.G.nameHtml(X.S, 'p', s)}${SC ? SC.poolSel(X.C, s, ix) : ''}</td><td class="muted">${esc((s.college || []).map(c => COL_RU[c] || c).join(', '))}</td><td class="muted">${esc(spRu(s.casting_cost))}</td>\
+        return HTM`<tr data-grec="p|${ix}"><td data-tip="${esc(X.tipOf(s))}"${X.bkTip('p', s)}><div class="g-skn">${X.G.iconOf(X.S, 'p', s) || '<span></span>'}<div>${X.G.nameHtml(X.S, 'p', s)}${SC ? SC.poolSel(X.C, s, ix) : ''}</div></div></td><td class="muted">${esc((s.college || []).map(c => COL_RU[c] || c).join(', '))}</td><td class="muted sp-cost">${esc(spRu(s.casting_cost))}</td>\
           <td class="muted">${esc(spRu(s.casting_time))}</td><td class="muted">${esc(spRu(s.duration))}</td><td class="sp-fx">${fxChip(s)}</td><td class="muted sp-pts">${
             X.ED()
               ? HTM`<span class="stepper"><button type="button" data-gps="${ix}|-1">−</button><b>${s.points || 0}</b><button type="button" data-gps="${ix}|1">+</button></span>`
@@ -47,7 +47,7 @@ function makeGMagic(X) {
       },
       tbl = arr =>
         arr.length
-          ? HTM`<table class="g-sk"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th>Длит.</th><th>Эффект</th><th>Очки</th><th data-tip="Бросок сотворения, энергия и атака">Бросок</th>\
+          ? HTM`<table class="g-sk g-spt"><tr><th>Заклинание</th><th>Школа</th><th>Цена</th><th>Время</th><th>Длит.</th><th>Эффект</th><th>Очки</th><th data-tip="Бросок сотворения, энергия и атака">Бросок</th>\
             </tr>${arr.map(spRow).join('')}\
             </table>`
           : '<p class="muted empty small">В списке пока ничего нет.</p>';

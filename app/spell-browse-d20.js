@@ -5,7 +5,7 @@
 import { G$, reg } from './reg.js';
 import { Morph } from './ui-morph.js';
 import { HTM, esc, toast } from './util.js';
-import { trDesc, trFind, trHigher } from './tr-view.js';
+import { pfU, trDesc, trFind, trHigher } from './tr-view.js';
 
 const SCHOOLS = {
   Abjuration: 'Ограждение',
@@ -26,18 +26,6 @@ const ruT = (E, pf, v) => {
   if (pf) return /^[123]$/.test(t) ? t + ' дейст.' : /^reaction$/i.test(t) ? 'реакция' : /^free$/i.test(t) ? 'свободное' : t;
   return (E.timeRu && E.timeRu(t)) || t;
 };
-// PF2e: дистанция и длительность — простые замены единиц
-const pfU = v =>
-  String(v)
-    .replace(/feet|foot/gi, 'фт.')
-    .replace(/touch/gi, 'касание')
-    .replace(/sustained up to/gi, 'поддержка до')
-    .replace(/unlimited/gi, 'без предела')
-    .replace(/minutes?/gi, 'мин.')
-    .replace(/rounds?/gi, 'раунд.')
-    .replace(/hours?/gi, 'ч')
-    .replace(/days?/gi, 'дн.')
-    .replace(/to/gi, '–');
 const ruR = (E, pf, v) => (v ? (pf ? pfU(v) : (E.rangeRu && E.rangeRu(v)) || String(v)) : '—');
 const ruD = (E, pf, v) => (v ? (pf ? pfU(v) : (E.durRu && E.durRu(v)) || String(v)) : '—');
 // урон: D&D — первая строка по ячейкам или по уровню персонажа, PF2e — кости и тип
@@ -160,7 +148,7 @@ function open(o) {
         html += `<li class="sb-h">${r.lv === 0 ? 'Заговоры' : pf ? 'Ранг ' + r.lv : r.lv + ' круг'}</li>`;
       }
       const fx = fxOf(E, pf, s);
-      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? s.ruName || '' : s.name)}</small>${s.conc ? ' <small class="muted" data-tip="Концентрация" aria-label="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" data-tip="Ритуал" aria-label="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
+      html += `<li class="sb-row${k ? ' kn' : ''}"><div class="sb-nm"><b>${esc(r.ru)}</b> <small class="muted">${esc(r.ru === s.name ? s.ruName || '' : r.ru.includes(s.name) ? '' : s.name)}</small>${s.conc ? ' <small class="muted" data-tip="Концентрация" aria-label="Концентрация">К</small>' : ''}${s.ritual ? ' <small class="muted" data-tip="Ритуал" aria-label="Ритуал">Р</small>' : ''}<br><small class="muted">${esc(
         pf ? (s.trad || []).map(x => TRAD[x] || x).join(', ') || (s.focus ? 'фокус' : '—') : SCHOOLS[s.school] || s.school || '—'
       )} · время ${esc(ruT(E, pf, s.time))} · дистанция ${esc(ruR(E, pf, s.range))} · ${esc(ruD(E, pf, s.dur))}</small>${
         // описание: перевод книги (lib/tr) с кнопкой «Оригинал», без перевода — английский текст

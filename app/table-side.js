@@ -1,5 +1,5 @@
 import { TS, keysText } from './table-state.js';
-import { G$ } from './reg.js';
+import { G$, bus } from './reg.js';
 import { Morph } from './ui-morph.js';
 import { HTM, $, $$, esc, icon, toast, uiIcon } from './util.js';
 import { Pop, tbIcon } from './table-pop.js';
@@ -82,7 +82,10 @@ function makeSide(T) {
     // телефон: настоящая высота нижней шторки — колонка инструментов кончается над ней, а не уходит под нее (ux-table.css)
     const side = $('.tb-side', tb);
     if (side && !side._tbsH && typeof ResizeObserver !== 'undefined') {
-      side._tbsH = new ResizeObserver(() => tb.style.setProperty('--tbs-h', side.offsetHeight + 'px'));
+      side._tbsH = new ResizeObserver(() => {
+        tb.style.setProperty('--tbs-h', side.offsetHeight + 'px');
+        bus.emit('table-side');
+      });
       side._tbsH.observe(side);
     }
     $$('[data-ttab]', TS.root).forEach(b => {

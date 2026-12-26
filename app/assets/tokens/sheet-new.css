@@ -20,14 +20,16 @@
   --wv-text: #e7e9ec;
   --wv-text-2: #a7afba;
   --wv-red: #d0574a;
-  --wv-teal: #4fb7c4;
-  --wv-green: #69b878;
+  --wv-teal-def: #4fb7c4;
+  --wv-teal: var(--wv-teal-def);
+  --wv-green-def: #69b878;
+  --wv-green: var(--wv-green-def);
   --wv-shadow: #000000;
   /* качество вещей АвПП (rules.grades.quality в avpp.json, та же шкала и цвета): рамка ячейки, название в карточке.
-     Лист этого вида темный в обеих темах приложения, цвета проверены на контраст с --wv-cell (wv1) */
-  --wv-q-gray: #8a94a0;
-  --wv-q-green: #3ddc97;
-  --wv-q-blue: #4da3ff;
-  --wv-q-purple: #a98bff;
-  --wv-q-orange: #ff9f43;
+     Цвета проверены на контраст с --wv-cell (wv1); на светлом листе — темнее (css/sheet-new.css) */
+  --wv-q-gray-def: #8a94a0; --wv-q-gray: var(--wv-q-gray-def);
+  --wv-q-green-def: #3ddc97; --wv-q-green: var(--wv-q-green-def);
+  --wv-q-blue-def: #4da3ff; --wv-q-blue: var(--wv-q-blue-def);
+  --wv-q-purple-def: #a98bff; --wv-q-purple: var(--wv-q-purple-def);
+  --wv-q-orange-def: #ff9f43; --wv-q-orange: var(--wv-q-orange-def);
 }

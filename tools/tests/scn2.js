@@ -25,10 +25,13 @@ async function open(b, w, h) {
   const make = sys =>
     p.evaluate(async sys => {
       const z = ms => new Promise(r => setTimeout(r, ms));
-      await VTT.go('home');
-      await z(300);
-      document.querySelector('[data-pick="new"]').click();
-      await z(300);
+      // под нагрузкой главная рисуется дольше: ждем ее, а не время
+      for (let k = 0; k < 10 && !document.querySelector(`[data-sysgo="${sys}"]`); k++) {
+        await VTT.go('home');
+        await z(300);
+        document.querySelector('[data-pick="new"]')?.click();
+        await z(300);
+      }
       document.querySelector(`[data-sysgo="${sys}"]`).click();
       for (let i = 0; i < 60 && !(VTT.state.char && VTT.state.char.system === sys); i++) await z(100);
       const c = VTT.state.char;
