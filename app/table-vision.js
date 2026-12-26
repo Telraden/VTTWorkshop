@@ -2,6 +2,7 @@ import { G$, reg } from './reg.js';
 import { TS, onSceneLeave } from './table-state.js';
 import { HTM, esc, icon, imgX, numRu, toast } from './util.js';
 import { Facing } from './table-facing.js';
+import { lampOpt } from './table-lightsw.js';
 import { GLight } from './gurps-light.js';
 import { Terrain } from './terrain.js';
 import { TerrainTable } from './terrain-table.js';
@@ -376,7 +377,7 @@ function makeVision(T) {
   }
   function lightSources() {
     return [
-      ...TS.sc.lights.map(l => {
+      ...T.lsw.lit().map(l => {
         const gp = gpOf(l.gp),
           [r, b, rr] = gpRadii(
             gp,
@@ -1453,7 +1454,7 @@ const TableVision = {
       <div class="row gap"><button type="button" class="btn ghost sm" data-tvis="fogImg">Картинка неразведанного…</button>${
         sc.fogImg ? '<button type="button" class="btn ghost sm" data-tvis="fogImgX">Без картинки</button>' : ''
       }</div>\
-      <label class="chk" data-tip="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>\
+      <label class="chk" data-tip="Игроки видят значки дверей. Тайные двери не отмечаются, пока их не откроют"><input type="checkbox" data-tvis="doorMarks"${sc.doorMarks !== false ? ' checked' : ''}><span>Двери видны игрокам значками</span></label>${lampOpt(sc)}\
       <label class="chk" data-tip="Ведущий видит стол так же, как окно игроков"><input type="checkbox" data-tvis="preview"${TS.preview ? ' checked' : ''}><span>Как видят игроки</span></label>\
       ${TerrainTable.settingsHtml(sc)}\
       <div class="row gap"><button type="button" class="btn ghost sm ico-lead" data-tvis="reset">${icon('u-fog-reveal')}Сбросить разведанное</button><button type="button" class="btn ghost sm" data-tvis="doors">Закрыть все двери</button></div>\
@@ -1540,7 +1541,7 @@ const TableVision = {
       }
       return true;
     }
-    if (k === 'fog' || k === 'fogMan' || k === 'globalLight' || k === 'doorMarks' || k === 'lightFx' || k === 'colorVis') sc[k] = t.checked;
+    if (['fog', 'fogMan', 'globalLight', 'doorMarks', 'lampMarks', 'lightFx', 'colorVis'].includes(k)) sc[k] = t.checked;
     else if (k === 'rooms') {
       if (t.checked) delete sc.rooms;
       else sc.rooms = false;

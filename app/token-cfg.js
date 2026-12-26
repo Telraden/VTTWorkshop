@@ -76,7 +76,7 @@ function makeTokCfg(T) {
       return `${P.name}<h4>Картинка</h4>${PLAYER_IMG}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t), pmOf(t))}<p class="small muted">Остальное в настройках токена меняет ведущий.</p>`;
     switch (W.tab) {
       case 'look':
-        return `${P.img}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t), pmOf(t))}<h4>Размер и высота</h4>${P.size}${T.blood.html(t)}${P.snd}<h4>Привязка</h4>${P.att}`;
+        return `${P.img}${T.faces.html(t)}<h4>Фигурка на 3D-столе</h4>${figHtml(figOf(t), pmOf(t))}<h4>Размер и высота</h4>${P.size}${T.blood.html(t)}${P.snd}<h4>Привязка</h4>${P.att}`;
       case 'sight':
         return P.sight + P.pc;
       case 'light':
@@ -130,6 +130,7 @@ function makeTokCfg(T) {
     const el = e.target,
       t = tok();
     if (!t) return false;
+    if (!TS.player && T.faces.field(t, el)) return true;
     if (T.patrol.field(t, el) || T.blood.field(t, el)) {
       if (el.type !== 'number') render();
       return true;
@@ -180,6 +181,7 @@ function makeTokCfg(T) {
         T.patrol.click(tok(), b.dataset.ptgo);
         return render();
       }
+      if (!TS.player && ['fcadd', 'fcx', 'fcgm'].some(k => b.dataset[k])) return void T.faces.click(tok(), b, render);
       if (b.dataset.tkfig !== undefined) {
         const t = tok();
         if (!t || !can('look', t)) return;

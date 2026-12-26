@@ -125,6 +125,7 @@ function makeHud(T) {
       ${btn('front', 'u-arrow-up', 'На передний план')}${btn('back', 'u-arrow-down', 'На задний план')}${btn('cfg', 'u-settings', 'Настройки токена: имя, размер, сторона, зрение')}</div>\
       ${bar(b2, 'hud-top')}${bar(hp, 'hud-bot')}\
       <div class="hud-col hud-r">${btn('hide', t.hidden ? 'u-hide' : 'u-show', t.hidden ? 'Показать игрокам' : 'Спрятать от игроков', t.hidden)}\
+      ${T.faces.list(t).length > 1 ? btn('face', 'u-refresh', 'Следующий облик. Удержать — список') : ''}\
       ${btn('conds', 'u-conditions', 'Состояния и эффекты' + (nc ? ` (${nc})` : ''), pal === 'conds')}\
       ${gurps(t) ? btn('man', 'u-maneuver', 'Маневр GURPS' + (t.man && MAN[t.man] ? ': ' + MAN[t.man][0] : ''), pal === 'man') : ''}\
       ${btn('target', 'u-target', tg ? 'Снять цель' : 'Сделать целью атаки', tg)}\
@@ -353,6 +354,10 @@ function makeHud(T) {
     if (k === 'hide') {
       t.hidden = !t.hidden;
       return done();
+    }
+    if (k === 'face') {
+      if (!T.faces.held()) T.faces.next(t);
+      return draw();
     }
     if (k === 'target') {
       T.multi.target(t, true);

@@ -34,6 +34,8 @@ function forPlayers(d) {
         }
         // прежний облик превращенного — тайна ведущего: игроку только признак, что он есть
         if (t.was) t = { ...t, was: 1 };
+        // облики токена «только ведущему» (app/table-faces.js)
+        if (Array.isArray(t.faces)) t = { ...t, faces: t.faces.filter(f => f && !f.gm) };
         return Array.isArray(t.auras) ? { ...t, auras: t.auras.filter(a => a && a.who !== 'gm') } : t;
       });
     // зоны-ловушки: игроку — только что зона срабатывает (щелчок, вход), без того, что она сделает (аудит 5, п. 10)

@@ -192,8 +192,7 @@ function makeInput(T) {
     const [x, y] = toWorld(e);
     // игрок в сетевой игре: щелчок по вещи на полу или открываемому контейнеру — окно с содержимым
     if (TS.netp && e.button === 0) {
-      const it = tokenAt(x, y);
-      const it2 = it || T.tprops.at(x, y, cell());
+      const it2 = tokenAt(x, y) || T.tprops.at(x, y, cell());
       if (it2 && (it2.ground || it2.cont)) return T.items.open(it2, { x: e.clientX, y: e.clientY });
     }
     // ведущий: открываемый предмет обстановки на другом слое — окно с содержимым (без выбора)
@@ -232,6 +231,7 @@ function makeInput(T) {
       push();
       return draw();
     }
+    if (T.lsw.down(e, x, y)) return;
     // прокладка маршрута партии: щелчки ставят точки
     if (!TS.player && (T.travel.down(e, x, y) || T.patrol.down(e, x, y))) return;
     if (T.targets.click(e, x, y)) return;

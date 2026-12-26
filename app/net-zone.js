@@ -79,11 +79,13 @@ function zoneAsk(e) {
     })().catch(err => console.error(err));
     return;
   }
+  if (/^lamp:/.test(String(e.id || ''))) return K.lsw.netGo(e);
   // «Вернуть облик» своему превращенному токену
+  const own = c => !!c && !!e.charId && (c === e.charId || (G$.Pets && G$.Pets.mineId(c, e.charId)));
+  if (/^face:/.test(String(e.id || ''))) return K.faces.netGo(e, own);
   const sb = String(e.id || '').match(/^sback:([A-Za-z0-9_-]+)$/);
   if (sb) {
-    const t = sc.tokens.find(q => q.id === sb[1]),
-      own = c => !!c && !!e.charId && (c === e.charId || (G$.Pets && G$.Pets.mineId(c, e.charId)));
+    const t = sc.tokens.find(q => q.id === sb[1]);
     if (!t || !t.was || !(own(t.charId) || own(t.was.charId))) return;
     return need('summon').then(m => (m.Summon.back(t), K.push()));
   }

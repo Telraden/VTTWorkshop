@@ -347,7 +347,9 @@ function makeZones(T) {
             (e, i) =>
               HTM`<button type="button" data-k="light" data-i="${i}">${icon('u-light-source')}${lightOn(ch, e) ? 'Погасить' : 'Зажечь'}: ${esc(e.name || 'свет')}</button>`
           )
-          .join('')}${can('look', t) ? `<button type="button" data-k="cfg">${icon('settings')}Имя и картинка токена</button>` : ''}\
+          .join(
+            ''
+          )}${can('look', t) && T.faces.list(t).length > 1 ? `<button type="button" data-k="face">${icon('u-refresh')}Сменить облик…</button>` : ''}${can('look', t) ? `<button type="button" data-k="cfg">${icon('settings')}Имя и картинка токена</button>` : ''}\
         </div>`
     );
     document.body.appendChild(m);
@@ -367,6 +369,7 @@ function makeZones(T) {
       if (k === 'quick') return T.mini && T.mini.open(t);
       if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
       if (k === 'summon') return summon('open', t);
+      if (k === 'face') return T.faces.pick(t);
       if (k === 'morph') return Net.send('zone', { id: 'sback:' + t.id, sid: TS.sc.id });
       if (k === 'cfg') return T.tokCfg.open(t);
       if (k === 'rotl' || k === 'rotr') {

@@ -71,12 +71,14 @@ function makeMotion(T) {
     },
     // поворот, радиан
     turn: t => (spin(t) && !calm() ? ((((sec() / 60) * spin(t)) % 1) + 1) * Math.PI * 2 : 0),
-    // картинка токена с вращением вокруг центра
+    // картинка токена с вращением вокруг центра и переворотом при смене облика (table-faces.js)
     around(c, t, cx, cy) {
-      const a = M.turn(t);
-      if (!a) return;
+      const a = M.turn(t),
+        q = T.faces.squash(t);
+      if (!a && q === 1) return;
       c.translate(cx, cy);
       c.rotate(a);
+      c.scale(q, 1);
       c.translate(-cx, -cy);
     },
     // после кадра: на экране есть движение — следующий кадр

@@ -175,3 +175,60 @@ button.tmr:hover {
   color: var(--tx);
   transform: translateX(-50%);
 }
+/* облики токена (table-faces.js) */
+.fcs-pop {
+  width: 320px;
+}
+.fcs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.fcs-b {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tx);
+}
+.fcs-b.on,
+.fcs-b:hover,
+.fcs-b:focus-visible {
+  border-color: var(--c-turquoise);
+}
+.fcs-b img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.fcs-b span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fcs-r {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 64px auto auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.fcs-r input {
+  width: 100%;
+  min-width: 0;
+}
+.fcs-r img,
+.fcs-n {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}

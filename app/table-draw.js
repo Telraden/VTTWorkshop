@@ -279,6 +279,7 @@ function makeDraw(T) {
     if (TS.player) fore();
     T.vfxDraw();
     drawDoorMarks();
+    T.lsw.draw();
     // наведение эффекта: пунктир от источника до мыши
     if (TS.drag && TS.drag.vfx && TS.drag.mx != null) {
       const k = 1 / TS.view.s;
@@ -948,7 +949,7 @@ function makeDraw(T) {
       if (qx + m < viewR[0] || qx - m > viewR[2] || qy + m < viewR[1] || qy - m > viewR[3]) return;
     }
     const ch = t.charId && TS.chars[t.charId],
-      src = t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)),
+      src = T.faces.turn(t, t.img || (ch && ((ch.token && ch.token.img) || ch.portrait)) || ''),
       im = T.img(src);
     TS.ctx.save();
     if (t.hidden) TS.ctx.globalAlpha = 0.45;

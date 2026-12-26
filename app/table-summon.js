@@ -198,16 +198,16 @@ async function open(from) {
     un = (TS.sc.grid || {}).unitName || 'клеток',
     box = G$.Modal.open(
       HTM`<h2>Призыв: ${esc(nm(from))}</h2>\
-      <div class="grid2"><label class="f">Кого<select data-su="who">${options(L, was.who)}</select></label>\
-      <label class="f">Эффект<select data-su="fx">${FX.map(([k, n]) => `<option value="${k}"${k === (was.fx ?? 'arcane') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
-      <label class="f" data-tip="Число или бросок: 3, 1d4, 2d6+1">Сколько<input data-su="n" value="${esc(was.n || '1')}"></label>\
-      <label class="f">Дальность, ${esc(un)}<input data-su="r" inputmode="decimal" value="${esc(was.r || '')}" placeholder="без предела"></label></div>\
-      <p class="small muted" data-su-note></p>\
-      <div class="row gap wrap"><button type="button" class="btn" data-sugo="1">${icon('u-summon')}Выбрать место</button>${
-        mine(from.id).length
-          ? `<button type="button" class="btn ghost" data-suoff="1">Отпустить призванных: ${mine(from.id).length}</button>`
-          : ''
-      }</div>`
+        <div class="grid2"><label class="f">Кого<select data-su="who">${options(L, was.who)}</select></label>\
+        <label class="f">Эффект<select data-su="fx">${FX.map(([k, n]) => `<option value="${k}"${k === (was.fx ?? 'arcane') ? ' selected' : ''}>${n}</option>`).join('')}</select></label>\
+        <label class="f" data-tip="Число или бросок: 3, 1d4, 2d6+1">Сколько<input data-su="n" value="${esc(was.n || '1')}"></label>\
+        <label class="f">Дальность, ${esc(un)}<input data-su="r" inputmode="decimal" value="${esc(was.r || '')}" placeholder="без предела"></label></div>\
+        <p class="small muted" data-su-note></p>\
+        <div class="row gap wrap"><button type="button" class="btn" data-sugo="1">${icon('u-summon')}Выбрать место</button>${
+          mine(from.id).length
+            ? `<button type="button" class="btn ghost" data-suoff="1">Отпустить призванных: ${mine(from.id).length}</button>`
+            : ''
+        }</div>`
     ),
     f = k => $(`[data-su="${k}"]`, box),
     cur = () => L.find(x => x.k === f('who').value) || L[0],
@@ -308,14 +308,14 @@ async function morph(t) {
   let img = '';
   const box = G$.Modal.open(
       HTM`<h2>Превращение: ${esc(nm(t))}</h2>\
-      <div class="grid2"><label class="f">В кого<select data-su="who"><option value="">своя картинка</option>${options(L)}</select></label>\
-      <label class="f">Эффект<select data-su="fx">${FX.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>\
-      <label class="f">Имя<input data-su="name" value="${esc(nm(t))}"></label>\
-      <label class="f">Размер, клеток<input type="number" min="0.5" step="0.5" data-su="size" value="${Number(t.size) || 1}"></label></div>\
-      <div class="row gap wrap"><button type="button" class="btn ghost sm" data-suimg="1">Картинка…</button>\
-      <label class="chk"><input type="checkbox" data-su="all"><span>Вместе с числами: хиты, защиты и атаки нового облика</span></label></div>\
-      <p class="small muted">Прежний токен сохранится целиком. «Вернуть облик» — в меню токена.</p>\
-      <div class="row gap"><button type="button" class="btn" data-sugo="1">Превратить</button></div>`
+        <div class="grid2"><label class="f">В кого<select data-su="who"><option value="">своя картинка</option>${options(L)}</select></label>\
+        <label class="f">Эффект<select data-su="fx">${FX.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>\
+        <label class="f">Имя<input data-su="name" value="${esc(nm(t))}"></label>\
+        <label class="f">Размер, клеток<input type="number" min="0.5" step="0.5" data-su="size" value="${Number(t.size) || 1}"></label></div>\
+        <div class="row gap wrap"><button type="button" class="btn ghost sm" data-suimg="1">Картинка…</button>\
+        <label class="chk"><input type="checkbox" data-su="all"><span>Вместе с числами: хиты, защиты и атаки нового облика</span></label></div>\
+        <p class="small muted">Прежний токен сохранится целиком. «Вернуть облик» — в меню токена.</p>\
+        <div class="row gap"><button type="button" class="btn" data-sugo="1">Превратить</button></div>`
     ),
     f = k => $(`[data-su="${k}"]`, box),
     cur = () => L.find(x => x.k === f('who').value),
