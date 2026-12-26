@@ -234,15 +234,7 @@ function makePanels(T) {
       \
       <label class="chk" data-tip="Имя, здоровье, состояния, высота и расстояние до выбранного при наведении мыши"><input type="checkbox" data-ts="tips"${TS.sc.tips !== false ? ' checked' : ''}><span>Подсказка у токена при наведении</span></label>\
       <label class="chk"><input type="checkbox" data-ts="turnStart"${TS.sc.turnStart !== false ? ' checked' : ''}><span>Метка начала хода</span></label>\
-      <label class="f">Пятна под ранеными<select data-ts="splat">${opts(
-        [
-          ['', 'нет'],
-          ['on', 'синие'],
-          ['ink', 'чернильные'],
-          ['frost', 'иней'],
-        ],
-        TS.sc.splat || ''
-      )}</select></label>${(TS.sc.splats || []).length ? `<button type="button" class="btn ghost sm" data-tsplatclr="1">Убрать пятна (${TS.sc.splats.length})</button>` : ''}<div class="row gap small tb-tagsel"><input data-tseltagq placeholder="тег" list="tbTags" style="max-width:9rem"><datalist id="tbTags">${[
+      ${T.blood.sceneHtml()}<div class="row gap small tb-tagsel"><input data-tseltagq placeholder="тег" list="tbTags" style="max-width:9rem"><datalist id="tbTags">${[
         ...new Set(
           TS.sc.tokens.flatMap(q =>
             String(q.tags || '')

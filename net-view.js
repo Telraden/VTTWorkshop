@@ -100,6 +100,8 @@ const FOE_KEEP = [
   'img',
   'fig',
   'pm',
+  'blood',
+  'bk',
   'face',
   'elev',
   'layer',

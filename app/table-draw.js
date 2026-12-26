@@ -200,7 +200,7 @@ function makeDraw(T) {
     T.travel.drawRoutes();
     T.patrol.draw();
     attachFollow();
-    splats();
+    T.blood.draw();
     reachRings();
     drawTurnStart();
     bossBar();
@@ -758,51 +758,6 @@ function makeDraw(T) {
       })
       .join('');
   }
-  // пятна под ранеными (по мотивам splatter, в холодной палитре): включаются в настройках сцены; хиты упали — новое пятно
-  const hpSeen = new Map();
-  function splats() {
-    const sc = TS.sc;
-    if (!sc.splat) return void hpSeen.clear();
-    if (!TS.player)
-      for (const t of sc.tokens) {
-        const b = tokenBars(t)[0];
-        if (!b || !b.max) continue;
-        const k = t.id + '|' + sc.id,
-          was = hpSeen.get(k),
-          v = Number(b.v) || 0;
-        hpSeen.set(k, v);
-        if (was === undefined || v >= was) continue;
-        const [cx, cy] = T.tc(t),
-          r = (t.size * T.cell()) / 2;
-        sc.splats = (sc.splats || [])
-          .concat({
-            x: Math.round(cx + (Math.random() - 0.5) * r * 0.6),
-            y: Math.round(cy + (Math.random() - 0.5) * r * 0.6),
-            r: Math.round(r * (0.45 + Math.min(1, (was - v) / b.max) * 0.6)),
-            s: Math.floor(Math.random() * 1e6),
-            c: sc.splat,
-          })
-          .slice(-120);
-        if (T.save) setTimeout(T.save, 0);
-      }
-    const col = { on: [70, 90, 190], ink: [60, 50, 150], frost: [80, 170, 210] },
-      c = TS.ctx;
-    for (const p of sc.splats || []) {
-      const [r, g, b] = col[p.c] || col.on;
-      let q = p.s;
-      const rnd = () => (q = (q * 9301 + 49297) % 233280) / 233280;
-      c.fillStyle = `rgba(${r},${g},${b},0.38)`;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r * 0.55, 0, 7);
-      for (let i = 0; i < 7; i++) {
-        const a = rnd() * 6.28,
-          d = p.r * (0.3 + rnd() * 0.7);
-        c.moveTo(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
-        c.arc(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.r * (0.08 + rnd() * 0.2), 0, 7);
-      }
-      c.fill();
-    }
-  }
   // досягаемость оружия ближнего боя GURPS у выбранного токена (по мотивам gurps-gridless): круг на каждую досягаемость
   const reachCache = new Map();
   function reachList(t) {
@@ -1043,6 +998,8 @@ function makeDraw(T) {
         cy
       );
     }
+    // кровь на раненом (table-blood.js); на 3D-столе портрет стоит на фигурке
+    if (!G && !B) T.blood.onToken(t, cx, cy, s, outline, TS.player && (foeHid(t) || !barsShown(t).length));
     const active = TS.sc.combat.on && TS.sc.combat.active === t.id;
     TS.ctx.lineWidth = (t === TS.sel ? 3 : 2) / TS.view.s; // толщина кольца постоянна на экране: при приближении оно не закрывает круг обзора и стрелку
     // кольцо по стороне токена (token-side.js); выбранный и ходящий токены выделяются поверх
