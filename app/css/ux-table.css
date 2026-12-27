@@ -370,6 +370,11 @@
   font-size: 12.5px;
   cursor: pointer;
 }
+@media (max-width: 600px) {
+  .tkc-tab {
+    padding-inline: 0.4rem;
+  }
+}
 .tkc-tab:hover {
   color: var(--c-text);
 }

@@ -599,13 +599,17 @@ function askFlush(win, ms, why = 'stale') {
     }
   });
 }
+// данные поменялись, но окнам, которые были свежими, перечитывать нечего: изменение пришло им событием или их не касается
+function bumpTold() {
+  const fresh = [...seen].filter(x => x[1] === dataVer).map(x => x[0]);
+  dataVer++;
+  for (const id of fresh) seen.set(id, dataVer);
+}
 function wrote(e) {
-  let id = 0;
+  let id = 0; // окно уже закрыто — просто новая запись
   try {
     id = e.sender.id;
-  } catch {
-    /* окно уже закрыто — просто новая запись */
-  }
+  } catch {}
   const upToDate = (seen.get(id) || 0) === dataVer;
   dataVer++;
   // своя запись не делает окно устаревшим; чужие записи до нее — по-прежнему делают
@@ -887,7 +891,7 @@ app.whenReady().then(() => {
     return ownImgs(c, IMGDIR, { wait: 1 }).then(n => {
       if (!n) return null;
       writeJSON(p, c);
-      dataVer++;
+      bumpTold(); // та же картинка, только файлом
       return n;
     });
   };
@@ -1330,9 +1334,10 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('kv:get', (e, k, d) => (FILES.kvSeen(e.sender.id, kvPath(k)), kvRead(k, d ?? null)));
   ipcMain.handle('kv:set', (e, k, v) => {
-    wrote(e);
-    const p = kvPath(k);
+    const p = kvPath(k),
+      note = () => (FILES.KV_VIEW.test(k) ? bumpTold() : wrote(e));
     if (v === null || v === undefined) {
+      if (kvRead(k, null) !== null) note();
       // старый файл не удаляется (он мог быть общим для нескольких ключей): если он есть, под новым именем пишется null —
       // kvRead видит «удалено» и до старого файла не доходит
       const old = kvOld(k);
@@ -1345,7 +1350,8 @@ app.whenReady().then(() => {
         }
       return true;
     }
-    writeJSON(p, v);
+    // записано то же, что лежит на диске, — данные не поменялись, другие окна свежие (замечание автора 27.12.2026)
+    if (writeJSON(p, v)) note();
     return true;
   });
   ipcMain.handle('img:inline', (_, s) => inl(s));
@@ -1416,11 +1422,7 @@ app.whenReady().then(() => {
     // запись из сети: окна приложения перечитают данные (тот же счетчик, что у своих записей)
     // told — окна уже получили само изменение событием сети ('char') и обновили себя: свежее окно свежим и остается. Иначе каждая
     // правка листа игроком заставляла ведущего при возврате в окно собирать стол заново, и карта отдалялась (27.12.2026)
-    bump: told => {
-      const fresh = told ? [...seen].filter(x => x[1] === dataVer).map(x => x[0]) : [];
-      dataVer++;
-      for (const id of fresh) seen.set(id, dataVer);
-    },
+    bump: told => (told ? bumpTold() : void dataVer++),
     openPlayerWindow,
     getPlayerWin: () => playerWin,
   });

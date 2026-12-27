@@ -3,7 +3,7 @@ import { bus, reg } from './reg.js';
 import { HTM, esc, icon, escLayer } from './util.js';
 import { figOf, figHtml, setFig, setPm, pmOf } from './token-fig.js';
 // Стол: окно «Настройки токена» (как Token Configuration в Foundry). Плавающее, его двигают за шапку и растягивают за угол;
-// место и размер помнятся (localStorage). Вкладки: Основное, Вид, Зрение, Свет и ауры, Ресурсы и бой. Поля — те же, что в боковой
+// место и размер помнятся (localStorage). Вкладки: Основное, Вид, Зрение, Свет (и ауры), Бой (и ресурсы), Патруль — коротко, чтобы встали в один ряд. Поля — те же, что в боковой
 // панели (tokParts в table-panels.js, data-tt, data-tvt и др.): их разбирают обычные обработчики стола. На время разбора выбранным
 // становится токен окна, потом выбор возвращается. Открывается из кругового и короткого меню токена, двойным щелчком по статисту
 // (у ведущего) и кнопкой в окне персонажа.
@@ -13,8 +13,8 @@ const TABS = [
   ['main', 'Основное'],
   ['look', 'Вид'],
   ['sight', 'Зрение'],
-  ['light', 'Свет и ауры'],
-  ['res', 'Ресурсы и бой'],
+  ['light', 'Свет', 'Свет и ауры'],
+  ['res', 'Бой', 'Полоски, хиты, укрытие, сундук и торговец'],
   ['patrol', 'Патруль'],
 ];
 // кто видит числа на полосках токена (table-draw.js, drawBars)
@@ -219,7 +219,7 @@ function makeTokCfg(T) {
       el.style.top = Math.max(8, Math.min(innerHeight - h - 8, M.y ?? 90)) + 'px';
       el.innerHTML = HTM`<header class="tkc-h">${icon('u-settings')}<b><span class="muted">Настройки токена:</span> <span class="tkc-nm"></span></b><span class="sp"></span>\
         <button type="button" class="x" data-tkcx="1" data-tip="Закрыть (Esc)" aria-label="Закрыть">${icon('close')}</button></header>\
-        <div class="tkc-tabs" role="tablist" aria-label="Разделы настроек токена">${TABS.map(([k, n]) => `<button type="button" role="tab" class="tkc-tab" data-tkctab="${k}">${n}</button>`).join('')}</div>\
+        <div class="tkc-tabs" role="tablist" aria-label="Разделы настроек токена">${TABS.map(([k, n, tip]) => `<button type="button" role="tab" class="tkc-tab" data-tkctab="${k}"${tip ? ` data-tip="${tip}"` : ''}>${n}</button>`).join('')}</div>\
         <div class="tkc-b"></div><footer class="tkc-f row gap"></footer>`;
       document.body.appendChild(el);
       W = { el, tid: t.id, tab: tab || M.tab || 'main' };

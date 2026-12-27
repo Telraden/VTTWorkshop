@@ -6,8 +6,20 @@
   margin-right: 6px;
   vertical-align: -3px;
 }
-.cb h3 {
+.cb-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 1rem 0 0.35rem;
+}
+.cb-h h3 {
+  margin: 0;
+}
+.cb-ab {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .cb-g {
   display: grid;
@@ -135,5 +147,8 @@ button.cb-n:hover b {
   .cb-add,
   .cb-add[data-cbadd='job'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .cb-ab {
+    grid-column: 1 / -1;
   }
 }

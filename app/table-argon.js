@@ -12,6 +12,8 @@ import { Recent } from './table-recent.js';
 // Стол: боевая панель (решение автора 26.12.2026 по мотивам Argon Combat HUD: «главное чтобы панель со всем остальным ui
 // не конфликтовала и не мешала ему и была закрываемой»). Стоит над панелью быстрых действий, места в ней ровно на строку:
 // портрет с полосками, наборы оружия, первые атаки, группы (раскрываются вверх), пройденный путь, конец хода.
+// Ячейки 1–0 (table-hotbar.js) — нижний ряд той же рамки, пока панель на экране; на телефоне их открывает кнопка «1–0»
+// (макет, решение автора 27.12.2026).
 // Своих правил и бросков нет: атаки, защиты и заклинания — части окна персонажа (quick.js embAtk, embBody), предметы и
 // состояния — части карточки токена (table-panels.js tokParts), маневр — gurps-man-pick.js.
 // Показ — vtt:argon: 'auto' (в бою, по умолчанию), 'on' (всегда), 'off'. VTT Workshop © Sardor Isakhodjaev
@@ -123,6 +125,21 @@ function makeArgon(T) {
     return L.length === 1 ? L[0] : null;
   }
   const chOf = t => (t && t.charId && TS.chars[t.charId]) || null;
+  const phone = () => innerWidth <= 760;
+  // полка ячеек 1–0: в рамке панели, а без панели — на своем месте внизу карты
+  function cells(on) {
+    if (!el) return;
+    const box = $('.arg-hot', el),
+      home = TS.root && $('.tb-c', TS.root),
+      own = home && $('.tb-hot', home);
+    if (on && own) box.replaceChildren(own);
+    else if (!on && box.firstElementChild) {
+      if (home && !own) home.insertBefore(box.firstElementChild, $('.tb-clock', home));
+      else box.replaceChildren();
+    }
+    box.hidden = !box.firstElementChild || TS.ui.hot === false || (phone() && !cfg.cells);
+    G$.Hotbar.fit();
+  }
   const visible = () => {
     // отдельное окно игроков только показывает карту
     if (!TS.root || !TS.root.isConnected || !TS.sc || (TS.player && !TS.netp)) return false;
@@ -216,7 +233,7 @@ function makeArgon(T) {
     if (open === 'sets') {
       const D = ch.data,
         W = setsOf(D);
-      return `<h4>Наборы оружия</h4><table class="arg-st"><thead><tr><th>Вещь</th>${ROMAN.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${handItems(
+      return `<div class="arg-take"><span>Взять в руки</span>${setsHTML(S, D)}</div><h4>Наборы оружия</h4><table class="arg-st"><thead><tr><th>Вещь</th>${ROMAN.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${handItems(
         S,
         D
       )
@@ -250,7 +267,7 @@ function makeArgon(T) {
   }
   async function render() {
     // телефон: пока открыта нижняя шторка, карта и так мала — как и полка быстрых действий, панель ждет
-    const t = visible() && !(innerWidth <= 760 && TS.ui.right) ? tok() : null;
+    const t = visible() && $('.tb-c', TS.root) && !(phone() && TS.ui.right) ? tok() : null;
     if (!t) return hide();
     const n = ++seq,
       ch = chOf(t),
@@ -282,14 +299,17 @@ function makeArgon(T) {
       }${atk ? `<span class="arg-atk">${atk}</span>` : ''}<span class="arg-gr" role="group" aria-label="Действия">${G.map(
         ([k, n1, ic, tip]) =>
           `<button type="button" class="arg-g${open === k ? ' on' : ''}" data-argopen="${k}" aria-expanded="${open === k}" aria-label="${esc(n1)}"${mini || tip ? ` data-tip="${esc([mini ? n1 : '', tip || ''].filter(Boolean).join('. '))}"` : ''}>${tbIcon(ic, ic)}<span>${esc(n1)}</span></button>`
-      ).join(
-        ''
-      )}</span>${moveHTML(t)}${turnHTML(t)}<span class="arg-ctl"><button type="button" class="x" data-argx="1" aria-label="Закрыть боевую панель" data-tip="Закрыть. Вернуть — кнопкой в верхней строке стола">${icon(
+      ).join('')}${
+        phone() && TS.ui.hot !== false
+          ? `<button type="button" class="arg-g${cfg.cells ? ' on' : ''}" data-argcells="1" aria-expanded="${!!cfg.cells}" aria-label="Ячейки 1–0"><b>1–0</b></button>`
+          : ''
+      }</span>${moveHTML(t)}${turnHTML(t)}<span class="arg-ctl"><button type="button" class="x" data-argx="1" aria-label="Закрыть боевую панель" data-tip="Закрыть. Вернуть — кнопкой в верхней строке стола">${icon(
         'close'
       )}</button><button type="button" class="x" data-argsize="1" aria-label="${mini ? 'Обычный вид' : 'Компактный вид'}" data-tip="${mini ? 'Обычный вид' : 'Компактный вид'}">${icon(
         mini ? 'u-chevron-up' : 'u-chevron-down'
       )}</button></span>`;
     el.hidden = false;
+    cells(true);
     done = n;
     place();
   }
@@ -298,6 +318,7 @@ function makeArgon(T) {
     done = seq;
     rings(null);
     if (el) el.hidden = true;
+    cells(false);
     open = '';
     Dock.soon();
   }
@@ -368,13 +389,18 @@ function makeArgon(T) {
   };
   async function onClick(e) {
     const b = e.target.closest('button');
-    if (!b) return;
+    // ячейки 1–0 разбирают свои нажатия сами
+    if (!b || b.closest('.arg-hot')) return;
     const d = b.dataset,
       t = tok(),
       ch = chOf(t);
     if (d.argx) return setShow('off', true);
     if (d.argsize) {
       sv({ mini: !cfg.mini });
+      return render();
+    }
+    if (d.argcells) {
+      sv({ cells: !cfg.cells });
       return render();
     }
     if (d.argopen) return toggleOpen(d.argopen);
@@ -429,7 +455,7 @@ function makeArgon(T) {
     el.className = 'tb-arg';
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Боевая панель');
-    el.innerHTML = '<div class="arg-pop" hidden></div><div class="arg-row"></div>';
+    el.innerHTML = '<div class="arg-pop" hidden></div><div class="arg-row"></div><div class="arg-hot" hidden></div>';
     document.body.appendChild(el);
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);
@@ -444,8 +470,6 @@ function makeArgon(T) {
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(place);
       ro.observe(el);
-      const hot = TS.root && $('.tb-hot', TS.root);
-      if (hot) ro.observe(hot);
     }
   }
   function refresh() {

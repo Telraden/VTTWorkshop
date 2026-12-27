@@ -43,7 +43,7 @@ require('fs').mkdirSync(O, { recursive: true });
   await step('left', () => p.click('[data-tui="left"]'));
   await p.waitForTimeout(400);
   // статист выбран: сундук
-  // сундук и торговец — во вкладке «Ресурсы и бой» окна «Настройки токена» (tok-ui.js откроет ее по полю)
+  // сундук и торговец — во вкладке «Бой» окна «Настройки токена» (tok-ui.js откроет ее по полю)
   await step('loot open', () => p.$('[data-tloot]'));
   await step('loot', () => p.fill('[data-tloot]', 'Зелье | 2 | 50\nКлюч | 1'));
   await p.locator('[data-tloot]').dispatchEvent('change');

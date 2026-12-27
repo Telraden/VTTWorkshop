@@ -92,6 +92,7 @@ export function sceneRules(X, on, NEXT) {
     b.classList.toggle('on', X.ui.hot !== false);
     X.T.side.saveUi();
     X.T.layout();
+    if (X.T.argon) X.T.argon.refresh();
     return X.T.side.render('settings');
   });
   on('targon', () => X.T.argon.toggle());

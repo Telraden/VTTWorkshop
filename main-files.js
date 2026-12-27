@@ -137,6 +137,16 @@ function makeFiles({ BrowserWindow }) {
     const s = ext(JSON.stringify(v)),
       h = crypto.createHash('sha1').update(s).digest('base64');
     if (WROTE.get(p) === h && fs.existsSync(p)) return false;
+    // первая запись файла за запуск: на диске может лежать то же самое
+    if (!WROTE.has(p))
+      try {
+        if (fs.readFileSync(p, 'utf8') === s) {
+          WROTE.set(p, h);
+          return false;
+        }
+      } catch (e) {
+        /* файла еще нет */
+      }
     wfile(p, s);
     WROTE.set(p, h);
     return true;
@@ -389,7 +399,10 @@ function makeFiles({ BrowserWindow }) {
       /* копии не будет */
     }
   }
+  // ключи хранилища с видом самого окна (место, размер, открытый раздел): другим окнам из-за них перечитывать нечего
+  const KV_VIEW = /^(ui-view|home:ui|lore:ui|lore-win|journal-win|cheat-win|book-frame|chat-in-h|chat-vis|rollPop|upd)$/;
   return {
+    KV_VIEW,
     kvSeen,
     kvGuard,
     touch,

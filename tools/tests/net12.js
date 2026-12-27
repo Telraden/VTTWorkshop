@@ -34,6 +34,9 @@ const PORT = 30993;
   try {
     const h = await host.firstWindow(),
       p = await pl.firstWindow();
+    // окна проверки стоят на настоящем экране: мышь человека за компьютером двигала и приближала карту
+    for (const a of [host, pl])
+      await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach(w => w.setIgnoreMouseEvents(true)));
     for (const [w, k] of [[h, 'ведущий'], [p, 'игрок']]) w.on('pageerror', e => errs.push(k + ': ' + e.message)); // prettier-ignore
     await Promise.all([h, p].map(w => w.waitForSelector('.home', { timeout: 30000 })));
     await h.evaluate(async () => {
@@ -216,6 +219,34 @@ const PORT = 30993;
     const h1 = await hostLook();
     ok('ведущий вернулся в окно: вид прежний, стол не собран заново', h1.same && h1.v.join() === h0.v.join(), JSON.stringify([h0, h1]));
     ok('у стола ведущего свежий лист игрока', (await h.evaluate(() => VTT.Table.now().chars['n-hero'].data.note)) === note);
+    // ---------- «данные поменяли в другом окне»: без ложных срабатываний и без надписи (замечание автора 27.12.2026) ----------
+    const fresh = w => w.evaluate(() => api.dataStale());
+    await fresh(p);
+    await h.evaluate(async () => {
+      const c = await api.charLoad('n-hero');
+      c.data.gmNote = 'от ведущего';
+      await api.charSave(c);
+    });
+    ok('правка ведущего дошла до игрока', await wait(() => p.evaluate(async () => (await api.charLoad('n-hero')).data.gmNote === 'от ведущего'))); // prettier-ignore
+    ok('игрок: правка ведущего пришла событием, окно не считается устаревшим', (await fresh(p)) === false);
+    const other = (k, v) =>
+      host.evaluate(({ ipcMain }, [k, v]) => ipcMain._invokeHandlers.get('kv:set')({ sender: { id: 99999 } }, k, v), [k, v]);
+    await other('st-probe', { a: 1 });
+    await fresh(h);
+    await other('st-probe', { a: 1 });
+    ok('другое окно записало то же самое — перечитывать нечего', (await fresh(h)) === false);
+    await other('journal-win', { x: Date.now() });
+    ok('место окна другого окна — перечитывать нечего', (await fresh(h)) === false);
+    await other('st-probe', { a: 2 });
+    ok('другое окно поменяло данные — окно их перечитает', (await fresh(h)) === true);
+    await h.evaluate(() => {
+      window._said = [];
+      new MutationObserver(() => document.querySelectorAll('.toast').forEach(x => window._said.push(x.innerText))).observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
     // запись другим окном программы: стол перечитывается, но вид остается
     await host.evaluate(({ ipcMain }) => {
       const f = ipcMain._invokeHandlers.get('data:stale');
@@ -230,6 +261,7 @@ const PORT = 30993;
       h2.same && h2.v.join() === h0.v.join(),
       JSON.stringify([h0, h2])
     );
+    ok('перечитано молча, без надписи', !(await h.evaluate(() => window._said)).some(x => /другом окне/.test(x)));
     // ---------- стол не собирается заново (замечание автора 27.12.2026) ----------
     // метка на узлах стола: полная сборка ее потеряла бы
     const tag = w => w.evaluate(() => document.querySelectorAll('.tb, .tb-cv, .tb-hot, .tb-rail').forEach(x => (x._keep = 1)));

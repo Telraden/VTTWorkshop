@@ -9,7 +9,7 @@ const GAP = 6,
   BASE = 8,
   LEFT = 46; // правее колонки инструментов
 const BLOCKS = {
-  hot: '.tb-hot',
+  hot: '.tb-c .tb-hot', // в бою ячейки — в рамке боевой панели и отдельным блоком не считаются
   arg: '.tb-arg',
   nest: '.tb-nest',
   d3: '.tb-c > .tb-3d',

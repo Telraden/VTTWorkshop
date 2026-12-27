@@ -45,11 +45,13 @@ const ok = (name, c, info) => {
     window.BS = () => Party.of(window.CID).base;
     window.Q = s => document.querySelector('#mdl ' + s);
     window.ADD = async (k, o) => {
+      if (!Q(`[data-cbadd="${k}"]`)) await CB('add|' + k);
       const f = Q(`[data-cbadd="${k}"]`);
       for (const [n, v] of Object.entries(o)) f.elements[n].value = v;
       f.requestSubmit();
       await Z(300);
     };
+    window.XCL = async () => (Q('[data-cb="add|"]').click(), await Z(350));
     window.CB = async s => (Q(`[data-cb^="${s}"]`).click(), await Z(350));
   });
   ok('модуль базы при открытии стола не загружен', !(await ev(() => window.__vttLazy.loaded().includes('campBase'))));
@@ -63,6 +65,30 @@ const ok = (name, c, info) => {
   });
   ok('кнопка «База» открывает окно', await ev(() => !!Q('.cb-body h2')));
   let r = await ev(async () => {
+    const st = () => ({
+      forms: document.querySelectorAll('#mdl [data-cbadd]').length,
+      gold: [...document.querySelectorAll('#mdl .btn:not(.ghost)')].map(x => x.innerText.trim()),
+      foc: (document.activeElement || {}).name || '',
+    });
+    const a = st();
+    await CB('add|room');
+    const b = st();
+    await CB('add|job');
+    const c = st();
+    await XCL();
+    return { a, b, c, d: st() };
+  });
+  ok(
+    'формы — по кнопкам «Постройка» и «Занятие», открыта одна, золотая кнопка одна',
+    !r.a.forms && !r.d.forms && r.b.forms === 1 && r.c.forms === 1 && r.b.foc === 'name' && r.c.foc === 'who' && [r.a, r.b, r.c, r.d].every(x => x.gold.length === 1), // prettier-ignore
+    r
+  );
+  if (SH) {
+    await ev(() => CB('add|room'));
+    await p.screenshot({ path: SH + '/cbs-form.png' });
+    await ev(() => XCL());
+  }
+  r = await ev(async () => {
     await ADD('room', { name: 'Кузница', cost: '300', days: '2,5' });
     await ADD('room', { name: 'Стена', cost: '1000', days: '10' });
     return BS().rooms.map(x => [x.name, x.cost, x.days, x.st]);

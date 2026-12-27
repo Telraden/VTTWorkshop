@@ -203,7 +203,8 @@ const ok = (name, c, info) => {
       const R = {};
       for (const s of ['.tb-arg', '.tb-hot', '.tb-c > .tb-3d', '.tb-clock', '.tb-rail', '.bbar', '.tb-users', '.tb-top', '.tb-side']) {
         const e = document.querySelector(s);
-        if (e && e.getClientRects().length) R[s] = e.getBoundingClientRect();
+        // ячейки 1–0 — нижний ряд самой панели
+        if (e && e.getClientRects().length && !e.closest('.arg-hot')) R[s] = e.getBoundingClientRect();
       }
       const a = R['.tb-arg'],
         out = [];
@@ -242,6 +243,29 @@ const ok = (name, c, info) => {
       r = await over();
       ok(`${w}: ${mini ? 'компактный' : 'обычный'} вид ни на что не ложится`, !r.length, r);
       if (SH) await p.screenshot({ path: `${SH}/arg-${w}-${mini}.png` });
+      const cells = () =>
+        ev(() => {
+          const h = document.querySelector('.arg-hot .tb-hot'),
+            a = AG.el().getBoundingClientRect(),
+            L = h && h.getClientRects().length ? [...h.querySelectorAll('.hot-s')].map(x => x.getBoundingClientRect()) : [];
+          return {
+            n: L.length,
+            one: document.querySelectorAll('.tb-hot').length === 1,
+            row: new Set(L.map(x => Math.round(x.top))).size,
+            w: Math.round(Math.max(0, ...L.map(x => x.width)) - Math.min(...L.map(x => x.width), 999)),
+            in: L.every(x => x.left >= a.left + 4 && x.right <= a.right - 4 && x.bottom <= a.bottom - 4),
+          };
+        });
+      const fine = x => x.n === 10 && x.one && x.row === 1 && !x.w && x.in;
+      r = await cells();
+      if (w === 390) {
+        ok('390: ячейки свернуты', !r.n && r.one, r);
+        await ev(() => AG.click('[data-argcells]'));
+        r = await cells();
+        ok('390: кнопка «1–0» открывает ячейки в рамке', fine(r) && !(await over()).length, r);
+        if (SH) await p.screenshot({ path: `${SH}/arg-390-${mini}-cells.png` });
+        await ev(() => AG.click('[data-argcells]'));
+      } else ok(`${w}: ячейки 1–0 в рамке панели, одним рядом и одной ширины`, fine(r), r);
     }
     await ev(() => AG.click('[data-argsize]'));
   }
@@ -254,10 +278,37 @@ const ok = (name, c, info) => {
   }
   await p.setViewportSize({ width: 1440, height: 900 });
   await ev(() => AG.calm());
+  // нажатие в ячейке: бросок один, цифра с клавиатуры работает
+  r = await ev(async () => {
+    await VTT.Table && (await import('./table-hotbar.js')).Hotbar.put(0, { kind: 'roll', name: 'Проба', spec: { kind: 'expr', expr: '1d6', title: 'Проба' } }); // prettier-ignore
+    await AG.z(300);
+    let k = 0;
+    const f = () => k++;
+    document.addEventListener('vtt-roll', f);
+    const go = async fn => {
+      k = 0;
+      fn();
+      await AG.z(700);
+      const y = document.querySelector('#mdl [data-rcgo], #mdl .btn');
+      return { k, win: !!y };
+    };
+    const a = await go(() => document.querySelector('.arg-hot [data-hslot="0"]').click());
+    G_close();
+    await AG.z(300);
+    const b = await go(() => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', bubbles: true })));
+    G_close();
+    document.removeEventListener('vtt-roll', f);
+    return { a, b };
+    function G_close() {
+      const x = document.querySelector('#mdl [data-mclose]');
+      if (x) x.click();
+    }
+  });
+  ok('ячейка в рамке бросает щелчком и клавишей', (r.a.k === 1 || r.a.win) && (r.b.k === 1 || r.b.win), r);
   // закрыть и вернуть
   r = await ev(async () => {
     await AG.click('[data-argx]');
-    const off = !AG.vis();
+    const off = !AG.vis() && !!document.querySelector('.tb-c > .tb-hot');
     await AG.sel('ta');
     const still = !AG.vis();
     document.querySelector('[data-targon]').click();
@@ -268,9 +319,16 @@ const ok = (name, c, info) => {
   r = await ev(async () => {
     await VTT.go('home');
     await AG.z(600);
-    return AG.vis();
+    return { vis: AG.vis(), hot: !!document.querySelector('.tb-hot') };
   });
-  ok('вне стола панели нет', !r);
+  ok('вне стола нет ни панели, ни ячеек', !r.vis && !r.hot, r);
+  r = await ev(async () => {
+    await go('table');
+    await AG.z(1500);
+    await AG.sel('ta');
+    return { n: document.querySelectorAll('.tb-hot').length, in: [...document.querySelectorAll('.arg-hot .hot-s')].length === 10 && [...document.querySelectorAll('.arg-hot .tb-hot button')].every(x => x.getBoundingClientRect().left >= AG.el().getBoundingClientRect().left) }; // prettier-ignore
+  });
+  ok('после возврата на стол ячейки снова в рамке, одни', r.n === 1 && r.in, r);
   ok('ошибок страницы нет', !errs.length, errs);
   console.log(`${n - bad} из ${n}`);
   await b.close();

@@ -1775,7 +1775,8 @@ function makePanels(T) {
       lr = box('.tb-l'),
       rail = box('.tb-rail'),
       side = box('.tb-side'),
-      hot = box('.tb-hot');
+      arg = document.querySelector('.tb-arg:not([hidden])'),
+      hot = box('.tb-hot') || (arg && arg.getBoundingClientRect());
     // видимая часть: правее колонки инструментов и левой панели (если та закрывает карту не целиком),
     // выше нижней шторки (телефон: правая панель снизу поверх карты) и панели быстрых действий
     let x0 = rail ? Math.max(0, rail.right - r.left) : 0;

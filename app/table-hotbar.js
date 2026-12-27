@@ -313,7 +313,7 @@ function setSet(d, abs) {
 // то в два физических пикселя. Ширина ячейки, зазор и левый край полки подгоняются под целые физические пиксели
 function snap() {
   const el = host;
-  if (!el || !el.isConnected) return;
+  if (!el || !el.isConnected || !el.offsetWidth) return;
   const dpr = window.devicePixelRatio || 1,
     px = v => snapPx(v) + 'px';
   el.style.setProperty('--hot-w', px(48));
@@ -322,6 +322,18 @@ function snap() {
   el.style.setProperty('--hot-pad', px(36));
   el.style.setProperty('--hot-bsk', px(46));
   el.style.setProperty('--hot-gap', px(4));
+  // в рамке боевой панели (table-argon.js): ячейки делят ее ширину поровну, тоже в целых физических пикселях
+  if (el.closest('.arg-hot')) {
+    const w = s => el.querySelector(s).offsetWidth,
+      g = snapPx(innerWidth <= 760 ? 2 : 4);
+    if (!el.querySelector('.hot-cells')) return;
+    const room = el.clientWidth - 16 - w('.hot-bsk') - w('.hot-set') - 2 * snapPx(4) - 2,
+      n = (room - 9 * g) / 10 >= 23 ? 10 : 5;
+    el.style.setProperty('--hot-g', g + 'px');
+    el.style.setProperty('--hot-n', n);
+    el.style.setProperty('--hot-w', Math.floor(((room - (n - 1) * g) / n) * dpr) / dpr + 'px');
+    return;
+  }
   const p = el.offsetParent;
   if (!p || getComputedStyle(el).position !== 'absolute') return;
   el.style.transform = 'none';
@@ -405,7 +417,18 @@ async function mount(el) {
 bus.on('basket', () => $$('[data-thbsk]').forEach(x => (x.textContent = ($('#bskBtn') || {}).textContent || '±0')));
 // клавиши: 1…0 — ячейки текущего набора, Shift+цифра — набор (у ведущего и сетевого игрока, вне полей ввода)
 document.addEventListener('keydown', e => {
-  if (!host || !host.isConnected || !can('hotbar') || !H || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (
+    !host ||
+    !host.isConnected ||
+    !(TS.root && $('.tb-c', TS.root)) ||
+    !can('hotbar') ||
+    !H ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.repeat
+  )
+    return;
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (!m) return;
   const a = document.activeElement;
@@ -419,6 +442,7 @@ document.addEventListener('keydown', e => {
 });
 const Hotbar = {
   mount,
+  fit: () => snapSoon(),
   run,
   put: (i, s) => load().then(() => put(i, s)),
   slot: i => slotOf(i),

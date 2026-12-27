@@ -162,7 +162,8 @@ function pubHtml(b) {
 
 // ---------- окно ведущего ----------
 let box = null,
-  edit = ''; // открытая карточка постройки
+  edit = '', // открытая карточка постройки
+  add = ''; // открытая форма: room — постройка, job — занятие (решение автора 27.12.2026: формы — по кнопке)
 const bar = r => {
   const d = Number(r.days) || 0,
     p = d ? Math.max(0, Math.min(100, (1 - (Number(r.left) || 0) / d) * 100)) : 100;
@@ -195,6 +196,13 @@ function roomHTML(r, unit) {
       : ''
   }</li>`;
 }
+// заголовок раздела с кнопкой; главная (золотая) кнопка в окне одна
+const head = (k, name, btn, main) =>
+  `<div class="cb-h"><h3>${name}</h3>${
+    add === k ? '' : `<button type="button" class="btn${main ? '' : ' ghost'} sm" data-cb="add|${k}">${icon('u-add')}${btn}</button>`
+  }</div>`;
+const addBtns = n =>
+  `<span class="cb-ab"><button type="button" class="btn ghost sm" data-cb="add|">Отмена</button><button type="submit" class="btn sm">${n}</button></span>`;
 async function html() {
   const B = baseOf(true),
     P = Party.of(camp()),
@@ -216,13 +224,17 @@ async function html() {
         ? `<button type="button" class="btn ghost sm" data-cb="scene|">${icon('map')}Открыть сцену</button>`
         : ''
     }<span class="sp"></span><span class="cb-sum">В казне <b>${numRu(r2(c.amount))}</b> ${esc(unit)}${plan ? ` · замыслы на <b>${numRu(plan)}</b> ${esc(unit)}` : ''} · в общем инвентаре <b>${P.stash.length}</b></span></div>\
-    <h3>Постройки</h3>${B.rooms.length ? `<ul class="cb-list">${B.rooms.map(r => roomHTML(r, unit)).join('')}</ul>` : '<p class="muted small">Впиши первую постройку: что это, сколько стоит и сколько дней строится.</p>'}\
-    <form class="cb-add" data-cbadd="room"><label class="f">Постройка<input name="name" list="cbIdeas" autocomplete="off" required></label><datalist id="cbIdeas">${IDEAS.map(
-      x => `<option value="${x}">`
-    ).join(
-      ''
-    )}</datalist><label class="f">Цена${unit ? ', ' + esc(unit) : ''}<input name="cost"${NUM}></label><label class="f">Дней<input name="days"${NUM}></label><button type="submit" class="btn sm">Добавить</button></form>\
-    <h3>Занятия</h3>${
+    ${head('room', 'Постройки', 'Постройка', !add)}${B.rooms.length ? `<ul class="cb-list">${B.rooms.map(r => roomHTML(r, unit)).join('')}</ul>` : '<p class="muted small">Построек пока нет.</p>'}\
+    ${
+      add === 'room'
+        ? HTM`<form class="cb-add" data-cbadd="room"><label class="f">Постройка<input name="name" list="cbIdeas" autocomplete="off" required></label><datalist id="cbIdeas">${IDEAS.map(
+            x => `<option value="${x}">`
+          ).join(
+            ''
+          )}</datalist><label class="f">Цена${unit ? ', ' + esc(unit) : ''}<input name="cost"${NUM}></label><label class="f">Дней<input name="days"${NUM}></label>${addBtns('Добавить')}</form>`
+        : ''
+    }\
+    ${head('job', 'Занятия', 'Занятие')}${
       B.jobs.length
         ? `<ul class="cb-list">${B.jobs
             .map(
@@ -236,11 +248,15 @@ async function html() {
             .join('')}</ul>`
         : '<p class="muted small">Чем персонажи заняты, пока партия не в походе.</p>'
     }\
-    <form class="cb-add" data-cbadd="job"><label class="f">Кто<select name="who"><option value="">Партия</option>${who
-      .map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`)
-      .join(
-        ''
-      )}</select></label><label class="f">Что делает<input name="what" autocomplete="off" required></label><label class="f">Дней<input name="days"${NUM}></label><button type="submit" class="btn ghost sm">Начать</button></form>\
+    ${
+      add === 'job'
+        ? HTM`<form class="cb-add" data-cbadd="job"><label class="f">Кто<select name="who"><option value="">Партия</option>${who
+            .map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`)
+            .join(
+              ''
+            )}</select></label><label class="f">Что делает<input name="what" autocomplete="off" required></label><label class="f">Дней<input name="days"${NUM}></label>${addBtns('Начать')}</form>`
+        : ''
+    }\
     <p class="muted small">${cal ? 'Сроки идут по календарю кампании.' : 'Календаря у кампании нет: сроки идут, когда на столе проходит время (пропуск, привал).'}</p>`;
 }
 let seq = 0;
@@ -264,6 +280,14 @@ async function onClick(e) {
   const [k, id] = b.dataset.cb.split('|'),
     B = baseOf(true),
     r = id && rec(id);
+  if (k === 'add') {
+    const was = add;
+    add = id;
+    await draw();
+    const f = box && box.querySelector(add ? `[data-cbadd="${add}"] :is(input, select)` : `[data-cb="add|${was}"]`);
+    if (f) f.focus();
+    return;
+  }
   if (k === 'open') {
     edit = edit === id ? '' : id;
     return draw();
@@ -326,14 +350,17 @@ async function onAdd(e) {
     const d = pos(v('days'));
     B.jobs.push({ id: uid(), who: v('who'), what: v('what'), days: d, left: d, st: d ? 'work' : 'done' });
   }
-  f.querySelectorAll('input').forEach(i => (i.value = ''));
+  const was = add;
+  add = '';
   await save();
+  const b = box && box.querySelector(`[data-cb="add|${was}"]`);
+  if (b) b.focus();
 }
 async function open() {
   if (TS.player) return;
   await Party.load();
   baseOf(true);
-  edit = '';
+  edit = add = '';
   // окно сменяет окно: место, куда вернется фокус, помнит Modal
   box = G$.Modal.open('<div class="cb-body"></div>', 'wide cb');
   box.addEventListener('click', onClick);

@@ -1819,8 +1819,8 @@ async function staleReload() {
   if (G$.Party && G$.Party.reload) await G$.Party.reload().catch(() => {});
   if (G$.Versions && G$.Versions.forget) G$.Versions.forget();
   // экран перечитывается на том же месте (персонаж, стол, карты — с диска)
+  // молча: надпись об этом автор счел лишней (27.12.2026)
   await navTo(Tabs.here() || navSnap());
-  toast('Данные обновлены: их поменяли в другом окне');
 }
 if (!new URLSearchParams(location.search).get('player')) {
   addEventListener('blur', () => void flushAll());
