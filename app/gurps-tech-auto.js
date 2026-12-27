@@ -276,7 +276,7 @@ function charOf(cid) {
   return (T && T.chars && T.chars[cid]) || null;
 }
 // окно подтверждения броска (util-dice.js): какие техники предложить к этому броску GURPS
-// атака — навык оружия (title начинается с названия предмета), навык — по названию в заголовке
+// атака — навык оружия (wpn — предмет в данных; без него title начинается с названия предмета), навык — по названию в заголовке
 function forRoll(sp) {
   if (!sp || sp.kind !== 'gurps' || sp.tech || sp.spell) return [];
   const tags = sp.tags || [];
@@ -290,7 +290,7 @@ function forRoll(sp) {
     if (!skn && tags.some(t => t === 'atk' || t === 'ratk')) {
       const T = String(sp.title || '');
       const W = GURPS4.weapons(D)
-        .filter(w => w.skill != null && T.startsWith(w.item))
+        .filter(w => w.skill != null && (sp.wpn ? w.item === sp.wpn : T.startsWith(w.item)))
         .sort((a, b) => b.item.length - a.item.length);
       skn = W.length ? W[0].skillName : '';
     } else if (!skn && tags.includes('skill')) {

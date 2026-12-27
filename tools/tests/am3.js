@@ -65,7 +65,7 @@ const { chromium } = require('playwright');
   );
   // кнопка урона в итоге броска атаки мечом
   const ok = await p.evaluate(() => {
-    const b = [...document.querySelectorAll('[data-wroll]')].find(x => /Broadsword/.test(JSON.parse(x.dataset.wroll).title));
+    const b = [...document.querySelectorAll('[data-wroll]')].find(x => JSON.parse(x.dataset.wroll).wpn === 'Broadsword');
     if (!b) return 'нет кнопки';
     window.ROLL_CONFIRM = false;
     const s = JSON.parse(b.dataset.wroll);

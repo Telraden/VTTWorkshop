@@ -780,6 +780,10 @@ button.wv-tb:hover {
   body:not(.has-cpside) main:not(.f-wide) .wv-acts {
     display: none;
   }
+  /* колонки нет из-за открытой панели поиска: кнопки значками, чтобы не закрывали фигуру */
+  body.has-cpside .wv-act span {
+    display: none;
+  }
 }
 /* вес и число предметов у вкладок фильтра: подпись сверху, вес под ней; вкладки — сеткой по 3 (по 2 на узкой колонке) */
 .wv-filt {

@@ -895,6 +895,17 @@ if (has())
   });
 document.addEventListener('click', onClick);
 document.addEventListener('change', onChange);
+// окно открылось посреди игры (второе окно, перезагрузка страницы): события входа уже прошли, состояние берется сразу —
+// иначе окно игрока считало себя ведущим и показывало броски «Вслепую» (27.12.2026)
+if (has())
+  api.netStatus().then(
+    s => {
+      if (!s || !s.host || !s.client || st.host.on || st.client.on) return;
+      st = s;
+      if (s.host.on || s.client.on) return refresh();
+    },
+    () => null
+  );
 
 const Net = {
   partyPop,

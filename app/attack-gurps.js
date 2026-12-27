@@ -307,6 +307,9 @@ export function gurpsInjure(c, R, hits) {
     // на половинной дистанции и дальше урон вдвое меньше (с. 378)
     half = !!(a.ranged && a.halfD && r.yd >= a.halfD),
     parts = [];
+  // чужая цель у игрока по сети: СП ему не присылают, ее знает только ведущий
+  const noDr = !!TS.netp && !gch && g.dr === undefined,
+    drTxt = v => (noDr ? 'без учета СП цели' : `СП ${v}`);
   let any = null;
   // школа урона АвПП: сопротивление и слабость цели
   const SC = G$.AvSchools ? G$.AvSchools.forHit(t, g, ch, gch, a) : null;
@@ -325,7 +328,7 @@ export function gurpsInjure(c, R, hits) {
     any = any || w;
     if (hits === 1)
       L.push(
-        HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[w.loc || loc][0].toLowerCase()}; СП ${w.dr}; \
+        HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)}${a.div && a.div !== 1 ? ` (${a.div})` : ''} = ${w.basic}; ${GURPS4.LOC[w.loc || loc][0].toLowerCase()}; ${drTxt(w.dr)}; \
           ${
             w.blunt ? 'не пробило, тупая травма' : `пробило ${w.pen}; ×${w.m}`
           } — травма ${w.inj}${w.crip ? ' (конечность искалечена)' : ''}.`
@@ -333,7 +336,7 @@ export function gurpsInjure(c, R, hits) {
   }
   if (hits > 1)
     L.push(
-      HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)} × ${hits}; ${GURPS4.LOC[parts[0].loc || loc][0].toLowerCase()}; СП ${parts[0].dr}; травмы ${parts.map(w => w.inj).join(' + ')} \
+      HTM`Урон ${a.dmg.replace('d6', 'd')} ${dmgRu(a.type)} × ${hits}; ${GURPS4.LOC[parts[0].loc || loc][0].toLowerCase()}; ${drTxt(parts[0].dr)}; травмы ${parts.map(w => w.inj).join(' + ')} \
         = ${s.dmg}.`
     );
   const notes = [...new Set(parts.flatMap(w => w.note))];

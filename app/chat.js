@@ -152,7 +152,7 @@ const netCol = m => (/^#[0-9a-f]{6}$/i.test(m.netColor || '') ? m.netColor : '')
 const head = (m, extra = '') =>
   `<div class="ch-h">${netCol(m) ? `<i class="ch-dot" style="background:${netCol(m)}"></i>` : ''}<b>${esc(m.who || 'Бросок')}</b>${
     m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.net !== m.who
-      ? `<small class="ch-net" data-tip="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
+      ? `<small class="ch-net" data-tip="Играет ${esc(m.net)}"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
       : ''
   }${
     // кубики игрока бросало его приложение: предупреждение, если итог не сходится (пометка «по сети» убрана автором 27.12.2026)
@@ -422,7 +422,7 @@ function card(m) {
         (m.defended
           ? `<div class="ch-act small muted">Цель защитилась${m.shots > 1 ? ' от всех попаданий' : ''}</div>`
           : m.dmg && !/провал/i.test(m.verdict || '') && !(m.shots > 1 && !m.hits)
-            ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rollhits="${m.shots > 1 ? m.hits : 1}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}"${m.sd ? ` data-rolldsd="${esc(m.sd)}"` : ''}>Урон ${esc(m.dmg)}${m.shots > 1 && m.hits > 1 ? ' ×' + m.hits : ''}</button></div>`
+            ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-rolldmg="${esc(m.dmg)}" data-rollhits="${m.shots > 1 ? m.hits : 1}" data-rolldmgt="${esc(String(m.title || '').replace(/: атака$/, ''))}" data-rolldloc="${esc(m.dloc || '')}" data-rolldatk="${esc(m.atk || '')}"${m.sd ? ` data-rolldsd="${esc(m.sd)}"` : ''}>Урон ${esc(G$.GURPS4 ? G$.GURPS4.dmgRu(m.dmg) : m.dmg)}${m.shots > 1 && m.hits > 1 ? ' ×' + m.hits : ''}</button></div>`
             : '')
       }${defRow(m)}${hurtRow(m)}</li>`;
   // картинка, вставленная из буфера (по мотивам chat-images)

@@ -130,6 +130,7 @@ function makeGInv(X) {
       isBox = e => Inv.isBox(L, e) && !Inv.isAtt(L, e),
       isAmmo = Kind.ammo,
       isQuiver = e => {
+        if (e.mag) return true;
         const K = isBox(e) ? Inv.kids(L, e).filter(k => !k.att) : [];
         return K.length > 0 && K.every(isAmmo);
       },
@@ -847,7 +848,7 @@ function makeGInv(X) {
   function actsHtml(rail = '') {
     const U = G$.UI || {},
       cid = esc((X.C && X.C.id) || ''),
-      b = (attr, ic, n) => `<button type="button" class="wv-act" ${attr}>${icon(ic)}<span>${n}</span></button>`;
+      b = (attr, ic, n) => `<button type="button" class="wv-act" aria-label="${n}" ${attr}>${icon(ic)}<span>${n}</span></button>`;
     if (!cid) return '';
     return `<nav class="wv-acts" aria-label="Окна персонажа">${b('data-tokgo="1"', 'wv-token', 'Токен')}${
       U.shop ? b('data-shopgo="1"', 'wv-shop', 'Лавка') : ''
@@ -1165,7 +1166,7 @@ function makeGInv(X) {
           `<div class="wv-atk"><span>${G.atkName(w, K.S)}${w.hand ? ' <small class="g-inh">в руках</small>' : ''}</span>${
             w.skill == null
               ? ''
-              : X.R(w.item + ': ' + (w.skillName || 'атака'), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage, '', {
+              : X.R(G.atkTitle(w, K.S), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage, '', {
                   wpn: w.item,
                   ...(w.ranged ? { ranged: 1, item: w.item } : {}),
                 })

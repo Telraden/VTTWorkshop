@@ -4,7 +4,7 @@ import { HTM, esc, toast, askOk } from './util.js';
 import { Pop } from './table-pop.js';
 import { Net } from './data-io.js';
 // Панель игроков на столе (как в Foundry): внизу слева — кто в игре, его цвет, за кого играет и задержка связи.
-// Видна только в сетевой игре. Правый щелчок по строке:
+// Видна только в сетевой игре. Щелчок по строке, левый или правый:
 // по себе — имя, цвет и смена персонажа; ведущий по игроку — разрешения, показать его персонажа, отключить.
 // VTT Workshop © Sardor Isakhodjaev
 let st = null,
@@ -51,7 +51,7 @@ function html() {
       ? ''
       : `<ul class="tu-l">${R.map(
           (r, i) =>
-            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" data-tip="Правый щелчок — настройки"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(ты)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
+            `<li data-tu="${i}" data-tuk="${esc(r.id || r.name || '')}" data-tip="Имя, персонаж, разрешения"><i class="tu-dot" style="background:${/^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '#5a6570'}"></i><span class="tu-n">${esc(r.name)}${r.me ? ' <small class="muted">(ты)</small>' : ''}</span><small class="tu-c">${esc(r.char)}</small>${ms(r.rtt)}</li>`
         ).join('')}</ul>`
   }`;
 }
@@ -86,16 +86,19 @@ function mount() {
         el.morphHTML = html();
       }
     });
-    el.addEventListener('contextmenu', e => {
+    const open = e => {
       const li = e.target.closest('[data-tu]');
       if (!li) return;
       e.preventDefault();
+      e.stopPropagation(); // не общее описание строки (ui-common.js)
       // строка ищется по id игрока: список мог обновиться (кто-то вышел), номер строки уже другой
       const R = rows(),
         k = li.dataset.tuk,
         r = R.find(q => (q.id || q.name || '') === k);
       if (r) menu(r, { x: e.clientX, y: e.clientY });
-    });
+    };
+    el.addEventListener('click', open);
+    el.addEventListener('contextmenu', open);
   }
   stop();
   refresh();
@@ -104,24 +107,34 @@ function mount() {
 // меню игрока по правому щелчку
 function menu(r, at) {
   if (!r) return;
-  const Net = G$.Net,
-    host = st && st.host && st.host.on;
+  const NS = G$.Net, // экран сетевой игры: цвета и разрешения; Net — сам обмен (data-io.js)
+    host = st && st.host && st.host.on,
+    C = (st && st.client) || {},
+    mine = (C.chars || []).filter(x => !x.limited);
   let body = '';
   if (r.me && !host) {
     // игрок о себе: имя, цвет, другой персонаж
     body = HTM`<label class="f">Имя<input data-tuname="1" value="${esc(r.name)}" maxlength="40"></label>
-      <div class="f"><span>Цвет</span><div class="tu-cols">${((Net && Net.COLORS) || [])
+      <div class="f"><span>Цвет</span><div class="tu-cols">${((NS && NS.COLORS) || [])
         .map(
           ([c, n]) =>
             `<button type="button" class="tu-col${c === r.color ? ' on' : ''}" data-tucol="${c}" style="background:${c}" data-tip="${esc(n)}" aria-label="${esc(n)}"></button>`
         )
         .join('')}</div></div>
-      <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button><button type="button" class="btn ghost sm" data-tupick="1">Сменить персонажа</button></div>`;
+      ${
+        mine.length
+          ? HTM`<label class="f">Персонаж<select data-tuchar="1"><option value="">без персонажа</option>${mine.map(
+              x =>
+                `<option value="${esc(x.id)}"${x.id === C.charId ? ' selected' : ''}${x.taken && x.id !== C.charId ? ' disabled' : ''}>${esc(x.name)}${x.taken && x.id !== C.charId ? ` (взял ${esc(x.taken)})` : ''}</option>`
+            )}</select></label>`
+          : '<p class="small muted">Ведущий пока не выдал тебе персонажа.</p>'
+      }
+      <div class="row gap wrap"><button type="button" class="btn sm" data-tusave="1">Сохранить</button></div>`;
   } else if (host && !r.gm) {
     // ведущий об игроке: разрешения, персонаж, отключить
     const P = r.perms || {};
     body = HTM`<p class="small">Играет за: <b>${esc(r.char)}</b></p>
-      <div class="tu-perm">${((Net && Net.PERMS) || [])
+      <div class="tu-perm">${((NS && NS.PERMS) || [])
         .map(
           ([k, n, t]) =>
             `<label class="chk small" data-tip="${esc(t)}"><input type="checkbox" data-tuperm="${k}"${P[k] !== false && (P[k] || k === 'sheet' || k === 'move') ? ' checked' : ''}><span>${esc(n)}</span></label>`
@@ -142,14 +155,12 @@ function menu(r, at) {
     }
     if (b.dataset.tusave) {
       const n = (box.querySelector('[data-tuname]') || {}).value || r.name;
+      const ch = box.querySelector('[data-tuchar]');
       await Net.send('me', { name: n.trim(), color: col });
+      if (ch && ch.value !== (C.charId || '') && Net.has('pick')) await Net.send('pick', ch.value);
       Pop.close();
       toast('Сохранено');
       setTimeout(refresh, 400);
-    }
-    if (b.dataset.tupick) {
-      Pop.close();
-      if (Net.has('pick')) await Net.send('pick', '');
     }
     if (b.dataset.tugo) {
       const t = TS.sc && TS.sc.tokens.find(q => q.charId === r.charId);

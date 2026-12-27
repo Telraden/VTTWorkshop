@@ -42,6 +42,14 @@ const classSpells = (S, d) => {
 // английское имя расовой или классовой черты по нашему переводу (names.json): правила и проверка повторов ищут его
 // («Высокий болевой порог» → High Pain Threshold); уровень и уточнение в скобках при поиске отбрасываются
 const revNames = new WeakMap();
+// другие русские названия навыков из файлов gmentor: без английского имени навык не подходил к оружию, и Палаш при навыке
+// «Широкий меч» 12 бился по умолчанию на 8 (Тирианор, проверка 27.12.2026)
+const SKILL_SYN = {
+  'Широкий меч': 'Broadsword',
+  'Топор и булава': 'Axe/Mace',
+  'Двуручный топор и булава': 'Two-Handed Axe/Mace',
+  Следопытство: 'Tracking',
+};
 const enOf = (S, ru, kind = 't') => {
   const N = ((S.lib || {}).names || {})[kind];
   if (!N) return '';
@@ -55,7 +63,18 @@ const enOf = (S, ru, kind = 't') => {
     .replace(/\s*\(.*\)$/, '')
     .replace(/\s+[−+-]?\d+([.,]\d+)?$/, '')
     .trim();
-  return R[ru] || R[b] || '';
+  return R[ru] || R[b] || (kind === 's' && SKILL_SYN[b]) || '';
+};
+// то же у персонажей, загруженных раньше: показ — по русской книге, в файл gmentor уходит прежнее название (ruSrc)
+const fixSkillSyn = (S, d) => {
+  for (const s of d.skills || []) {
+    const en = !s.en && !s.ru && SKILL_SYN[s.name];
+    if (en) Object.assign(s, synName(S, s.name, en));
+  }
+};
+const synName = (S, nm, en) => {
+  const ru = ((((S.lib || {}).names || {}).s || {})[en] || nm).trim();
+  return { name: en, ru, ruOrig: true, ...(ru === nm ? {} : { ruSrc: [nm, ru] }) };
 };
 // ---------- уровневые черты шаблона (Магичность, Запас сил, Дарованная сила…) ----------
 // Шаблон сеттинга хранит черту плоско («Магичность 1» — 15 очков). Если у такой черты есть запись в библиотеке с уровнями
@@ -255,15 +274,18 @@ function fixBowRace(S, d) {
   const gun = gunRace(d);
   for (const sk of d.skills || []) {
     const nm = String(sk.name || ''),
-      note = /^Лук\s*\(дворфы и гоблины/i.test(nm);
+      // русское имя — в name или, у перенесенных с английскими именами, в ru
+      note = [nm, sk.ru].some(x => /^Лук\s*\(дворфы и гоблины/i.test(String(x || '')));
     if (!note && !(gun && sk.tpl === 'class' && (sk.en === 'Bow' || nm === 'Лук'))) continue;
-    if (gun)
+    if (gun) {
+      delete sk.ru;
       Object.assign(sk, {
         name: GUN_SKILL.name,
         en: GUN_SKILL.en,
         specialization: GUN_SKILL.spec,
         difficulty: `${GUN_SKILL.attr}/${GUN_SKILL.diff}`,
       });
+    } else if (sk.ru) sk.ru = 'Лук';
     else sk.name = 'Лук';
     // прежние подмены «от чего считать» относились к другому навыку
     if (gun) delete sk.defaults;
@@ -919,6 +941,8 @@ Object.assign(GURPS4, {
   applyOrigin,
   buildAlly,
   enOf,
+  fixSkillSyn,
+  synName: (S, nm, en) => (SKILL_SYN[nm] === en ? synName(S, nm, en) : null),
   classSpells,
   cmpN,
   cmpS,

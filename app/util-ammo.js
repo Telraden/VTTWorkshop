@@ -266,6 +266,8 @@ const Ammo = {
     if (/sling|праща/i.test(n)) return /sling bullets?|\bbullets?\b|пул[ия]/i;
     return null;
   },
+  // у лука и арбалета запас — колчан, у остального — магазин
+  boxName: w => (/болт|стрел/.test(String(Ammo.looseRe(w) || '')) ? 'колчан' : 'магазин'),
   loose(eq, w) {
     // граната, бомба, динамит АвПП (gurps-throw.js): снаряд — сама вещь
     if (isThrowBomb(w)) return w;
@@ -353,7 +355,7 @@ const Ammo = {
         ? HTM`<select data-am-sel="${Ammo.id(w)}" data-tip="Магазин" aria-label="Магазин">${F.map(r => `<option value="${Ammo.id(r.x)}">${esc(r.txt)}</option>`).join('')}</select>\
           <button type="button" class="ib" data-am="load|${Ammo.id(w)}">${m ? 'Сменить' : 'Зарядить'}</button>`
         : ''
-    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}">+ магазин на ${Ammo.newCap(eq, w)}</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
+    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}">+ ${Ammo.boxName(w)} на ${Ammo.newCap(eq, w)}</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
   },
   // блок боезапаса листа D&D и PF2e: оружие дальнего боя из снаряжения и магазины к нему; нет ни того, ни другого — пусто
   box(eq, onSave) {
@@ -394,7 +396,7 @@ const Ammo = {
                   : '<span class="muted small">нет подходящих магазинов</span>'
             }\
             <button \
-            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}">+ магазин на ${Ammo.newCap(eq, w)}</button></div></div>`;
+            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}">+ ${Ammo.boxName(w)} на ${Ammo.newCap(eq, w)}</button></div></div>`;
         })
         .join('')}\
       ${
@@ -502,7 +504,7 @@ document.addEventListener('click', e => {
       cap = Ammo.newCap(eq, w),
       m = {
         id: uid(),
-        name: 'Магазин: ' + (w.name || 'оружие'),
+        name: `${Ammo.boxName(w) === 'колчан' ? 'Колчан' : 'Магазин'}: ` + (w.name || 'оружие'),
         qty: 1,
         weight: '0 lb',
         value: 0,

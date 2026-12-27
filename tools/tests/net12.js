@@ -288,6 +288,47 @@ const PORT = 30993;
     await nap(900);
     ok('сцена с диска подхвачена без сборки', await h.evaluate(() => VTT.Table.now().sc.tokens.some(t => t.name === 'Волчица')), await h.evaluate(() => 'parts ' + window.__parts)); // prettier-ignore
     ok('после обновления игрок ходит', await p.evaluate(() => VTT.Table.now().ts.netp && !!document.querySelector('.tb.netp')));
+    // ---------- проверка 27.12.2026: стрелки ведущего по гексам и меню «В игре» ----------
+    const hexWalk = await h.evaluate(async () => {
+      const T = VTT.Table.kit,
+        { snapTok } = await import('./grid-snap.js'),
+        ts = VTT.Table.now().ts,
+        sc = ts.sc,
+        t = sc.tokens.find(q => q.id === 'hero'),
+        was = [sc.grid.type, t.x, t.y];
+      sc.grid.type = 'hex';
+      [t.x, t.y] = snapTok(sc.grid, t.size, sc.grid.size * 5, sc.grid.size * 6);
+      ts.sel = t;
+      T.panel();
+      document.activeElement.blur();
+      const P = [[t.x, t.y]];
+      for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        await new Promise(r => setTimeout(r, 60));
+        P.push([t.x, t.y]);
+      }
+      const on = P.every(([x, y]) => {
+        const s = snapTok(sc.grid, t.size, x, y);
+        return Math.hypot(s[0] - x, s[1] - y) < 1;
+      });
+      const X = P.map(q => q[0]),
+        out = { on, spread: (Math.max(...X) - Math.min(...X)) / sc.grid.size, back: Math.hypot(P[8][0] - P[0][0], P[8][1] - P[0][1]), up: P[4][1] < P[0][1] }; // prettier-ignore
+      [sc.grid.type, t.x, t.y] = was;
+      T.draw();
+      return out;
+    });
+    ok('ведущий: по гексам вверх и вниз — по сетке, вбок не уползает', hexWalk.on && hexWalk.up && hexWalk.spread < 0.7 && hexWalk.back < 1, JSON.stringify(hexWalk)); // prettier-ignore
+    await wait(() => p.evaluate(() => document.querySelectorAll('.tb-users [data-tu]').length === 2));
+    await p.evaluate(() => [...document.querySelectorAll('.tb-users [data-tu]')].find(x => /ты/.test(x.textContent)).click());
+    const menuOk = await wait(() => p.evaluate(() => !!document.querySelector('.tu-pop [data-tuname]')), 4000);
+    ok('«В игре»: щелчок по себе открывает меню', menuOk);
+    if (menuOk) {
+      await p.evaluate(() => {
+        document.querySelector('.tu-pop [data-tuname]').value = 'Василий';
+        document.querySelector('.tu-pop [data-tusave]').click();
+      });
+      ok('«В игре»: новое имя дошло до ведущего', await wait(() => h.evaluate(async () => (await api.netStatus()).host.players.some(x => x.name === 'Василий')), 5000)); // prettier-ignore
+    }
     ok('ошибок на страницах нет', !errs.length, errs.slice(0, 3).join(' | '));
   } catch (e) {
     ok('прогон', false, String((e && e.stack) || e).slice(0, 600));

@@ -130,7 +130,7 @@
 | `char-schema.js` | — | — |
 | `item-kind.js` | — | — |
 | `util-ammo.js` | `util-base.js`, `util-inv.js`, `gurps-throw.js`, `item-kind.js` | — |
-| `util-dice.js` | `data-io.js`, `util-base.js`, `util-ammo.js` | `env.js`, `sys-ui.js`, `gurps-influence.js`, `avpp-schools.js`, `roll-fx.js`, `gurps-core.js`, `roll-blind.js`, `spell-cast.js`, `systems.js`, `net.js`, `app.js`, `gurps-tech-auto.js`, `table.js` |
+| `util-dice.js` | `data-io.js`, `util-base.js`, `gurps-names.js`, `util-ammo.js` | `env.js`, `sys-ui.js`, `gurps-influence.js`, `avpp-schools.js`, `roll-fx.js`, `gurps-core.js`, `roll-blind.js`, `spell-cast.js`, `systems.js`, `net.js`, `app.js`, `gurps-tech-auto.js`, `table.js` |
 | `util.js` | `util-base.js`, `util-themes.js`, `util-inv.js`, `util-ammo.js`, `util-dice.js` | — |
 | `modal.js` | `util-base.js`, `util.js` | — |
 | `books.js` | `util.js` | — |

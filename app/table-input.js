@@ -703,7 +703,7 @@ function makeInput(T) {
     const ter = Terrain.on(TS.sc),
       r1 = v => (Math.round(v * 10) / 10).toLocaleString('ru-RU');
     if (ter) L.push(`<small>земля ${e(r1(T.ground(t)))} ${e(u)}</small>`);
-    if (TS.sel && TS.sel !== t && T.cellsD) {
+    if (TS.sel && TS.sel.id !== t.id && T.cellsD) {
       const [ax, ay] = T.tc(TS.sel),
         [bx, by] = T.tc(t),
         d = T.cellsD(bx - ax, by - ay) * (Number(TS.sc.grid.unit) || 1),

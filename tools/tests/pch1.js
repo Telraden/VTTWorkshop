@@ -115,8 +115,29 @@ const ok = (t, c, x = '') => {
           const q = d.skills[0];
           out[race] = [q.name, q.difficulty, q.points].join('|');
         }
+        const syn = { skills: [{ id: 'z', name: 'Широкий меч', difficulty: 'dx/a', points: 1 }] };
+        GURPS4.fixSkillSyn(S, syn);
+        out.syn = [syn.skills[0].name, syn.skills[0].ru, (syn.skills[0].ruSrc || [])[0]].join('|');
+        // импорт GCS: английское имя в name, русское с оговоркой в ru
+        for (const race of ['эльф-крови', 'гоблин']) {
+          const sk = {
+            id: 'y',
+            name: 'Bow',
+            ru: 'Лук (дворфы и гоблины — Огнестрельное оружие (мушкет) ЛВ вместо Лука)',
+            difficulty: 'dx/a',
+            points: 4,
+          };
+          GURPS4.fixBowRace(S, { origin: { race }, skills: [sk] });
+          out['gcs-' + race] = [sk.name, sk.ru || '', sk.points].join('|');
+        }
         return out;
       });
+      ok(
+        'импорт GCS: оговорка убрана из русского имени',
+        sk['gcs-эльф-крови'] === 'Bow|Лук|4' && sk['gcs-гоблин'] === 'Огнестрельное оружие (мушкет)||4',
+        sk
+      );
+      ok('«Широкий меч» из файла — навык Палаша, прежнее название хранится', sk.syn === 'Broadsword|Палаш|Широкий меч', sk.syn);
       ok('орк — «Лук», очки прежние', sk.орк === 'Лук|dx/a|4', sk);
       ok(
         'дворф и гоблин — мушкет, ЛВ/Л',

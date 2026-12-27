@@ -450,6 +450,7 @@ main.f-tbw { padding: 0; max-width: none; }
 .cp-l { display: flex; flex-direction: column; gap: .5rem; min-width: 0; } .cp-q { width: 100%; } .cp-f select { flex: 1; min-width: 0; }
 .cp-list { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 58vh; border: 1px solid var(--c-line); border-radius: 6px; }
 .cp-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--c-line); padding: .4rem .6rem; color: inherit; cursor: pointer; }
+.cp-list > li.muted { padding: .4rem .55rem; }
 .cp-list button:hover, .cp-list button.on { background: var(--c-panel-2); } .cp-list button.on b { color: var(--c-turquoise); }
 .cp-list small { display: block; color: var(--c-text-3); font-size: var(--fs-ui-xs); }
 .cp-r { overflow: auto; max-height: 66vh; text-align: var(--ta-text); } .cp-r h3 { margin-top: 0; } .cp-rules li { margin: .15rem 0; }
@@ -2900,7 +2901,7 @@ body.big-conds .cnd-ic { width: 1.5em; height: 1.5em; } body.big-conds .cnd-c, b
 @media (max-width: 700px) { .rt { grid-template-columns: 1fr; } .rt-l { max-height: 24vh; } }
 /* генераторы ведущего (rgen.js): окно «Таблицы» и карточка экрана ведущего */
 .rt-gh { margin: 0.6rem 0 0.2rem; } .rgen { display: flex; flex-direction: column; gap: 0.5rem; } .rgen-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; } .rgen-tabs .on { border-color: var(--ac); color: var(--ac); }
-.rgen-o .f input[type=number] { width: 5rem; } .rgen-res:empty { display: none; } .rgen-res { padding: 0.35rem 0.55rem; border-left: 3px solid var(--ac); background: var(--pan); } .rgen-t { margin: 0 0 0.35rem; }
+.rgen-o .f input[type=number] { width: 5rem; } .rgen-res:empty { display: none; } .rgen-res { text-align: left; padding: 0.35rem 0.55rem; border-left: 3px solid var(--ac); background: var(--pan); } .rgen-t { margin: 0 0 0.35rem; }
 /* случайное имя: кнопка внутри поля */
 .ng-host { position: relative; } .ng-host > input[data-ng] { padding-right: 2rem; }
 .ng-b { position: absolute; right: 3px; bottom: 3px; width: 1.7rem; height: 1.7rem; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--mu); } .ng-b:hover, .ng-b:focus-visible { color: var(--ac); background: var(--pan3); } .ng-b .i { width: 16px; height: 16px; }

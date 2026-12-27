@@ -18,7 +18,9 @@ const hasCat = (e, re) => (e.cats || []).some(c => re.test(c));
 const prop = (e, k) => ((e.props || []).find(p => p[0] === k) || [])[1] || '';
 const itemTxt = x => x.e.name + (prop(x.e, 'Цена') ? ` (${prop(x.e, 'Цена')})` : '');
 const isMagic = x => hasCat(x.e, /^Магические предметы/);
-const money = (A, v) => `${G$.Shop.fmt(Math.round(v * 100) / 100)} ${G$.Shop.unit(A.S)}`;
+// у АвПП — монетами, как в лавке: «60м», а не «0,6 с»
+const money = (A, v) =>
+  G$.GURPS4 && G$.GURPS4.mrule(A.S) ? G$.GURPS4.coins(v) : `${G$.Shop.fmt(Math.round(v * 100) / 100)} ${G$.Shop.unit(A.S)}`;
 // вещи, которые бывают добычей: без денег, услуг, жилья, ездовых животных и чар
 function pool(st, A) {
   return A.all.filter(x => {

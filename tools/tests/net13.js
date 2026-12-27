@@ -131,6 +131,13 @@ const PORT = 30994;
     });
     await nap(900);
     ok('«Открыть всем»: результат увидели оба игрока', (await Promise.all([a, b].map(w => see(w, 'Слепой d20')))).every(x => x.mine.length === 1)); // prettier-ignore
+    // страница загружена заново посреди игры: игрок по-прежнему игрок (проверка 27.12.2026)
+    await b.evaluate(() => location.reload());
+    await nap(6000);
+    const again = await roll(b, { kind: 'expr', expr: '2d6', title: 'После перезагрузки', vis: 'blind' });
+    await nap(900);
+    const [H2, B2] = await Promise.all([see(h, 'После перезагрузки'), see(b, 'После перезагрузки')]);
+    ok('после перезагрузки страницы «вслепую» — без чисел у бросившего', again === null && !B2.mine.length && !B2.leak.length && H2.mine.length === 1, JSON.stringify([again, H2, B2])); // prettier-ignore
     ok('пометки «по сети» у бросков нет', !/по\s+сети/.test(await h.evaluate(() => document.querySelector('#chat').textContent)));
     await a.evaluate(async () => {
       if (!document.querySelector('#chat')) await VTT.Chat.toggle();

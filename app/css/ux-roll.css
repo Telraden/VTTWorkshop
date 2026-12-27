@@ -40,6 +40,10 @@
 .chat .ch-m { padding: .4rem .55rem .5rem; border-radius: 8px; }
 .chat .ch-h { display: flex; align-items: baseline; gap: .35rem; }
 .chat .ch-h b { font-size: .84rem; }
+/* пометка видимости и ник в одну строку: длинный ник сокращается, а не переносится столбиком */
+.chat .ch-h :is(.ch-vis, .ch-t, .ch-dot) { flex: none; white-space: nowrap; }
+.chat .ch-h :is(b, .ch-net) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat .ch-h .ch-net { flex-shrink: 99; }
 .chat .ch-h .ch-t { margin-left: auto; font-size: .7rem; color: var(--c-text-3, var(--mu)); }
 .chat .ch-title { font-size: .8rem; color: var(--c-text-2, var(--mu)); margin: .1rem 0 .3rem; }
 .chat .ch-box { border: 1px solid var(--c-line); border-radius: 6px; background: color-mix(in srgb, var(--c-panel-1, #000) 70%, transparent); text-align: center; }

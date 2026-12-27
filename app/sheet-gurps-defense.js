@@ -88,7 +88,7 @@ function makeGDefense(X) {
                           ? `<input type="number" class="qw-shots" data-shots="1" min="1" max="${X.rofOf(w)}" value="1" data-tip="Выстрелов (скорострельность ${X.rofOf(w)})" aria-label="Выстрелов">`
                           : '') +
                         X.R(
-                          w.item + ': ' + (w.skillName || 'атака'),
+                          X.G.atkTitle(w, X.S),
                           w.skill,
                           w.ranged ? 'ratk' : 'atk',
                           'dx',

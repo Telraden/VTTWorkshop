@@ -89,8 +89,10 @@
     min-width: 0;
     max-width: 16rem;
   }
+  /* ряд ресурсов шире шапки (мини-лист на столе) переносится, а не уходит за край */
   .shead > .sh-rs {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .shead > .sh-rl {
     display: flex;

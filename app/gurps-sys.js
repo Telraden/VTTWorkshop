@@ -297,6 +297,13 @@ GURPS4.atkName = (w, S) => {
   return esc(n) + (w.usage ? ` <small>${esc(GURPS4.usageRu(w.usage, S, n))}</small>` : '');
 };
 
+// заголовок броска атаки: «Длинный лук: Лук», а не «Длинный лук: Bow»; навык с именем оружия не повторяется
+GURPS4.atkTitle = (w, S) => {
+  const n = GURPS4.ruName(S, 'e', { name: w.item }) || w.item,
+    s = w.skillName ? GURPS4.ruName(S, 's', w.skillName) || w.skillName : 'атака';
+  return s === n ? n : `${n}: ${s}`;
+};
+
 // ---------- переносы прежних данных персонажа GURPS и АвПП (char-schema.js, документ 'gurps', номер — d.schema) ----------
 // Порядок шагов не меняется, новый шаг — в конец. Расчет знает только последнюю загруженную систему (GURPS4._S), а не
 // систему персонажа, поэтому шаг сеттинга ждет (ready), пока загружена система без нужного признака: у персонажа GURPS
@@ -318,4 +325,5 @@ GURPS4.atkName = (w, S) => {
   Schema.add('gurps', { id: 'weights2', legacy: d => (d.wtMig || 0) >= WT_VER, ready: cap('classes'), run: d => GURPS4.migrateWeights(d) });
   // прежде это делал шаг classSkills, но только у навыков с пометкой шаблона и без учета расы
   Schema.add('gurps', { id: 'bowRace', ready: cap('classes'), run: (d, S) => GURPS4.fixBowRace(S, d) });
+  Schema.add('gurps', { id: 'skillSyn', ready: cap('classes'), run: (d, S) => GURPS4.fixSkillSyn(S, d) });
 }

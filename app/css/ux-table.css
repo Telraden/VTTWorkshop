@@ -930,9 +930,10 @@
 /* панель игроков внизу слева */
 .tb-users { position: absolute; left: 52px; bottom: var(--dk-users, 112px); z-index: 6; width: 15rem; max-width: calc(100% - 60px); max-height: var(--dk-users-h, 50%); overflow-y: auto; background: rgba(8, 18, 26, .9); border: 1px solid var(--c-line); border-radius: 8px; padding: .3rem .45rem; font-size: .8rem; }
 .tu-h { display: flex; align-items: center; justify-content: space-between; }
+.tb-toklist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
 .tu-h .x { width: 1.4rem; height: 1.4rem; }
 .tu-l { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: 2px; }
-.tu-l li { display: flex; align-items: center; gap: .35rem; cursor: context-menu; }
+.tu-l li { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
 .tu-dot { width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
 .tu-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tu-c { color: var(--c-text-2, var(--mu)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
@@ -949,11 +950,15 @@
 .tb-gmb { display: grid; gap: 4px; }
 .tb-gmb .btn { justify-content: flex-start; }
 .tb-party { border: 1px solid var(--c-line); border-radius: 6px; padding: .35rem var(--pad-box); margin-bottom: .45rem; display: grid; gap: .3rem; }
+.tb-party b:has(> .i) { display: inline-flex; align-items: center; gap: .35rem; }
 .tb-acc { display: grid; gap: .45rem; }
 .tb-acc .chk { display: flex; align-items: flex-start; gap: .5rem; }
 .tb-acc .chk input { flex: none; margin-top: .15em; }
 .tb-acc-who { display: grid; gap: .3rem; }
-.tb-pmem { display: flex; flex-wrap: wrap; gap: 3px; }
+.tb-pmem { display: flex; flex-wrap: wrap; gap: 4px; }
+.tb-pmem .chip { display: inline-flex; align-items: center; gap: .3rem; }
+/* «Папка плейлиста» в узкой панели — на своей строке, а не одной буквой */
+.tb-mus .snd-lopt select { flex: 1 1 8rem; min-width: 7rem; }
 .tb-actors .x.on, .dir-i .x.on { color: var(--c-accent, #34d6c8); }
 
 @media (max-width: 600px) {

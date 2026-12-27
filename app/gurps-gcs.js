@@ -67,7 +67,8 @@ function pointsRecord(d) {
 // Если в файле имя было только русским (файл переведен gmentor'ом), оно и уходит назад именем записи.
 const locOf = r => (((r || {}).third_party || {}).gmentor || {}).loc || '';
 const nameOut = (x, key = 'name') => {
-  if (x.ruOrig) return { [key]: x.ru || x.name };
+  // ruSrc — в файле было другое русское название (fixSkillSyn в gurps-rules.js): назад уходит оно, если имя не меняли
+  if (x.ruOrig) return { [key]: x.ruSrc && x.ruSrc[1] === x.ru ? x.ruSrc[0] : x.ru || x.name };
   const tp = cl((x.gcs || {}).third_party || {});
   if (x.ru) tp.gmentor = { ...(tp.gmentor || {}), loc: x.ru };
   else if (tp.gmentor) delete tp.gmentor.loc;
@@ -677,7 +678,7 @@ function fromGCS(S, j) {
           .trim(),
         // угадывание по странице и цене для снаряжения ненадежно («Разгрузка» B289 совпала с плугом) — только словарь
         en = (GURPS4.enOf && (GURPS4.enOf(S, nm, kind) || GURPS4.enOf(S, b, kind))) || (kind === 'e' ? '' : guess(kind, r));
-      if (en) return { name: en, ru: nm, ruOrig: true };
+      if (en) return GURPS4.synName(S, nm, en) || { name: en, ru: nm, ruOrig: true };
     }
     return { name: nm };
   };

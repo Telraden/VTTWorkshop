@@ -60,7 +60,7 @@
   gap: 0.25rem;
   padding: 0 1rem;
   border-bottom: 1px solid var(--ln-box, var(--ln));
-  overflow-x: auto;
+  overflow: auto hidden;
   scrollbar-width: thin;
   flex: none;
 }

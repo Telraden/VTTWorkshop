@@ -29,6 +29,10 @@ function cellCenter(g, x, y) {
   }
   return [Math.floor(x / s) * s + s / 2 + ox, Math.floor(y / s) * s + s / 2 + oy];
 }
+// ряд гексов под точкой y нечетный (сдвинут на полклетки)
+function hexOdd(g, y) {
+  return Math.abs(Math.round((y - num(g.oy)) / ((1.5 * (num(g.size) || 70)) / Math.sqrt(3))) % 2) === 1;
+}
 // ближайший угол квадратной клетки
 function cellCorner(g, x, y) {
   const s = num(g.size) || 70,
@@ -56,4 +60,4 @@ function snapTok(g, size, x, y, free) {
   }
   return [p[0] - h, p[1] - h];
 }
-export { cellCenter, cellCorner, snapTok };
+export { cellCenter, cellCorner, hexOdd, snapTok };

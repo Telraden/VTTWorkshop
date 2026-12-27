@@ -548,7 +548,7 @@ function makePanels(T) {
     if (!L.length) return '';
     return HTM`<details class="tb-menu tb-fold tb-toks" data-fold="toks"${(TS.ui.fold || {}).toks === false ? '' : ' open'}><summary>Токены сцены <small class="muted">${L.length}</small></summary><p class="small muted">Enter — выбрать, стрелки — сдвинуть выбранный, Shift+F10 — меню токена.</p><ul class="tb-toklist" role="list">${L.map(
       t =>
-        `<li><button type="button" class="tb-tokpick" data-ttokpick="${esc(t.id)}" aria-keyshortcuts="Shift+F10"${t.hidden ? ' data-tip="Скрыт от игроков"' : ''}>${esc((T.shownName ? T.shownName(t) : t.name) || 'Токен')}${t.hidden ? ' <small class="muted">(скрыт)</small>' : ''}</button></li>`
+        `<li><button type="button" class="btn ghost sm tb-tokpick" data-ttokpick="${esc(t.id)}" aria-keyshortcuts="Shift+F10"${t.hidden ? ' data-tip="Скрыт от игроков"' : ''}>${esc((T.shownName ? T.shownName(t) : t.name) || 'Токен')}${t.hidden ? ' <small class="muted">(скрыт)</small>' : ''}</button></li>`
     ).join('')}</ul></details>`;
   }
   function tokenPanel() {
@@ -719,7 +719,7 @@ function makePanels(T) {
         <button type="button" class="btn danger sm" data-tddel="1">${icon('delete')}Убрать</button></div>`;
     }
     if (!TS.sel)
-      return `<p class="muted tb-empty">Выбери токен, свет, стену или рисунок. Несколько — Shift+щелчок или рамка.</p>${tokListHTML()}`;
+      return `<p class="muted tb-empty">${TS.player ? 'Выбери токен на карте или в списке.' : 'Выбери токен, свет, стену или рисунок. Несколько — Shift+щелчок или рамка.'}</p>${tokListHTML()}`;
     const t = TS.sel,
       ch = t.charId && chars[t.charId];
     if (t.party) return partyHTML(t);

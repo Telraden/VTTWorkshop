@@ -2,6 +2,7 @@ import { G$, bus } from './reg.js';
 import { $, HTM, esc, escLayer, h, icon, sfxShare, sign, toast } from './util-base.js';
 import { Ammo } from './util-ammo.js';
 import { Chars, Net } from './data-io.js';
+import { dmgRu } from './gurps-names.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 const rollLog = [];
@@ -247,7 +248,7 @@ function rollAny(spec) {
   setTimeout(() => (G$.SFX_PRIVATE = false), 1000);
   // атака оружием с листа: выстрел или взмах (название оружия — до двоеточия в заголовке)
   if ((spec.tags || []).some(x => x === 'atk' || x === 'ratk'))
-    Ammo.attackSfx({ name: spec.item || String(spec.title || '').split(':')[0] }, Number(spec.shots) || 1);
+    Ammo.attackSfx({ name: spec.item || spec.wpn || String(spec.title || '').split(':')[0] }, Number(spec.shots) || 1);
   else Ammo.spellSfx(spec.title);
   // всплывающая карточка итога: при видимом чате бросок и так в ленте — карточку не дублируем (решение автора 14.12.2026).
   // Fate-бросок карточку показывает всегда: на ней «Аспект +2» и «Переброс»
@@ -424,7 +425,7 @@ function showRoll() {
   if (r.spec && r.spec.dmg && !/провал/i.test(verdict || ''))
     $('#dTotal').insertAdjacentHTML(
       'beforeend',
-      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title.replace(/: атака$/, ''))}" data-rolldloc="${esc(r.spec.dloc || '')}" data-rolldatk="${esc(r.spec.atk || '')}">${icon('dice')}Урон ${esc(r.spec.dmg)}</button>`
+      `<button type="button" class="btn ghost sm" data-rolldmg="${esc(r.spec.dmg)}" data-rolldmgt="${esc(r.title.replace(/: атака$/, ''))}" data-rolldloc="${esc(r.spec.dloc || '')}" data-rolldatk="${esc(r.spec.atk || '')}">${icon('dice')}Урон ${esc(dmgRu(r.spec.dmg))}</button>`
     );
   $('#dDetail').textContent = [r.detail, r.notes.join('. ')].filter(Boolean).join('. ');
   // итог можно перетащить на токен на столе или на строку трекера: число снимется с хитов (как в Fantasy Grounds)

@@ -110,7 +110,7 @@ bus.on('roll', ({ spec, v }) => {
     {
       type: (spec.hurt && spec.hurt.type) || spec.dmg || '',
       ranged: spec.tags.includes('ratk'),
-      name: String(spec.title || '').split(':')[0],
+      name: spec.wpn || String(spec.title || '').split(':')[0],
       item: spec.item,
       shots: spec.shots,
     },
