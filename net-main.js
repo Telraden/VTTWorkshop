@@ -18,7 +18,7 @@ const VER = 2;
 const SECRET = new Set(['gm', 'blind', 'self']);
 // скрытый бросок для тех, кому результат не положен: что бросок был, без чисел (у Foundry — «??? скрыто»); «себе» — ничего
 const stub = m =>
-  m && m.kind === 'roll' && m.vis !== 'self'
+  m && m.kind === 'roll' && m.vis !== 'self' && !m.q
     ? { id: m.id, t: m.t, kind: 'roll', vis: m.vis, who: m.who, net: m.net, netColor: m.netColor, hidden: 1 }
     : null;
 const PING_MS = 20000;
@@ -1182,8 +1182,17 @@ module.exports = function initNet(ctx) {
     // скрытые броски ведущего игрокам не уходят
     // подпись ведущего у игроков — его цветом
     if (H.server) m = { ...m, netColor: colorOk(m.netColor) || H.color };
+    if (H.server && m.del) {
+      // ведущий убрал запись: из журнала для вошедших позже и у игроков; '*' — очистил ленту (у игроков лента своя)
+      H.chatLog = m.del === '*' ? [] : H.chatLog.filter(x => x.id !== m.del);
+      if (m.del !== '*') for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: { del: String(m.del) } });
+      return;
+    }
+    if (m.del) return;
     if (H.server) logChat(m);
-    const hid = SECRET.has(m.vis) ? stub(m) : m;
+    // «??? скрыто» — без имени твари или НИП: имя остается только у персонажа игрока
+    const his = [...H.clients.values()].some(c => c.ok && m.who && [c.charName, c.name].includes(m.who)),
+      hid = SECRET.has(m.vis) ? stub(his ? m : { ...m, who: H.name }) : m;
     // шепот ведущего — только адресату
     if (H.server && m.kind === 'w') {
       for (const c of whisperTo(m.to, null)) send(c.ws, { t: 'chat', m });

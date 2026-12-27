@@ -84,7 +84,9 @@ function makePlay(X) {
     const k = lk(),
       [ln, yes] = LIKELY[k],
       q = (X.st.oq || '').trim();
-    const roll = Number(rollAny({ kind: 'expr', expr: '1d100', title: 'Оракул' + (q ? ': ' + q : ''), detail: `${ln}: «да» до ${yes}` })),
+    const roll = Number(
+        rollAny({ kind: 'expr', expr: '1d100', title: 'Оракул' + (q ? ': ' + q : ''), detail: `${ln}: «да» до ${yes}`, vis: 'gm' })
+      ),
       res = answer(yes, roll);
     if (rollLog[0]) {
       rollLog[0].v = 'Оракул: ' + res;

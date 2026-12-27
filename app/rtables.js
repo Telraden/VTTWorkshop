@@ -113,16 +113,25 @@ function expand(text, depth) {
       }
     });
 }
-// строка в чат: видимость — как у бросков чата сейчас
-const tell = (name, out) => G$.Chat && G$.Chat.add({ kind: 'sys', who: 'Таблица: ' + name, text: out.join('\n'), vis: Dice.vis || 'open' });
-// бросок: из зоны, команды и событий пути — сразу в чат; из окна «Таблицы» и с экрана ведущего (chat = false) итог остается
+// строка в чат: видимость — как у бросков чата сейчас; auto — бросила зона, путь или команда, а не кнопка «В чат»: у ведущего
+// итог (какие твари выпали) видит только он, игрокам — кнопкой «Открыть всем» в записи (замечание автора 27.12.2026)
+const mine = () => !(G$.Net && G$.Net.status && ((G$.Net.status() || {}).client || {}).on);
+const tell = (name, out, auto) =>
+  G$.Chat &&
+  G$.Chat.add({
+    kind: 'sys',
+    who: 'Таблица: ' + name,
+    text: out.join('\n'),
+    ...(auto && mine() ? { vis: 'gm', q: 1 } : { vis: Dice.vis || 'open' }),
+  });
+// бросок: из зоны, команды и событий пути — сразу в чат ведущего; из окна «Таблицы» и с экрана ведущего (chat = false) итог остается
 // там, в чат — кнопкой «В чат» (замечание автора 27.12.2026)
 async function roll(idOrName, n = 1, chat = true) {
   await load();
   const tb = D.tables.find(x => x.id === idOrName) || byName(idOrName);
   if (!tb) return null;
   const out = Array.from({ length: n }, () => pick(tb));
-  if (chat) await tell(tb.name, out);
+  if (chat) await tell(tb.name, out, true);
   last = { id: tb.id, out };
   return out;
 }

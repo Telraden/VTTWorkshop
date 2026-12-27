@@ -223,7 +223,7 @@
 | `app-menu.js` | `data-io.js`, `util-base.js`, `sys-ui.js`, `util.js`, `gurps-wv-sum.js`, `qol.js`, `menu-row1.js` | `actions.js`, `settings-ui.js`, `qol.js`, `gurps-core.js`, `lazy.js`, `campaign.js`, `rules.js`, `sound.js`, `lore.js`, `net.js`, `prep.js`, `app.js`, `foe-maker.js`, `bestiary.js`, `prof-win.js`, `spellbook.js` |
 | `ui-morph.js` | — | — |
 | `lazy.js` | `sys-ui.js` | `qol.js` |
-| `rtables.js` | `util.js`, `lazy.js` | `modal.js`, `save-dirs.js`, `qol.js`, `lore.js`, `chat.js` |
+| `rtables.js` | `util.js`, `lazy.js` | `modal.js`, `save-dirs.js`, `qol.js`, `lore.js`, `net.js`, `chat.js` |
 | `gurps-templates.js` | `sys-ui.js`, `util.js`, `engine-gurps.js`, `lazy.js` | `save-dirs.js`, `app.js` |
 | `systems.js` | `sys-ui.js`, `engine-fom2.js`, `engine-dnd.js`, `engine-pf2.js`, `engine-gurps.js`, `gurps-rules.js`, `gurps-book.js`, `gurps-combat.js`, `gurps-units.js`, `gurps-grade.js`, `gurps-armor-parts.js`, `gurps-purse.js`, `gurps-templates.js` | — |
 | `shop.js` | `util.js`, `systems.js` | `modal.js` |
@@ -255,7 +255,8 @@
 | `hotkeys.js` | `data-io.js`, `sys-ui.js`, `util.js` | `app-menu.js`, `net.js`, `pets.js`, `bag-bar.js`, `app.js`, `book-frame.js`, `prof-win.js`, `spellbook.js`, `table.js` |
 | `win-float.js` | — | `table-store.js`, `app.js` |
 | `chat-find.js` | `util.js` | `chat.js` |
-| `chat.js` | `data-io.js`, `util-dice.js`, `util.js`, `dmg-apply.js`, `win-float.js`, `chat-find.js` | `conds.js`, `save-dirs.js`, `roll-fx.js`, `commands.js`, `qol.js`, `gurps-core.js`, `turn-act.js`, `table.js` |
+| `roll-secret.js` | `data-io.js` | `util.js`, `table.js` |
+| `chat.js` | `data-io.js`, `util-dice.js`, `util.js`, `dmg-apply.js`, `win-float.js`, `chat-find.js`, `roll-secret.js` | `conds.js`, `save-dirs.js`, `roll-fx.js`, `commands.js`, `qol.js`, `gurps-core.js`, `turn-act.js`, `table.js` |
 | `pets.js` | `data-io.js`, `util.js`, `table-state.js`, `ui-morph.js`, `lazy.js`, `sheet-layout.js` | `engine-dnd.js`, `engine-pf2.js`, `gurps-core.js`, `systems.js`, `tabs.js`, `net.js`, `pets-add.js`, `quick.js`, `app.js` |
 | `win-float-adapters.js` | `win-float.js` | — |
 | `bag-bar.js` | `data-io.js`, `sys-ui.js`, `util.js`, `ui-select.js`, `icons.js`, `wv-icons.js`, `gurps-wv-sum.js`, `ui-morph.js`, `win-float.js` | `gurps-core.js`, `systems.js`, `hotkeys.js`, `app.js`, `table.js` |

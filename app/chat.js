@@ -5,6 +5,7 @@ import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-appl
 import { Chars, Net, feedWrite } from './data-io.js';
 import { WinFloat } from './win-float.js';
 import { ChatFind } from './chat-find.js';
+import { RollSecret } from './roll-secret.js';
 // Игровой чат, как в Foundry: лента бросков и сообщений, режим броска (открыто, только ведущему, вслепую), команды.
 // Броски со всего приложения приходят событием 'vtt-roll' (util-dice.js) с видимостью vis: 'open' | 'gm' | 'blind'.
 // Режим по умолчанию для новых бросков — Dice.vis (переключатель в чате). Открытые броски видит окно игроков,
@@ -262,21 +263,13 @@ function diceSum(html, expr) {
   end();
   return any ? total : null;
 }
-// скрытые имена НИП (отметка «Имя скрыто» на столе): в записи, уходящей игрокам, настоящее имя заменяется подставным
-function anonize(x) {
-  const sc = G$.Table && G$.Table.now && G$.Table.now().sc,
-    L = ((sc && sc.tokens) || []).filter(t => t.anon && t.name && t.name.length > 1);
-  if (!L.length) return x;
-  const y = { ...x };
-  for (const k of ['who', 'title', 'text', 'detail', 'verdict'])
-    if (typeof y[k] === 'string') for (const t of L) y[k] = y[k].split(t.name).join(t.anonName || 'Неизвестный');
-  return y;
-}
 // урон после проваленной защиты (настройка «Применять урон автоматически»): следующая запись урона снимается с цели атаки сама
 let autoQ = null;
 async function add(m, remote) {
   await load();
-  if (m && m.net) m = fromNet(m);
+  // ведущий убрал свою запись: она уходит и у игроков (Chat.add зовет net.js)
+  if (m && m.del) return delMsg(m.del, true, true);
+  m = m && m.net ? fromNet(m) : remote ? m : RollSecret.mark(m);
   const x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), ...m };
   // открытый позже скрытый бросок заменяет запись «??? скрыто» с тем же номером
   const was = msgs.findIndex(y => y.id === x.id);
@@ -304,7 +297,7 @@ async function add(m, remote) {
     persist();
     if (BC) BC.postMessage(x);
     // сетевая игра: своя запись уходит ведущему или игрокам; пришедшая по сети (x.net) обратно не отправляется
-    if (Net.has('chat') && !x.net) Net.send('chat', anonize(x));
+    if (Net.has('chat') && !x.net) Net.send('chat', RollSecret.anonize(x));
   }
   if (open) append(x);
   document.dispatchEvent(new CustomEvent('vtt-chat', { detail: x }));
@@ -390,6 +383,8 @@ const verHtml = m => {
     return `<div class="ch-ver ${RF ? RF.cls(m.verdict, m.crit) : /провал/i.test(m.verdict) ? 'bad' : 'ok'}">${RF ? RF.badge(m.verdict, m.crit) : ''}${esc(m.verdict)}</div>`;
   return nat && RF ? `<div class="ch-ver ${RF.cls('', m.crit)}">${RF.badge('', m.crit)}${nat}</div>` : '';
 };
+const OPEN_ALL = m =>
+  `<div class="ch-act"><button type="button" class="btn ghost sm" data-chopen="${esc(m.id)}">Открыть всем</button></div>`;
 // карточка броска или сообщения
 function card(m) {
   const vb =
@@ -408,9 +403,7 @@ function card(m) {
         m
       )}${m.detail ? `<small class="muted">${esc(m.detail)}</small>` : ''}${
         // свой скрытый бросок: открыть всем (у игроков «??? скрыто» сменится результатом)
-        (m.vis === 'gm' || m.vis === 'blind') && !m.net
-          ? `<div class="ch-act"><button type="button" class="btn ghost sm" data-chopen="${esc(m.id)}">Открыть всем</button></div>`
-          : ''
+        (m.vis === 'gm' || m.vis === 'blind') && !m.net ? OPEN_ALL(m) : ''
       }${
         // атака оружием: урон прямо из записи (как карточка атаки в Foundry); при провале не показывается
         // очередь: сколько попало; после успешной защиты урон не предлагается
@@ -432,7 +425,7 @@ function card(m) {
   const badge =
     (m.kind === 'w' ? `<span class="ch-vis gm">шепот${m.to ? ': ' + esc(m.to) : ''}</span>` : '') +
     (m.kind === 'ooc' ? '<span class="ch-vis">вне игры</span>' : '');
-  return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge)}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div>${cmdBtns(m)}</li>`;
+  return HTM`<li class="ch-m ${cls}" draggable="true" data-chmsg="${esc(m.id)}">${head(m, badge || (m.q ? vb : ''))}<div class="ch-txt">${m.kind === 'me' ? `<i>${esc(m.who)} ${esc(m.text)}</i>` : esc(m.text)}</div>${m.q ? OPEN_ALL(m) : ''}${cmdBtns(m)}</li>`;
 }
 // кнопки системной записи (ongoing.js: «Бросок ЗД», «Пропустить»): каждая выполняет команду чата; после нажатия — итог вместо кнопок
 function cmdBtns(m) {
@@ -603,20 +596,21 @@ function reveal(id) {
   const m = (msgs || []).find(x => x.id === id);
   if (!m) return;
   m.vis = 'open';
+  delete m.q;
   persist();
   if (BC) BC.postMessage({ ...m, reveal: 1 });
-  if (Net.has('chat')) Net.send('chat', anonize({ ...m, reveal: 1 }));
+  if (Net.has('chat')) Net.send('chat', RollSecret.anonize({ ...m, reveal: 1 }));
   if (open) draw(true);
 }
-function delMsg(id, remote) {
+function delMsg(id, remote, save) {
   if (!msgs) return;
   const i = msgs.findIndex(m => m.id === id);
   if (i < 0) return;
   (msgs.splice(i, 1), F.gone.add(id));
-  if (!remote) {
-    persist();
-    if (BC) BC.postMessage({ del: id });
-  }
+  if (!remote || save) persist();
+  if (!remote && BC) BC.postMessage({ del: id });
+  // своя запись ведущего уходит и у игроков (сервер ведущего: только он, net-main.js)
+  if (!remote && Net.has('chat')) Net.send('chat', { del: id });
   if (open) draw(true);
 }
 async function clear() {
@@ -625,6 +619,7 @@ async function clear() {
   persist();
   // другие окна тоже очищают ленту, иначе их следующая запись вернула бы старую на диск
   if (BC) BC.postMessage({ clear: 1 });
+  if (Net.has('chat')) Net.send('chat', { del: '*' }); // вошедшие позже прежних записей не получат
   draw();
 }
 function textOf() {

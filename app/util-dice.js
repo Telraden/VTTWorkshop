@@ -183,11 +183,12 @@ function burst(spec) {
 }
 function rollAny(spec) {
   // перед броском модули стола дополняют заявку (цель, атакующий, модификаторы по цели, школа урона)
-  const pre = { spec, raw: spec };
+  const pre = { spec, raw: spec }; // rollVis: кто увидит бросок (roll-secret.js)
   bus.emit('preRoll', pre);
+  bus.emit('rollVis', pre);
   spec = burst(pre.spec);
   if (!spec) return null;
-  // навыки влияния (Дипломатия, Запугивание…): личные модификаторы реакции персонажа (Basic Set, с. 359)
+  // навыки влияния — личные модификаторы реакции (Basic Set, с. 359);
   // повтор броска (_final): поправки уже внесены в цель/модификатор — второй раз не прибавляются
   const fin = !!spec._final;
   if (G$.Influence && !fin) spec = G$.Influence.apply(spec);

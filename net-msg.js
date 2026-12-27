@@ -319,9 +319,11 @@ function makeNetMsg(X) {
   });
   on('chat', m => {
     // вход: сообщение не того вида, размера или без нужных полей не разбирается
-    if (!(m.m && typeof m.m === 'object')) return;
+    // убирать записи у всех может только ведущий
+    if (!(m.m && typeof m.m === 'object') || m.m.del) return;
     // игрок говорит только от своего персонажа (без него — от своего ника), не от ведущего и не от чужих
     const msg = { ...m.m, who: X.c.charName || X.c.name, net: X.c.name, netColor: X.c.color };
+    delete msg.q;
     X.logChat(msg);
     // шепот: адресату (по нику или имени персонажа) и ведущему
     if (msg.kind === 'w') {
