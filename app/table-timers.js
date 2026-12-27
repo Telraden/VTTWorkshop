@@ -4,7 +4,7 @@ import { HTM, esc, icon, toast } from './util.js';
 import { Pop } from './table-pop.js';
 import { Act } from './actions.js';
 // Стол: таймеры ведущего (решение автора 26.12.2026 по Hurry Up: «кнопку мастеру небольшую на таймер тикающий»).
-// Кнопка в верхней строке стола: название, минуты, «Видят игроки». Идущие таймеры — плашками сверху карты, у игроков — тоже.
+// Кнопка в верхней строке стола: название, минуты и секунды (27.12.2026), «Видят игроки». Идущие таймеры — плашками сверху карты, у игроков — тоже.
 // Пауза игры останавливает и таймеры. Данные — TS.store.timers: { id, name, dur, left, run, gm, held, over } (мс; run — когда
 // пошел по часам ведущего). Игрокам уходят вместе со столом (pub → table-push.js), у сетевого игрока поправка часов — TS.skew.
 // VTT Workshop © Sardor Isakhodjaev
@@ -33,9 +33,12 @@ function makeTimers(T) {
     paint();
     fillPop();
   }
-  function add(name, min, gm) {
-    const ms = Math.round(Math.min(24 * 60, Math.max(0, Number(String(min).replace(',', '.')) || 0)) * MIN);
-    if (!ms) return toast('Сколько минут отсчитать?', 'bad');
+  // короткому таймеру прибавляют секунды, длинному — минуту
+  const step = t => (t.dur < 2 * MIN ? 10000 : MIN);
+  const num = v => Math.max(0, Number(String(v || '').replace(',', '.')) || 0);
+  function add(name, min, gm, sec) {
+    const ms = Math.min(24 * 60 * MIN, Math.round(num(min) * 60 + num(sec)) * 1000);
+    if (!ms) return toast('Сколько отсчитать? Укажи минуты или секунды', 'bad');
     if (L().length >= MAX) return toast(`Таймеров не больше ${MAX}`, 'bad');
     const t = {
       id: Math.random().toString(36).slice(2, 10),
@@ -65,7 +68,7 @@ function makeTimers(T) {
       delete t.held;
     }
     if (k === 'more') {
-      t.left = left(t) + MIN;
+      t.left = left(t) + step(t);
       if (t.over || t.run) t.run = Date.now();
       t.dur = Math.max(t.dur, t.left);
       delete t.over;
@@ -134,11 +137,11 @@ function makeTimers(T) {
         cls = `tmr${t.over ? ' over' : l < MIN && l < t.dur * 0.5 ? ' low' : ''}${t.run || t.over ? '' : ' stop'}`;
       return TS.player
         ? `<span class="${cls}" role="timer">${body}</span>`
-        : `<button type="button" class="${cls}" data-tmr="${t.id}" data-tip="${t.gm ? 'Видишь только ты. ' : ''}Щелчок — пауза, плюс минута, убрать">${body}</button>`;
+        : `<button type="button" class="${cls}" data-tmr="${t.id}" data-tip="${t.gm ? 'Видишь только ты. ' : ''}Щелчок — пауза, добавить время, убрать">${body}</button>`;
     }).join('');
   }
   // ---------- окно ведущего ----------
-  const F = { name: '', min: '5', gm: false };
+  const F = { name: '', min: '5', sec: '', gm: false };
   const rowHTML = t =>
     HTM`<li><span class="tmr-n">${esc(t.name || 'Таймер')}${t.gm ? ' <small class="muted">только мне</small>' : ''}</span><b data-tmrleft="${t.id}">${mmss(
       left(t)
@@ -146,12 +149,17 @@ function makeTimers(T) {
       t.over ? 'Заново' : t.run ? 'Пауза' : 'Продолжить'
     }" aria-label="${t.over ? 'Заново' : t.run ? 'Пауза' : 'Продолжить'}">${icon(t.over ? 'u-refresh' : t.run ? 'u-pause' : 'u-play')}</button><button type="button" class="btn ghost sm" data-tmra="more|${
       t.id
-    }">+1 мин</button><button type="button" class="x" data-tmra="del|${t.id}" data-tip="Убрать таймер" aria-label="Убрать таймер">${icon('u-delete')}</button></li>`;
+    }">${step(t) === MIN ? '+1 мин' : '+10 с'}</button><button type="button" class="x" data-tmra="del|${t.id}" data-tip="Убрать таймер" aria-label="Убрать таймер">${icon('u-delete')}</button></li>`;
   const popHTML = () =>
-    HTM`<div class="tmr-p">${L().length ? `<ul>${L().map(rowHTML).join('')}</ul>` : ''}<form class="tmr-f"><label class="f">Название<input name="name" maxlength="40" value="${esc(F.name)}" placeholder="Ритуал, подкрепление"></label><label class="f tmr-m">Минут<input name="min" inputmode="decimal" value="${esc(F.min)}"></label><span class="row gap tmr-q">${[
-      1, 5, 10, 30,
+    HTM`<div class="tmr-p">${L().length ? `<ul>${L().map(rowHTML).join('')}</ul>` : ''}<form class="tmr-f"><label class="f">Название<input name="name" maxlength="40" value="${esc(F.name)}" placeholder="Ритуал, подкрепление"></label><label class="f tmr-m">Мин<input name="min" inputmode="decimal" maxlength="6" placeholder="0" value="${esc(F.min)}"></label><label class="f tmr-m">Сек<input name="sec" inputmode="numeric" maxlength="4" placeholder="0" value="${esc(F.sec)}"></label><span class="row gap tmr-q">${[
+      ['', 10],
+      ['', 30],
+      [1, ''],
+      [5, ''],
+      [10, ''],
+      [30, ''],
     ]
-      .map(n => `<button type="button" class="btn ghost sm" data-tmrq="${n}">${n}</button>`)
+      .map(([m, s]) => `<button type="button" class="btn ghost sm" data-tmrq="${m}:${s}">${m ? m + ' мин' : s + ' с'}</button>`)
       .join(
         ''
       )}</span><label class="chk"><input type="checkbox" name="pl"${F.gm ? '' : ' checked'}><span>Видят игроки</span></label><button class="btn sm">Запустить</button></form></div>`;
@@ -168,14 +176,14 @@ function makeTimers(T) {
     if (!el) return;
     const read = () => {
       const f = el.querySelector('form').elements;
-      Object.assign(F, { name: f.name.value, min: f.min.value, gm: !f.pl.checked });
+      Object.assign(F, { name: f.name.value, min: f.min.value, sec: f.sec.value, gm: !f.pl.checked });
     };
     el.addEventListener('input', read);
     el.addEventListener('submit', e => {
       e.preventDefault();
       read();
       fillPop.now = true;
-      if (add(F.name, F.min, F.gm)) {
+      if (add(F.name, F.min, F.gm, F.sec)) {
         F.name = '';
         fillPop();
         el.querySelector('[name=name]').value = '';
@@ -186,7 +194,9 @@ function makeTimers(T) {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tmrq) {
-        F.min = el.querySelector('[name=min]').value = b.dataset.tmrq;
+        const [m, s] = b.dataset.tmrq.split(':');
+        F.min = el.querySelector('[name=min]').value = m;
+        F.sec = el.querySelector('[name=sec]').value = s;
         return;
       }
       if (b.dataset.tmra) {

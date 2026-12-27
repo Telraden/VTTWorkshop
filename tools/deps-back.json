@@ -26,6 +26,7 @@
   "Env",
   "Influence",
   "Net",
+  "RollBlind",
   "RollFx",
   "SpellCast",
   "Sys",

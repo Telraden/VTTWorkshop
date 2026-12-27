@@ -1,5 +1,5 @@
 // au5ui: исправления аудита 5 (14.12.2026) вне сети. Ремесло АвПП без денег не делается, сумма покупки — целыми медяками,
-// как списание (п. 6, 12); Tab после выбора подраздела идет по экрану, кнопки заголовка меню доступны с клавиатуры (п. 7);
+// как списание (п. 6, 12); Tab после выбора подраздела снова открывает меню, кнопки заголовка меню доступны с клавиатуры (п. 7);
 // «Инвентарь»: свой арт ссылкой, выбор и слот не переходят к другому персонажу, броня «все тело» (п. 9, 13, 25);
 // бестиарий: id при импорте, проверка файла, черновик игрока, уязвимости из черт, пустые списки, перенос НПС (п. 8, 14–17, 26).
 // Запуск (нужен сервер на 8765): node tools/tests/au5ui.js
@@ -144,10 +144,18 @@ const { chromium } = require('playwright');
   await W(1200);
   const f1 = await p.evaluate(() => ({ menu: !!document.querySelector('#mainMenu'), id: document.activeElement.id }));
   ok('п. 7: после подраздела фокус на главной области (#view)', !f1.menu && f1.id === 'view', f1);
+  // Tab после выбора — снова меню (замечание автора 27.12.2026); по кнопкам экрана — обход, начатый Shift+Tab
+  await p.keyboard.press('Tab');
+  await W(400);
+  ok('п. 7: следующий Tab снова открывает меню', await menu());
+  await p.keyboard.press('Escape');
+  await W(200);
+  await p.keyboard.press('Shift+Tab');
+  await p.keyboard.press('Tab');
   await p.keyboard.press('Tab');
   await W(300);
-  const f2 = await p.evaluate(() => ({ menu: !!document.querySelector('#mainMenu'), inView: !!document.activeElement.closest('#view') }));
-  ok('п. 7: следующий Tab идет по экрану, меню не открывается', !f2.menu && f2.inView, f2);
+  const f2 = await p.evaluate(() => ({ menu: !!document.querySelector('#mainMenu'), on: document.activeElement.tagName }));
+  ok('п. 7: обход с Shift+Tab: Tab идет по кнопкам, меню не открывается', !f2.menu && f2.on !== 'BODY', f2);
   await p.mouse.click(5, 450);
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
   await p.keyboard.press('Tab');

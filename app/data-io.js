@@ -141,5 +141,27 @@ export const Trash = {
     const min = Date.now() - Trash.DAYS * 864e5;
     return (Array.isArray(l) ? l : []).filter(x => x && x.c && (x.at || 0) >= min);
   },
+  // персонаж целиком — в корзину, потом стирается; back — вернуть по id (кнопка «Вернуть»), ответ — сколько вернулось
+  async drop(id, batch) {
+    const c = await api.charLoad(id);
+    if (!c) return;
+    const l = await Trash.get();
+    l.unshift({ at: Date.now(), c, batch });
+    await Trash.put(l);
+    await api.charDelete(id);
+  },
+  async back(ids) {
+    const l = await Trash.get();
+    let n = 0;
+    for (const id of ids) {
+      const i = l.findIndex(x => x.c && x.c.id === id);
+      if (i < 0) continue;
+      await Chars.save(l[i].c);
+      l.splice(i, 1);
+      n++;
+    }
+    await Trash.put(l);
+    return n;
+  },
   put: async l => api.kvSet('home:trash', l.length ? l.filter((x, i) => i < Trash.MAX || (!!x.batch && x.batch === l[0].batch)) : null),
 };

@@ -94,12 +94,18 @@ button.tmr:hover {
 }
 .tmr-f {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 1fr) 60px 60px;
   align-items: end;
   gap: 8px;
 }
 .tmr-f .tmr-q {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.tmr-f > .btn {
+  grid-column: 2 / -1;
 }
 .emo-pop {
   width: 300px;

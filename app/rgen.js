@@ -5,7 +5,7 @@
 // conds.js, погода — виды погоды стола, враги — заготовки кампании, бестиарий ее лора и шаблоны конструктора врагов
 // (GURPS и АвПП), имена — библиотека имен (namegen.js). Слова для НИП, мест, таверн и лавок — rgen-data.js.
 // Монеты в добыче — условная сумма по ценам вещей из той же выборки, а не таблица из книги (в окне так и написано).
-// Итог уходит в чат, как бросок по таблице; «В мои таблицы» сохраняет 20 бросков своей таблицей.
+// Итог остается в окне, в чат — кнопкой «В чат» (27.12.2026); «В мои таблицы» сохраняет 20 бросков своей таблицей.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
 import { Dice, esc, icon, toast, uid, clone } from './util.js';
@@ -286,11 +286,8 @@ function npcToChron(n, camp) {
 
 // ---------- бросок ----------
 const RUN = { eff: genEff, loot: genLoot, foe: genFoe, npc: genNpc, name: genName };
-async function roll(o, chat = true) {
-  const r = await RUN[st.g](o);
-  if (chat && G$.Chat && r.title) await G$.Chat.add({ kind: 'sys', who: 'Генератор: ' + r.title, text: r.text, vis: Dice.vis || 'open' });
-  return r;
-}
+// итог — в окне; в чат — только кнопкой «В чат» (замечание автора 27.12.2026: каждый бросок генератора попадал в чат)
+const roll = o => RUN[st.g](o);
 // 20 бросков с теми же настройками — своей таблицей (повторы сливаются в вес)
 async function toTable(o) {
   const W2 = new Map();
@@ -407,6 +404,7 @@ function resHtml() {
     act.push(`<button type="button" class="btn ghost sm" data-rg="npctable">${icon('u-table')}На стол</button>`);
   }
   if (r.wx) act.push(`<button type="button" class="btn sm" data-rg="wx">Включить на сцене</button>`);
+  if (r.title) act.push(`<button type="button" class="btn ghost sm" data-rg="tell">${icon('u-chat')}В чат</button>`);
   return `<p class="rgen-t">${r.title ? `<b>${esc(r.title)}:</b> ` : ''}${esc(r.text)}</p>${act.length ? `<div class="row gap wrap">${act.join('')}</div>` : ''}`;
 }
 async function html(o = {}) {
@@ -457,7 +455,10 @@ async function mount(root, o = {}) {
       try {
         if (k === 'tab') st.g = b.dataset.g;
         else if (k === 'roll') res = { g: st.g, r: await roll(root._o) };
-        else if (k === 'tbl') await toTable(root._o);
+        else if (k === 'tell' && res && G$.Chat) {
+          await G$.Chat.add({ kind: 'sys', who: 'Генератор: ' + res.r.title, text: res.r.text, vis: Dice.vis || 'open' });
+          return toast('Отправлено в чат');
+        } else if (k === 'tbl') await toTable(root._o);
         else if (k === 'foetable' && res && res.r.foe) await foeToTable(res.r.foe);
         else if (k === 'npcchron' && res && res.r.npc) npcToChron(res.r.npc, res.r.camp || campNow(root._o));
         else if (k === 'npctable' && res && res.r.npc) {

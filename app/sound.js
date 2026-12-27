@@ -4,6 +4,7 @@ import { TS } from './table-state.js';
 import { Modal } from './modal.js';
 import { Net } from './data-io.js';
 import { Morph } from './ui-morph.js';
+import { Queue } from './sound-queue.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ Sound: () => Sound });
 // Звук ведущего: обстановка (наборы зацикленных дорожек со своей громкостью, плавный вход и уход), панель эффектов
@@ -309,14 +310,15 @@ const Sound = (() => {
   }
 
   // ---------- музыка: плейлисты ----------
-  // играет один плейлист: по порядку, вперемешку или одна дорожка по кругу; «По кругу» — после последней снова первая
+  // играет один плейлист: по порядку, вперемешку или одна дорожка; «Список по кругу» — после последней снова первая. Что следующее — sound-queue.js
   const listOf = id => (S.lists || []).find(l => l.id === id);
-  const mus = { lid: '', idx: -1, a: null, order: [], tid: '' };
+  const mus = { lid: '', a: null, tid: '', at: -1, left: [], n: 0 };
   const musVol = () => {
     const l = listOf(mus.lid);
     if (mus.a) mus.a.volume = clamp(clamp(l ? (l.vol ?? 0.8) : 0.8) * gain() * chv('music'));
   };
   function musStop(keep) {
+    mus.n++;
     if (mus.a) {
       mus.a.onended = mus.a.onerror = null;
       mus.a.pause();
@@ -324,10 +326,7 @@ const Sound = (() => {
     }
     mus.a = null;
     mus.tid = '';
-    if (!keep) {
-      mus.lid = '';
-      mus.idx = -1;
-    }
+    if (!keep) mus.lid = '';
     redraw();
     netPush();
   }
@@ -336,23 +335,21 @@ const Sound = (() => {
     if (!l || !l.tracks.length) return toast('В плейлисте нет дорожек: добавь файлы', 'bad');
     musStop(true);
     mus.lid = lid;
-    mus.order = l.tracks.map((t, i) => i);
-    if (l.mode === 'shuffle') mus.order.sort(() => Math.random() - 0.5);
-    const at = tid ? l.tracks.findIndex(t => t.id === tid) : -1;
-    if (at >= 0) mus.order = [at, ...mus.order.filter(i => i !== at)];
-    mus.idx = 0;
-    return musTrack();
+    return musTrack(Queue.first(l, mus, tid));
   }
-  async function musTrack() {
+  async function musTrack(tid) {
     const l = listOf(mus.lid);
     if (!l) return musStop();
-    const tr = l.tracks[mus.order[mus.idx]],
-      f = tr && file(tr.fid);
-    if (!f) return musNext();
+    Queue.mark(l, mus, tid);
+    const n = ++mus.n,
+      f = file((l.tracks[mus.at] || {}).fid);
+    if (!f) return musNext(true);
     const a = new Audio(await urlOf(f));
-    if (mus.lid !== l.id) return;
+    // пока файл открывался, включили другую дорожку или остановили
+    if (mus.n !== n) return;
+    // «дальше» посреди дорожки: прежняя замолкает
+    if (mus.a) ((mus.a.onended = mus.a.onerror = null), mus.a.pause());
     mus.a = a;
-    mus.tid = tr.id;
     a.loop = l.mode === 'one';
     musVol();
     a.onended = () => musNext();
@@ -368,12 +365,8 @@ const Sound = (() => {
     musErr = err ? musErr + 1 : 0;
     // все дорожки не читаются — остановиться, а не перебирать их без конца
     if (musErr > l.tracks.length) return musStop();
-    mus.idx++;
-    if (mus.idx >= mus.order.length) {
-      if (l.loop === false) return musStop();
-      mus.idx = 0;
-    }
-    return musTrack();
+    const tid = Queue.next(l, mus);
+    return tid ? musTrack(tid) : musStop();
   }
   async function musAdd(lid) {
     const l = listOf(lid);
@@ -521,8 +514,8 @@ const Sound = (() => {
     ltrdel: (id, tid) => {
       const l = listOf(id);
       if (!l) return;
-      if (mus.tid === tid) musNext();
       l.tracks = l.tracks.filter(t => t.id !== tid);
+      if (mus.lid === id && mus.tid === tid) musNext();
       save();
       redraw();
     },
@@ -618,7 +611,9 @@ const Sound = (() => {
     if (L && k === 'lloop') L.loop = t.checked;
     if (L && k === 'lmode') {
       L.mode = t.value;
+      if (mus.lid === id) Queue.round(L, mus, mus.tid);
       if (mus.a && mus.lid === id) mus.a.loop = L.mode === 'one';
+      redraw();
     }
     if (k === 'lfind') {
       lfind = t.value.trim().toLowerCase();
@@ -809,7 +804,7 @@ const Sound = (() => {
   const MODES = [
     ['seq', 'По порядку'],
     ['shuffle', 'Вперемешку'],
-    ['one', 'Повторять одну'],
+    ['one', 'Одна дорожка по кругу'],
   ];
   const listBlock = l => {
     const on = mus.lid === l.id && mus.a;
@@ -823,7 +818,7 @@ const Sound = (() => {
               ([k, n]) => `<option value="${k}"${(l.mode || 'seq') === k ? ' selected' : ''}>${n}</option>`
             ).join(
               ''
-            )}</select><label class="chk small"><input type="checkbox" data-sv="lloop" data-id="${l.id}"${l.loop !== false ? ' checked' : ''}><span>По кругу</span></label>\
+            )}</select>${l.mode === 'one' ? '' : `<label class="chk small"><input type="checkbox" data-sv="lloop" data-id="${l.id}"${l.loop !== false ? ' checked' : ''}><span>Список по кругу</span></label>`}\
             <label class="snd-vol" data-tip="Громкость плейлиста">${icon('u-volume')}${range('lvol', l.vol ?? 0.8, l.id)}</label></div>\
             <div class="snd-row snd-lopt"><select data-sv="lfolder" data-id="${l.id}" data-tip="Папка плейлиста" aria-label="Папка плейлиста"><option value="">Без папки</option>${(
               S.lfolders || []

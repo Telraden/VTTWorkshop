@@ -387,7 +387,9 @@ const GmScreen = (() => {
             .map(
               t =>
                 `<li><span>${esc(t.name)}</span><button type="button" class="btn ghost sm" data-gk="rtroll" data-id="${esc(t.id)}">${icon('dice')}Бросить</button><button type="button" class="x" data-gk="rtdel" data-id="${esc(t.id)}" data-tip="Убрать из шпаргалок" aria-label="Убрать таблицу ${esc(t.name)}">${icon('close')}</button></li>${
-                  rolls[c.id + t.id] ? `<li class="ch-gres" aria-live="polite">${rolls[c.id + t.id].map(esc).join('<br>')}</li>` : ''
+                  rolls[c.id + t.id]
+                    ? `<li class="ch-gres" aria-live="polite">${rolls[c.id + t.id].map(esc).join('<br>')} <button type="button" class="btn ghost sm" data-gk="rttell" data-id="${esc(t.id)}">${icon('u-chat')}В чат</button></li>`
+                    : ''
                 }`
             )
             .join('')}</ul>`
@@ -716,8 +718,13 @@ const GmScreen = (() => {
     if (k === 'cheat')
       return need('cheat').then(({ Cheat }) => Cheat.open(null, null, c.eng || Cheat.engOf((book() || {}).sys) || 'gurps4'));
     if (k === 'rtroll') {
-      const out = await RTables.roll(b.dataset.id, 1);
+      const out = await RTables.roll(b.dataset.id, 1, false);
       if (out) rolls[c.id + b.dataset.id] = out;
+    }
+    if (k === 'rttell') {
+      const t = RTables.data.tables.find(x => x.id === b.dataset.id);
+      if (t && rolls[c.id + t.id]) await RTables.tell(t.name, rolls[c.id + t.id]);
+      return toast('Отправлено в чат');
     }
     if (k === 'rtdel') c.rt = (c.rt || []).filter(x => x !== b.dataset.id);
     if (k === 'ptable' || k === 'pshow' || k === 'popen' || k === 'pdel') {
@@ -883,7 +890,7 @@ const GmScreen = (() => {
     escLayer(
       () => el,
       () => close(),
-      { stop: true }
+      { stop: true, map: true }
     );
   }
   // записать недописанное сразу (уход из окна)

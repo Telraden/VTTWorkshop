@@ -107,6 +107,7 @@ contextBridge.exposeInMainWorld('api', {
   netUpload: inv('net:upload'),
   netTableHere: inv('net:tableHere'),
   netLeave: inv('net:leave'),
+  netBlind: m => ipcRenderer.send('net:blind', m),
   netChat: m => ipcRenderer.send('net:chat', m),
   netMove: m => ipcRenderer.send('net:move', m),
   netMark: m => ipcRenderer.send('net:mark', m),

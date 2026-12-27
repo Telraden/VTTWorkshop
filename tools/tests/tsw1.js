@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
   const list = await p.evaluate(async () => {
     VTT.Rules.compendium('Колющий', 'item', { side: true });
     await new Promise(r => setTimeout(r, 900));
-    return [...document.querySelectorAll('#cpSide .cp-list .cp-nm b')].map(x => x.textContent.trim());
+    return [...document.querySelectorAll('#cpSide .cp-list .cp-nm b')].map(x => x.textContent.trim()).filter(x => /^Колющий/.test(x)); // поиск смотрит и в описания: другое оружие со словом «колющий» не считается
   });
   ok(
     'лавка: «Колющий клеймор», «Колющий палаш», «Колющий полуторный меч» — по одной записи',

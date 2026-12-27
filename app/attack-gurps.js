@@ -92,6 +92,10 @@ export function gurpsRoll(c) {
     // поза цели (с. 548): лишние −2 стрелку только по торсу, паху и ногам
     postM = a.ranged && r.post && postOn(loc) ? r.post[1] : 0,
     auto = (a.ranged ? r.range + r.sm + postM : r.smM) + lp,
+    autoWhy = [...r.parts(!!a.ranged, loc), lp && { n: 'часть тела', v: lp }]
+      .filter(Boolean)
+      .map(x => `${x.n} ${sign(x.v)}`)
+      .join(', '),
     // укрытие (Basic Set, с. 407–408): наполовину открытая часть тела или стрельба сквозь укрытие — еще −2; только дальний бой
     // «по карте» (пусто): укрытие считается по стенам и токенам на линии, как у D&D (mapCover); ручной выбор — поверх, «нет» — без укрытия
     covMap = a.ranged && !t.tgcov ? mapCover(t, g, 'dnd', true) : null,
@@ -152,9 +156,7 @@ export function gurpsRoll(c) {
   bus.emit('attackRoll', { att: t, tgt: g, hit, crit, gurps: true });
   if (cfail) setTimeout(() => sfxShare('fail.mp3', 0.5, 'failSnd'), 450);
   L.push(
-    HTM`${AN}: 3d6 = ${roll} против ${tg}${auto ? ` (по цели ${sign(auto)})` : ''}${
-      manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)})` : ''
-    }\
+    HTM`${AN}: 3d6 = ${roll} против ${tg}${autoWhy ? ` (${autoWhy})` : ''}${manMod ? ` (${MAN[am][0].toLowerCase()} ${sign(manMod)})` : ''}\
       ${capWhy ? ` (${capWhy}: не выше ${cap})` : ''}${extra ? ` (${extra})` : ''}${note} \
       — ${crit ? 'критическое попадание' : hit ? 'попадание' : cfail ? 'критический промах' : 'промах'}.`
   );

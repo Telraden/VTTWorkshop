@@ -179,6 +179,24 @@ function scan() {
       if (ix * iy < 0.15 * Math.min(A.width * A.height, B.width * B.height)) continue;
       out.push(['наезд', nm(a) + ' × ' + nm(b) + ` (${Math.round(ix)}×${Math.round(iy)})`]);
     }
+  // крестик «Закрыть» нажимается всей площадью (замечание автора 27.12.2026): не меньше 24 px, сверху ничего не лежит
+  for (const el of document.querySelectorAll('button[aria-label^="Закрыть"], button.mdl-x')) {
+    const r = shown(el);
+    if (!r || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) continue;
+    if (r.width < 23.5 || r.height < 23.5) out.push(['крестик мал', nm(el) + ` (${Math.round(r.width)}×${Math.round(r.height)})`]);
+    let miss = 0,
+      by = null;
+    for (let i = 0; i < 7; i++)
+      for (let j = 0; j < 7; j++) {
+        const t = document.elementFromPoint(r.left + 1 + ((r.width - 2) * i) / 6, r.top + 1 + ((r.height - 2) * j) / 6);
+        if (!t || (t !== el && !el.contains(t))) {
+          miss++;
+          by = by || t;
+        }
+      }
+    // скругленные углы кнопки — до четырех точек
+    if (miss > 4) out.push(['крестик закрыт', nm(el) + ` (${miss} из 49 точек; сверху ${by ? nm(by) : 'край окна'})`]);
+  }
   // 4) кнопка-значок без названия, битые картинки, повтор id
   for (const el of document.querySelectorAll('button,[role=button]')) {
     if (!shown(el)) continue;
@@ -469,7 +487,7 @@ mp lvl pts cp gp sp ep pp home uvtt flac help`.split(/\s+/);
       for (const g of groups) {
         await p.evaluate(g => document.querySelector(`[data-setg="${CSS.escape(g)}"]`)?.click(), g);
         // «Обновления»: строка скачивания, как на снимке автора 16.12.2026 (в браузере скачивать нечего — та же разметка)
-        if (g === 'about')
+        if (g === 'upd')
           await p.evaluate(() => {
             const r = document.querySelector('#updRes');
             if (r) r.innerHTML = 'Скачиваю v0.049b… <progress max="100" value="16"></progress> 16%';

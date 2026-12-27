@@ -600,8 +600,13 @@ function askFlush(win, ms, why = 'stale') {
   });
 }
 function wrote(e) {
-  const id = e.sender.id,
-    upToDate = (seen.get(id) || 0) === dataVer;
+  let id = 0;
+  try {
+    id = e.sender.id;
+  } catch {
+    /* окно уже закрыто — просто новая запись */
+  }
+  const upToDate = (seen.get(id) || 0) === dataVer;
   dataVer++;
   // своя запись не делает окно устаревшим; чужие записи до нее — по-прежнему делают
   if (upToDate) seen.set(id, dataVer);
@@ -929,11 +934,7 @@ app.whenReady().then(() => {
         writeJSON(path.join(CHARS, id + '.json'), c);
         // счетчик свежести — после записи: другое окно, перечитав раньше, получило бы прежний файл и считало бы себя
         // свежим (аудит «с пристрастием», п. 10)
-        try {
-          wrote(e);
-        } catch (er) {
-          dataVer++;
-        }
+        wrote(e);
         if (NET) NET.charSaved(c);
         // номер версии — окну: иначе его копия листа помнила бы прежний номер, и следующая запись ведущего в игре
         // считалась бы записью «поверх правки игрока» (лишний снимок в истории и предупреждение)
@@ -971,11 +972,7 @@ app.whenReady().then(() => {
         if (d) files.push(d);
       }
       txWrite(files);
-      try {
-        wrote(e);
-      } catch (er) {
-        dataVer++;
-      }
+      wrote(e);
       if (NET) for (const c of chars) NET.charSaved(c);
       return chars.map(c => ({ id: c.id, updated: c.updated, rev: Number(c.rev) || 0 }));
     };
@@ -1014,12 +1011,7 @@ app.whenReady().then(() => {
       files.push({ p: kvPath(key + '-' + id), t: old && fs.existsSync(old) ? 'null' : null });
     }
     const n = txWrite(files);
-    if (n)
-      try {
-        wrote(e);
-      } catch (er) {
-        dataVer++;
-      }
+    if (n) wrote(e);
     return n;
   });
   // идущие записи персонажей — для проверки свежести другим окном (data:stale)
@@ -1422,7 +1414,13 @@ app.whenReady().then(() => {
     writeJSON,
     safeId,
     // запись из сети: окна приложения перечитают данные (тот же счетчик, что у своих записей)
-    bump: () => dataVer++,
+    // told — окна уже получили само изменение событием сети ('char') и обновили себя: свежее окно свежим и остается. Иначе каждая
+    // правка листа игроком заставляла ведущего при возврате в окно собирать стол заново, и карта отдалялась (27.12.2026)
+    bump: told => {
+      const fresh = told ? [...seen].filter(x => x[1] === dataVer).map(x => x[0]) : [];
+      dataVer++;
+      for (const id of fresh) seen.set(id, dataVer);
+    },
     openPlayerWindow,
     getPlayerWin: () => playerWin,
   });

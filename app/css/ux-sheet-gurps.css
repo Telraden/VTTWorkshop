@@ -359,6 +359,12 @@ tr[hidden] { display: none; }
 .dr-t th { font-weight: 500; font-size: 0.72rem; opacity: 0.8; }
 .dr-t tr + tr td { border-top: 1px dotted var(--ln); }
 .dr-t .dr-f td { font-weight: 700; }
+.wv-fit { margin: 0.35rem 0; font-size: 0.8rem; text-align: left; }
+.wv-fit > .wv-wh { display: block; }
+.wv-fr { display: grid; grid-template-columns: minmax(6.5rem, 34%) 1fr; gap: 0.6rem; padding: 3px 0; align-items: baseline; }
+.wv-fr + .wv-fr { border-top: 1px dotted var(--ln); }
+.wv-fr > b { font-weight: 600; }
+.wv-fr > :is(b, span) { min-width: 0; overflow-wrap: anywhere; }
 .cp-key { display: grid; gap: 2px; margin: 0.3rem 0; padding: var(--pad-box-y) var(--pad-box); border: 1px solid var(--c-line); border-radius: var(--r-md); }
 .cp-key :is(.dr-t, .wv-kv > span) { font-size: 0.85rem; }
 .cp-key .wv-kv { display: flex; justify-content: space-between; gap: 0.8rem; padding: 2px 0; }

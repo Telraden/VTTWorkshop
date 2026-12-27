@@ -4,7 +4,6 @@ import { Ammo } from './util-ammo.js';
 import { Chars, Net } from './data-io.js';
 // Кубы: выражения и броски всех систем, окно броска и лоток, корзина модификаторов и постоянные эффекты, подтверждение броска
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
-// Кубы для всех систем: Fate 4dF, d20 (D&D, PF2e) с преимуществом и степенями успеха, 3d6 под цель (GURPS), любые выражения 2d6+3, 4d6kh3, d100.
 const rollLog = [];
 const Dice = { fate: null, cur: null, ladder: null };
 const rnd = n => 1 + Math.floor(Math.random() * n);
@@ -193,7 +192,6 @@ function rollAny(spec) {
   if (G$.Influence && !fin) spec = G$.Influence.apply(spec);
   if (!spec) return null;
   const k = spec.kind || 'expr';
-  // исходный навык (до поправок) и поправки по одной — для записи в чате
   const base = k === 'gurps' ? Number(spec.target) || 10 : Number(spec.mod) || 0,
     mods = (spec.mods || []).filter(x => x && Number(x.v)).map(x => ({ n: String(x.n || ''), v: Number(x.v) }));
   if (mods.length && k !== 'expr' && !fin) {
@@ -224,6 +222,7 @@ function rollAny(spec) {
       mods.push(...fx.list.map(x => ({ n: x.name, v: x.v })));
     }
   }
+  if (G$.RollBlind && G$.RollBlind.away(spec.vis || Dice.vis, spec, k, base, mods, [bnote, fnote])) return null;
   const r = {
     title: spec.title || 'Бросок',
     detail: spec.detail || '',
@@ -243,7 +242,7 @@ function rollAny(spec) {
   Dice.cur = r;
   showRoll();
   // скрытый бросок (видимость чата не «Открыто») — звуки только у себя
-  G$.SFX_PRIVATE = !!(Dice.vis && Dice.vis !== 'open');
+  G$.SFX_PRIVATE = (spec.vis || Dice.vis || 'open') !== 'open';
   rollSound(r.log.v || '', r.notes);
   setTimeout(() => (G$.SFX_PRIVATE = false), 1000);
   // атака оружием с листа: выстрел или взмах (название оружия — до двоеточия в заголовке)
@@ -283,6 +282,7 @@ function rollAny(spec) {
         ...(r.notes.includes('Натуральная 20') ? { crit: 'n20' } : r.notes.includes('Натуральная 1') ? { crit: 'n1' } : {}),
         vis,
         who: spec.who || '',
+        col: spec.col || '',
         expr: k === 'gurps' ? '3d6 против ' + spec.target : k === 'd20' ? 'd20' : spec.expr || '',
         parts: r.res.parts,
         detail: r.detail || '',
@@ -495,7 +495,7 @@ document.addEventListener('dragstart', e => {
 escLayer(
   () => $('#bsk'),
   () => $('#bsk').remove(),
-  { stop: true }
+  { stop: true, map: true }
 );
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -754,8 +754,6 @@ const Basket = {
     it.v += d;
     if (!it.v) this.items = this.items.filter(x => x !== it);
     this.paint();
-    const h = $('.hot-bsk');
-    if (h) h.textContent = ($('#bskBtn') || {}).textContent || '±0';
   },
   take() {
     const l = this.items;
@@ -784,6 +782,7 @@ const Basket = {
     }
     const p = $('#bsk');
     if (p) p.morphHTML = this.html();
+    bus.emit('basket'); // «±0» на панели слотов и в чате — то же число (table-hotbar.js, chat.js)
   },
   html() {
     return HTM`<div class="bsk-h"><b>Модификаторы к броску</b><button type="button" class="x" data-bsk="close" data-tip="Закрыть" aria-label="Закрыть">×</button>\
@@ -887,7 +886,7 @@ const Basket = {
 document.addEventListener(
   'wheel',
   e => {
-    const t = e.target.closest && e.target.closest('#bskBtn, .hot-bsk');
+    const t = e.target.closest && e.target.closest('#bskBtn, .hot-bsk, .ch-dmod');
     if (!t || !e.deltaY) return;
     e.preventDefault();
     e.stopPropagation();

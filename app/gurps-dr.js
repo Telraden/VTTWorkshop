@@ -4,6 +4,7 @@
 // VTT Workshop © Sardor Isakhodjaev
 import { G$ } from './reg.js';
 import { HTM, Inv, esc } from './util.js';
+import { fitHtml, noteOf } from './gurps-fit.js';
 import { DMG_RU } from './gurps-names.js';
 import { locRu } from './gurps-wv-sum.js';
 
@@ -154,14 +155,12 @@ export function itemKey(S, it, raw = it) {
       )
     ),
     // заметка самой вещи — без чисел, которые уже стоят строками выше (в заметках АвПП они за обычную версию)
-    note = String(G.codesRu(raw.notes || ''))
-      .split(/;\s*/)
-      .filter(x => !(/^(Урон|Вес|Досягаемость|Парирование|Блок|СЛ|Точность|Дальность) /.test(x) || (it.dr && /^СП /.test(x))))
-      .join('; '),
+    note = noteOf(it, G.codesRu(raw.notes || '')),
     eff = f ? f.notes.filter(x => !/^\S+ качество$/.test(x)) : [],
     h = [
       drItem(it.dr),
       W.join(''),
+      fitHtml(S, it),
       row('Бонус защиты щита', it.db ? '+' + it.db : ''),
       row('ТУ', it.tl ? esc(it.tl) : ''),
       row('Вес', it.weight ? esc(weightTxt(S, null, it.weight)) : ''),

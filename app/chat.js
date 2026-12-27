@@ -1,5 +1,5 @@
-import { G$, reg } from './reg.js';
-import { HTM, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
+import { G$, bus, reg } from './reg.js';
+import { HTM, Basket, Dice, esc, icon, rollAny, toast, askOk, ok3, roll3d6 } from './util.js';
 import { partsHTML, LOC_SHORT } from './util-dice.js';
 import { applyHurt, revertHurt, safeHurt, defOptions, tgtName } from './dmg-apply.js';
 import { Chars, Net, feedWrite } from './data-io.js';
@@ -16,8 +16,8 @@ const KEY = 'chat-log',
   MAX = 500;
 const VIS = [
   ['open', 'Открыто', 'u-show', 'Бросок видят все, в том числе окно игроков'],
-  ['gm', 'Только ведущему', 'u-hide', 'Бросок видит только ведущий; в окне игроков его нет'],
-  ['blind', 'Вслепую', 'u-invisible', 'Игроки видят, что бросок был, но не результат'],
+  ['gm', 'Только ведущему', 'u-hide', 'Результат видят ведущий и тот, кто бросил; остальным — только что бросок был'],
+  ['blind', 'Вслепую', 'u-invisible', 'Результат видит только ведущий, даже если бросил игрок'],
   [
     'self',
     'Только себе',
@@ -51,12 +51,14 @@ const CMDS = [
 // В поле сразу собирается команда по режиму видимости (/roll, /gmroll, /broll, /sroll), бросает ее обычный разбор send()
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 const VIS_CMD = { open: '/roll', gm: '/gmroll', blind: '/broll', self: '/sroll' };
-const pool = { n: {}, mod: 0, cmd: '' };
+// «−», «+» и колесико здесь — модификатор следующего броска, общий с шапкой и панелью слотов (Basket; замечание автора 27.12.2026)
+const pool = { n: {}, cmd: '' };
 const poolExpr = () => {
   const s = DICE.filter(d => pool.n[d] > 0)
     .map(d => pool.n[d] + 'd' + d)
     .join('+');
-  return s && s + (pool.mod ? (pool.mod > 0 ? '+' : '-') + Math.abs(pool.mod) : '');
+  const m = Basket.sum();
+  return s && s + (m ? (m > 0 ? '+' : '-') + Math.abs(m) : '');
 };
 const poolCmd = () => (poolExpr() ? `${VIS_CMD[Dice.vis] || VIS_CMD.open} ${poolExpr()}` : '');
 // грани кубиков (свои рисунки): контур по форме кубика, число граней внутри
@@ -72,7 +74,7 @@ const DIE_SHAPE = {
 const dieSvg = d => `<svg class="ch-dsvg" viewBox="0 0 32 32" aria-hidden="true">${DIE_SHAPE[d]}</svg>`;
 function poolHtml() {
   const any = !!poolExpr(),
-    m = pool.mod;
+    m = Basket.sum();
   return `<div class="ch-dice" role="group" aria-label="Кубики: щелчок добавляет, правый щелчок убирает"><span class="ch-dset">${DICE.map(
     d => {
       const n = pool.n[d] || 0;
@@ -80,7 +82,7 @@ function poolHtml() {
     }
   ).join(
     ''
-  )}</span><span class="ch-dact"><span class="ch-dmod" role="group" aria-label="Модификатор"><button type="button" data-chdmod="-1" data-tip="Модификатор −1" aria-label="Модификатор минус 1">−</button><output aria-label="Модификатор">${m > 0 ? '+' + m : m < 0 ? '−' + -m : '±0'}</output><button type="button" data-chdmod="1" data-tip="Модификатор +1" aria-label="Модификатор плюс 1">+</button></span><button type="button" class="ch-dx" data-chdpool="clear" data-tip="Убрать все кубики" aria-label="Убрать все кубики"${any || m ? '' : ' disabled'}>×</button><button type="button" class="btn sm ch-droll" data-chdpool="roll"${any ? '' : ' disabled'}>${icon('dice')}Бросить</button></span></div>`;
+  )}</span><span class="ch-dact"><span class="ch-dmod" role="group" aria-label="Модификатор"><button type="button" data-chdmod="-1" data-tip="К следующему броску: −1. Колесико мыши — тоже, с Shift по 5" aria-label="Модификатор минус 1">−</button><output aria-label="Модификатор">${m > 0 ? '+' + m : m < 0 ? '−' + -m : '±0'}</output><button type="button" data-chdmod="1" data-tip="К следующему броску: +1. Колесико мыши — тоже, с Shift по 5" aria-label="Модификатор плюс 1">+</button></span><button type="button" class="ch-dx" data-chdpool="clear" data-tip="Убрать кубики и модификатор" aria-label="Убрать кубики и модификатор"${any || m ? '' : ' disabled'}>×</button><button type="button" class="btn sm ch-droll" data-chdpool="roll"${any ? '' : ' disabled'}>${icon('dice')}Бросить</button></span></div>`;
 }
 // набор изменился: панель и команда в поле (подпись после команды, набранная вручную, сохраняется)
 function poolSync() {
@@ -108,9 +110,10 @@ function poolSync() {
   }
   pool.cmd = next;
 }
+bus.on('basket', () => poolSync());
 function poolReset() {
   pool.n = {};
-  pool.mod = 0;
+  Basket.take(); // перерисует и панель: событие basket
   poolSync();
   pool.cmd = '';
 }
@@ -152,13 +155,9 @@ const head = (m, extra = '') =>
       ? `<small class="ch-net" data-tip="Запись пришла по сети от этого игрока"${netCol(m) ? ` style="color:${netCol(m)}"` : ''}> · игрок ${esc(m.net)}</small>`
       : ''
   }${
-    // бросок игрока по сети: кубики бросало его приложение (аудит 5, п. 21)
-    m.kind === 'roll' && m.net && m.net !== '@gm' && m.net !== 'ведущий'
-      ? `<small class="ch-netroll" data-tip="Кубики бросило приложение игрока, а не ведущего">по сети</small>${
-          m.diceBad !== undefined
-            ? `<small class="ch-netbad" data-tip="Итог броска не равен сумме граней">${icon('u-warning')}итог не сходится с кубиками (по граням ${esc(String(m.diceBad))})</small>`
-            : ''
-        }`
+    // кубики игрока бросало его приложение: предупреждение, если итог не сходится (пометка «по сети» убрана автором 27.12.2026)
+    m.kind === 'roll' && m.net && m.net !== '@gm' && m.net !== 'ведущий' && m.diceBad !== undefined
+      ? `<small class="ch-netbad" data-tip="Итог броска не равен сумме граней">${icon('u-warning')}итог не сходится с кубиками (по граням ${esc(String(m.diceBad))})</small>`
       : ''
   }${extra}<span class="ch-t" data-tip="${esc(full(m.t))}" data-t="${esc(String(m.t))}">${ago(m.t)}</span><button type="button" class="ch-del" data-chdel="${esc(m.id)}" data-tip="Удалить запись" aria-label="Удалить запись">×</button></div>`;
 // все окна приложения (стол, лист в отдельном окне, окно игроков) видят одну ленту: запись расходится по каналу,
@@ -650,6 +649,7 @@ document.addEventListener('vtt-roll', e => {
     ...(r.crit ? { crit: r.crit } : {}),
     ...(r.dl ? { dl: String(r.dl).slice(0, 60) } : {}),
     vis: r.vis || 'open',
+    ...(r.col ? { netColor: r.col } : {}),
     parts: r.parts ? partsHTML(r.parts) : '',
     detail: r.detail || '',
     ...(r.dmg ? { dmg: String(r.dmg).slice(0, 80) } : {}),
@@ -882,7 +882,7 @@ document.addEventListener('click', e => {
   if (b.dataset.chdie) {
     const d = b.dataset.chdie;
     pool.n[d] = Math.min(50, (pool.n[d] || 0) + 1);
-  } else if (b.dataset.chdmod) pool.mod = Math.max(-99, Math.min(99, pool.mod + Number(b.dataset.chdmod)));
+  } else if (b.dataset.chdmod) return Basket.nudge(Number(b.dataset.chdmod));
   else if (b.dataset.chdpool === 'clear') {
     poolReset();
     const ta = document.querySelector('#chat [data-chin]');

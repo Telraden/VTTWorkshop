@@ -206,6 +206,13 @@ const FIX = path.join(__dirname, 'fixtures', 'tiny.dd2vtt');
     await p.waitForTimeout(500);
     ok('«только в бою»: вне боя слова нет', (await word()) === null, String(await word()));
 
+    // ---------- полоски персонажей: по умолчанию игроки чужих не видят (27.12.2026) ----------
+    ok('полоски персонажей: по умолчанию «каждый видит только свои»', (await p.$eval('[data-ts="allyBars"]', x => x.value)) === '');
+    await p.selectOption('[data-ts="allyBars"]', 'num');
+    await p.waitForTimeout(500);
+    ok('полоски персонажей: настройка дошла до окна игроков', await pl.evaluate(() => VTT.Table._dbg().sc.allyBars === 'num'));
+    await p.selectOption('[data-ts="allyBars"]', '');
+
     // ---------- лента очереди ----------
     await tab('combat');
     await p.click('[data-tcstart]');

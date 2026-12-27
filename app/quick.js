@@ -345,7 +345,7 @@ const Quick = (() => {
   escLayer(
     () => el,
     () => toggle(false),
-    { stop: true }
+    { stop: true, map: true }
   );
   // при открытии листа быстрый лист переключается на этого персонажа
   function follow(ch) {
@@ -746,7 +746,8 @@ const Quick = (() => {
       if (document.querySelector('.tb-hud')) return false;
       const top = topWin();
       if (top) winClose(top.id);
-    }
+    },
+    { map: true }
   );
   // повторить нажатие кнопки быстрого листа для персонажа (панель быстрых действий стола)
   async function replay(id, attrs) {

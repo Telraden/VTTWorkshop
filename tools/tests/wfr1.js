@@ -122,6 +122,43 @@ const region = (p, sel) =>
   // стол
   await p.evaluate(() => VTT.go('table'));
   await W(2000);
+  // крестики окон (замечание автора 27.12.2026): не под кнопками Windows и не в области, за которую тянут окно
+  const crosses = () =>
+    p.evaluate(() => {
+      const H = document.documentElement,
+        right = parseInt(getComputedStyle(H).getPropertyValue('--wco-r')) || 0,
+        h = parseInt(getComputedStyle(H).getPropertyValue('--wco-h')) || 0,
+        top = document.querySelector('.top').getBoundingClientRect(),
+        drag = !H.classList.contains('wf-nodrag'),
+        bad = [];
+      let n = 0;
+      for (const el of document.querySelectorAll('button[aria-label^="Закрыть"]')) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || el.closest('.top') || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue;
+        n++;
+        const who = (el.closest('[id]') || el).id || el.className;
+        if (r.right > innerWidth - right && r.top < h) bad.push(who + ': под кнопками Windows');
+        let cut = false;
+        for (let a = el; a; a = a.parentElement) if (getComputedStyle(a).getPropertyValue('-webkit-app-region') === 'no-drag') cut = true;
+        if (drag && !cut && r.top < top.bottom && r.left < top.right) bad.push(who + ': в области перетаскивания');
+      }
+      return { n, bad };
+    });
+  for (const [nm, f] of [
+    ['«Что нового»', () => VTT.Welcome.whatsNew()],
+    ['«Таблицы»', () => VTT.RTables.open()],
+    ['экран ведущего', () => VTT.GmScreen.open()],
+    ['меню', () => VTT.MainMenu.open()],
+    ['высокое окно', () => VTT.Modal.open('<h2>Проверка</h2><div style="height:2000px"></div>', 'wide')],
+  ]) {
+    await p.evaluate(`(${f})()`).catch(e => ok('без рамки: ' + nm + ' открылось', false, e.message.slice(0, 120)));
+    await W(1300);
+    const c = await crosses();
+    ok(`без рамки: ${nm} — крестик нажимается`, (c.n > 0 || nm === 'меню') && !c.bad.length, JSON.stringify(c));
+    if (nm === 'экран ведущего') await p.evaluate(() => VTT.GmScreen.close());
+    for (let i = 0; i < 3; i++) await p.keyboard.press('Escape');
+    await W(400);
+  }
   await p.screenshot({ path: path.join(SHOTS, 'frameless-table.png') });
   // настройки: ряд «Окно приложения»
   await p.evaluate(() => VTT.go('about'));

@@ -4,7 +4,7 @@ import { TS } from './table-state.js';
 import { G$ } from './reg.js';
 import { Conds } from './conds.js';
 import { sideOf } from './token-side.js';
-import { coverByShare, flankLine, rangeModBy, segCircle } from './combat.js';
+import { coverByShare, flankLine, postOn, rangeModBy, segCircle } from './combat.js';
 import { Terrain } from './terrain.js';
 
 // h — функции стола: tc, cell, cast, cellsD, blockers, eyes, tokH
@@ -42,14 +42,29 @@ export function makeTarget(h) {
     const P = smPost(g),
       // размер в ближнем бою: обычно размер цели; с настройкой сцены — разница размеров цели и атакующего (как в GURPS Game Aid)
       own = TS.sc.relSM ? smPost(t).sm : 0;
-    return { g, dist, yd: Math.round(yd * 10) / 10, up: Math.round(up * 10) / 10, range: rangeMod(yd), ...P, smM: P.sm - own };
+    const r = { g, dist, yd: Math.round(yd * 10) / 10, up: Math.round(up * 10) / 10, range: rangeMod(yd), ...P, smM: P.sm - own };
+    // те же поправки по одной — в запись броска (замечание автора 27.12.2026: одной суммой не видно, учтен ли размер).
+    // Дальний бой и заклинание-снаряд: дальность + размер + поза (поза — только по торсу, паху и ногам, с. 548); ближний — размер
+    r.parts = (ranged, loc) =>
+      (ranged
+        ? [
+            [`дальность ${String(r.yd).replace('.', ',')} ярд.`, r.range],
+            ['размер цели', r.sm],
+            r.post && postOn(loc) && ['цель ' + r.post[0], r.post[1]],
+          ]
+        : [[TS.sc.relSM ? 'разница размеров' : 'размер цели', r.smM]]
+      )
+        .filter(x => x && x[1])
+        .map(([n, v]) => ({ n, v }));
+    return r;
   }
   // размер и поза токена как поправки стрелку (Basic Set, с. 551)
   function smPost(g) {
     const gch = g.charId && chars[g.charId],
       sm = Number(gch ? gch.data.sm || 0 : g.sm || 0) || 0,
       C = gch ? gch.data.conds || [] : g.conds || [],
-      has = id => C.some(c => c.id === id);
+      // у игрока в сетевой игре листа врага нет: размер и поза приходят готовыми (net-view.js, table-pub.js)
+      has = id => C.some(c => c.id === id) || (!gch && g.pose === id);
     const post = has('prone')
       ? ['лежит', -2]
       : has('crawl')

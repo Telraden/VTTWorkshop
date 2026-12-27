@@ -2,6 +2,7 @@ import { TS, scr } from './table-state.js';
 import { G$ } from './reg.js';
 import { HTM, esc, icon } from './util.js';
 import { Pop } from './table-pop.js';
+import { healthHTML } from './table-player.js';
 import { SIDES, sideDef, sideName } from './token-side.js';
 // Стол: компактные окна у места действия (table-pop.js) — атака по цели, настройки токена, быстрые настройки сцены.
 // Поля и кнопки в них те же, что в боковой панели (те же data-атрибуты), поэтому разбирают их обычные обработчики стола.
@@ -103,17 +104,7 @@ function makeMenus(T) {
         HTM`<label class="f">Видимость сетки<input type="range" min="0" max="0.6" step="0.02" data-tg="alpha" value="${sc.grid.alpha}"></label>\
           <label class="chk"><input type="checkbox" data-ts="outdoor"${sc.outdoor ? ' checked' : ''}><span>Сцена на улице</span></label>\
           <label class="chk"><input type="checkbox" data-ts="bigLabels"${sc.bigLabels ? ' checked' : ''}><span>Крупные подписи</span></label>\
-          <label class="f" data-tip="Что игроки видят о здоровье противников: по умолчанию ничего, только арт">Здоровье противников<select data-ts="hpWords">${opt(
-            [
-              ['', 'не показывать, только арт'],
-              ['bars', 'полосками без чисел'],
-              ['on', 'словами'],
-              ['combat', 'словами, только в бою'],
-              ['seg', 'полосой из 4 делений'],
-              ['segc', 'полосой из 4 делений, только в бою'],
-            ],
-            sc.hpWords
-          )}</select></label>\
+          ${healthHTML(sc, opt)}\
           <div class="row gap"><button type="button" class="btn ghost sm" data-popgo="scenes">${icon('settings')}Все настройки сцены</button></div>`
       )}`;
     const box = Pop.open(anchor, html, { title: 'Сцена: ' + (sc.name || ''), id: 'scq', cls: 'tb-pop-scq' });

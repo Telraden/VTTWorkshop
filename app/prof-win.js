@@ -18,6 +18,7 @@ import { Chars } from './data-io.js';
 import { chCap } from './sys-ui.js';
 import { wvMoney, wvLoad } from './gurps-wv-sum.js';
 import { drItem } from './gurps-dr.js';
+import { fitHtml, noteOf } from './gurps-fit.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
 // fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
@@ -230,9 +231,12 @@ const key = x => (x.i >= 0 ? 'i:' + x.i : 'c:' + C().rkey(x.r));
 
 // описание вещи без служебной части («Профессия: …. Ингредиенты: …», «Выход: …»)
 const descOf = it =>
-  String((it && it.notes) || '')
-    .split(/\s*Профессия:/)[0]
-    .trim();
+  noteOf(
+    it || {},
+    String((it && it.notes) || '')
+      .split(/\s*Профессия:/)[0]
+      .trim()
+  );
 
 // круг ингредиентов: вещь посередине, ингредиенты по кругу «есть/нужно» (нехватка — красным), линии — звезда по числу ингредиентов
 function ringHtml(S, D, r, it, s) {
@@ -288,7 +292,7 @@ function cardHtml(S, D, p, x, s, it) {
     .join('');
   return `<div class="wv-tip pw-res" aria-live="polite"><div class="wv-th">${art(it && it.icon, 'lg')}<div><h3>${esc(r.name)}${
     K.outOf(r) > 1 ? ' ×' + K.outOf(r) : ''
-  }</h3><small>${esc([sec, sub].filter(Boolean).join(' · '))}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${it && G ? row('Вес', esc(G.wf(S, D, it.weight))) : ''}${it && G ? row('Цена', esc(G.pf(S, it))) : ''}${row(
+  }</h3><small>${esc([sec, sub].filter(Boolean).join(' · '))}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${it && G ? fitHtml(S, it) : ''}${drItem(dr)}${it && G ? row('Вес', esc(G.wf(S, D, it.weight))) : ''}${it && G ? row('Цена', esc(G.pf(S, it))) : ''}${row(
     'Ступень',
     `<span class="${s.tierOk ? '' : 'bad'}">${esc(K.tierName(r.tier))}</span>`
   )}${r.key !== undefined || r.vname ? row(r.vname ? 'Материал' : 'Металл', esc(K.mlabel(S, r).toLowerCase())) : ''}${

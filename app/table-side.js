@@ -2,12 +2,13 @@ import { TS, keysText } from './table-state.js';
 import { G$, bus } from './reg.js';
 import { Morph } from './ui-morph.js';
 import { HTM, $, $$, esc, icon, toast, uiIcon } from './util.js';
-import { Pop, tbIcon } from './table-pop.js';
+import { tbIcon } from './table-pop.js';
 import { CalEdit } from './cal-edit.js';
 import { Dir } from './dir-list.js';
+import * as Acc from './table-access.js';
 import { Party } from './party.js';
 import { PNotes } from './party-notes.js';
-import { Chars, Net } from './data-io.js';
+import { Net } from './data-io.js';
 // Стол: правая боковая панель, как в Foundry — полоска значков-вкладок и панель активной вкладки.
 // Вкладки: чат, бой, сцены, персонажи, выбранный токен, журналы, справочник, музыка, настройки стола.
 // Содержимое вкладок «Бой», «Сцены» и «Токен» рисует table-panels.js (panel()); здесь — остальные вкладки и переключение.
@@ -31,7 +32,13 @@ function makeSide(T) {
   const { ui } = TS;
   ui.tab = ui.tab || 'token';
   // папки и поиск во вкладках «Персонажи» и «Журналы» (dir-list.js); папки хранятся вместе со столом
-  Dir.on('actors', { store: () => TS.store, save: () => T.save(), render: () => render('actors'), q: v => (ui.actQ = v) });
+  Dir.on('actors', {
+    store: () => TS.store,
+    save: () => T.save(),
+    render: () => render('actors'),
+    q: v => (ui.actQ = v),
+    put: (id, f) => Acc.intoFolder(id, f, () => render('actors')),
+  });
   Dir.on('journal', { store: () => TS.store, save: () => T.save(), render: () => render('journal'), q: v => (ui.jrQ = v) });
   // портреты для списка персонажей: список с диска их не несет — читаются один раз
   const pics = new Map();
@@ -165,6 +172,9 @@ function makeSide(T) {
       extra: B
         ? `<label class="chk small"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
         : '',
+      // видимость папки целиком — та же дверь, что у персонажа
+      fbtn: f =>
+        `<button type="button" class="x${f.acc ? ' set' : ''}${Acc.shut(f.acc) ? '' : ' on'}" data-tactfacc="${esc(f.id)}" data-tip="${esc(Acc.folderTitle(f))}" aria-label="Кто из игроков видит папку">${uiIcon('u-lock-doors')}</button>`,
       q: ui.actQ || '',
       ph: 'Найти по имени',
       empty: 'Нет персонажей',
@@ -221,23 +231,14 @@ function makeSide(T) {
       <button type="button" class="btn ghost sm" data-tactnew="1">${icon('plus')}Новый персонаж</button></div>`;
   }
   const HTML_ACTOR = (c, pic, here, sys, ini, inParty) =>
-    HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}" data-tip="Открыть окно персонажа; перетащи на карту, чтобы поставить токен">\
+    HTM`<li><button type="button" class="tb-actor" draggable="true" data-tactor="${c.id}">\
       <span class="ava">${pic ? `<img src="${esc(pic)}" alt="">` : ini(c.name)}</span><span class="tb-an"><b>${esc(c.name || 'Без имени')}</b><small class="muted">${G$.GURPS4 && G$.GURPS4.avClassIco ? G$.GURPS4.avClassIco(c) : ''}${esc(sys)}${
         here ? ' · на сцене' : ''
       }</small></span></button>\
       <button type="button" class="x${inParty ? ' on' : ''}" data-tactpart="${c.id}" data-on="${inParty ? 0 : 1}" data-tip="${inParty ? 'В партии. Щелчок — убрать' : 'Добавить в партию кампании'}" aria-label="Партия">${icon('u-party')}</button>\
       <button type="button" class="x" data-tactadd="${c.id}" data-tip="Поставить токен в центр карты" aria-label="Поставить токен">${icon('plus')}</button>\
-      <button type="button" class="x${c.netAccess && c.netAccess.mode && c.netAccess.mode !== 'hidden' ? ' on' : ''}" data-tactacc="${c.id}" data-tip="${esc(accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" data-tip="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button></li>`;
-  // доступ игроков сетевой игры к персонажу (c.netAccess): без пометки — НИП ведущего (игрокам не виден, 20.12.2026) /
-  // все видят и берут (mode all) / только выбранные по нику / скрыт
-  const accTitle = c => {
-    const A = c.netAccess || {};
-    return !A.mode || A.mode === 'hidden'
-      ? 'НИП: игроки не видят и не могут взять. Щелчок — выдать игроку'
-      : A.mode === 'owners'
-        ? `Закреплен за: ${(A.who || []).join(', ') || 'никем'}; другим игрокам видны только портрет и внешность. Щелчок — изменить`
-        : 'Игроки: видят все, взять может любой. Щелчок — изменить';
-  };
+      <button type="button" class="x${Acc.shut(c.netAccess) ? '' : ' on'}" data-tactacc="${c.id}" data-tip="${esc(Acc.accTitle(c))}" aria-label="Кто из игроков видит и берет">${uiIcon('u-lock-doors')}</button>      <button type="button" class="x" data-tactsheet="${c.id}" data-tip="Открыть полный лист в отдельном окне (стол остается)" aria-label="Полный лист">${icon('sheet')}</button>\
+      <button type="button" class="x" data-tactdel="${c.id}" data-tip="Удалить персонажа (в корзину, можно вернуть)" aria-label="Удалить персонажа">×</button></li>`;
   // вкладка «Журналы»: записи кампании с папками и поиском, создать запись; ниже — таблицы, итоги, нити и часы
   // записки партии: игроку за столом ведущего — видимые ему; ведущему — все записки кампании; копия без связи — для чтения
   let pnReady = false,
@@ -451,47 +452,20 @@ function makeSide(T) {
       render('actors');
       return true;
     }
+    const again = store => {
+      if (store) T.save();
+      render('actors');
+    };
     if (d.tactacc) {
-      const ch = TS.chars[d.tactacc] || (await api.charLoad(d.tactacc));
-      if (!ch) return true;
-      const A = ch.netAccess || { mode: '', who: [] },
-        st = Net.has('status') ? await Net.send('status').catch(() => null) : null,
-        online = ((st && st.host && st.host.players) || []).map(p => p.name).filter(Boolean),
-        names = [...new Set([...online, ...(A.who || [])])];
-      const html = HTM`<div class="tb-acc"><label class="chk"><input type="radio" name="tacc" value="npc"${!A.mode || A.mode === 'hidden' ? ' checked' : ''}><span>НИП: только ведущему, игроки не видят и не берут</span></label>        <label class="chk"><input type="radio" name="tacc" value="all"${A.mode === 'all' ? ' checked' : ''}><span>Видят все игроки, взять может любой</span></label>        <label class="chk"><input type="radio" name="tacc" value="owners"${A.mode === 'owners' ? ' checked' : ''}><span>Закреплен за выбранными игроками: они берут и правят, остальные видят только портрет и внешность</span></label>        <div class="tb-acc-who">${names
-        .map(
-          n =>
-            `<label class="chk"><input type="checkbox" data-taccwho="${esc(n)}"${(A.who || []).includes(n) ? ' checked' : ''}><span>${esc(n)}${online.includes(n) ? '' : ' <small class="muted">(не в игре)</small>'}</span></label>`
-        )
-        .join(
-          ''
-        )}<input data-taccnew="1" placeholder="Ник игрока" aria-label="Ник игрока" style="max-width:12rem"></div>        <div class="row gap"><button type="button" class="btn sm" data-taccok="1">Сохранить</button></div>        <p class="small muted">Игрок может взять только доступных ему персонажей.</p></div>`;
-      const box = Pop.open(b, html, { title: 'Игроки: ' + (ch.name || 'персонаж'), id: 'acc-' + ch.id });
-      if (box)
-        box.addEventListener('click', async e => {
-          if (!e.target.closest('[data-taccok]')) return;
-          const mode = (box.querySelector('input[name="tacc"]:checked') || {}).value || 'npc',
-            who = [...box.querySelectorAll('[data-taccwho]:checked')].map(x => x.dataset.taccwho),
-            extra = String((box.querySelector('[data-taccnew]') || {}).value || '').trim();
-          if (extra) who.push(extra.slice(0, 40));
-          // ники самого хозяина (self, net-main.js) остаются: по ним без ключа приложения персонажа не взять
-          ch.netAccess =
-            mode === 'npc' ? undefined : { mode, who: mode === 'all' ? [] : [...new Set(who)], ...(A.self ? { self: A.self } : {}) };
-          if (!ch.netAccess) delete ch.netAccess;
-          await Chars.save(ch);
-          const r = (TS.roster || []).find(x => x.id === ch.id);
-          if (r) r.netAccess = ch.netAccess;
-          if (Net.has('access')) Net.send('access');
-          Pop.close();
-          render('actors');
-          toast(
-            mode === 'all'
-              ? 'Персонаж доступен всем игрокам'
-              : mode === 'npc'
-                ? 'НИП: игроки его не видят'
-                : `Персонаж выдан: ${who.join(', ') || 'никому'}`
-          );
-        });
+      await Acc.charAcc(b, d.tactacc, again);
+      return true;
+    }
+    if (d.tactfacc) {
+      await Acc.folderAcc(b, d.tactfacc, again);
+      return true;
+    }
+    if (d.tactdel) {
+      await Acc.dropChar(d.tactdel, again);
       return true;
     }
     if (d.tactsheet) {

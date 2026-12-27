@@ -1,5 +1,5 @@
 import { TS, can } from './table-state.js';
-import { G$, reg } from './reg.js';
+import { G$, bus, reg } from './reg.js';
 import { HTM, alignTo, snapPx, $, $$, esc, icon, rollAny, rollConfirm, toast } from './util.js';
 import { FOM2 } from './engine-fom2.js';
 import { Vfx } from './table-vfx.js';
@@ -402,16 +402,7 @@ async function mount(el) {
   });
 }
 // «±0» на панели повторяет кнопку модификаторов в шапке
-if (typeof MutationObserver !== 'undefined')
-  setTimeout(() => {
-    const b = $('#bskBtn');
-    if (b)
-      new MutationObserver(() => $$('[data-thbsk]').forEach(x => (x.textContent = b.textContent))).observe(b, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-  }, 0);
+bus.on('basket', () => $$('[data-thbsk]').forEach(x => (x.textContent = ($('#bskBtn') || {}).textContent || '±0')));
 // клавиши: 1…0 — ячейки текущего набора, Shift+цифра — набор (у ведущего и сетевого игрока, вне полей ввода)
 document.addEventListener('keydown', e => {
   if (!host || !host.isConnected || !can('hotbar') || !H || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;

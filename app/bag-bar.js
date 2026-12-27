@@ -710,7 +710,8 @@ escLayer(
       return void draw();
     }
     shut(k);
-  }
+  },
+  { map: true }
 );
 document.addEventListener('keydown', e => {
   const w = winOf(e.target);

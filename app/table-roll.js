@@ -46,8 +46,7 @@ function atkNow(spec) {
     }
     me.tgt = prev;
     const rng = spec.ranged || (spec.tags || []).includes('ratk');
-    const auto = r ? (rng ? (r.range || 0) + (r.sm || 0) + (r.post ? r.post[1] : 0) : r.smM || 0) : 0;
-    if (auto) out.mods = [...(out.mods || []), { n: rng ? 'по цели: дальность, размер, поза' : 'по цели: размер', v: auto, tgtm: 1 }];
+    if (r && r.parts) out.mods = [...(out.mods || []), ...r.parts(rng, spec.dloc).map(x => ({ ...x, tgtm: 1 }))];
     // темнота и свет у цели (light-fx.js; Basic Set, с. 394): штраф атаке GURPS
     if (
       r &&

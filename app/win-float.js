@@ -147,8 +147,9 @@ function save(el) {
   store(k, v);
 }
 function restore(el) {
-  const r0 = regOf(el),
-    v = load(keyOf(el, r0));
+  const r0 = regOf(el);
+  if (!r0) return; // окно закрыли раньше, чем дошла очередь до его места (журнал ошибок 27.12.2026: reading 'key')
+  const v = load(keyOf(el, r0));
   if (!v) return clamp(el);
   if (r0.dock === 'right') {
     if (!v.def && v.w) setBox(el, null, null, v.w, null);
@@ -253,9 +254,11 @@ mo.observe(document.body || document.documentElement, { childList: true, subtree
 
 // ---------- мышь: край — размер, заголовок — место ----------
 // какой край под точкой: '', 'n', 'se'…
-function edgeAt(el, x, y) {
+// t — что под точкой: кнопка у края (крестик) остается кнопкой, край под ней размер не тянет (замечание автора 27.12.2026)
+function edgeAt(el, x, y, t) {
   const r0 = regOf(el);
   if (!r0 || !r0.edgeSet) return '';
+  if (t && t.closest && t.closest('button, a[href]')) return '';
   const r = el.getBoundingClientRect();
   if (x < r.left || x > r.right || y < r.top || y > r.bottom) return '';
   let v = '',
@@ -293,7 +296,7 @@ document.addEventListener(
     let el = g ? g._wfFor : winAt(e.target);
     if (!el) return;
     const r0 = regOf(el);
-    const d = g ? 'se' : edgeAt(el, e.clientX, e.clientY);
+    const d = g ? 'se' : edgeAt(el, e.clientX, e.clientY, e.target);
     let mode = '';
     if (d) mode = 'size';
     else {
@@ -320,7 +323,7 @@ document.addEventListener(
       // курсор над краем окна
       if (e.buttons) return;
       const el = winAt(e.target);
-      return setCursor(el ? edgeAt(el, e.clientX, e.clientY) : e.target.closest && e.target.closest('.wf-grip') ? 'se' : '');
+      return setCursor(el ? edgeAt(el, e.clientX, e.clientY, e.target) : e.target.closest && e.target.closest('.wf-grip') ? 'se' : '');
     }
     const { el, r } = drag,
       r0 = regOf(el),

@@ -60,7 +60,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       'окно «Таблицы»: список «Генераторы», генератор справа без своих вкладок',
       (await p.$$('.rt-gl [data-rt="gen"]')).length === 5 && !(await p.$('.rt-gen .rgen-tabs'))
     );
-    const chat0 = await p.evaluate(() => (VTT.Chat && VTT.Chat.list ? VTT.Chat.list().length : -1));
+    const chat0 = await p.evaluate(() => (VTT.Chat ? VTT.Chat.msgs.length : -1));
     const bad = [];
     for (const sys of ['gurps4', 'avpp', 'dnd2024', 'pf2e']) {
       await sel('sys', sys);
@@ -133,7 +133,11 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await sel('eff', 'trap');
     const tr = await roll();
     ok('PF2e: ловушка из снаряжения', !/ничего нет/.test(tr), tr);
-    ok('итоги уходят в чат', await p.evaluate(n => n < 0 || VTT.Chat.list().length > n, chat0));
+    const chatN = () => p.evaluate(() => VTT.Chat.msgs.length);
+    ok('итоги в чат сами не уходят', (await chatN()) === chat0, `${chat0} → ${await chatN()}`);
+    await p.click('[data-rg="tell"]');
+    await p.waitForTimeout(200);
+    ok('«В чат» отправляет один итог', (await chatN()) === chat0 + 1);
     // «В мои таблицы»
     await sel('sys', 'avpp');
     await tab('name');

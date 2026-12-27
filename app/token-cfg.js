@@ -19,7 +19,7 @@ const TABS = [
 ];
 // кто видит числа на полосках токена (table-draw.js, drawBars)
 const NUMS = [
-  ['', 'по умолчанию: ведущий; игроки — у персонажей'],
+  ['', 'по умолчанию: ведущий и хозяин, остальные — по настройке сцены'],
   ['all', 'все'],
   ['own', 'ведущий и владелец'],
   ['gm', 'только ведущий'],
@@ -250,7 +250,8 @@ function makeTokCfg(T) {
       const a = document.activeElement;
       if (!(W.el.contains(a) || !a || a === document.body)) return false;
       close();
-    }
+    },
+    { out: () => close() }
   );
   const TokCfg = {
     open,

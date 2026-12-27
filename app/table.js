@@ -5,6 +5,7 @@ import { makePush } from './table-push.js';
 import { makeAttack } from './attack.js';
 import { makeDraw } from './table-draw.js';
 import { makeInput } from './table-input.js';
+import { keepMoves } from './table-keymove.js';
 import { makeEvents } from './table-events.js';
 import { makePanels } from './table-panels.js';
 import { makeZones } from './table-zones.js';
@@ -912,10 +913,11 @@ const Table = (() => {
 
   const { drawTpl, cellsD, pathCells, mSnapPt, snap, tokenAt, lightAt, wallAt, inTpl } = makeRuler(T);
   Object.assign(T, { inTpl, tpl: makeTpl(T), lamp: makeLamp(T) });
-  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit } = makeInput(T);
+  const { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit, wallHit } = makeInput(T);
   T.moveLimit = moveLimit;
   makeHoldPing(T);
   T.stepTo = stepTo;
+  T.wallHit = wallHit;
   function setTool(t) {
     const was = TS.tool;
     TS.tool = t;
@@ -1201,7 +1203,13 @@ const Table = (() => {
     needThen();
   };
   // net — стол ведущего у игрока в сетевой игре ({ scene, chars }): свои сцены игрока не загружаются и не сохраняются
-  async function open(el, camp, net) {
+  // открытия стола — по одному: свой стол, который еще грузится с диска, иначе лег бы поверх уже пришедшего стола ведущего
+  // (игрок подключился — и видел свою сцену с кнопками ведущего; 27.12.2026)
+  let openQ = Promise.resolve();
+  const inTurn = f => (openQ = openQ.catch(() => {}).then(f));
+  const open = (...a) => inTurn(() => openTable(...a)),
+    openNet = el => inTurn(() => openNetTable(el));
+  async function openTable(el, camp, net) {
     TS.root = el;
     // игрок в сетевой игре: права игрока уже при сборке экрана — элементы ведущего не рисуются (can())
     const wasNet = TS.netp;
@@ -1437,7 +1445,13 @@ const Table = (() => {
       draw();
     });
     TS.ro.observe(TS.cv);
-    setTimeout(fit, 30);
+    // вернулись на стол с другого экрана: вид той же сцены — как оставили (27.12.2026); первый раз и другая карта — вписать
+    setTimeout(() => {
+      const V = TS.sc && TS.viewBy && TS.viewBy[TS.sc.id];
+      if (!V || V.w !== TS.sc.w || V.h !== TS.sc.h || !(V.s > 0)) return fit();
+      Object.assign(TS.view, { x: V.x, y: V.y, s: V.s });
+      draw();
+    }, 30);
     setTool(TS.tool);
     TS.root.onclick = onClick;
     TS.root.oninput = e => onField(e, false);
@@ -1472,6 +1486,8 @@ const Table = (() => {
     const W = TS.cv.clientWidth,
       H = TS.cv.clientHeight;
     TS.cvSz = { W, H };
+    // стол собрали, пока окно было свернуто: карта вписывается, как только у холста есть размер
+    if (W && H && !(TS.view.s > 0)) T.fit();
   }
   // высота стола — ровно до низа окна: страница не листается, панели листаются внутри себя
   function layout() {
@@ -1514,6 +1530,7 @@ const Table = (() => {
     new MutationObserver(() => {
       if (document.body.classList.contains('tb-on') && !(TS.root && TS.root.isConnected && $('.tb', TS.root))) {
         document.body.classList.remove('tb-on');
+        if (TS.sc) (TS.viewBy = TS.viewBy || {})[TS.sc.id] = { ...TS.view, w: TS.sc.w, h: TS.sc.h };
         // компактное окно стола не остается поверх другого экрана
         Pop.close();
         // ходы игроков сетевой игры — больше не сюда: в окно, где стол еще открыт (net-main.js net:tableHere)
@@ -1552,6 +1569,7 @@ const Table = (() => {
         const t = sc.tokens.find(q => q.id === id);
         if (t) for (const [k, v] of Object.entries(f)) v === null ? delete t[k] : (t[k] = v);
       }
+    keepMoves(sc, () => draw());
     const sid = TS.sel && TS.sel.id,
       prev = TS.sc && TS.sc.id,
       was = TS.sc && TS.sc.combat && TS.sc.combat.on ? TS.sc.combat.active || '' : null;
@@ -1562,7 +1580,7 @@ const Table = (() => {
     for (const c of Object.values(PC)) if (c && typeof c === 'object') c._netSlim = 1;
     Object.assign(TS.chars, PC);
     TS.sel = (sid && sc.tokens.find(t => t.id === sid)) || null;
-    TS.multi = [];
+    TS.multi = (TS.multi || []).map(x => sc.tokens.find(t => t.id === x.id)).filter(Boolean);
     // снимок присланного: с ним сравниваются правки игрока (netSave)
     TS.netBase = JSON.parse(JSON.stringify({ tokens: sc.tokens, combat: sc.combat }));
     TS.netChp = charHp();
@@ -1749,7 +1767,7 @@ const Table = (() => {
     return sent;
   }
   // экран «Стол» у игрока в сетевой игре: последний присланный стол ведущего; пока его нет — ожидание
-  async function openNet(el) {
+  async function openNetTable(el) {
     TS.root = el;
     const C = await netMe();
     const last = Net.has('tableLast') ? await Net.send('tableLast').catch(() => null) : null;
@@ -1760,22 +1778,30 @@ const Table = (() => {
     }
     TS.netWait = false;
     // метки ведущего и других игроков — на столе игрока в главном окне
-    if (api.onNetMark && !openNet._mk) {
-      openNet._mk = true;
+    if (api.onNetMark && !openNetTable._mk) {
+      openNetTable._mk = true;
       api.onNetMark(m => TS.netp && mark(m));
     }
-    return open(el, undefined, last);
+    return openTable(el, undefined, last);
   }
   // обновление стола от ведущего: на открытом столе игрока — сразу (не посреди перетаскивания)
   if (api.onNetTable)
     api.onNetTable(d => {
       if (!TS.root || !TS.root.isConnected) return;
       if (TS.netWait) return openNet(TS.root);
-      if (!TS.netp) return;
+      // игрок подключился, пока на экране был его собственный стол: сразу стол ведущего с правами игрока (27.12.2026)
+      if (!TS.netp) return void netSwitch();
       TS.netLastT = Date.now();
       if (TS.drag) return void (TS.netPend = d);
       netApplyTable(d);
     });
+  // свой стол → стол ведущего: только в главном окне (не «Окно игроков») и если мы правда игрок, а не ведущий
+  function netSwitch() {
+    if (/[?&]player=/.test(location.search) || !TS.root.id) return;
+    Net.send('status')
+      .then(s => s && s.client && s.client.on && !(s.host && s.host.on) && !TS.netp && G$.go('table'))
+      .catch(() => {});
+  }
   function netApplyTable(d) {
     netMe().then(() => {
       if (!netTake(d)) return;
@@ -1783,6 +1809,13 @@ const Table = (() => {
       draw();
     });
   }
+  // стол уже на экране (table-enter.js renewTable): данные — с диска или последние присланные, экран не собирается заново
+  const reread = camp => inTurn(() => openLocal(camp)),
+    netFresh = async () => {
+      await netMe();
+      const last = !TS.drag && Net.has('tableLast') ? await Net.send('tableLast').catch(() => null) : null;
+      if (last && !TS.drag) netTake(last);
+    };
   // ---------- окно игроков ----------
   function openPlayer(el) {
     TS.root = el;
@@ -2215,6 +2248,8 @@ const Table = (() => {
     netTgts,
     owners,
     openNet,
+    reread,
+    netFresh,
     netOwn,
     reloadMooks: () => multi && multi.reloadMooks && multi.reloadMooks(),
     netMine,

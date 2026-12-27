@@ -1181,7 +1181,7 @@ module.exports = function initNet(ctx) {
     if (!m || typeof m !== 'object') return;
     // скрытые броски ведущего игрокам не уходят
     // подпись ведущего у игроков — его цветом
-    if (H.server) m = { ...m, netColor: H.color };
+    if (H.server) m = { ...m, netColor: colorOk(m.netColor) || H.color };
     if (H.server) logChat(m);
     const hid = SECRET.has(m.vis) ? stub(m) : m;
     // шепот ведущего — только адресату
@@ -1190,6 +1190,8 @@ module.exports = function initNet(ctx) {
     } else if (H.server && hid) for (const c of H.clients.values()) if (c.ok) send(c.ws, { t: 'chat', m: hid });
     if (C.ws) send(C.ws, { t: 'chat', m });
   });
+  // бросок вслепую игрока: только заявка, кубы бросит окно ведущего (app/roll-blind.js)
+  ipcMain.on('net:blind', (_, spec) => C.ws && spec && typeof spec === 'object' && send(C.ws, { t: 'blind', spec }));
   ipcMain.on('net:move', (_, m) => C.ws && send(C.ws, { t: 'move', ...m }));
   ipcMain.on(
     'net:zone',

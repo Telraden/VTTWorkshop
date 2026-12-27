@@ -245,6 +245,30 @@ function fixClassSkills(S, d) {
   }
   d.skMig = 1;
 }
+// навык шаблона «Лук» по расе (АвПП 7.1): дворфу и гоблину — «Огнестрельное оружие (мушкет)», ЛВ/Л, остальным — «Лук»
+const GUN_SKILL = { name: 'Огнестрельное оружие (мушкет)', en: 'Guns', spec: 'Musket', attr: 'dx', diff: 'e' };
+const gunRace = d => ['дворф', 'гоблин'].includes((d.origin || {}).race) || /^(дворф|гоблин)/i.test(String(d.raceName || '').trim());
+// разовая правка (27.12.2026, замечание автора): у персонажей, собранных или импортированных раньше, в названии навыка осталась
+// оговорка «Лук (дворфы и гоблины — Огнестрельное оружие (мушкет) ЛВ вместо Лука)», а дворфу и гоблину шаблон класса дал «Лук».
+// Очки прежние
+function fixBowRace(S, d) {
+  const gun = gunRace(d);
+  for (const sk of d.skills || []) {
+    const nm = String(sk.name || ''),
+      note = /^Лук\s*\(дворфы и гоблины/i.test(nm);
+    if (!note && !(gun && sk.tpl === 'class' && (sk.en === 'Bow' || nm === 'Лук'))) continue;
+    if (gun)
+      Object.assign(sk, {
+        name: GUN_SKILL.name,
+        en: GUN_SKILL.en,
+        specialization: GUN_SKILL.spec,
+        difficulty: `${GUN_SKILL.attr}/${GUN_SKILL.diff}`,
+      });
+    else sk.name = 'Лук';
+    // прежние подмены «от чего считать» относились к другому навыку
+    if (gun) delete sk.defaults;
+  }
+}
 function applyOrigin(S, d) {
   const X = (S.lib || {}).setting;
   if (!X) return;
@@ -297,12 +321,9 @@ function applyOrigin(S, d) {
   }
   if (K) {
     K.traits.forEach(t => d.traits.push(trait(t, 'class', 'Класс: ' + K.name)));
-    // дворфы и гоблины берут огнестрел вместо лука (АвПП 7.1): Огнестрельное оружие (мушкет), ЛВ/Л
-    const gun = ['дворф', 'гоблин'].includes(o.race);
+    const gun = gunRace(d);
     K.skills
-      .map(k =>
-        gun && k.en === 'Bow' ? { name: 'Огнестрельное оружие (мушкет)', en: 'Guns', spec: 'Musket', attr: 'dx', diff: 'e', pts: k.pts } : k
-      )
+      .map(k => (gun && k.en === 'Bow' ? { ...GUN_SKILL, pts: k.pts } : k))
       .forEach(k =>
         d.skills.push({
           id: uid(),
@@ -894,6 +915,7 @@ Object.assign(GURPS4, {
   migrateTpl,
   markOrigin,
   fixClassSkills,
+  fixBowRace,
   applyOrigin,
   buildAlly,
   enOf,

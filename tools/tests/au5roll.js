@@ -33,7 +33,7 @@ const ok = (name, v, info = '') => {
       }, m);
     const base = { kind: 'roll', vis: 'open', who: 'Гаррошка', net: 'Аня', t: Date.now() };
     let r = await add({ ...base, id: 'r1', title: 'Сила', expr: '3d6 против 12', parts: die(3) + die(4) + die(2), total: '9/12' });
-    ok('бросок игрока помечен «по сети»', r.net, JSON.stringify(r));
+    ok('бросок игрока без пометки «по сети» (убрана автором 27.12.2026)', !r.net, JSON.stringify(r));
     ok('честный бросок GURPS — без предупреждения', !r.bad, r.bad);
     r = await add({ ...base, id: 'r2', title: 'Сила', expr: '3d6 против 12', parts: die(6) + die(6) + die(5), total: '3/12' });
     ok('подделанный итог GURPS — предупреждение с суммой граней', /не сходится/.test(r.bad) && /17/.test(r.bad), r.bad);
@@ -45,7 +45,7 @@ const ok = (name, v, info = '') => {
       parts: die(2) + die(5) + '<span class="dmod">+1</span>',
       total: 8,
     });
-    ok('бросок по выражению с поправкой — без предупреждения', r.net && !r.bad, JSON.stringify(r));
+    ok('бросок по выражению с поправкой — без предупреждения', !r.bad, JSON.stringify(r));
     r = await add({ ...base, id: 'r4', title: 'Урон', expr: '2d6+1', parts: die(2) + die(5) + '<span class="dmod">+1</span>', total: 20 });
     ok('подделанный итог выражения — предупреждение', /не сходится/.test(r.bad), r.bad);
     r = await add({ ...base, id: 'r5', title: 'Атака', expr: 'd20', parts: die(11), total: 16 });

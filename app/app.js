@@ -48,6 +48,7 @@ import './jump.js';
 import './keys.js';
 import { Tabs } from './tabs.js';
 import { Chars } from './data-io.js';
+import { enterTable, renewTable } from './table-enter.js';
 import { SysUi, sheetNew } from './sys-ui.js';
 import './ui-tip.js';
 import './prep.js';
@@ -200,7 +201,6 @@ const NAV = { back: [], fwd: [], busy: false };
 let Side = null; // боковая панель листа (side-panel.js), создается в конце файла
 const NAV_KEYS = ['view', 'charId', 'tab', 'sys', 'tokChar', 'loreBook', 'lorePage', 'chronBook', 'chronSec', 'chronCur', 'tableCamp'];
 // кампания открытого стола: вкладка и история запоминают ее, чтобы при возврате открылся тот же стол, а не общий
-let lastTableCamp;
 const tableCampNow = () => {
   try {
     const st = G$.Table && G$.Table.now && G$.Table.now().store;
@@ -216,7 +216,7 @@ const navSnap = () => {
   o.sys = sysId(o.sys);
   if (o.view === 'table') {
     const c = tableCampNow();
-    if (c !== undefined) o.tableCamp = lastTableCamp = c;
+    if (c !== undefined) o.tableCamp = enterTable.last = c;
   }
   return o;
 };
@@ -314,12 +314,13 @@ async function go(view, extra = {}) {
     state.layPart = 'look';
   }
   if (state.view === 'char' && !TABS.some(([id]) => id === state.tab)) state.tab = 'sheet';
-  await render();
+  await render(true);
   if (Side) Side.sync();
   navPaint();
   Tabs.sync();
 }
-async function render() {
+// nav — переход на экран (данные перечитываются), без него — перерисовка открытого
+async function render(nav) {
   document.body.dataset.view = state.view; // по экрану решается, что показывать в шапке и по краям (корзина поправок — только на листе и столе)
   Dice.fate = null;
   Dice.aspects = null;
@@ -334,25 +335,15 @@ async function render() {
   if (state.view === 'builder') return builder(v);
   if (state.view !== 'table' && G$.Prep) G$.Prep.end();
   if (state.view === 'table') {
+    const tc = state.tableCamp;
+    state.tableCamp = undefined;
+    if (await renewTable(tc, nav === true)) return;
+    if (state.view !== 'table') return;
     setTheme(null);
     crumbs(['Стол']);
     topAct('');
     v.innerHTML = '<div class="cv wide tbwrap" id="cv"></div>';
-    // игрок в сетевой игре: стол ведущего с правами игрока (свои сцены вернутся, когда он отключится)
-    const ns = G$.Net && G$.Net.status && G$.Net.status();
-    // какой стол открыть: заданная кампания, иначе та, что была открыта в этой вкладке, иначе кампания идущей игры
-    let tc = state.tableCamp ?? undefined;
-    if (tc === undefined) tc = lastTableCamp;
-    if (tc === undefined && ns && ns.host && ns.host.on && ns.host.campId) tc = ns.host.campId;
-    state.tableCamp = undefined;
-    if (tc !== undefined) lastTableCamp = tc;
-    // стол — ленивый модуль (lazy.js, запись table): грузится при первом открытии вместе со своими частями
-    const cv = $('#cv');
-    return needIn(cv, 'table', ({ Table }) =>
-      ns && ns.client && ns.client.on && !(ns.host && ns.host.on) && Table.openNet
-        ? Table.openNet(cv)
-        : Table.open(cv, tc).then(r => (tableCrumbs(), r))
-    );
+    return enterTable($('#cv'), tc, tableCrumbs);
   }
   if (state.view === 'lore') {
     setTheme(null);
@@ -1468,7 +1459,7 @@ document.addEventListener('click', async e => {
     const u = navUp();
     return u ? go(u.view, { ...u, char: null }) : null;
   }
-  if (b.id === 'navRe') return render();
+  if (b.id === 'navRe') return render(true);
   // «Настройки» — значок в верхней строке на всех экранах
   if (b.id === 'goHome' || b.id === 'setBtn') {
     if (b.id === 'setBtn' && state.view === 'about') return;

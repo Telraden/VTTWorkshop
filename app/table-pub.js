@@ -43,10 +43,24 @@ function pubOf(tokens) {
     } catch {
       light = own(t.light);
     }
-    o[t.id] = { img: (ch.token && ch.token.img) || ch.portrait || '', fig: (ch.token && ch.token.fig) || '', bars, vision, light };
+    // размер и поза — поправки к атаке по этому токену (attack-target.js): лист врага игроку не уходит, а бросает он сам
+    const D = ch.data || {},
+      sm = Number(D.sm) || 0,
+      pose = POSES.find(k => (D.conds || []).some(x => x.id === k)) || '';
+    o[t.id] = {
+      sm,
+      pose,
+      img: (ch.token && ch.token.img) || ch.portrait || '',
+      fig: (ch.token && ch.token.fig) || '',
+      bars,
+      vision,
+      light,
+    };
   }
   return o;
 }
+
+const POSES = ['prone', 'crawl', 'sit', 'kneel', 'crouch'];
 
 // Туман решает компьютер ведущего (решение автора 26.12.2026): кого видит каждый токен персонажа. Игроку уходят только те
 // чужие токены, которых видит кто-то из «своих» для него (net-main.js playerView). Ответ — { ид токена: [кто его видит] },

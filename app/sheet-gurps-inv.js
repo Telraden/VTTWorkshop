@@ -10,6 +10,7 @@ import { Tpl } from './sheet-layout.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
 import { drItem, drPart, drPartHtml, weightTxt } from './gurps-dr.js';
+import { fitHtml, noteOf } from './gurps-fit.js';
 import { wvMoneyBtn, wvMoneyBox, wvLoad, ENC_RU } from './gurps-wv-sum.js';
 import {
   ammoPop,
@@ -974,7 +975,7 @@ function makeGInv(X) {
       mat = (MATS.find(([k]) => k === gk.mat) || [])[1],
       q = Inv.qty(e),
       dr = G.eqx(e).dr || [],
-      desc = String(G.descOf(S, e) || G.codesRu(e.notes) || ''),
+      desc = String(G.descOf(S, e) || noteOf(e, G.codesRu(e.notes))),
       IU = G$.ItemUse,
       eff = IU && IU.usable(S, e) ? IU.effText(S, e) : '',
       A = Inv.atts(K.L, e),
@@ -984,7 +985,7 @@ function makeGInv(X) {
       mg = magRow(K, e);
     return HTM`<b class="wv-hn${qq ? ' q-' + qq : ''}">${esc(K.nm(e))}${q !== 1 ? ` <small>× ${q}</small>` : ''}</b><small class="wv-hk">${esc(
       [kind, s ? s.n : ''].filter(Boolean).join(' · ')
-    )}</small>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Качество', esc(qualTxt(K, e)))}${row('Прочность', esc(durTxt(K, e)))}${row('Материал', mat ? esc(mat) : '')}${row(
+    )}</small>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${fitHtml(S, e)}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Качество', esc(qualTxt(K, e)))}${row('Прочность', esc(durTxt(K, e)))}${row('Материал', mat ? esc(mat) : '')}${row(
       'Обвесы',
       A.length ? esc(A.map(K.nm).join(', ')) : ''
     )}${mg ? row(mg[0], esc(mg[1])) : ''}${row('Свойства', fx.length ? esc(fx.join(', ')) : '')}${row('Действие', eff ? esc(eff) : '')}${row(
@@ -1007,7 +1008,7 @@ function makeGInv(X) {
       q = Inv.qty(e),
       qq = qId(K, e),
       dr = G.eqx(e).dr || [],
-      desc = String(G.descOf(S, e) || G.codesRu(e.notes) || ''),
+      desc = String(G.descOf(S, e) || noteOf(e, G.codesRu(e.notes))),
       fx = fxOf(e),
       row = (k, v, cls = '') => (v === '' || v == null ? '' : `<div class="wv-kv${cls}"><small>${k}</small><span>${v}</span></div>`);
     const ws = wsHtml(K, e, true);
@@ -1066,7 +1067,7 @@ function makeGInv(X) {
       e
     )}<div><h3 class="nm2${qq ? ' q-' + qq : ''}"><span>${esc(K.nm(e))}</span></h3><small>${esc(
       [kind, placeName(K, F, e)].filter(Boolean).join(' · ')
-    )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Вес', esc(weightTxt(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${stk}${row(
+    )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${fitHtml(S, e)}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Вес', esc(weightTxt(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${stk}${row(
       'Качество',
       esc(qualTxt(K, e)),
       qq ? ' wv-qrow q-' + qq : ''

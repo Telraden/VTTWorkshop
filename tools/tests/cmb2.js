@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
           t,
           g,
           ch,
-          r: { range: 0, sm: 0, smM: 0, yd: 5, ...(o.r || {}) },
+          r: { range: 0, sm: 0, smM: 0, yd: 5, parts: () => [], ...(o.r || {}) },
           a: { name: 'Оружие', item: 'Оружие', hit: 14, acc: 3, rcl: 1, pellets: 1, halfD: 0, dmg: '1d6', type: 'cr', ...(o.a || {}) },
           gch: null,
           GE: {},

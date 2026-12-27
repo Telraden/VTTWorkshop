@@ -251,6 +251,10 @@ const BASE = (process.env.VTT_URL || 'http://localhost:8765').replace(/\/index\.
     await p.evaluate(() => (Dice.vis = 'gm'));
     await p.click('.rt-l li:first-child [data-rt="roll"]');
     await wait(500);
+    // итог остается в окне, в чат — кнопкой (замечание автора 27.12.2026)
+    ok('таблицы: бросок из окна сам в чат не пишет', (await chat()).length === before);
+    await p.click('.rt-res [data-rt="tell"]');
+    await wait(400);
     M = await chat();
     const tm = M[M.length - 1];
     ok('таблицы: веса, вложенная таблица и кубы в строке', tm.text === 'Патруль, погода: ясно, число: 3', tm.text);

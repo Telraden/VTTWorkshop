@@ -23,6 +23,7 @@ import { ENC } from './encounter-rules.js';
 import { Chars, Net } from './data-io.js';
 import { gurpsy } from './sys-ui.js';
 import { PtsGrant } from './pts-grant.js';
+import { healthHTML } from './table-player.js';
 // Стол: панели — список сцен, настройки сцены, панель токена, бой, добавление на сцену, этажи, передача предметов, опыт, командная строка, квесты, встречный бросок, счетчики раунда.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 function makePanels(T) {
@@ -414,17 +415,7 @@ function makePanels(T) {
   function playersHTML() {
     const cu = TS.store.curtain || {};
     return HTM`<details class="tb-menu"><summary>Окно игроков</summary><div>\
-      <label class="f" data-tip="Что игроки видят о здоровье противников: по умолчанию ничего, только арт. Словами — цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opts(
-        [
-          ['', 'не показывать, только арт'],
-          ['bars', 'полосками без чисел'],
-          ['on', 'словами'],
-          ['combat', 'словами, только в бою'],
-          ['seg', 'полосой из 4 делений'],
-          ['segc', 'полосой из 4 делений, только в бою'],
-        ],
-        TS.sc.hpWords
-      )}</select></label>\
+      ${healthHTML(TS.sc, opts)}\
       <label class="f">Окно игроков следит<select data-ts="follow">${opts(
         [
           ['', 'ни за кем'],
@@ -1761,6 +1752,8 @@ function makePanels(T) {
       // узкий экран (телефон): широкая карта вписывается по высоте до 3 ширин экрана, иначе внизу оставалась бы пустая полоса;
       // ее листают пальцем
       kW = !TS.player && W < 600 && H > W ? 3 : 1;
+    // окно свернуто, у холста нет размера: масштаб 0 спрятал бы карту до «Вписать» (впишет resized в table.js)
+    if (!W || !H) return void (TS.view.s = 0);
     TS.view.s = Math.min((W * kW) / TS.sc.w, H / TS.sc.h) * 0.95;
     TS.view.x = (W - TS.sc.w * TS.view.s) / 2;
     TS.view.y = (H - TS.sc.h * TS.view.s) / 2;

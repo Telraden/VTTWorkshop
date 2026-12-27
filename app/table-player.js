@@ -10,6 +10,29 @@ const HP_WORDS = [
   [0.25, 'тяжело ранен'],
   [0, 'при смерти'],
 ];
+// что игроки видят о здоровье: настройки сцены (окно «Сцена» и «Окно игроков»); opt — список вариантов <option>
+const healthHTML = (
+  sc,
+  opt
+) => HTM`<label class="f" data-tip="Что игроки видят о здоровье противников: по умолчанию ничего, только арт. Словами — цел, ранен, тяжело ранен, при смерти, повержен">Здоровье противников<select data-ts="hpWords">${opt(
+  [
+    ['', 'не показывать, только арт'],
+    ['bars', 'полосками без чисел'],
+    ['on', 'словами'],
+    ['combat', 'словами, только в бою'],
+    ['seg', 'полосой из 4 делений'],
+    ['segc', 'полосой из 4 делений, только в бою'],
+  ],
+  sc.hpWords
+)}</select></label>\
+  <label class="f" data-tip="Полоски ЕЖ, ЕУ, маны и хитов на токенах персонажей. Свои игрок видит всегда">Полоски персонажей<select data-ts="allyBars">${opt(
+    [
+      ['', 'каждый видит только свои'],
+      ['bars', 'видят все, без чисел'],
+      ['num', 'видят все, с числами'],
+    ],
+    sc.allyBars
+  )}</select></label>`;
 const isPC = t => !!(t.charId || t.pc || t.party);
 function makePlayer(T) {
   // слово вместо полосок у токена противника; null — показывать как обычно
@@ -161,4 +184,4 @@ function makePlayer(T) {
   }
   return { hpWord, hpSeg, drawWord, ribbonHTML, ribbon, curtain, rollPlaque };
 }
-export { makePlayer, HP_WORDS };
+export { makePlayer, HP_WORDS, healthHTML };

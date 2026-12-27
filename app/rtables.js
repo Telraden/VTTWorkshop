@@ -113,13 +113,16 @@ function expand(text, depth) {
       }
     });
 }
-// бросок с выводом в чат; видимость — как у бросков чата сейчас
-async function roll(idOrName, n = 1) {
+// строка в чат: видимость — как у бросков чата сейчас
+const tell = (name, out) => G$.Chat && G$.Chat.add({ kind: 'sys', who: 'Таблица: ' + name, text: out.join('\n'), vis: Dice.vis || 'open' });
+// бросок: из зоны, команды и событий пути — сразу в чат; из окна «Таблицы» и с экрана ведущего (chat = false) итог остается
+// там, в чат — кнопкой «В чат» (замечание автора 27.12.2026)
+async function roll(idOrName, n = 1, chat = true) {
   await load();
   const tb = D.tables.find(x => x.id === idOrName) || byName(idOrName);
   if (!tb) return null;
   const out = Array.from({ length: n }, () => pick(tb));
-  if (G$.Chat) await G$.Chat.add({ kind: 'sys', who: 'Таблица: ' + tb.name, text: out.join('\n'), vis: Dice.vis || 'open' });
+  if (chat) await tell(tb.name, out);
   last = { id: tb.id, out };
   return out;
 }
@@ -272,7 +275,9 @@ function html() {
         `<button type="button" class="btn ghost sm" data-rt="expjson">${icon('export')}JSON</button><button type="button" class="btn ghost sm" data-rt="expcsv">${icon('export')}CSV</button>` +
         `<button type="button" class="btn ghost sm danger" data-rt="del">${icon('delete')}Удалить</button></div>` +
         `<div class="rt-res" aria-live="polite">${
-          last && last.id === tb.id ? last.out.map(esc).join('<br>') + ' <small class="muted">— отправлено в чат</small>' : ''
+          last && last.id === tb.id
+            ? last.out.map(esc).join('<br>') + ` <button type="button" class="btn ghost sm" data-rt="tell">${icon('u-chat')}В чат</button>`
+            : ''
         }</div></div>`
       : '<div class="rt-ed"><p class="muted">Выбери таблицу слева или создай новую.</p></div>';
   return `<h2>Таблицы</h2><div class="rt${tb || gen ? '' : ' one'}"><div class="rt-side">${list}${tools}${gens}</div>${ed}</div>`;
@@ -333,7 +338,10 @@ async function open() {
       save();
     } else if (k === 'roll' || k === 'roll3') {
       sel = b.dataset.id || sel;
-      await roll(sel, k === 'roll3' ? 3 : 1);
+      await roll(sel, k === 'roll3' ? 3 : 1, false);
+    } else if (k === 'tell' && tb && last && last.id === tb.id) {
+      await tell(tb.name, last.out);
+      return toast('Отправлено в чат');
     } else if (k === 'del' && tb) {
       const i = D.tables.indexOf(tb);
       D.tables.splice(i, 1);
@@ -375,6 +383,7 @@ const RTables = {
   flush,
   reload,
   roll,
+  tell,
   load,
   parse,
   pick,

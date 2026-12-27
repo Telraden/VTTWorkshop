@@ -629,18 +629,13 @@ async function runSub(sec, k) {
   toMain();
 }
 // после выбора подраздела фокус — на главной области экрана (если подраздел сам не поставил фокус, например в открытое окно).
-// Выбран с клавиатуры — следующий Tab идет по кнопкам экрана, а не открывает меню снова; щелчок мышью снимает эту отметку,
-// дальше Tab открывает меню, как задумано
 function toMain() {
   const a = document.activeElement;
   if (a && a !== document.body) return;
   const v = document.getElementById('view');
   if (!v) return;
   v.focus({ preventScroll: true });
-  M.main = M.key && document.activeElement === v ? v : null;
 }
-addEventListener('pointerdown', () => ((M.main = null), (M.key = false)), true);
-addEventListener('keydown', e => (e.key === 'Enter' || e.key === ' ' ? (M.key = true) : null), true);
 const stepSec = d => {
   const L = SECS.map(x => x[0]).filter(k => !secOff(k));
   let i = L.indexOf(M.sec);
@@ -657,26 +652,29 @@ const stepSub = d => {
   M.sub = L[i].k;
   draw('sub');
 };
-// Tab открывает меню, если фокус не в поле ввода, не в редакторе, не в окне и не идет обход кнопок клавиатурой
-const editable = a => a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+// Tab открывает меню и после нажатия на любую кнопку (замечания автора 20 и 27.12.2026: «часто таб начинает при нажатии на
+// какую-то кнопку между кнопками прыгание давать а не меню выбора»). По полям и кнопкам он ходит только:
+//   — при наборе текста: в поле и дальше по форме, пока не нажали кнопку мышью, Enter или пробелом;
+//   — в открытом окне посреди экрана и в малом окне с полями;
+//   — если обход начат с клавиатуры намеренно: Shift+Tab.
+// Флажок, переключатель и ползунок — не набор текста: после щелчка по ним Tab открывает меню
+const NOTEXT = /^(checkbox|radio|range|color|button|submit|reset|file|image)$/;
+const editable = a => a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !NOTEXT.test(a.type)));
+const FORMS = '.tb-pop, .tkc, .gx-ov';
 function tabBlocked() {
   const a = document.activeElement;
-  if (editable(a)) return true;
   if (document.querySelector('[aria-modal="true"], .mdl, .modal, #jump, #findBar, dialog[open]')) return true;
-  // боковая панель стола — не окно: после щелчка по ее кнопке Tab открывает меню, а не ходит по кнопкам панели
-  // (замечание автора 20.12.2026: «у игрока таб поломался и начал вкладки мотать»); обход с клавиатуры — правило ниже
-  if (a && a.closest && a.closest('[role="dialog"], .qwin, .bf-win, .h-menu, [role="menu"]')) return true;
-  // фокус поставлен на экран после выбора подраздела: Tab — к первой кнопке экрана
-  if (a && a === M.main) return true;
-  // обход кнопок с клавиатуры: Tab идет к следующей кнопке, как обычно. Прежде признаком был :focus-visible, но Chrome
-  // ставит его при любом нажатии клавиши: после щелчка мышью по кнопке Tab навсегда переставал открывать меню и ходил
-  // по кнопкам (замечание автора 20.12.2026). Теперь — только если до этого Tab уже ходил по кнопкам, а не мышь
-  if (a && a !== document.body && kbNav) return true;
-  return false;
+  if (editable(a)) {
+    kbNav = kbNav || 'form';
+    return true;
+  }
+  const f = a && a.closest && a.closest(FORMS);
+  if (f && [...f.querySelectorAll('input, textarea')].some(editable)) return true;
+  return !!(a && a !== document.body && kbNav);
 }
-// фокус пришел обходом с клавиатуры (Tab прошел к кнопке), а не щелчком мыши или касанием
-let kbNav = false;
-addEventListener('pointerdown', () => (kbNav = false), true);
+// обход с клавиатуры: 'form' — начат из поля, 'all' — начат Shift+Tab; щелчок мышью или касание его заканчивает
+let kbNav = '';
+addEventListener('pointerdown', () => (kbNav = ''), true);
 addEventListener(
   'keydown',
   e => {
@@ -701,10 +699,11 @@ addEventListener(
       return;
     }
     // Shift+Tab меню не открывает и начинает обход кнопок с клавиатуры: дальше Tab ходит вперед, а не открывает меню
-    if (e.key === 'Tab' && e.shiftKey && !mod) kbNav = true;
+    if (e.key === 'Tab' && e.shiftKey && !mod) kbNav = 'all';
+    if (kbNav === 'form' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') && !editable(document.activeElement)) kbNav = '';
     if (e.key !== 'Tab' || mod || e.shiftKey || e.defaultPrevented) return;
     // на главной меню уже открыто на месте: Tab ходит по странице как обычно (первой — «Перейти к содержимому»)
-    if ((st() && st().view === 'home') || tabBlocked()) return void (kbNav = true);
+    if ((st() && st().view === 'home') || tabBlocked()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     open();
@@ -713,7 +712,8 @@ addEventListener(
 );
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-mnuclose], [data-mnuhelp], [data-mnusec], [data-mnusub], [data-mnuhsec], #menuBtn');
-  if (!t) return;
+  // щелчок мимо кнопок открытого меню закрывает его
+  if (!t) return void (isOpen() && M.el.contains(e.target) && !e.target.closest('button, a, input, .mnu-top') && close());
   if (t.id === 'menuBtn') return void (isOpen() ? close() : open());
   if (t.dataset.mnuclose) return void close();
   // кнопки шапки, которых на узком экране в виде «А» нет: «?» (справка) и «Настройки» — в заголовке меню

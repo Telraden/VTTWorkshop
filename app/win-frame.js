@@ -84,15 +84,19 @@
   }
   // шапку закрыло что-то другое (меню поверх экрана, окно, всплывающий список): над областью перетаскивания Windows
   // забирает щелчки себе, поэтому, пока шапка закрыта, перетаскивание выключено
+  var FLOAT = '.wf, .toast';
   function guard(top, h, right) {
     var y = Math.max(2, Math.round(h / 2)),
       w = innerWidth - right,
-      cover = false;
-    if (top.getBoundingClientRect().bottom < y) cover = true;
-    for (var i = 1; i <= 9 && !cover; i++) {
-      var el = document.elementFromPoint(Math.round((w * i) / 10), y);
-      if (el && el !== H && el !== document.body && !top.contains(el)) cover = true;
-    }
+      b = top.getBoundingClientRect().bottom,
+      cover = b < y;
+    // вся шапка сеткой, а не только середина первого ряда: окно, которое заходит на ее нижний край, тоже закрывает
+    for (var yy = 4; yy < b && !cover; yy += 12)
+      for (var x = 8; x < w && !cover; x += 40) {
+        var el = document.elementFromPoint(x, yy);
+        // плавающие окна и сообщения вырезаны стилем (win-frame.css) — рядом с ними шапка по-прежнему тянет окно
+        if (el && el !== H && el !== document.body && !top.contains(el) && !el.closest(FLOAT)) cover = true;
+      }
     H.classList.toggle('wf-nodrag', cover);
   }
   var raf = 0;

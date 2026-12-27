@@ -9,6 +9,7 @@ import { gurpsy } from './sys-ui.js';
 import { snapTok } from './grid-snap.js';
 import { Terrain } from './terrain.js';
 import { Sel } from './ui-select.js';
+import { keyMove } from './table-keymove.js';
 // Стол: мышь и клавиатура на полотне — выбор и перетаскивание токенов, стены, рисование, свет, линейка, масштаб, горячие клавиши.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 // Esc снимает выбор токенов, группы и рисунка (ui-select.js): последним — после окон, меню токена, HUD и заметок
@@ -1289,24 +1290,8 @@ function makeInput(T) {
       return T.multi.target(tokenAt(hx, hy), e.shiftKey);
     }
     if (T.targets.key(e)) return;
-    // стрелки двигают выбранные токены на клетку, с Shift — на полклетки
-    if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey && !TS.player && TS.tool === 'select') {
-      const G = T.multi.group().filter(q => !q.locked);
-      if (G.length) {
-        e.preventDefault();
-        const st = cell() * (e.shiftKey ? 0.5 : 1),
-          dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0,
-          dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
-        for (const q of G) {
-          const h = (q.size * cell()) / 2;
-          q.x = Math.max(-h, Math.min(TS.sc.w - h, q.x + dx));
-          q.y = Math.max(-h, Math.min(TS.sc.h - h, q.y + dy));
-        }
-        TS.dirtyVis = true;
-        save();
-        return draw();
-      }
-    }
+    // стрелки двигают выбранные токены, у игрока — свой
+    if (keyMove(T, e)) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && TS.tool === 'sound' && TS.selSnd && !TS.player) {
       e.preventDefault();
       return T.amb.drop(TS.selSnd);
@@ -1393,6 +1378,6 @@ function makeInput(T) {
     if (t.x !== sx || t.y !== sy) runZones(t, sx + (t.size * cell()) / 2, sy + (t.size * cell()) / 2);
     return true;
   }
-  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit };
+  return { onDown, onMove, onUp, onWheel, onKeyUp, onKey, stepTo, moveLimit, wallHit };
 }
 export { makeInput };

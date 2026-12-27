@@ -30,6 +30,12 @@ html.wf-hidden
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
+/* окна и панели поверх шапки: их место из области перетаскивания вырезано всегда, даже если окно закрывает только край шапки, —
+   иначе щелчки по крестику забирает Windows (замечание автора 27.12.2026) */
+html.wf-hidden :is([role='dialog'], .mdl-b, .wf, .tb-pop, .toast) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
 html.wf-hidden.wf-nodrag .top {
   -webkit-app-region: no-drag;
   app-region: no-drag;

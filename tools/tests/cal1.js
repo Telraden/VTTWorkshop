@@ -27,6 +27,19 @@ const ok = (name, c, info) => {
   await h.evaluate(() => localStorage.clear());
   await h.reload();
   await W(1500);
+  // ---------- короткие дни недели (замечание автора 27.12.2026: «ну пн пт чт») ----------
+  const wds = await h.evaluate(async () => {
+    const { wdShorts } = await import('./cal-calc.js');
+    return [
+      ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'],
+      ['Moonday', 'Toilday', 'Wealday', 'Oathday', 'Fireday', 'Starday', 'Sunday'],
+      ['1-й день декады', '2-й день декады', '10-й день декады'],
+      ['День Луны', 'День Земли', 'День Огня'],
+      ['Солнцедень', 'Солнцеворот', 'Лунодень'],
+    ].map(w => wdShorts(w).join(' '));
+  });
+  ok('дни недели: Пн Вт Ср Чт Пт Сб Вс', wds[0] === 'Пн Вт Ср Чт Пт Сб Вс', wds[0]);
+  ok('свои дни недели сокращены различимо', wds[1] === 'Moo Toi Wea Oat Fir Sta Sun' && wds[2] === '1-й 2-й 10-й' && wds.slice(3).every(x => new Set(x.split(' ')).size === 3), wds.slice(1)); // prettier-ignore
   // ---------- расчеты: фазы лун Тамриэля по готовому календарю ----------
   const calc = await h.evaluate(async () => {
     const C = await import('./cal-calc.js'),

@@ -43,6 +43,10 @@ const safeId = id => {
 const H = { handle: {}, on: {} };
 const win = { isDestroyed: () => false, webContents: { send: () => 0 }, send: () => 0 };
 const ipcMain = { handle: (k, f) => (H.handle[k] = f), on: (k, f) => (H.on[k] = f) };
+// проверка идет без Electron: главному процессу нужны только события приложения
+const Mod = require('module'),
+  load0 = Mod._load;
+Mod._load = (id, ...r) => (id === 'electron' ? { app: { once: () => 0, on: () => 0 }, safeStorage: null } : load0(id, ...r));
 const NET = require(path.join(ROOT, 'net-main.js'))({
   ipcMain,
   BrowserWindow: { getAllWindows: () => [win] },
@@ -61,6 +65,8 @@ const sheet = (id, name, secret) => ({
   system: 'gurps4',
   portrait: 'vttimg://i/' + id + '.png',
   data: { secret, hp: 11 },
+  // без выдачи ведущим персонажа не взять
+  netAccess: { mode: 'all' },
   fields: {},
 });
 for (const c of [sheet('cx', 'Герой', 'X-SHEET'), sheet('cy', 'Лучница', 'Y-SHEET'), sheet('ce', 'Темный маг', 'E-SHEET')])
@@ -178,14 +184,18 @@ const table = (hp = 14) => ({
       JSON.stringify(B.tbl.chars)
     );
     ok('B: лист Героя так и не пришел', !B.all().includes('X-SHEET'));
-    ok('B: Герой — персонаж партии (с полосками без листа)', await wait(() => !!(B.tok('tx') && Array.isArray(B.tok('tx').pbars))));
+    ok(
+      'B: Герой — персонаж партии, полосок по умолчанию нет (27.12.2026)',
+      (await wait(() => !!(B.tok('tx') && B.tok('tx').charId === 'cx'))) && !B.tok('tx').pbars,
+      JSON.stringify(B.tok('tx'))
+    );
     ok('A: лист Лучницы не пришел и после ее выбора', !A.all().includes('Y-SHEET'));
     // у A Лучница теперь персонаж другого игрока: полоски, зрение и свет готовыми числами, без листа
-    await wait(() => A.tok('ty') && A.tok('ty').pbars);
+    await wait(() => A.tok('ty') && A.tok('ty').charId);
     const y = A.tok('ty') || {};
     ok(
-      'A: токен другого игрока — без листа, с полосками',
-      !(A.tbl.chars || {}).cy && y.charId === 'cy' && Array.isArray(y.pbars) && y.pbars[0].v === 7,
+      'A: токен другого игрока — без листа и без полосок, числа по сети не ушли',
+      !(A.tbl.chars || {}).cy && y.charId === 'cy' && !y.pbars && !/"v":7,"max":10/.test(A.all()),
       JSON.stringify(y)
     );
     ok(
@@ -226,6 +236,38 @@ const table = (hp = 14) => ({
       'враг-персонаж — доля из первой полоски',
       !!(A.tok('te').hp && A.tok('te').hp.max === 20 && A.tok('te').hp.v === 5),
       JSON.stringify(A.tok('te'))
+    );
+    // «Полоски персонажей»: долей без чисел, с числами; «Числа видят» у токена главнее
+    const t4 = table(7);
+    t4.scene.allyBars = 'bars';
+    NET.tablePush(t4);
+    await wait(() => A.tok('ty') && A.tok('ty').pbars);
+    let w = (A.tok('ty').pbars || [])[0] || {};
+    ok('полоски персонажей без чисел: доля, а не ЕЖ', w.max === 20 && w.v === 14 && !/"v":7,"max":10/.test(A.all()), JSON.stringify(w));
+    ok('свой персонаж — прежний, с листом', !A.tok('tx').pbars && !!A.tbl.chars.cx);
+    const t5 = table(7);
+    t5.scene.allyBars = 'num';
+    NET.tablePush(t5);
+    await wait(() => A.tok('ty').pbars[0].max === 10);
+    w = A.tok('ty').pbars[0];
+    ok('полоски персонажей с числами', w.v === 7 && w.max === 10, JSON.stringify(w));
+    const t6 = table(7);
+    t6.scene.allyBars = 'num';
+    t6.scene.tokens[1].barNums = 'gm';
+    NET.tablePush(t6);
+    ok(
+      '«Числа: только ведущий» у токена — снова доля',
+      await wait(() => A.tok('ty').pbars[0].max === 20),
+      JSON.stringify(A.tok('ty').pbars)
+    );
+    const t7 = table(7);
+    t7.scene.tokens[1].barNums = 'all';
+    t7.scene.tokens[1].barOff = ['ЕЖ'];
+    NET.tablePush(t7);
+    ok(
+      'снятая с токена полоска не уходит',
+      await wait(() => Array.isArray(A.tok('ty').pbars) && !A.tok('ty').pbars.length),
+      JSON.stringify(A.tok('ty').pbars)
     );
     ok('листа врага нет и теперь', !A.all().includes('E-SHEET') && !B.all().includes('E-SHEET'));
   } catch (e) {

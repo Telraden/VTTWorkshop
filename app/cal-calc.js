@@ -26,6 +26,24 @@ const weekIndex = (K, t) => {
   return n + (fest(K, t.m) ? 0 : t.d - 1);
 };
 const wdOf = (K, t) => K.week[(((weekIndex(K, t) + (K.weekShift || 0) + (t.wshift || 0)) % K.week.length) + K.week.length) % K.week.length];
+// короткие названия дней недели (замечание автора 27.12.2026: «ну пн пт чт», а не первые две буквы). Обычные дни — принятые
+// сокращения; свои — начало слова из трех букв, у похожих длиннее; «Первый день», «День Луны» — по слову, которым они отличаются
+const WD = { понедельник: 'Пн', вторник: 'Вт', среда: 'Ср', четверг: 'Чт', пятница: 'Пт', суббота: 'Сб', воскресенье: 'Вс' };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function wdShorts(week) {
+  const W = (week || []).map(w => String(w).trim()),
+    split = W.map(w => w.split(/\s+/)),
+    // слово, которое есть во всех названиях («день»), дни не различает
+    common = W.length > 1 ? split[0].map(x => x.toLowerCase()).filter(x => split.every(p => p.some(q => q.toLowerCase() === x))) : [],
+    key = split.map(p => p.filter(x => !common.includes(x.toLowerCase())).join(' ') || p.join(' ')),
+    cut = (i, n) => WD[W[i].toLowerCase()] || (key[i].length <= n + 1 ? cap(key[i]) : cap(key[i].slice(0, n).trim()));
+  return W.map((_, i) => {
+    let n = 3;
+    while (n < 9 && key.some((k, j) => k !== key[i] && cut(j, n) === cut(i, n))) n++;
+    return cut(i, n);
+  });
+}
+const wdShort = (K, w) => wdShorts(K.week)[K.week.indexOf(w)] || w;
 // сдвиг времени на часы (можно дробные: 1/6 — 10 минут); минуты хранятся в t.min, у старых записей их нет (0)
 function addHours(K, t, hrs) {
   const cur = (Number(t.h) || 0) * 60 + (Number(t.min) || 0),
@@ -108,6 +126,8 @@ export {
   weekIndex,
   wdOf,
   addHours,
+  wdShorts,
+  wdShort,
   hm,
   hourF,
   PH,

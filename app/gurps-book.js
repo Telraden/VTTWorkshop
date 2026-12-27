@@ -292,8 +292,10 @@ function bookMake(S) {
         .filter(Boolean)
         .join(' · '),
       ...itemView(S, t),
-      text: '',
-      nodesc: 'В библиотеке GCS есть только характеристики, без описания. Правила смотри в книге на указанной странице.',
+      text: GURPS4.descOf(S, t),
+      nodesc: GURPS4.descOf(S, t)
+        ? ''
+        : 'В библиотеке GCS есть только характеристики, без описания. Правила смотри в книге на указанной странице.',
       packId: 'book',
       packName: src[t.src] || 'GURPS',
       book: true,

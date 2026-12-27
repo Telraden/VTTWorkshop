@@ -2,7 +2,7 @@ import { TS } from './table-state.js';
 import { esc, icon, toast } from './util.js';
 import { Morph } from './ui-morph.js';
 import { Dock } from './table-dock.js';
-import { mdays, fest, wdOf, hm, PH, phaseIx, moonsOf } from './cal-calc.js';
+import { wdShort, mdays, fest, wdOf, hm, PH, phaseIx, moonsOf } from './cal-calc.js';
 // Стол: часы календаря внизу слева на карте (просьба автора 20.12.2026: «микровиджет календаря, где число, время, фаза луны»;
 // стоит на месте прежней подсказки «?», она теперь на полосе инструментов — table-help.js).
 // Показывает время, дату и часть суток кампании и фазы лун; щелчок — окно «Календарь» (table-cal.js).
@@ -18,7 +18,6 @@ function makeTableClock(T, Cal) {
   const GM = () => !TS.player;
   const host = () => (TS.root && TS.root.querySelector('.tb-clock')) || null;
   // короткий день недели — как в сетке окна (длинное имя — две буквы)
-  const wdShort = w => (w.length > 3 ? w.slice(0, 2) : w);
   function html() {
     const D = Cal.data;
     if (!D) return '';
@@ -38,7 +37,7 @@ function makeTableClock(T, Cal) {
       sun = GM() && !!sc;
     const tip = [full, ...moons.map(x => x.txt), 'Щелчок — календарь кампании'].join('\n');
     return `<button type="button" class="tclk-main" data-tclkopen="1" aria-label="${esc(full + (moons.length ? '. ' + moons.map(x => x.txt).join('. ') : '') + '. Открыть календарь')}" data-tip="${esc(tip)}">\
-<b class="tclk-t">${hm(t)}</b><span class="tclk-d"><span class="tclk-day">${esc(day)} ${t.y}</span><small>${wd ? esc(wdShort(wd)) + ' · ' : ''}${esc(part)}</small></span>${
+<b class="tclk-t">${hm(t)}</b><span class="tclk-d"><span class="tclk-day">${esc(day)} ${t.y}</span><small>${wd ? esc(wdShort(K, wd)) + ' · ' : ''}${esc(part)}</small></span>${
       moons.length ? `<span class="tclk-m">${moons.map(x => Cal.moonSvg(x.ix, 16)).join('')}</span>` : ''
     }</button>${
       GM()

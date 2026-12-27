@@ -34,8 +34,8 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   ok('поля и кнопки настроек на месте', after.length > 100, String(after.length));
   const tabs = await p.$$eval('.set-tabs [role="tab"]:not([hidden])', l => l.map(x => x.textContent));
   ok(
-    'группы: Вид, Звук, Листы и броски, Стол, Системы и пакеты, Данные, Помощь, О программе',
-    tabs.join(',') === 'Вид,Звук,Листы и броски,Стол,Системы и пакеты,Данные,Помощь,О программе',
+    'группы: Вид, Звук, Листы и броски, Стол, Системы и пакеты, Данные, Помощь, Обновления, О программе',
+    tabs.join(',') === 'Вид,Звук,Листы и броски,Стол,Системы и пакеты,Данные,Помощь,Обновления,О программе',
     tabs.join(',')
   );
   ok(
@@ -57,9 +57,11 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'menu-witcher', 'impl');
   await p.click('[data-setg="about"]');
   const ab = await p.textContent('[data-setp="about"]');
   ok(
-    '«О программе»: версия, ©, обновления',
-    /Версия/.test(ab) && /©/.test(ab) && /Проверить обновления/.test(ab) && (await p.isVisible('[data-setp="about"]'))
+    '«О программе»: версия, ©; обновлений там нет',
+    /Версия/.test(ab) && /©/.test(ab) && !/Проверить обновления/.test(ab) && (await p.isVisible('[data-setp="about"]'))
   );
+  await p.click('[data-setg="upd"]');
+  ok('«Обновления» — отдельный раздел слева', await p.isVisible('[data-setp="upd"] [data-upd="check"]'));
   ok('путь к данным — в группе «Данные»', await p.$('[data-setp="data"] #dd'));
   // выбор группы и раскрытие блока запоминаются
   await p.click('[data-setg="sound"]');

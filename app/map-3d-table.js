@@ -250,7 +250,7 @@ function tokList(sc, T) {
           ch && ch.rev,
           t === TS.sel,
           sc.combat.on && sc.combat.active === t.id,
-          [TS.player, TS.netp, sc.hpWords, sc.manVis],
+          [TS.player, TS.netp, sc.hpWords, sc.allyBars, sc.manVis],
           st.tick,
         ]),
         draw: (c, px, bare) => card(t, c, px, s, T, bare),
@@ -518,11 +518,13 @@ const Fly = makeFly({ S: () => st && st.S, T: kit, cam: () => cam(), eye: () => 
 const Cam = makeCam({ busy: () => Fly.on(), S: () => st && st.S, T: kit, cam: () => cam(), seen, k: pxu, sync: () => sync() });
 escLayer(
   () => (Cam.eyeId() ? hud() : null),
-  () => Cam.leave()
+  () => Cam.leave(),
+  { out: false }
 );
 escLayer(
   () => (Fly.on() && TS.root ? TS.cv.parentElement : null),
-  () => Fly.stop()
+  () => Fly.stop(),
+  { out: false }
 );
 const near = (w, x, y) => {
   const dx = w.x2 - w.x1,

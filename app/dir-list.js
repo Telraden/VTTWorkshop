@@ -16,7 +16,7 @@ function dirOf(kind) {
   D.of = D.of || {};
   return D;
 }
-// kind — вид списка; opt: { items: [{ id, name, html }], create: html кнопки «Создать», extra: html других кнопок, empty, q }
+// kind — вид списка; opt: { items: [{ id, name, html }], create: html кнопки «Создать», extra: html других кнопок, fbtn(папка): html кнопок папки, empty, q }
 function html(kind, opt) {
   const D = dirOf(kind),
     q = String(opt.q || '').toLowerCase(),
@@ -46,7 +46,7 @@ function html(kind, opt) {
               .toLowerCase()
               .includes(q)
           );
-      return HTM`<li class="dir-f${f.open || hit ? ' open' : ''}" data-dirf="${esc(f.id)}" data-dirk="${kind}"><div class="dir-fh" data-tip="Щелчок — открыть или свернуть. Перетащи сюда, чтобы положить в папку"><button type="button" class="dir-ft" data-dirtog="${esc(f.id)}" data-dirk="${kind}">${icon('u-folder')}<span>${esc(f.name)}</span><small>${L.length}</small></button><button type="button" class="x" data-dirren="${esc(f.id)}" data-dirk="${kind}" data-tip="Переименовать папку" aria-label="Переименовать папку">${icon('u-edit')}</button><button type="button" class="x" data-dirdel="${esc(f.id)}" data-dirk="${kind}" data-tip="Удалить папку (содержимое останется в списке)" aria-label="Удалить папку">×</button></div><ul class="dir-l">${L.map(li).join('') || '<li class="dir-e muted small">Пусто: перетащи сюда</li>'}</ul></li>`;
+      return HTM`<li class="dir-f${f.open || hit ? ' open' : ''}" data-dirf="${esc(f.id)}" data-dirk="${kind}"><div class="dir-fh" data-tip="Щелчок — открыть или свернуть. Перетащи сюда, чтобы положить в папку"><button type="button" class="dir-ft" data-dirtog="${esc(f.id)}" data-dirk="${kind}">${icon('u-folder')}<span>${esc(f.name)}</span><small>${L.length}</small></button>${opt.fbtn ? opt.fbtn(f) : ''}<button type="button" class="x" data-dirren="${esc(f.id)}" data-dirk="${kind}" data-tip="Переименовать папку" aria-label="Переименовать папку">${icon('u-edit')}</button><button type="button" class="x" data-dirdel="${esc(f.id)}" data-dirk="${kind}" data-tip="Удалить папку (содержимое останется в списке)" aria-label="Удалить папку">×</button></div><ul class="dir-l">${L.map(li).join('') || '<li class="dir-e muted small">Пусто: перетащи сюда</li>'}</ul></li>`;
     })
     .join('');
   return HTM`<div class="dir" data-dir="${kind}"><div class="dir-top">${opt.create || ''}<button type="button" class="btn ghost sm" data-dirnew="${kind}">${icon('u-folder')}Папка</button>${opt.extra || ''}</div>
@@ -139,9 +139,10 @@ document.addEventListener('drop', e => {
     D.of[id] = f.dataset.dirf;
     const F = D.f.find(x => x.id === f.dataset.dirf);
     if (F) F.open = true;
+    if (H[kind].put) H[kind].put(id, F);
   } else delete D.of[id];
   redo(kind);
 });
-// h: { store: () => объект, где хранить папки, save, render, q(текст) — запомнить поиск }
+// h: { store: () => объект, где хранить папки, save, render, q(текст) — запомнить поиск, put(id, папка) — элемент положили в папку }
 const Dir = { html, on: (kind, h) => (H[kind] = h), of: dirOf };
 export { Dir };

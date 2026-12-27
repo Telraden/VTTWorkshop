@@ -1,7 +1,7 @@
 import { TS } from './table-state.js';
 import { bus, reg } from './reg.js';
 import { HTM, esc, icon, toast, escLayer } from './util.js';
-import { mdays, dayIndex, fest, weekIndex, wdOf, hm, PH, phaseIx, evOn, evNext, moonsOf } from './cal-calc.js';
+import { wdShorts, mdays, dayIndex, fest, weekIndex, wdOf, hm, PH, phaseIx, evOn, evNext, moonsOf } from './cal-calc.js';
 import { makeTableClock } from './table-clock.js';
 // Стол: окно «Календарь» (кнопка на полосе инструментов, рядом с «Музыкой»). Плавающее, двигается за шапку и тянется за угол,
 // место помнится. Показывает календарь кампании стола: название и эру, сетку месяца (сегодня и дни событий), фазы лун,
@@ -235,7 +235,9 @@ function makeTableCal(T) {
       evs = t.events || [];
     const head = fest(K, vm)
       ? ''
-      : K.week.map(w => `<span class="tcal-wd" data-tip="${esc(w)}">${esc(w.length > 3 ? w.slice(0, 2) : w)}</span>`).join('');
+      : wdShorts(K.week)
+          .map((s, i) => `<span class="tcal-wd" data-tip="${esc(K.week[i])}">${esc(s)}</span>`)
+          .join('');
     let cells = '';
     for (let i = 0; i < (fest(K, vm) ? 0 : first); i++) cells += '<span class="tcal-c tcal-e"></span>';
     for (let d = 1; d <= n; d++) {
@@ -502,7 +504,8 @@ function makeTableCal(T) {
       const a = document.activeElement;
       if (a && a !== document.body && !(TS.root && TS.root.contains(a)) && !a.closest('[data-tcalopen]')) return false;
       close();
-    }
+    },
+    { out: () => close() }
   );
   const mark = () => document.querySelectorAll('[data-tcalopen]').forEach(b => b.classList.toggle('on', !!W));
   const toggle = () => (W ? close() : open());

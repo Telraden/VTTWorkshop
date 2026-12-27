@@ -108,7 +108,7 @@ function sideOf(o, charId) {
 }
 // Аудит 5, п. 2 (решение автора 14.12.2026: «по дефолту всем игрокам виден только арт врага»): стол каждому игроку
 // своей копией. Свой токен и свой персонаж — целиком. Токены других игроков (персонаж взят кем-то из игроков, отметка
-// «Персонаж игрока» или токен партии) — без листа: картинка, полоски, зрение и свет готовыми числами (pub от окна стола,
+// «Персонаж игрока» или токен партии) — без листа: картинка, зрение и свет готовыми числами (pub от окна стола,
 // app/table-pub.js). Остальные токены — только то, что нужно нарисовать; здоровье — только если ведущий сам его открыл:
 // «Здоровье противников» (словами, делениями, полосками) и «Босс» — долей без чисел, «Числа видят все» — числами
 const FOE_KEEP = [
@@ -162,9 +162,22 @@ const hpQ = (v, max) => {
 };
 const pubOk = P => (P && typeof P === 'object' ? P : null);
 const barsOk = b => (Array.isArray(b) ? b.filter(x => x && typeof x === 'object').slice(0, 6) : null);
+// размер (SM) и поза цели нужны броску атаки игрока, а листа врага и списка его состояний у игрока нет (замечание автора 27.12.2026
+// «размер 3 врага не учло»): размер — из листа, поза — одним словом, остальные состояния не уходят
+const POSES = ['prone', 'crawl', 'sit', 'kneel', 'crouch'];
+function aimAt(o, t, P) {
+  const sm = P && t.charId ? Number(P.sm) || 0 : Number(t.sm) || 0,
+    pose = P && t.charId ? P.pose : POSES.find(k => Array.isArray(t.conds) && t.conds.some(c => c && c.id === k));
+  if (sm) o.sm = sm;
+  else delete o.sm;
+  if (POSES.includes(pose)) o.pose = pose;
+}
+// полоски, которые ведущий убрал с токена («Настройки токена»), не уходят
+const barsOn = (t, L) => (L && Array.isArray(t.barOff) ? L.filter((b, i) => !t.barOff.includes(String(b.k || b.n || i))) : L);
 function foeTok(t, sc, P) {
   const o = { _pv: 1 };
   for (const k of FOE_KEEP) if (t[k] !== undefined) o[k] = t[k];
+  aimAt(o, t, P);
   // подпись маневра — по настройке сцены «Маневр видят» (как и раньше)
   if (sc.manVis !== 'gm') for (const k of ['man', 'reload']) if (t[k] !== undefined) o[k] = t[k];
   if (P) {
@@ -176,7 +189,7 @@ function foeTok(t, sc, P) {
     hp = bars ? bars[0] : t.hp;
   if (t.barNums === 'all') {
     // ведущий открыл числа всем
-    if (bars) o.pbars = bars;
+    if (bars) o.pbars = barsOn(t, bars);
     else for (const k of ['hp', 'b2', 'b3']) if (t[k] !== undefined) o[k] = t[k];
     return o;
   }
@@ -186,15 +199,28 @@ function foeTok(t, sc, P) {
   if (show && hp && Number(hp.max) > 0) o.hp = hpQ(hp.v, hp.max);
   return o;
 }
-function partyTok(t, P) {
-  const o = { ...t, _pv: 1 };
+// Чужой персонаж партии: полоски (ЕЖ, ЕУ, мана, хиты) по умолчанию видит только его игрок (решение автора 27.12.2026). Ведущий
+// открывает их сценой («Полоски персонажей»: bars — долей без чисел, num — с числами) или токену («Числа видят все»)
+function partyTok(t, P, sc) {
+  const o = { ...t, _pv: 1 },
+    m = sc.allyBars || '',
+    nums = t.barNums === 'all' || (m === 'num' && !t.barNums),
+    show = nums || m === 'bars' || m === 'num',
+    share = b => (nums ? b : { ...b, ...hpQ(b.v, b.max) });
+  delete o.pbars;
+  for (const k of ['hp', 'b2', 'b3']) {
+    if (o[k] === undefined) continue;
+    if (show && !t.charId && Number(o[k] && o[k].max) > 0 && !(t.barOff || []).includes(k)) o[k] = share(o[k]);
+    else delete o[k];
+  }
+  aimAt(o, t, P);
   if (P) {
     if (!o.img && P.img && typeof P.img === 'string') o.img = P.img;
     if (!o.fig && P.fig && typeof P.fig === 'string') o.fig = P.fig.slice(0, 20);
     if (P.vision && typeof P.vision === 'object') o.vision = P.vision;
     if (P.light && typeof P.light === 'object') o.light = P.light;
-    const b = barsOk(P.bars);
-    if (b) o.pbars = b;
+    const b = show && barsOn(t, barsOk(P.bars));
+    if (b) o.pbars = b.map(share);
   }
   return o;
 }
@@ -263,7 +289,7 @@ function playerView(o0, me) {
     const P = pubOk(pub[t.id]);
     if (!party(t)) return foeTok(t, sc, P);
     ours.add(t.id);
-    return partyTok(t, P);
+    return partyTok(t, P, sc);
   });
   const s = { ...sc, tokens };
   // журнал атак: только записи по своим и партии, без снимков для отмены (в них лист цели)

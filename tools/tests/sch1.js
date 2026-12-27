@@ -112,33 +112,33 @@ const run = async (b, url) => {
   };
   const N = await run(b, URL_NEW),
     L = N.latest || {};
-  ok('номера схем: данные GURPS 6 шагов, макет 3, партия 2', L.g === 6 && L.l === 3 && L.p === 2, JSON.stringify(L));
+  ok('номера схем: данные GURPS 7 шагов, макет 3, партия 2', L.g === 7 && L.l === 3 && L.p === 2, JSON.stringify(L));
   ok(
     'файл без номера и флагов: деньги 87,5 → 8,75, старт 100 → 10, название заменено, вес из библиотеки',
     N.bare.a.money === 8.75 && N.bare.a.start === 10 && N.bare.a.names[2] === 'Кремень и трут' && N.bare.a.wts[3] !== '0',
     JSON.stringify(N.bare.a)
   );
-  ok('после переноса у данных номер 6, у макета 3', N.bare.a.schema === 6 && N.bare.a.lay === 3, `${N.bare.a.schema} ${N.bare.a.lay}`);
+  ok('после переноса у данных номер 7, у макета 3', N.bare.a.schema === 7 && N.bare.a.lay === 3, `${N.bare.a.schema} ${N.bare.a.lay}`);
   ok('повторный расчет ничего не меняет', N.bare.again && N.part.again && N.full.again);
   ok(
     'часть флагов: деньги и названия не трогаются, остальное переносится (вес)',
-    N.part.a.money === 87.5 && N.part.a.names[2] === 'Трутница' && N.part.a.wts[3] !== '0' && N.part.a.schema === 6,
+    N.part.a.money === 87.5 && N.part.a.names[2] === 'Трутница' && N.part.a.wts[3] !== '0' && N.part.a.schema === 7,
     JSON.stringify(N.part.a)
   );
   ok(
     'все флаги: ничего не меняется, номер ставится',
-    N.full.a.money === 87.5 && N.full.a.names[2] === 'Трутница' && N.full.a.wts[3] === '0' && N.full.a.schema === 6,
+    N.full.a.money === 87.5 && N.full.a.names[2] === 'Трутница' && N.full.a.wts[3] === '0' && N.full.a.schema === 7,
     JSON.stringify(N.full.a)
   );
   ok(
     'запись и чтение: номер в файле, деньги второй раз не делятся, прежний флаг для версий до 0.051 стоит',
-    N.reload.money === 8.75 && N.reload.schema === 6 && N.reload.coin === 1,
+    N.reload.money === 8.75 && N.reload.schema === 7 && N.reload.coin === 1,
     JSON.stringify(N.reload)
   );
-  ok('персонаж GURPS: деньги не делятся, перенос ждет шага сеттинга', N.g.a.money === 87.5 && N.g.a.schema < 6, JSON.stringify(N.g.a));
+  ok('персонаж GURPS: деньги не делятся, перенос ждет шага сеттинга', N.g.a.money === 87.5 && N.g.a.schema < 7, JSON.stringify(N.g.a));
   ok(
     'данные АвПП при загруженной системе GURPS пройденными не помечаются; с системой АвПП — переносятся',
-    N.wrong.mid.schema < 6 && N.wrong.mid.money === 50 && N.wrong.schema === 6 && N.wrong.money === 5,
+    N.wrong.mid.schema < 7 && N.wrong.mid.money === 50 && N.wrong.schema === 7 && N.wrong.money === 5,
     JSON.stringify(N.wrong)
   );
   ok('общий инвентарь партии: номер 2', N.party && N.party.schema === 2, JSON.stringify(N.party));

@@ -291,7 +291,7 @@ function makeNetMsg(X) {
     X.writeJSON(X.charPath(ch.id), ch);
     // какой номер версии записан правкой игрока: запись ведущего с меньшим номером — поверх нее (beforeSave)
     (X.H.byPlayer = X.H.byPlayer || new Map()).set(ch.id, ch.rev);
-    X.bump();
+    X.bump(true);
     X.ev('char', { id: ch.id, from: X.c.name });
     X.renamed(X.c, ch);
     // для проверок: правка принята, но связь рвется до подтверждения
@@ -332,6 +332,12 @@ function makeNetMsg(X) {
     const hid = X.SECRET.has(msg.vis) ? X.stub(msg) : msg;
     if (hid) for (const o of X.H.clients.values()) if (o !== X.c && o.ok) X.send(o.ws, { t: 'chat', m: hid });
     return X.ev('chat', { m: msg });
+  });
+  // бросок вслепую: игрок прислал заявку без чисел, бросает окно ведущего; игрокам, и ему самому, уйдет «??? скрыто»
+  on('blind', (m, raw) => {
+    // вход: сообщение не того вида, размера или без нужных полей не разбирается
+    if (!(m.spec && typeof m.spec === 'object') || String(raw).length > 16 * 1024) return;
+    return X.evOne('blind', { spec: m.spec, who: X.c.charName || X.c.name, color: X.c.color });
   });
   // ход токеном: свой токен или токен партии; что разрешено — решает стол ведущего по разрешениям игрока
   on('move', m => {

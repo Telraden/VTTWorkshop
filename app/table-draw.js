@@ -2,7 +2,7 @@ import { below } from './table-below.js';
 import { G$ } from './reg.js';
 import { cvFont, esc } from './util.js';
 import { Conds } from './conds.js';
-import { TS, layerOf, netOwn, pickable, myChar } from './table-state.js';
+import { TS, layerOf, netMine, pickable, myChar } from './table-state.js';
 import { MAN } from './combat.js';
 import { Doors } from './table-doors.js';
 import { TableProps } from './table-props.js';
@@ -10,6 +10,7 @@ import { wallTex, pattern } from './wall-mats.js';
 import { sideColor } from './token-side.js';
 import { Facing } from './table-facing.js';
 import { drawBars } from './table-bars.js';
+import { hexGrid } from './grid-hex.js';
 // Отрисовка стола: сцена, рисунки, сетка, токены и их полоски.
 // Вынесено из table.js. T — доступ к состоянию и функциям стола.
 // цвет метки: #rrggbb → [r, g, b]; чужое значение — бирюзовый
@@ -694,30 +695,8 @@ function makeDraw(T) {
     if (ox || oy) TS.ctx.translate(ox, oy);
     TS.ctx.beginPath();
     if (g.type === 'hex') {
-      const r = g.size / Math.sqrt(3),
-        hw = g.size,
-        hh = r * 1.5;
-      // только клетки на экране: у большой сцены вся сетка — десятки тысяч линий в каждом кадре
-      const vx0 = -TS.view.x / TS.view.s - ox,
-        vy0 = -TS.view.y / TS.view.s - oy,
-        vx1 = vx0 + (TS.cv.clientWidth || TS.sc.w) / TS.view.s,
-        vy1 = vy0 + (TS.cv.clientHeight || TS.sc.h) / TS.view.s,
-        r0 = Math.max(-1, Math.floor(vy0 / hh) - 1),
-        r1 = Math.min(Math.ceil((TS.sc.h + hh) / hh), Math.ceil(vy1 / hh) + 1),
-        c0 = Math.max(-1, Math.floor(vx0 / hw) - 1),
-        c1 = Math.min(Math.ceil((TS.sc.w + hw) / hw), Math.ceil(vx1 / hw) + 1);
-      for (let row = r0; row < r1; row++)
-        for (let col = c0; col < c1; col++) {
-          const cx = col * hw + (row % 2 ? hw / 2 : 0),
-            cy = row * hh;
-          for (let i = 0; i < 6; i++) {
-            const a = Math.PI / 6 + (i * Math.PI) / 3,
-              px = cx + r * Math.cos(a),
-              py = cy + r * Math.sin(a);
-            i ? TS.ctx.lineTo(px, py) : TS.ctx.moveTo(px, py);
-          }
-          TS.ctx.closePath();
-        }
+      hexGrid(TS.ctx, TS.sc, TS.view, TS.cv);
+      return TS.ctx.restore();
     } else {
       // со сдвигом — линии и слева и сверху от начала (сдвиг бывает и отрицательным)
       const x0 = -Math.ceil(ox / g.size) * g.size,
@@ -1185,23 +1164,25 @@ function makeDraw(T) {
   }
   // окно игроков у ведущего: у противника по умолчанию полосок нет, только арт (решение автора 14.12.2026, аудит 5, п. 2);
   // «Здоровье противников» → «полосками» или «Числа видят все» их показывают. Игрок по сети здоровья врага и не получает
-  const foeHid = t => TS.player && !TS.net && !TS.netp && !(t.charId || t.pc || t.party) && !TS.sc.hpWords && t.barNums !== 'all';
+  // Персонажи — так же (решение автора 27.12.2026): их полоски открывает «Полоски персонажей» сцены (sc.allyBars)
+  const isPC = t => !!(t.charId || t.pc || t.party),
+    foeHid = t => TS.player && !TS.net && !TS.netp && !(isPC(t) ? TS.sc.allyBars : TS.sc.hpWords) && t.barNums !== 'all';
   // полоски, которые видны на токене: в «Настройках токена» (token-cfg.js) часть можно скрыть (t.barOff — ключи полосок)
   function barsShown(t) {
     const L = tokenBars(t),
       off = t.barOff;
     return off && off.length ? L.filter((b, i) => !off.includes(String(b.k || b.n || i))) : L;
   }
-  // кто видит «сейчас/всего» на полосках (t.barNums): по умолчанию ведущий, а игроки — у персонажей
+  // кто видит «сейчас/всего» на полосках (t.barNums): по умолчанию ведущий и хозяин, остальные — если в сцене «Полоски персонажей: с числами»
   function barNums(t) {
     const m = t.barNums || '',
       gm = !TS.player,
-      own = gm || !!(TS.netp && netOwn(t));
+      own = gm || !!(TS.netp && netMine(t));
     if (m === 'none') return false;
     if (m === 'all') return true;
     if (m === 'gm') return gm;
     if (m === 'own') return own;
-    return gm || !!t.charId;
+    return own || (isPC(t) && TS.sc.allyBars === 'num');
   }
 
   // для 3D-вида стола (map-3d-table.js)

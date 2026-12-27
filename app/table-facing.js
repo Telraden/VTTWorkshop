@@ -185,6 +185,9 @@ const Facing = {
   on: (sc = TS.sc) => !!sc && sc.facing !== false,
   // шаг поворота: грань гекса — 60°, на квадратах и без сетки — 45°
   step: (sc = TS.sc) => (sc && sc.grid && sc.grid.type === 'hex' ? 60 : 45),
+  // первая грань: гексы стола стоят острым верхом (grid-snap.js), «вверх» у них угол, а грани — 30°, 90°, 150°…
+  // (до 27.12.2026 направление вставало в углы — замечание автора; Basic Set, с. 385: токен смотрит на грань гекса)
+  base: (sc = TS.sc) => (Facing.step(sc) === 60 ? 30 : 0),
   // направление на точку из центра (cx, cy): 0 — вверх, по часовой
   dir: (cx, cy, x, y) => (Math.atan2(x - cx, cy - y) * 180) / Math.PI,
   // угол точки относительно направления токена: от −180 до 180 (плюс — справа)
@@ -231,8 +234,12 @@ const Facing = {
   },
   // повернуть на k шагов (знак — направление); без направления — от «вверх»
   turn(t, k, sc = TS.sc) {
-    const f = Facing.f(t);
-    t.face = (((f + k * Facing.step(sc)) % 360) + 360) % 360;
+    const s = Facing.step(sc),
+      b = Facing.base(sc),
+      n = (Facing.f(t) - b) / s,
+      // повернут между гранями — на ближайшую в сторону поворота
+      from = k > 0 ? Math.floor(n + 1e-6) : Math.ceil(n - 1e-6);
+    t.face = (((b + (from + k) * s) % 360) + 360) % 360;
     return t.face;
   },
   // повернуть на d градусов
@@ -240,12 +247,13 @@ const Facing = {
     t.face = (((Facing.f(t) + d) % 360) + 360) % 360;
     return t.face;
   },
-  // повернуть по ходу движения (из старой точки в новую), с привязкой к шагу
+  // повернуть по ходу движения (из старой точки в новую): на гексах — к грани, ближайшей к линии движения; на квадратах и
+  // без сетки — точно по линии
   toward(t, ox, oy, nx, ny, sc = TS.sc) {
     if (Math.hypot(nx - ox, ny - oy) < 1) return false;
-    const s = Facing.step(sc),
-      a = Facing.dir(ox, oy, nx, ny);
-    t.face = (((Math.round(a / s) * s) % 360) + 360) % 360;
+    const a = Facing.dir(ox, oy, nx, ny),
+      b = Facing.base(sc);
+    t.face = (((b ? Math.round((a - b) / 60) * 60 + b : Math.round(a)) % 360) + 360) % 360;
     return true;
   },
   // путь сектора: центр, радиус, середина и половина угла (градусы)

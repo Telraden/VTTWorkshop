@@ -316,4 +316,6 @@ GURPS4.atkName = (w, S) => {
   Schema.add('gurps', { id: 'names', legacy: d => d.nameMig === 1, ready: cap('renames'), run: (d, S) => GURPS4.migrateNames(S, d) });
   Schema.add('gurps', { id: 'coins10', legacy: d => d.coinMig === 1, ready: cap('coins'), run: (d, S) => GURPS4.migrateCoins(S, d) });
   Schema.add('gurps', { id: 'weights2', legacy: d => (d.wtMig || 0) >= WT_VER, ready: cap('classes'), run: d => GURPS4.migrateWeights(d) });
+  // прежде это делал шаг classSkills, но только у навыков с пометкой шаблона и без учета расы
+  Schema.add('gurps', { id: 'bowRace', ready: cap('classes'), run: (d, S) => GURPS4.fixBowRace(S, d) });
 }

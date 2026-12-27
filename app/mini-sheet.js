@@ -461,7 +461,8 @@ function makeMini(T) {
       const a = document.activeElement;
       if (!(W.el.contains(a) || !a || a === document.body)) return false;
       close();
-    }
+    },
+    { out: () => close(), map: true }
   );
   const Mini = {
     open,

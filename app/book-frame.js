@@ -261,12 +261,16 @@ function mkWin() {
 }
 // Esc и когда фокус вне книги (после щелчка по столу или листу): книга закрывается, если она верхнее окно
 // (общий разбор окон, escLayer в util-base.js); внутри книги Esc разбирает обработчик самого окна
-escLayer(win, e => {
-  if (win().contains(e.target)) return false;
-  const m = document.querySelector('.gx-menu');
-  if (m) return void m.remove();
-  close();
-});
+escLayer(
+  win,
+  e => {
+    if (win().contains(e.target)) return false;
+    const m = document.querySelector('.gx-menu');
+    if (m) return void m.remove();
+    close();
+  },
+  { map: true }
+);
 const refind = el => {
   const d = Object.entries(el.dataset || {})[0];
   // открыто не кнопкой (меню, горячая клавиша K: { dataset: { cid } }) — возвращать фокус некуда

@@ -116,7 +116,7 @@ bus.on('roll', ({ spec, v }) => {
     },
     !/провал|промах/i.test(v || ''),
     // скрытый бросок: эффект только у себя
-    !!(G$.Dice && G$.Dice.vis && G$.Dice.vis !== 'open')
+    (spec.vis || (G$.Dice && G$.Dice.vis) || 'open') !== 'open'
   );
 });
 

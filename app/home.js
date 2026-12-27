@@ -505,27 +505,10 @@ async function home(v) {
     else for (const f of [...dt.files]) await add(f);
     return { files: out, info, dir: ens.some(x => x.isDirectory) };
   };
-  // удаление — в корзину: персонаж целиком ложится в kv home:trash, потом стирается
-  const toTrash = async (id, batch) => {
-    const c = await api.charLoad(id);
-    if (!c) return;
-    const l = await trashGet();
-    l.unshift({ at: Date.now(), c, batch });
-    await trashPut(l);
-    await api.charDelete(id);
-  };
-  // возврат из корзины по id (кнопка «Вернуть» в сообщении об удалении)
+  // удаление — в корзину, возврат из нее (data-io.js Trash): те же, что в списке персонажей стола
+  const toTrash = Trash.drop;
   const fromTrash = async ids => {
-    const l = await trashGet();
-    let n = 0;
-    for (const id of ids) {
-      const i = l.findIndex(x => x.c && x.c.id === id);
-      if (i < 0) continue;
-      await Chars.save(l[i].c);
-      l.splice(i, 1);
-      n++;
-    }
-    await trashPut(l);
+    const n = await Trash.back(ids);
     if (n) toast(n > 1 ? `Возвращено: ${n}` : 'Персонаж возвращен');
     if (state.view === 'home') render();
   };
@@ -583,7 +566,7 @@ async function home(v) {
     if (isFiles(e) && !v.contains(e.relatedTarget)) $$('.home.fdrop', v).forEach(x => x.classList.remove('fdrop'));
   };
   v.ondragstart = e => {
-    const a = e.target.closest('[data-cdrag]');
+    const a = e.target.closest && e.target.closest('[data-cdrag]'); // выделенный текст тянется узлом текста, у него closest нет
     if (a && e.target.tagName !== 'INPUT') e.dataTransfer.setData('text/char', a.dataset.cdrag);
   };
   v.ondragover = e => {

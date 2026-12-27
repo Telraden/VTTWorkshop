@@ -176,6 +176,33 @@ const ok = (name, c, info) => {
   ok('таймер: пауза игры держит, продолжение отпускает', r.held[0] === 0 && r.held[1] === 1 && r.same && r.back, r);
   ok('таймер: стоп, плюс минута, время вышло — запись в чате', r.st === 0 && r.more && /время вышло/.test(r.over), r);
   ok('таймер: «только мне» игрокам не уходит, убранные плашки пропали', r.pub.join() === 'Ритуал' && r.gone, r);
+  // секунды (замечание автора 27.12.2026): поле, быстрые кнопки, пустое время
+  await p.fill('.tmr-f [name=min]', '1');
+  await p.fill('.tmr-f [name=sec]', '30');
+  await p.click('.tmr-f .btn:not(.ghost)');
+  await p.click('.tmr-q [data-tmrq=":10"]');
+  await shot('timers-sec');
+  r = await ev(() => [...document.querySelectorAll('.tmr-f .tmr-m input')].map(x => x.value).join('|'));
+  ok('таймер: кнопка «10 с» ставит секунды и убирает минуты', r === '|10', r);
+  await p.click('.tmr-f .btn:not(.ghost)');
+  await p.waitForTimeout(150);
+  r = await ev(() => {
+    const L = TS.store.timers.map(t => t.dur),
+      t = TS.store.timers[1],
+      l = T.timers.left(t);
+    T.timers.act(t.id, 'more');
+    const plus = Math.round((T.timers.left(t) - l) / 1000),
+      n = TS.store.timers.length;
+    T.timers.add('Пусто', '', false, '');
+    const none = TS.store.timers.length === n;
+    for (const x of [...TS.store.timers]) T.timers.act(x.id, 'del');
+    return { L, plus, none };
+  });
+  ok(
+    'таймер: 1 мин 30 с и 10 с, короткому прибавляют 10 с, пустой не запускается',
+    r.L.join() === '90000,10000' && r.plus === 10 && r.none,
+    r
+  );
   // ---------- эмодзи ----------
   await p.keyboard.press('Escape');
   r = await ev(async () => {
