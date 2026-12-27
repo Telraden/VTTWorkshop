@@ -289,8 +289,16 @@ const GR = {
     if (f.notes.length) o.notes = [o.notes, f.notes.join('; ')].filter(Boolean).join('; ');
     return o;
   },
+  // меняет ли вещь хоть какое-нибудь качество или материал (доспеху по Basic Set — нет): иначе панель в карточке не нужна
+  fits: (S, it) =>
+    [
+      ['quality', 'q'],
+      ['materials', 'm'],
+    ].some(([k, a]) => tables(S)[k].some(x => x.id && effect(S, it, a === 'q' ? x.id : '', a === 'm' ? x.id : '')[a])),
   // панель выбора над списком лавки
-  bar(S) {
+  // it — вещь карточки: панели нет, если ни одно качество и материал ее не меняет
+  bar(S, it) {
+    if (it && !GR.fits(S, it)) return '';
     const T = tables(S);
     return HTM`<div class="gr-bar" data-tip="${esc(T.src || '')}"><span class="gr-l">Качество</span><span class="gr-q">${T.quality
       .filter(x => !x.nosale)

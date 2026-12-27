@@ -5,11 +5,17 @@ import { setNotesRu } from './gurps-names.js';
 function makeLib(X) {
   const LIBS = ['traits', 'skills', 'spells', 'equipment'];
   // СП и бонус защиты берутся из библиотеки по названию, если у предмета персонажа их нет (предмет взят в старой версии)
-  let EQX = new Map();
+  let EQX = new Map(),
+    // броня, у которой СП в библиотеке исправлена по книге (tools/gurps-armor-tl.js): вещь персонажа с прежней СП считается по новой
+    FIX = new Map();
   // из библиотеки берутся только СП и бонус защиты: остальные поля (контейнер, вложенность, количество, заметки) — свои у предмета
   const eqx = x => {
-    if (x.dr || x.db) return x;
-    const L = EQX.get(x.name);
+    if (x.dr || x.db) {
+      const f = x.dr && FIX.get(x.name),
+        n = f && f.get(JSON.stringify(x.dr));
+      return n ? { ...x, dr: n } : x;
+    }
+    const L = EQX.get(x.name + '|' + x.tl) || EQX.get(x.name);
     return L ? { ...x, dr: L.dr, db: L.db } : x;
   };
   // файлы библиотеки по папке (libFrom): GURPS и АвПП берут одни и те же файлы gurps4/lib, и читаются они один раз за запуск.
@@ -78,6 +84,13 @@ function makeLib(X) {
     L.spells = spFix(L.spells);
     // у всех техник — метка Technique (у кинематографических, шуточных и алхимических ее нет): фильтр «Техники» видит все (аудит 4)
     for (const x of L.skills || []) if (x && x.tech && Array.isArray(x.tags) && !x.tags.includes('Technique')) x.tags.push('Technique');
+    // до отбора вещей сеттинга: прежняя броня Basic Set бывает и у персонажа АвПП
+    FIX = new Map();
+    for (const e of L.equipment || []) {
+      if (!e || !e.dr0) continue;
+      if (!FIX.has(e.name)) FIX.set(e.name, new Map());
+      FIX.get(e.name).set(JSON.stringify(e.dr0), e.dr);
+    }
     // эликсиры Алхимии (GURPS Magic): техника-рецепт и «Potion: …» в снаряжении связаны (аудит 4, п. 13) — у зелья поле recipe
     // и метка раздела рецепта по действию («Alchemy: Medical Elixirs»), у рецепта — makes
     {
@@ -279,7 +292,10 @@ function makeLib(X) {
     }
     // СП и бонус защиты из библиотеки по названию предмета (для предметов персонажа без этих полей)
     EQX = new Map();
-    (L.equipment || []).forEach(e => e && e.name && (e.dr || e.db) && !EQX.has(e.name) && EQX.set(e.name, e));
+    for (const e of L.equipment || []) {
+      if (!e || !e.name || !(e.dr || e.db)) continue;
+      for (const k of [e.name, e.name + '|' + e.tl]) if (!EQX.has(k)) EQX.set(k, e);
+    }
     S.lib = L;
     return L;
   }

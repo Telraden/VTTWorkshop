@@ -2274,26 +2274,7 @@ body.bb-on .wv-card.wv-sheetb {
 .wv-lpop .wv-wh {
   margin-top: 2px;
 }
-/* руки и облик дракона под фигурой */
-.wv-doll figcaption .wv-hands {
-  justify-self: center;
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 1px 8px;
-  border: 1px solid var(--wv-line);
-  border-radius: 10px;
-  color: var(--wv-text-2);
-  font-size: 0.72rem;
-}
-.wv-hands svg {
-  width: 13px;
-  height: 13px;
-}
-.wv-doll figcaption .wv-hands.bad {
-  border-color: var(--wv-red);
-  color: var(--wv-red);
-}
+/* облик дракона под фигурой */
 .wv-doll .doll-form {
   justify-self: center;
   display: grid;

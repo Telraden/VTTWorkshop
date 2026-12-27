@@ -66,6 +66,8 @@ const dmgShow = d =>
       .replace(/\bsw\b/g, 'замах')
       .replace(/\bthr\b/g, 'укол')
   );
+// дальность: «1,000/4,200» книги — с пробелом, запятая у нас — дробная часть
+const rangeRu = r => String(r ?? '').replace(/(\d),(?=\d{3})/g, '$1\u00a0');
 const usShow = (u, S) => {
   const t = GURPS4.usageRu(u, S);
   return t ? t[0].toUpperCase() + t.slice(1) : '';
@@ -107,7 +109,7 @@ const itemView = (S, t) => ({
           usShow(w.usage, S) || 'Выстрел',
           dmgShow(w.damage),
           w.accuracy,
-          w.range,
+          rangeRu(w.range),
           w.rate_of_fire,
           w.shots,
           w.recoil,
@@ -116,18 +118,10 @@ const itemView = (S, t) => ({
           skShow(S, w),
         ]),
     },
-    {
-      title: 'Сопротивление повреждениям',
-      head: ['Части тела', 'СП', 'Против'],
-      rows: (t.dr || []).map(q => [
-        (q.loc || []).map(l => GURPS4.GLOC[l] || l).join(', '),
-        (q.n > 0 && q.spec ? '+' : '') + q.n,
-        q.spec ? { crushing: 'дробящего (поправка)', 'burning or corrosion': 'огня и кислоты' }[q.spec] || q.spec : 'любого урона',
-      ]),
-    },
+    GURPS4.drBook(t.dr),
   ],
 });
-GURPS4.itemView = itemView;
+Object.assign(GURPS4, { itemView, dmgShow, rangeRu });
 
 // Книга GURPS собирается заново долго (тысячи записей): готовый список хранится до смены библиотеки, словарей
 // и значков (пакеты, лор, сеттинг). Наружу — копия массива: rules.js elements() дописывает в него записи лора и пакетов.
@@ -294,7 +288,7 @@ function bookMake(S) {
       alt: GURPS4.ruName(S, 'e', t) ? t.name : '',
       // короткая строка в списке: чем отличаются одноименные предметы; заметка GCS без перевода (names.json → n)
       // не показывается — тогда только ТУ и цена
-      sub: [(n => (/[а-я]/i.test(n) ? n : ''))(GURPS4.codesRu(t.notes)), t.tl ? 'ТУ' + t.tl : '', GURPS4.pf(S, t)]
+      sub: [(n => (/[а-я]/i.test(n) ? n : ''))(GURPS4.codesRu(t.notes)), t.tl ? 'ТУ' + t.tl : '', GURPS4.drShort(t.dr), GURPS4.pf(S, t)]
         .filter(Boolean)
         .join(' · '),
       ...itemView(S, t),

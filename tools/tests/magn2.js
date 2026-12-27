@@ -161,7 +161,9 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'inv-check');
     await p.click('.wv-card [data-wvunl]');
     await W(400);
     ok(`${T} вынули в карточке: не заряжено`, /не заряжено/.test(await mag()), await mag());
-    await p.selectOption('.wv-card [data-wvmag]', { label: 'Обойма c2 — 21/21' });
+    await p.selectOption('.wv-card [data-wvmag]', {
+      label: await p.$$eval('.wv-card [data-wvmag] option', O => O.map(o => o.label).find(t => /Обойма c2 — 21\/21/.test(t))),
+    });
     await W(400);
     ok(`${T} зарядили в карточке`, /Обойма c2\s*21\/21/.test(await p.innerText('.wv-card .wv-mag .wv-insb')));
     await card('c2');

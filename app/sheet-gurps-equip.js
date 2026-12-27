@@ -167,7 +167,7 @@ function makeGEquip(X) {
           <td class="muted inv-w" data-l="Вес">${X.G.wf(X.S, X.D, e.weight)}</td><td class="muted inv-pr" data-l="Цена">${X.G.pf(X.S, e)}</td>
       <td class="inv-on"${hasW ? ' data-l="Надето"' : ''}>${
         hasW
-          ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} data-tip="Надето или в руках: только такое оружие идет в атаки" aria-label="Надето или в руках: только такое оружие идет в атаки">`
+          ? `<input type="checkbox" data-gworn="${i}"${Inv.worn(L, e) ? ' checked' : ''} data-tip="Надето: защита, парирование и слот на фигуре. Атаковать можно любым оружием при себе" aria-label="Надето: защита, парирование и слот на фигуре. Атаковать можно любым оружием при себе">`
           : ''
       }\
           </td>\
@@ -190,7 +190,7 @@ function makeGEquip(X) {
       );
     };
     const head =
-      '<tr><th>Предмет</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Вес</th><th>Цена</th><th data-tip="Надето или в руках: только такое оружие идет в атаки">Надето</th><th data-tip="С собой: идет в нагрузку">С собой</th><th></th></tr>';
+      '<tr><th>Предмет</th><th data-tip="Количество" aria-label="Количество">Кол.</th><th>Вес</th><th>Цена</th><th data-tip="Надето: защита, парирование и слот на фигуре. Атаковать можно любым оружием при себе">Надето</th><th data-tip="С собой: идет в нагрузку">С собой</th><th></th></tr>';
     let headDone = false;
     const tbl = items => {
       const h = headDone ? '' : head;
@@ -274,67 +274,20 @@ function makeGEquip(X) {
               ]
             : [[gl, n]]
         ),
-        TY = [
-          ['cr', 'дроб.'],
-          ['cut', 'реж.'],
-          ['imp', 'прон.'],
-          ['pi', 'пробив.'],
-          ['burn', 'обжиг.'],
-        ],
-        worn = L.filter(x => X.G.eqx(x).dr && Inv.carried(L, x, 'equipped') && Inv.worn(L, x)),
-        specTxt = sp =>
-          sp
-            ? ' против ' +
-              (
-                String(sp)
-                  .toLowerCase()
-                  .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || [sp]
-              )
-                // виды урона по-русски, как в столбце СП
-                .map(
-                  k =>
-                    ({
-                      cr: 'дроб.',
-                      cut: 'реж.',
-                      imp: 'прон.',
-                      pi: 'пробив.',
-                      burn: 'обжиг.',
-                      cor: 'разъед.',
-                      tox: 'токс.',
-                      fat: 'утомл.',
-                    })[k] || k
-                )
-                .join(', ')
-            : '';
+        worn = L.filter(x => X.G.eqx(x).dr && Inv.carried(L, x, 'equipped') && Inv.worn(L, x));
+      // раскладка — общая с окном части тела (gurps-dr.js)
       const rows = PARTS.map(([gl, n]) => {
-        const skull = gl === 'skull' ? 2 : 0,
-          v = X.G.drGcs(X.D, gl, '') + skull,
-          alt = TY.map(([t, nm]) => [nm, X.G.drGcs(X.D, gl, t) + skull]).filter(([, x]) => x !== v),
-          grp = {};
-        alt.forEach(([nm, x]) => (grp[x] = [...(grp[x] || []), nm]));
-        const src = [
-          ...worn.flatMap(x =>
-            X.G.eqx(x)
-              .dr.filter(z => X.G.locAny(z.loc, gl))
-              .map(z => `${esc(ruE(x))}${esc(X.G.locSideTxt(z.loc, gl))} ${z.n}${esc(specTxt(z.spec))}`)
-          ),
-          ...(X.D.traits || []).flatMap(t =>
-            (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && (X.G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
-              .map(
-                f =>
-                  `${esc(X.G.ruName(X.S, 't', t) || t.name)} ${(Number(f.amount) || 0) * (f.per_level ? X.G.lv(t) : 1)}${esc(specTxt(f.specialization))}`
-              )
-          ),
-          ...(skull ? ['череп сам 2'] : []),
-        ];
-        // СП против отдельных видов урона — мелко под общим числом, чтобы таблица помещалась в блок
-        const vs = Object.entries(grp)
-          .map(([x, L2]) => `${L2.join(', ')} — ${x}`)
-          .join('; ');
-        // правая и левая сторона с разным СП (отдельные части брони): крупно — меньшее, мелко — обе стороны
-        const sd = X.G.drSidesTxt(X.D, gl, '');
-        return HTM`<tr${v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${v}${sd ? `<small class="ar-vs ar-sd">${esc(sd)}</small>` : ''}${vs ? `<small class="ar-vs" data-tip="СП против этих видов урона">${vs}</small>` : ''}</td><td class="small ar-src">${src.map(x => `<span>${x}</span>`).join('') || '<span class="muted">ничего</span>'}</td></tr>`;
+        const p = X.G.drPart(X.G, X.S, X.D, gl, ruE);
+        return HTM`<tr${p.v ? '' : ' class="muted"'}><td>${n}</td><td class="ar-v">${p.v}${p.side ? `<small class="ar-vs ar-sd">${esc(p.side)}</small>` : ''}${p.cols
+          .map(c => `<small class="ar-vs">${esc(c.n)} ${c.sum}</small>`)
+          .join('')}</td><td class="small ar-src">${
+          p.rows
+            .map(
+              r =>
+                `<span>${esc(r.n)} ${r.v[0]}${p.cols.map((c, i) => (r.v[i + 1] !== r.v[0] ? `; ${esc(c.n)} ${r.v[i + 1]}` : '')).join('')}</span>`
+            )
+            .join('') || '<span class="muted">ничего</span>'
+        }</td></tr>`;
       }).join('');
       // слоты куклы — общий список частей тела DOLL_ZONES (конец файла)
       // у АвПП слоты рук, кистей, ног и ступней — по сторонам: правая — слева на рисунке (персонаж смотрит на нас), левая — справа
@@ -349,17 +302,10 @@ function makeGEquip(X) {
             )
           : X.DOLL_ZONES,
         drv = gl => X.G.drGcs(X.D, gl, '') + (gl === 'skull' ? 2 : 0),
-        altTxt = gl => {
-          const v = drv(gl),
-            grp = {};
-          TY.forEach(([t, nm]) => {
-            const x = X.G.drGcs(X.D, gl, t) + (gl === 'skull' ? 2 : 0);
-            if (x !== v) grp[x] = [...(grp[x] || []), nm];
-          });
-          return Object.entries(grp)
-            .map(([x, L2]) => `${L2.join(', ')} ${x}`)
-            .join('; ');
-        },
+        altTxt = gl =>
+          X.G.drPart(X.G, X.S, X.D, gl, ruE)
+            .cols.map(c => `${c.n} ${c.sum}`)
+            .join('; '),
         covers = (x, P) => Wear.covers(X.G, x, P),
         slot = ([P, n], k) => {
           const items = worn.filter(x => covers(x, P)),
@@ -467,7 +413,7 @@ function makeGEquip(X) {
       }),
       away.length ? card('away', 'Не с собой', `${away.length} · не идет в нагрузку и атаки`, tbl(away), '', ' inv-away', '!away') : '',
     ].filter(Boolean);
-    return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение${G$.Hands ? G$.Hands.chip(X.D, X.S) : ''}</h3>${X.G.moneyHtml(X.S, X.D, 'Деньги')}
+    return HTM`<section class="blk g-inv fs-${V.fs}"><h3>Снаряжение</h3>${X.G.moneyHtml(X.S, X.D, 'Деньги')}
       \
       <p class="small muted">В нагрузке: ${X.G.wf(X.S, X.D, c.wt ?? 0)}. Базовый груз ${X.G.wf(X.S, X.D, c.bl)}. Сброшенные контейнеры не считаются.</p>
       <div \

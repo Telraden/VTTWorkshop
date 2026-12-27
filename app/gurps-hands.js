@@ -1,12 +1,15 @@
-import { G$, reg } from './reg.js';
-import { HTM, esc, Inv } from './util.js';
+import { G$, bus, reg } from './reg.js';
+import { Inv, toast } from './util.js';
 import { Kind } from './item-kind.js';
-// GURPS и АвПП: занятые руки. В руках («надето» у предмета) считается: двуручное оружие — 2 руки, одноручное — 1, щит — 1 (рука щита может держать,
-// но не использовать другое), баклер занимает руку целиком; лук и арбалет всегда в двух руках (одна держит, другая работает).
+import { Chars } from './data-io.js';
+// GURPS и АвПП: что в руках. Решение автора 27.12.2026: носить в слотах можно и ближнее, и дальнобойное оружие — руки этому не
+// мешают; что сейчас в руках, решает атака: каким оружием атаковал, то и держишь (data.inHand). Все носимое оружие (надетое и то,
+// что при себе не в сумке) остается в «Атаках»; парировать и блокировать можно надетым или тем, что в руках.
+// Руки считаются при атаке: двуручное оружие — 2, одноручное — 1, надетый щит — 1; лук и арбалет всегда в двух руках.
 // Правила (Basic Set): с. 270 и 271, таблицы оружия: «†» — оружие требует двух рук; при СЛ не меньше 1,5 от указанной (с округлением вверх) его можно
 // держать одной, но после атаки оно перестает быть готовым; при СЛ вдвое выше — одной рукой без штрафа. «‡» — две руки, после атаки не готово,
 // если нет 1,5 СЛ. С. 382, «Ready Weapons»: одноручное оружие готово, если в руке; двуручное — если держишь обеими. Руки сверх двух — только Extra Arms (с. 53).
-// Если рук не хватает, на листе предупреждение и подсказка: что снять; ничего не запрещается (правила предупреждают, но не мешают).
+// Если рук не хватает, при атаке сообщение, что снять; ничего не запрещается (правила предупреждают, но не мешают).
 // VTT Workshop © Sardor Isakhodjaev
 
 const TWO = /two[- ]?hand|двуруч|обеими рук/i;
@@ -26,19 +29,28 @@ function weaponHands(w, st) {
   if (n && st >= Math.ceil(n * 1.5)) return { n: 1, note: 'одной рукой, но после атаки не готово (с. 270)' };
   return { n: 2, note: '' };
 }
-// {total, arms, used:[{name, n, note}], over}
+const on = (L, e) => !e.disabled && !e.destroyed && !e.stored && Inv.carried(L, e, 'equipped'),
+  isShield = e => Kind.shield(e, G$.GURPS4 && G$.GURPS4.eqx ? G$.GURPS4.eqx(e) : e),
+  inHand = (d, e) => !!d.inHand && Inv.id(e) === d.inHand;
+// чем можно парировать и блокировать: надето или осталось в руках после атаки
+const held = (d, e) => Inv.worn(d.equip, e) || inHand(d, e);
+// оружие для списка атак: надетое и носимое при себе. Не надетый щит, доспех с ударом (латные рукавицы) и то, что в сумке, —
+// нет; одинаковое не надетое — одной строкой
+function strikers(d) {
+  const L = d.equip || [],
+    A = L.filter(e => on(L, e) && (Inv.worn(L, e) || (!Inv.inBox(L, e) && !Kind.worn(e) && !isShield(e)))),
+    seen = new Set(A.filter(e => Inv.worn(L, e)).map(e => e.name));
+  return A.filter(e => Inv.worn(L, e) || (!seen.has(e.name) && seen.add(e.name)));
+}
+// {total, arms, used:[{name, n, note}], over}: оружие последней атаки и надетые щиты
 function handsOf(D, S) {
   const G = G$.GURPS4,
     C = G.calc(D),
     used = [];
-  const inHands = (D.equip || []).filter(
-    e => !e.disabled && !e.destroyed && !e.stored && Inv.carried(D.equip, e, 'equipped') && Inv.worn(D.equip, e)
-  );
+  const inHands = (D.equip || []).filter(e => on(D.equip, e) && (inHand(D, e) || (Inv.worn(D.equip, e) && isShield(e))));
   for (const e of inHands) {
-    const ws = e.weapons || [],
-      // щит — как в слотах и вкладках листа (item-kind.js); надетый доспех без защиты щита рук не занимает
-      isShield = Kind.shield(e, G.eqx ? G.eqx(e) : e);
-    if (isShield && !ws.length) {
+    const ws = e.weapons || [];
+    if (isShield(e) && (!ws.length || !inHand(D, e))) {
       used.push({ name: nm(G, S, e), n: 1, note: BUCK.test(e.name || '') ? 'баклер занимает руку целиком' : 'рука щита' });
       continue;
     }
@@ -57,19 +69,26 @@ function handsOf(D, S) {
     total = used.reduce((s, u) => s + u.n, 0);
   return { used, total, arms, over: total > arms, free: Math.max(0, arms - total) };
 }
-// значок и подсказка для шапки блока «Снаряжение»
-function chip(D, S) {
-  if (!D || !G$.GURPS4) return '';
-  let h;
-  try {
-    h = handsOf(D, S);
-  } catch (e) {
-    return '';
-  }
-  if (!h.used.length) return '';
-  const lines = h.used.map(u => `${u.name} — ${u.n} ${u.n === 1 ? 'рука' : 'руки'}${u.note ? ' (' + u.note + ')' : ''}`).join('; ');
-  return HTM`<span class="hd-chip${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" data-tip="${esc(lines + '. Базовые правила: две руки; сверх — только «Дополнительные руки».')}">${h.over ? `Рук не хватает: в руках ${h.total} из ${h.arms}. Сними что-то из: ${esc(h.used.map(u => u.name).join(', '))}` : `Руки заняты: ${h.total} из ${h.arms}`}</span>`;
+// атака оружием w (вещь или ее название): оно теперь в руках; рук не хватает — сказать один раз, при смене оружия
+function take(ch, w) {
+  const d = ch && ch.data,
+    e = typeof w === 'string' ? ((d && d.equip) || []).find(x => x.name === w || x.ru === w) : w;
+  if (!e || !(d.equip || []).includes(e) || inHand(d, e)) return;
+  d.inHand = Inv.id(e);
+  Chars.commit(ch, 'hand');
+  const S = G$.Sys && G$.Sys.now ? G$.Sys.now(ch.system) : null,
+    h = handsOf(d, S);
+  if (h.over) toast(`Рук не хватает: ${h.used.map(u => `${u.name} — ${u.n}`).join(', ')}, а рук ${h.arms}`, 'bad');
 }
-const Hands = { handsOf, chip, weaponHands };
+// бросок атаки с листа, мини-листа и быстрых бросков; удар со стола зовет take сам (attack.js)
+bus.on('preRoll', c => {
+  const sp = c.spec || {};
+  if (sp.kind !== 'gurps' || !sp.wpn || !sp.cid || !(sp.tags || []).some(t => /atk$/.test(t))) return;
+  const st = G$.state,
+    T = G$.Table && G$.Table.now ? G$.Table.now() : null,
+    ch = st && st.char && st.char.id === sp.cid ? st.char : T && T.chars ? T.chars[sp.cid] : null;
+  take(ch, sp.wpn);
+});
+const Hands = { handsOf, weaponHands, strikers, held, inHand, take };
 reg({ Hands: () => Hands });
 export { Hands };

@@ -295,6 +295,8 @@ function makeAttack(T) {
     if (kf) ammoLine += `${ammoLine ? ' ' : ''}Боеприпасы: ${kf.note}.`;
     // атака состоялась (патроны потрачены): выстрел или взмах; повторный удар той же атаки не звучит
     if (!opt.second && !opt.noSfx) atkSfx();
+    // чем атаковал, то и в руках (gurps-hands.js)
+    if (a.kind === 'gurps' && !a.natural && wItem && G$.Hands) G$.Hands.take(ch, wItem);
     let track = '';
     // финт (Basic Set, с. 365): быстрое состязание боевых навыков; запас победы снижает защиту цели при следующей атаке
     if (a.kind === 'gurps' && !a.ranged && (t.man === 'feint' || t.man === 'aoa_feint') && !opt.second) {

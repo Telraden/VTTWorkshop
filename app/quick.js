@@ -611,9 +611,10 @@ const Quick = (() => {
                 target: Number(a.hit) || 10,
                 tags: [a.ranged ? 'ratk' : 'atk'],
                 cid: X.c.id,
+                ...(a.natural ? {} : { wpn: a.item || a.name }),
                 ...(raw ? { dmg: raw, dloc: LC[0] } : {}),
                 ...(LC[2] ? { mods: [{ n: LC[1].toLowerCase(), v: LC[2], loc: 1 }] } : {}),
-                ...((TS.tgts || []).length ? { tgt: TS.tgts[0] } : {}),
+                // цель подставляет сам бросок: отмеченная сейчас, а не та, что была при отрисовке окна
                 ...(a.ranged ? { rng: a.thrown ? (a.small ? 'ts' : 't') : 1 } : {}),
                 // стрельба: скорострельность, отдача и оружие (патроны тратятся при броске)
                 ...(a.ranged ? { ranged: 1, rof: a.rof || 1, rcl: a.rcl || 1, item: a.item || a.name } : {}),

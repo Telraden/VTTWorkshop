@@ -16,7 +16,8 @@ import { BookFrame } from './book-frame.js';
 import { gearOf, WCLS, PARTS } from './gurps-gear-kind.js';
 import { Chars } from './data-io.js';
 import { chCap } from './sys-ui.js';
-import { wvMoney, wvLoad, locRu } from './gurps-wv-sum.js';
+import { wvMoney, wvLoad } from './gurps-wv-sum.js';
+import { drItem } from './gurps-dr.js';
 
 // выбранный рецепт (ключ), поиск, фильтры, свернутые группы; открытая профессия — закладка книги (ctx.st.tab: 'all' или имя)
 // fx — раскрытие разделов, заданное игроком (ключ «профессия|раздел[|подраздел]» → true/false); без записи — по умолчанию
@@ -287,9 +288,7 @@ function cardHtml(S, D, p, x, s, it) {
     .join('');
   return `<div class="wv-tip pw-res" aria-live="polite"><div class="wv-th">${art(it && it.icon, 'lg')}<div><h3>${esc(r.name)}${
     K.outOf(r) > 1 ? ' ×' + K.outOf(r) : ''
-  }</h3><small>${esc([sec, sub].filter(Boolean).join(' · '))}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
-    dr.length ? row('СП', dr.map(z => `${esc([...new Set((z.loc || []).map(locRu))].join(', '))} ${z.n}`).join('; ')) : ''
-  }${it && G ? row('Вес', esc(G.wf(S, D, it.weight))) : ''}${it && G ? row('Цена', esc(G.pf(S, it))) : ''}${row(
+  }</h3><small>${esc([sec, sub].filter(Boolean).join(' · '))}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${it && G ? row('Вес', esc(G.wf(S, D, it.weight))) : ''}${it && G ? row('Цена', esc(G.pf(S, it))) : ''}${row(
     'Ступень',
     `<span class="${s.tierOk ? '' : 'bad'}">${esc(K.tierName(r.tier))}</span>`
   )}${r.key !== undefined || r.vname ? row(r.vname ? 'Материал' : 'Металл', esc(K.mlabel(S, r).toLowerCase())) : ''}${

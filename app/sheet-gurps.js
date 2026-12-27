@@ -56,6 +56,7 @@ const GSheet = (() => {
     const it = (D.equip || [])[w.eqi];
     if (!it || !ammoW(it)) return '';
     Ammo.ctx = {
+      nm: x => G.ruName(S, 'e', x),
       eq: D.equip,
       save: () => {
         save();
@@ -70,6 +71,7 @@ const GSheet = (() => {
       W = eq.filter(x => !x.mag && ammoW(x));
     if (!Ammo.mags(eq).length && !W.length) return '';
     Ammo.ctx = {
+      nm: x => G.ruName(S, 'e', x),
       eq,
       save: () => {
         save();
@@ -146,7 +148,7 @@ const GSheet = (() => {
     return lab;
   };
   const resHtml = () =>
-    `<details class="g-res"${(D.res || []).length ? ' open' : ''}><summary>Ресурсы<small class="muted"> · свои счетчики: запас энергии, заряды, очки</small></summary>${(
+    `<details class="g-res"${(D.res || []).length ? ' open' : ''}><summary>Ресурсы <small class="muted">свои счетчики: запас энергии, заряды, очки</small></summary>${(
       D.res || []
     )
       .map(

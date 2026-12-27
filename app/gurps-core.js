@@ -7,6 +7,8 @@ import { makeArt } from './gurps-art.js';
 import { makeLib } from './gurps-lib.js';
 import { Limbs } from './gurps-limbs.js';
 import { weaponsOf } from './gurps-throw.js';
+import { Hands } from './gurps-hands.js';
+import { drBook, drItem, drPart, drShort, itemKey, specOk } from './gurps-dr.js';
 // свои имена для обратных ссылок из модулей, подключенных раньше
 reg({ GURPS4: () => GURPS4 });
 // Движок GURPS 4e: атрибуты, вторичные характеристики, черты, навыки, техники, заклинания, снаряжение,
@@ -179,21 +181,6 @@ const GURPS4 = (() => {
   const locHit = (L, gl) => (L || []).includes(gl) || (!!SIDE_OF[gl] && (L || []).includes(SIDE_OF[gl]));
   // общая часть для записи в GCS и GMentor (там стороны нет): rarm → arm
   const locBase = l => SIDE_OF[l] || l;
-  const DRSPEC = { crushing: ['cr'], 'burning or corrosion': ['burn', 'cor'] };
-  // СП против отдельных видов урона: специализация свойства GCS — склеенные коды (picut — pi и cut, crimpburn — cr, imp, burn)
-  // или слова из DRSPEC. Такая СП не входит в обычную ('' — против всего) и считается только против своих видов.
-  const specTypes = sp =>
-    DRSPEC[sp] ||
-    String(sp)
-      .toLowerCase()
-      .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) ||
-    [];
-  const specOk = (sp, type) => {
-    if (!sp) return true;
-    const T = specTypes(sp),
-      t = String(type || '').replace(/^pi.*/, 'pi');
-    return !!t && T.includes(t);
-  };
   // броня торса защищает и жизненно важные органы: по Basic Set торс — грудь и живот (с. 282, «Location»), а органы —
   // сердце, легкие и почки внутри него (с. 399). Запись СП только на torso (вещь из GMentor, старая копия, черта) — и на vitals
   const drHit = (L, gl) => locHit(L, gl) || (gl === 'vitals' && (L || []).includes('torso'));
@@ -878,9 +865,9 @@ const GURPS4 = (() => {
   };
   function weapons(d, C = calc(d)) {
     const out = [];
-    // оружие предметов в руках и природные атаки черт (Клыки и когти, Природная атака)
+    // носимое оружие (gurps-hands.js) и природные атаки черт (Клыки и когти, Природная атака)
     const src = [
-      ...(d.equip || []).filter(x => !x.disabled && !x.destroyed && Inv.carried(d.equip, x, 'equipped') && Inv.worn(d.equip, x)),
+      ...Hands.strikers(d),
       // ti — номер черты: строка атаки на листе открывает правку этой черты
       ...(d.traits || [])
         .filter(t => (t.weapons || []).length)
@@ -889,9 +876,9 @@ const GURPS4 = (() => {
         .filter(t => isIA(t) && !(t.weapons || []).length && !t.disabled)
         .map(t => ({ name: t.ru || t.name, weapons: [iaWeapon(t)], trait: true, ti: d.traits.indexOf(t) })),
     ];
-    // строки оружия — свои или собранные из текста гранаты АвПП (gurps-throw.js; без штук — нет)
     for (const e of src)
-      for (const [wi, w] of weaponsOf(e).entries()) {
+      for (const [wi, w0] of weaponsOf(e).entries()) {
+        const w = e.trait || Hands.held(d, e) ? w0 : { ...w0, parry: '', block: '' };
         let best = null,
           bestName = '';
         for (const df of w.defaults || []) {
@@ -950,7 +937,7 @@ const GURPS4 = (() => {
           rcl: w.recoil || '',
           shots: bp ? bp.shots : w.shots || '',
           ...(bp ? { bow: { kind: bp.kind, st: bp.st, own: bp.rel, eq: d.equip.indexOf(e) } } : {}),
-          ...(e.trait ? { natural: true, ti: e.ti } : { eqi: d.equip.indexOf(e) }),
+          ...(e.trait ? { natural: true, ti: e.ti } : { eqi: d.equip.indexOf(e), hand: Hands.inHand(d, e) }),
           wi,
           ...(bp || wnote ? { note: wnote } : {}),
           parry:
@@ -1225,6 +1212,11 @@ const GURPS4 = (() => {
     drSidesTxt,
     locAny,
     locSideTxt,
+    drBook,
+    drItem,
+    drPart,
+    drShort,
+    itemKey,
     DRLOC,
     SIDE_OF,
     PAIR,

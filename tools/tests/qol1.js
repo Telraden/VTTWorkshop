@@ -80,7 +80,9 @@ require('./oldview');
   };
   await open();
   await step('mk1', async () => {
-    await p.selectOption('#amNewI', { label: 'Hip Quiver' });
+    await p.selectOption('#amNewI', {
+      label: await p.$$eval('#amNewI option', O => O.map(o => o.label).find(t => /колчан/i.test(t) && !/Запасной/.test(t))),
+    });
     await p.fill('#amNewC', '20');
     await p.click('[data-am="mk|"]');
   });

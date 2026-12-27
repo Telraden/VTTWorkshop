@@ -205,7 +205,7 @@ body .wz-or > .sgrid.av-r .sys:not(.x) small { display: block; grid-column: 2; g
 /* раны и усталость: пороги */
 .g-wnd { margin: 0.4rem 0; }
 .g-wnd > summary { cursor: pointer; font-weight: 600; }
-.g-wnd > summary > small { margin-left: 0.6rem; font-weight: 400; }
+:is(.g-wnd, .g-res) > summary > small { margin-left: 0.6rem; font-weight: 400; }
 .g-wnd > summary > .g-wnd-now { color: var(--bad); font-weight: 600; }
 .g-wnd-t { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.5rem; margin-top: 0.3rem; }
 .g-wnd-t td:first-child { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -316,12 +316,13 @@ tr[hidden] { display: none; }
 .w.w-gurps\.derived { container-type: inline-size; min-width: 0; }
 .g-card { --g-val: 2.25rem; margin-bottom: 0.7rem; }
 .g-card.has-id { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.8rem 1.4rem; align-items: start; }
-.g-id { display: grid; gap: 0.5rem; min-width: 0; }
+.g-id { display: contents; }
 .g-id > .portrait { width: 7.5rem; height: 7.5rem; aspect-ratio: auto; max-width: none; }
 .g-id > .portrait > span { font-size: 0.85rem; line-height: 1.2; padding: 0 var(--pad-box); }
 .g-id > .portrait > span small { display: block; font-size: 0.72rem; }
-.g-id > .facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
-.g-id .fact { display: flex; align-items: baseline; gap: 0.4rem; }
+/* личные данные — строкой во всю ширину под портретом и числами, перенос целыми полями (решение автора 27.12.2026) */
+.g-id > .facts { grid-column: 1 / -1; order: 1; display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
+.g-id .fact { display: flex; align-items: baseline; gap: 0.4rem; max-width: 100%; }
 .g-nums { display: grid; gap: 0.9rem; min-width: 0; }
 .g-top { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem 1.8rem; }
 .g-card .g-attrs { display: grid; grid-template-columns: repeat(4, minmax(3.4rem, auto)); gap: 0.6rem; }
@@ -340,9 +341,9 @@ tr[hidden] { display: none; }
 @container (max-width: 560px) {
   /* узкий лист: портрет с полями строкой, атрибуты — четыре равных столбца, вторичные — три, под столбцами атрибутов */
   .g-card.has-id { grid-template-columns: minmax(0, 1fr); }
-  .g-id { grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+  .g-id { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
   .g-id > .portrait { width: 4.5rem; height: 4.5rem; }
-  .g-id > .facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+  .g-id > .facts { grid-column: auto; order: 0; gap: 0.2rem 1rem; }
   .g-top { display: grid; grid-template-columns: minmax(0, 1fr); }
   .g-card .g-attrs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .g-card .g-trks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
@@ -350,10 +351,31 @@ tr[hidden] { display: none; }
   .g-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
   .g-acts > .btn { justify-content: center; padding-inline: 0.4rem; }
 }
+/* СП вещи и части тела (gurps-dr.js): обычное, против видов урона, таблица «что дает»; числа — столбцами */
+.dr-tw { overflow-x: auto; }
+.dr-t { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.dr-t :is(th, td) { padding: 3px 0 3px 8px; border: 0; text-align: right; vertical-align: baseline; white-space: normal; }
+.dr-t :is(th, td):first-child { padding-left: 0; text-align: left; }
+.dr-t th { font-weight: 500; font-size: 0.72rem; opacity: 0.8; }
+.dr-t tr + tr td { border-top: 1px dotted var(--ln); }
+.dr-t .dr-f td { font-weight: 700; }
+.cp-key { display: grid; gap: 2px; margin: 0.3rem 0; padding: var(--pad-box-y) var(--pad-box); border: 1px solid var(--c-line); border-radius: var(--r-md); }
+.cp-key :is(.dr-t, .wv-kv > span) { font-size: 0.85rem; }
+.cp-key .wv-kv { display: flex; justify-content: space-between; gap: 0.8rem; padding: 2px 0; }
+.cp-key .wv-kv > small { flex: none; max-width: 45%; color: var(--c-text-2); }
+.cp-key .wv-kv > span { text-align: right; min-width: 0; overflow-wrap: anywhere; }
+/* «в руках» у оружия последней атаки (gurps-hands.js) */
+.g-inh { color: var(--ac); font-size: var(--fs-ui-xs); white-space: nowrap; }
 /* лист GURPS на узком экране: поля шапки не выходят за край */
 div.fact {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* подпись поля не рвется по буквам: сжимается значение (замечание автора 27.12.2026, «Во/ло/сы») */
+div.fact > b {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 .facts {
   flex-wrap: wrap;

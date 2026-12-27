@@ -400,19 +400,9 @@ function makeCompendium(X) {
       return !!(C && C.sys.id === S.id && QT.includes(e.type));
     };
     // сколько таких записей уже у открытого персонажа (по названию, у предметов — по количеству)
-    const haveMap = () => {
-      const C = X.ctxChar(),
-        m = new Map();
-      if (!C || C.sys.id !== S.id) return m;
-      Object.values(C.char.data || {}).forEach(v => {
-        if (!Array.isArray(v)) return;
-        v.forEach(x => {
-          if (typeof x === 'string') m.set('#' + x, 1);
-          else if (x && typeof x === 'object' && typeof x.name === 'string')
-            m.set(x.name, (m.get(x.name) || 0) + (Number(x.qty ?? x.n ?? 1) || 1));
-        });
-      });
-      return m;
+    const haveOf = () => {
+      const C = X.ctxChar();
+      return Shop.have(C && C.sys.id === S.id ? C.char.data : null);
     };
     // заклинания книг GURPS для поиска по полному тексту статьи
     const bookSp = () =>
@@ -514,8 +504,7 @@ function makeCompendium(X) {
           return x[0] - y[0] || x[1] - y[1] || COLL.compare(a.name, b.name);
         });
       }
-      const HV = haveMap();
-      const hv = e => HV.get(e.name) || (e.alt && HV.get(e.alt)) || (e.raw && e.raw.id != null && HV.get('#' + e.raw.id)) || 0;
+      const hv = haveOf();
       // значок записи: свой у системы (GURPS), картинка записи или рисунок предмета по названию (D&D, PF2e)
       const cpIc = e => {
         if (e._ic === undefined) {
@@ -635,8 +624,8 @@ function makeCompendium(X) {
         };
       // у вещи с выбранным качеством или материалом цена, вес, урон, СП и заметки показаны по готовой записи, как в итоге покупки
       const view = GE && GE.itemView && graded !== e.raw && e.raw ? GE.itemView(C.sys, graded) : null,
-        vProps = (view || e).props,
-        vTables = (view || e).tables;
+        key = GE && GE.itemKey && e.raw ? GE.itemKey(C.sys, graded, e.raw) : null,
+        [vProps, vTables] = key ? key.rest(view || e) : [(view || e).props, (view || e).tables];
       // ссылки на страницы книг («B34, P39») и свое описание записи
       const bref = String((e.raw || {}).reference || '')
           .split(',')
@@ -647,7 +636,7 @@ function makeCompendium(X) {
       r.morphHTML = HTM`<h3>${e.ic || ((e.raw || {}).icon && !/^ico:/.test(e.raw.icon) ? icoTag(e.raw.icon, 'cp-ic') : '') || e._ic || ''}${esc(e.name)}${e.alt ? `<small class="cp-alt">${esc(e.alt)}</small>` : ''}</h3><p class="muted">${X.TYPES[e.type] || e.type}${e.skill ? ' · навык ' + esc(e.skill) : ''}${e.mana ? ' · мана ' + esc(e.mana) : ''}\
         ${e.rating ? ' · рейтинг ' + esc(e.rating) : ''} \
         · ${esc(e.packName)}</p>
-        ${GRD ? GRD.bar(C.sys) : ''}
+        ${GRD ? GRD.bar(C.sys, e.raw) : ''}${key ? key.html : ''}
         ${
           (vProps || []).length
             ? HTM`<table class="cp-props">${vProps

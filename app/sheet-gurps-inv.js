@@ -9,10 +9,10 @@ import './wv-icons.js';
 import { Tpl } from './sheet-layout.js';
 import { Limbs } from './gurps-limbs.js';
 import { sysCap, sheetNew } from './sys-ui.js';
-import { wvMoneyBtn, wvMoneyBox, wvLoad, locRu, ENC_RU } from './gurps-wv-sum.js';
+import { drItem, drPart, drPartHtml, weightTxt } from './gurps-dr.js';
+import { wvMoneyBtn, wvMoneyBox, wvLoad, ENC_RU } from './gurps-wv-sum.js';
 import {
   ammoPop,
-  handsHtml,
   hashOf,
   magBtn,
   magHtml,
@@ -118,7 +118,7 @@ function makeGInv(X) {
       D = X.D,
       L = (D.equip = D.equip || []),
       SL = slotsOf(S);
-    const nm = e => G.ruName(S, 'e', e) || e.name || 'предмет',
+    const nm = e => Ammo.mm(G.ruName(S, 'e', e) || e.name || 'предмет'),
       W = e => e.weapons || [],
       x = e => G.eqx(e),
       hasDR = e => (x(e).dr || []).length > 0,
@@ -489,7 +489,7 @@ function makeGInv(X) {
   // ---------- действия ----------
   // soft — просто «Надето» (перетащили в раздел, несколько сразу): обойма ставится, только если оружие не заряжено
   function equip(K, s, e, soft) {
-    const { G, L, D, S } = K,
+    const { G, L } = K,
       F = K.fill(),
       cur = (F[s.k] || []).filter(y => y !== e);
     let gun = s.kind === 'ammo' ? K.gunOf(e) : null;
@@ -534,9 +534,6 @@ function makeGInv(X) {
         ? `${K.nm(gun)}: заряжено — ${K.nm(e)} (${ammoN(K, e)} из ${e.mag.cap})`
         : `${s.kind === 'belt' ? 'На поясе' : s.kind === 'bag' ? 'Ношу' : s.kind === 'ammo' ? 'Под рукой' : 'Надето'}: ${K.nm(e)} (${s.n.toLowerCase()})`
     );
-    // руки: правила предупреждают, но не мешают (gurps-hands.js)
-    const h = G$.Hands && ['melee', 'off', 'rng'].includes(s.kind) ? G$.Hands.handsOf(D, S) : null;
-    if (h && h.over) toast(`Рук не хватает: в руках ${h.total} из ${h.arms}`, 'bad');
     return true;
   }
   function unequip(K, s, e) {
@@ -871,7 +868,7 @@ function makeGInv(X) {
       <figure class="wv-doll${own ? ' own' : ''}"><img class="wv-pic" src="${esc(art)}" data-fb="assets/doll/human-${g}.webp" alt="${esc(
         own ? 'Арт персонажа в полный рост' : `Манекен: ${g === 'f' ? 'женщина' : 'мужчина'}`
       )}" draggable="false">\
-      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${handsHtml(K)}${
+      <figcaption><b>${esc(C.name || 'Без имени')}</b>${K.D.raceName ? `<small>${esc(K.D.raceName)}</small>` : ''}${
         K.G.dollFormHtml ? K.G.dollFormHtml(C) : ''
       }</figcaption>\
       ${actsHtml(rail)}<div class="wv-art"><button type="button" class="wv-ab" data-qol="invSets" aria-label="Комплекты" data-tip="Комплекты: запомнить надетое и переодеться одной кнопкой">${icon('wv-cloak')}<span>Комплекты</span></button><button type="button" class="wv-ab" data-wvart="up" aria-label="${own ? 'Заменить арт' : 'Загрузить арт'}" data-tip="${
@@ -987,14 +984,12 @@ function makeGInv(X) {
       mg = magRow(K, e);
     return HTM`<b class="wv-hn${qq ? ' q-' + qq : ''}">${esc(K.nm(e))}${q !== 1 ? ` <small>× ${q}</small>` : ''}</b><small class="wv-hk">${esc(
       [kind, s ? s.n : ''].filter(Boolean).join(' · ')
-    )}</small>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
-      dr.length ? row('СП', esc(dr.map(z => `${[...new Set((z.loc || []).map(locRu))].join(', ')} ${z.n}`).join('; '))) : ''
-    }${row('Качество', esc(qualTxt(K, e)))}${row('Прочность', esc(durTxt(K, e)))}${row('Материал', mat ? esc(mat) : '')}${row(
+    )}</small>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Качество', esc(qualTxt(K, e)))}${row('Прочность', esc(durTxt(K, e)))}${row('Материал', mat ? esc(mat) : '')}${row(
       'Обвесы',
       A.length ? esc(A.map(K.nm).join(', ')) : ''
     )}${mg ? row(mg[0], esc(mg[1])) : ''}${row('Свойства', fx.length ? esc(fx.join(', ')) : '')}${row('Действие', eff ? esc(eff) : '')}${row(
       'Вес',
-      esc(G.wf(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : '')
+      esc(weightTxt(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : '')
     )}${row('Цена', esc(G.pf(S, e)))}${row('Где лежит', esc(placeName(K, F, e)))}${
       desc ? `<p class="wv-desc">${esc(desc.length > 200 ? desc.slice(0, 200) + '…' : desc)}</p>` : ''
     }`;
@@ -1071,11 +1066,7 @@ function makeGInv(X) {
       e
     )}<div><h3 class="nm2${qq ? ' q-' + qq : ''}"><span>${esc(K.nm(e))}</span></h3><small>${esc(
       [kind, placeName(K, F, e)].filter(Boolean).join(' · ')
-    )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${
-      dr.length
-        ? `<div class="wv-kv"><small>СП</small><span>${dr.map(z => `${esc([...new Set((z.loc || []).map(locRu))].join(', '))} ${z.n}`).join('; ')}</span></div>`
-        : ''
-    }${row('Вес', esc(G.wf(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${stk}${row(
+    )}</small></div></div>${ws ? `<div class="wv-ws">${ws}</div>` : ''}${drItem(dr)}${row('ТУ', esc(e.tl || ''))}${row('Вес', esc(weightTxt(S, D, e.weight)) + (q !== 1 ? ` × ${q}` : ''))}${row('Цена', esc(G.pf(S, e)))}${row('Количество', q !== 1 ? q : '')}${stk}${row(
       'Качество',
       esc(qualTxt(K, e)),
       qq ? ' wv-qrow q-' + qq : ''
@@ -1117,72 +1108,19 @@ function makeGInv(X) {
   }
   // броня части тела подробно (прежняя таблица «Подробно: каждая часть тела и что дает СП»): СП против видов урона и что его дает
   const GL_RU = {
-      skull: 'Череп',
-      eye: 'Глаза',
-      face: 'Лицо',
-      neck: 'Шея',
-      torso: 'Торс',
-      vitals: 'Органы',
-      groin: 'Пах',
-      arm: 'Руки',
-      hand: 'Кисти',
-      leg: 'Ноги',
-      foot: 'Ступни',
-    },
-    TY = [
-      ['cr', 'дроб.'],
-      ['cut', 'реж.'],
-      ['imp', 'прон.'],
-      ['pi', 'пробив.'],
-      ['burn', 'обжиг.'],
-    ],
-    TY_RU = { cr: 'дроб.', cut: 'реж.', imp: 'прон.', pi: 'пробив.', burn: 'обжиг.', cor: 'разъед.', tox: 'токс.', fat: 'утомл.' };
-  const specTxt = sp =>
-    sp
-      ? ' против ' +
-        (
-          String(sp)
-            .toLowerCase()
-            .match(/burn|cor|cr|cut|imp|pi|tox|fat/g) || [sp]
-        )
-          .map(k => TY_RU[k] || k)
-          .join(', ')
-      : '';
-  function drDetail(K, P) {
-    const { G, D, S, L } = K,
-      worn = L.filter(x => G.eqx(x).dr && Inv.carried(L, x, 'equipped') && Inv.worn(L, x));
-    return P.map(gl => {
-      const skull = gl === 'skull' ? 2 : 0,
-        v = G.drGcs(D, gl, '') + skull,
-        grp = {};
-      TY.forEach(([t, nm]) => {
-        const x = G.drGcs(D, gl, t) + skull;
-        if (x !== v) grp[x] = [...(grp[x] || []), nm];
-      });
-      const vs = Object.entries(grp)
-          .map(([x, A]) => `${A.join(', ')} ${x}`)
-          .join('; '),
-        sd = G.drSidesTxt ? G.drSidesTxt(D, gl, '') : '',
-        src = [
-          ...worn.flatMap(x =>
-            G.eqx(x)
-              .dr.filter(z => G.locAny(z.loc, gl))
-              .map(z => `${K.nm(x)}${G.locSideTxt(z.loc, gl)} ${z.n}${specTxt(z.spec)}`)
-          ),
-          ...(D.traits || []).flatMap(t =>
-            (t.features || [])
-              .filter(f => f.type === 'dr_bonus' && (G.locAny(f.locations, gl) || (f.locations || []).includes('all')))
-              .map(
-                f => `${G.ruName(S, 't', t) || t.name} ${(Number(f.amount) || 0) * (f.per_level ? G.lv(t) : 1)}${specTxt(f.specialization)}`
-              )
-          ),
-          ...(skull ? ['череп сам 2'] : []),
-        ];
-      return HTM`<div class="wv-drd"><div class="wv-drh"><span>${GL_RU[gl] || gl}</span><b>СП ${v}</b></div>${
-        sd ? `<small>${esc(sd)}</small>` : ''
-      }${vs ? `<small>Против видов урона: ${esc(vs)}</small>` : ''}<small class="wv-drs2">Дает: ${src.length ? esc(src.join('; ')) : 'ничего'}</small></div>`;
-    }).join('');
-  }
+    skull: 'Череп',
+    eye: 'Глаза',
+    face: 'Лицо',
+    neck: 'Шея',
+    torso: 'Торс',
+    vitals: 'Органы',
+    groin: 'Пах',
+    arm: 'Руки',
+    hand: 'Кисти',
+    leg: 'Ноги',
+    foot: 'Ступни',
+  };
+  const drDetail = (K, P) => P.map(gl => drPartHtml(drPart(K.G, K.S, K.D, gl, K.nm), P.length > 1 ? GL_RU[gl] || gl : '')).join('');
   // окно части тела: броня подробно, у конечностей — еще четыре состояния; закрепленное чертой — подписью, без кнопок
   function limbPop(K) {
     if (!limbK) return '';
@@ -1223,18 +1161,13 @@ function makeGInv(X) {
     const atk = WC.filter(w => !w.natural)
       .map(
         w =>
-          `<div class="wv-atk"><span>${G.atkName(w, K.S)}</span>${
+          `<div class="wv-atk"><span>${G.atkName(w, K.S)}${w.hand ? ' <small class="g-inh">в руках</small>' : ''}</span>${
             w.skill == null
               ? ''
-              : X.R(
-                  w.item + ': ' + (w.skillName || 'атака'),
-                  w.skill,
-                  w.ranged ? 'ratk' : 'atk',
-                  'dx',
-                  w.damage,
-                  '',
-                  w.ranged ? { ranged: 1, item: w.item } : null
-                )
+              : X.R(w.item + ': ' + (w.skillName || 'атака'), w.skill, w.ranged ? 'ratk' : 'atk', 'dx', w.damage, '', {
+                  wpn: w.item,
+                  ...(w.ranged ? { ranged: 1, item: w.item } : {}),
+                })
           }<button type="button" class="roll" data-gdmg="${esc(w.damage)}" data-gdt="${esc(w.item)}">${esc(G.dmgRu(w.damage))}</button></div>`
       )
       .join('');
@@ -1252,7 +1185,7 @@ function makeGInv(X) {
           `${T.n}: СП ${v}${z.st ? ', ' + limbSay(K, z) : ''}. Подробно${z.parts.length ? ' и состояние' : ''}`
         )}"><small>${T.n}</small><b>${v}</b>${z.st ? `<i class="wv-lb st-${z.st}">${T.zone === 'skull' ? 'глаз ' : ''}${Limbs.stShort(z.st)}${z.n > 1 ? ' ×' + z.n : ''}</i>` : ''}</button>`;
       })
-      .join('')}</div>${limbPop(K)}<h4>Оружие в руках</h4>${atk || '<p class="wv-empty">Ничего: надень оружие в слот руки</p>'}</section>`;
+      .join('')}</div>${limbPop(K)}<h4>Атаки</h4>${atk || '<p class="wv-empty">Оружия при себе нет</p>'}</section>`;
   }
   function topHtml(K) {
     const { G, S, D } = K,

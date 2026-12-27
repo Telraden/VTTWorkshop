@@ -284,18 +284,21 @@ fs.mkdirSync(SHOTS, { recursive: true });
   ok(
     'окно «Торс»: СП торса, что дает СП (доспех)',
     // органы (ЖВО) — своя плитка после торса с 16.12.2026 (Limbs.drTiles), в окне торса их нет
-    /Торс/.test(dd) && /Дает:.*Гибельный/.test(dd),
+    /Торс/.test(dd) && /Обычное СП/.test(dd) && /Что дает.*Гибельный/.test(dd),
     dd.slice(0, 200)
   );
   await p.click('[data-wvlclose]');
   await p.click('[data-wvlimb="skull"]');
   await p.waitForTimeout(400);
-  ok('окно «Голова»: «череп сам 2»', /череп сам 2/.test(await p.$eval('.wv-lpop', x => x.textContent)));
+  ok('окно «Голова»: строка «Череп» — 2', /Череп2/.test(await p.$eval('.wv-lpop .dr-t', x => x.textContent)));
   await p.click('[data-wvlclose]');
   void iArm2;
 
-  // 11. руки: «Руки заняты: 2 из 2»
-  ok('под фигурой: «Руки заняты: 2 из 2»', /Руки заняты: 2 из 2/.test(await p.$eval('.wv-hands', x => x.textContent)));
+  // 11. плашки «Руки заняты» под фигурой нет (решение автора 27.12.2026)
+  ok(
+    'под фигурой нет плашки «Руки заняты»',
+    !(await p.$('.wv-hands')) && !/Руки заняты/.test(await p.$eval('.wv-page', x => x.textContent))
+  );
 
   // 12. «Переименовать» в меню правой кнопки; двойной щелчок по названию в карточке
   await p.evaluate(() => (window.__ownDialogs = true));

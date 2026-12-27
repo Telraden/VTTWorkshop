@@ -136,7 +136,11 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'inv-check');
     await p.click('[data-wvlimb="torso"]');
     await W(400);
     const dd = (await p.$('.wv-drd')) ? await p.$eval('.wv-drd', x => x.innerText) : '';
-    ok(`${w} АвПП: СП торса подробно — «Дает: Гибельный кожаный доспех …»`, /Дает:.*Гибельн/.test(dd.replace(/\s+/g, ' ')), dd);
+    ok(
+      `${w} АвПП: СП торса подробно — в таблице «Что дает» Гибельный кожаный доспех`,
+      /Что дает.*Гибельн/.test(dd.replace(/\s+/g, ' ')),
+      dd
+    );
     if (w === 1440) await p.locator('.wv-side').screenshot({ path: path.join(SHOTS, `f-${w}-avpp-dr.png`) });
     await p.click('[data-wvlimb="torso"]');
     // «Переименовать» сумку
@@ -175,7 +179,7 @@ const SHOTS = path.join(__dirname, '..', '..', 'notes', 'inv-check');
     const dg = ((await p.$('.wv-drd')) ? await p.$eval('.wv-drd', x => x.innerText) : '').replace(/\s+/g, ' ');
     ok(
       `${w} GURPS: СП торса подробно — кольчуга и против видов урона (дробящий)`,
-      /Дает:.*(Mail|Кольчу)/i.test(dg) && /Против видов урона/.test(dg),
+      /Что дает.*(Mail|Кольчу)/i.test(dg) && /против: дроб\./.test(dg),
       dg
     );
     if (w === 1440) await p.locator('.wv-side').screenshot({ path: path.join(SHOTS, `f-${w}-gurps-dr.png`) });

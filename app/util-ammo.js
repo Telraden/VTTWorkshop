@@ -1,6 +1,7 @@
 import { HTM, esc, sfxShare as sfx, toast, uid } from './util-base.js';
 import { isThrowBomb } from './gurps-throw.js';
 import { Kind } from './item-kind.js';
+import { Inv } from './util-inv.js';
 // Боезапас: магазины, зарядка, расход выстрелов, типы боеприпасов
 // VTT Workshop © Sardor Isakhodjaev. Часть util.js (tools/split-util.py); остальным модулям имена отдает util.js.
 // ---------- боезапас ----------
@@ -300,13 +301,46 @@ const Ammo = {
     }
     return n;
   },
+  // название на экране: русское, если лист его знает (ctx.nm), «7.62mm» в русском названии — «7.62мм»
+  // (английское название целиком остается как есть)
+  mm: s => (/[а-я]/i.test(s) ? String(s).replace(/(\d\s?)mm(?![a-z])/gi, '$1мм') : s),
+  nm: x => Ammo.mm((Ammo.ctx && Ammo.ctx.nm && Ammo.ctx.nm(x)) || x.name || 'Предмет'),
+  // другие магазины к оружию для списка выбора: одинаковые (название, остаток, тип, место) — одной строкой «×3», полные
+  // первыми, те, что не с собой, — последними (замечание автора 27.12.2026: три одинаковые строки не различить).
+  // [{ x — первый из одинаковых, n, txt }]; nm и left — название и остаток от вызывающего
+  choices(eq, w, nm = Ammo.nm, left = x => x.mag.cur) {
+    const m = Ammo.loaded(eq, w),
+      R = new Map();
+    for (const x of Ammo.fits(eq, w)) {
+      if (x === m) continue;
+      const b = Inv.parent(eq, x),
+        on = Inv.carried(eq, x, x.uid ? 'dropped' : 'equipped') && !x.stored,
+        kind = Ammo.kindName(x),
+        at = (b ? nm(b) : on ? 'при себе' : '') + (on ? '' : b ? ', не с собой' : 'не с собой'),
+        head = `${nm(x)} — ${left(x)}/${x.mag.cap}${kind ? ', ' + kind : ''}`,
+        k = head + '|' + at,
+        r = R.get(k);
+      if (r) r.n++;
+      else R.set(k, { x, n: 1, head, at, on });
+    }
+    return [...R.values()]
+      .sort((a, b) => b.on - a.on || left(b.x) - left(a.x))
+      .map(r => ({ x: r.x, n: r.n, txt: `${r.head}${r.n > 1 ? ` ×${r.n}` : ''} · ${r.at}` }));
+  },
+  // вместимость нового магазина: как у тех, что уже есть к этому оружию, иначе по «Выстрелам»; нет ни того, ни другого —
+  // 20 (луки, оружие D&D и PF2e), вместимость правится
+  newCap(eq, w) {
+    const m = Ammo.loaded(eq, w) || Ammo.fits(eq, w).find(x => x.mag.wpn === Ammo.id(w)),
+      c = m ? m.mag.cap : Ammo.cap(w);
+    return c > 1 ? c : 20;
+  },
   // одна строка боезапаса под атакой оружием: остаток, выстрел, перезарядка, новый магазин
   inline(eq, w) {
     const m = Ammo.loaded(eq, w),
-      F = Ammo.fits(eq, w).filter(x => x !== m),
-      nm = x => esc(x.name || 'Предмет'),
+      F = Ammo.choices(eq, w),
+      nm = x => esc(Ammo.nm(x)),
       rl = Ammo.reload(w);
-    return HTM`<div class="am-in"><span class="am-c${m && !m.mag.cur ? ' bad' : ''}" data-tip="${m ? esc(nm(m)) : 'Оружие не заряжено'}">${
+    return HTM`<div class="am-in"><span class="am-c${m && !m.mag.cur ? ' bad' : ''}" data-tip="${m ? nm(m) : 'Оружие не заряжено'}">${
       m ? `<b>${m.mag.cur}</b>/${m.mag.cap}${Ammo.kindName(m) ? ' · ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
     }</span>${
       m
@@ -316,12 +350,10 @@ const Ammo = {
         : ''
     }${
       F.length
-        ? HTM`<select data-am-sel="${Ammo.id(w)}" data-tip="Магазин" aria-label="Магазин">${F.map(x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`).join('')}</select>\
+        ? HTM`<select data-am-sel="${Ammo.id(w)}" data-tip="Магазин" aria-label="Магазин">${F.map(r => `<option value="${Ammo.id(r.x)}">${esc(r.txt)}</option>`).join('')}</select>\
           <button type="button" class="ib" data-am="load|${Ammo.id(w)}">${m ? 'Сменить' : 'Зарядить'}</button>`
         : ''
-    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}">+ магазин${
-      Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''
-    }</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
+    }<button type="button" class="ib" data-am="newmag|${Ammo.id(w)}">+ магазин на ${Ammo.newCap(eq, w)}</button>${rl.n ? `<small class="muted">перезарядка ${rl.n} ход.${rl.each ? ' на выстрел' : ''}</small>` : ''}</div>`;
   },
   // блок боезапаса листа D&D и PF2e: оружие дальнего боя из снаряжения и магазины к нему; нет ни того, ни другого — пусто
   box(eq, onSave) {
@@ -334,13 +366,13 @@ const Ammo = {
   panel(eq, weaponItems, opt = {}) {
     const M = Ammo.mags(eq),
       W = weaponItems || [],
-      nm = x => esc(x.name || 'Предмет'),
+      nm = x => esc(Ammo.nm(x)),
       others = (eq || []).filter(x => !x.mag);
     return HTM`<details class="pickbox am-box"${Ammo.open ? ' open' : ''} data-am-box="1"><summary>${opt.noWeapons ? 'Магазины' : 'Боезапас'}${M.length ? ` (магазинов: ${M.length})` : ''}</summary>\
       ${(opt.noWeapons ? [] : W)
         .map(w => {
           const m = Ammo.loaded(eq, w),
-            F = Ammo.fits(eq, w).filter(x => x !== m);
+            F = Ammo.choices(eq, w);
           return HTM`<div class="am-w"><b>${nm(w)}</b> <span class="${m && !m.mag.cur ? 'bad' : 'muted'}">${
             m ? `заряжено: ${nm(m)} — ${m.mag.cur} из ${m.mag.cap}${Ammo.kindName(m) ? ', ' + esc(Ammo.kindName(m)) : ''}` : 'не заряжено'
           }\
@@ -355,16 +387,14 @@ const Ammo = {
             }\
             ${
               F.length
-                ? HTM`<select data-am-sel="${Ammo.id(w)}">${F.map(
-                    x => `<option value="${Ammo.id(x)}">${nm(x)} — ${x.mag.cur}/${x.mag.cap}</option>`
-                  ).join('')}</select>\
+                ? HTM`<select data-am-sel="${Ammo.id(w)}">${F.map(r => `<option value="${Ammo.id(r.x)}">${esc(r.txt)}</option>`).join('')}</select>\
                   <button type="button" class="btn ghost sm" data-am="load|${Ammo.id(w)}">${m ? 'Сменить магазин' : 'Зарядить'}</button>`
                 : m
                   ? ''
                   : '<span class="muted small">нет подходящих магазинов</span>'
             }\
             <button \
-            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}">+ магазин${Ammo.cap(w) > 1 ? ' на ' + Ammo.cap(w) : ''}</button>${''}</div></div>`;
+            type="button" class="btn ghost sm" data-am="newmag|${Ammo.id(w)}">+ магазин на ${Ammo.newCap(eq, w)}</button></div></div>`;
         })
         .join('')}\
       ${
@@ -469,7 +499,7 @@ document.addEventListener('click', e => {
   }
   if (act === 'newmag') {
     const w = by(id),
-      cap = Ammo.cap(w) > 1 ? Ammo.cap(w) : 20, // у оружия без характеристики «Выстрелы» (луки, оружие D&D и PF2e) — колчан на 20, вместимость правится
+      cap = Ammo.newCap(eq, w),
       m = {
         id: uid(),
         name: 'Магазин: ' + (w.name || 'оружие'),

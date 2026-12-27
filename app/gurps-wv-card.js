@@ -59,22 +59,6 @@ export const hashOf = s => {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 };
-// руки (gurps-hands.js): «Руки: 2 из 2», красным — «рук не хватает»; кто их занимает — в подсказке
-export function handsHtml(K) {
-  const H = G$.Hands;
-  let h = null;
-  try {
-    h = H && H.handsOf(K.D, K.S);
-  } catch (e) {
-    h = null;
-  }
-  if (!h || !h.used.length) return '';
-  const who = h.used.map(u => `${u.name} — ${u.n} ${u.n === 1 ? 'рука' : 'руки'}${u.note ? ' (' + u.note + ')' : ''}`).join('; ');
-  return HTM`<small class="wv-hands${h.over ? ' bad' : ''}" data-hands="${h.over ? 'over' : 'ok'}" tabindex="0" data-tip="${esc(
-    who + (h.over ? '. Сними что-то: базовые правила — две руки, сверх — только «Дополнительные руки».' : '')
-  )}">${icon('wv-hands')}${h.over ? `Рук не хватает: ${h.total} из ${h.arms}` : `Руки заняты: ${h.total} из ${h.arms}`}</small>`;
-}
-
 // окно слота «Боеприпасы»: обойма в оружии, другие при себе и в сумках (патроны внутри обойм не предлагаются)
 export function ammoPop(K, cur, cand, pic) {
   const b = (e, attr, verb) =>
@@ -125,16 +109,14 @@ export function magHtml(K, e, i, pic) {
   if (!r) return '';
   if (e.mag) return `<div class="wv-kv"><small>${r[0]}</small><span>${esc(r[1])}</span></div>`;
   const m = Ammo.loaded(K.L, e),
-    F = Ammo.fits(K.L, e).filter(x => x !== m);
+    F = Ammo.choices(K.L, e, K.nm, x => ammoN(K, x));
   return HTM`<div class="wv-sec wv-mag"><small class="wv-wh">Магазин</small>${
     m
       ? `<button type="button" class="wv-insb" data-wvcard="${K.L.indexOf(m)}">${pic(K, m)}<span>${esc(K.nm(m))}</span><b>${ammoN(K, m)}/${m.mag.cap}</b></button><button type="button" class="btn sm ghost" data-wvunl="${K.L.indexOf(m)}">Вынуть</button>`
       : '<span>не заряжено</span>'
   }${
     F.length
-      ? `<select class="wv-attsel" data-wvmag="${i}" aria-label="${m ? 'Сменить магазин' : 'Зарядить'}"><option value="">${m ? 'Сменить…' : 'Зарядить…'}</option>${F.map(
-          x => `<option value="${K.L.indexOf(x)}">${esc(`${K.nm(x)} — ${ammoN(K, x)}/${x.mag.cap}`)}</option>`
-        ).join('')}</select>`
+      ? `<select class="wv-attsel" data-wvmag="${i}" aria-label="${m ? 'Сменить магазин' : 'Зарядить'}"><option value="">${m ? 'Сменить…' : 'Зарядить…'}</option>${F.map(r => `<option value="${K.L.indexOf(r.x)}">${esc(r.txt)}</option>`).join('')}</select>`
       : ''
   }</div>`;
 }

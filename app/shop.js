@@ -70,6 +70,23 @@ const Shop = (() => {
     }<span class="buy-t">Итого: <b data-buyt>${fmt(cost(S, c, it))}</b> \
       ${unit(S)} · в кошельке: <span data-buyw>${esc(wallet(S, c.data))}</span>\
       </span><button type="button" class="btn sm" data-buy="1">${icon('check')}${esc(lbl)}</button></div>`;
+  // что уже есть у персонажа: функция «сколько таких, как запись библиотеки». Версии вещи по ТУ — разные вещи
+  const have = data => {
+    const m = new Map();
+    for (const v of Object.values(data || {}))
+      if (Array.isArray(v))
+        for (const x of v) {
+          if (typeof x === 'string') m.set('#' + x, 1);
+          if (!x || typeof x.name !== 'string') continue;
+          const k = x.tl ? x.name + '|' + x.tl : x.name;
+          m.set(k, (m.get(k) || 0) + (Number(x.qty ?? x.n ?? 1) || 1));
+        }
+    return e => {
+      const R = e.raw || {},
+        got = n => (n && ((R.tl && m.get(n + '|' + R.tl)) || m.get(n))) || 0;
+      return got(e.name) || got(e.alt) || (R.id != null && m.get('#' + R.id)) || 0;
+    };
+  };
   // имя для показа: у системы может быть свой перевод (D&D: «Русское (English)»), в данных остается как было
   const shown = (S, it) => {
     const E = S && Sys.eng(S);
@@ -106,7 +123,7 @@ const Shop = (() => {
       after && after();
     });
   }
-  return { unit, can, price, cost, shown, wallet, pay, form, bind, open, fmt, CP, coinsTxt, coinsPay };
+  return { unit, can, price, cost, shown, have, wallet, pay, form, bind, open, fmt, CP, coinsTxt, coinsPay };
 })();
 
 export { Shop };
