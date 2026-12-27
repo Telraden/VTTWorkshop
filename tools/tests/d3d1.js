@@ -223,7 +223,11 @@ const T = (c, m) => (c ? (ok++, console.log('OK  ', m)) : (bad++, console.log('F
       get: () => A,
       set: v => {
         A = v;
-        if (v && !v.onNet) v.onNet = cb => (window.__netCb = cb);
+        if (v && !v.onNet) {
+          const L = []; // слушателей сети несколько (roll-fx.js, roll-blind.js)
+          v.onNet = cb => L.push(cb);
+          window.__netCb = e => L.forEach(f => f(e));
+        }
       },
     });
   });
