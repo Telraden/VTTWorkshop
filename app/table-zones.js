@@ -327,6 +327,8 @@ function makeZones(T) {
   // короткое меню своего токена у сетевого игрока: только то, что ему можно (can() в table-state.js)
   // призыв и превращение (table-summon.js, ленивый)
   const summon = (f, t) => need('summon').then(m => m.Summon[f](t));
+  // бой идет, а своего токена в нем нет: игрок добавляет его сам (net-zone.js, «fight:»), как в Foundry
+  const fightCan = t => TS.netp && Net.has('zone') && !!(TS.sc.combat || {}).on && !(TS.sc.combat.list || []).some(x => x.tid === t.id);
   function tokMenuPlayer(t, cx, cy) {
     const ch = t.charId && chars[t.charId],
       L = lightItems(ch),
@@ -340,6 +342,8 @@ function makeZones(T) {
           can('rotate', t)
             ? `<button type="button" data-k="rotl">↶ Повернуть влево</button><button type="button" data-k="rotr">↷ Повернуть вправо</button>`
             : ''
+        }${
+          fightCan(t) ? `<button type="button" data-k="fight">${icon('u-to-combat')}Вступить в бой</button>` : ''
         }<button type="button" data-k="emo">${icon('u-chat')}Эмодзи над токеном</button>${(ch && (ch.petIds || []).length && `<button type="button" data-k="summon">${icon('u-summon')}Призвать спутника…</button>`) || ''}${
           t.was ? `<button type="button" data-k="morph">${icon('u-refresh')}Вернуть облик</button>` : ''
         }${L.slice(0, 4)
@@ -370,6 +374,7 @@ function makeZones(T) {
       if (k === 'emo') return Emoji.pick(t, T.menus.tokRect(t));
       if (k === 'summon') return summon('open', t);
       if (k === 'face') return T.faces.pick(t);
+      if (k === 'fight') return Net.send('zone', { id: 'fight:' + t.id, sid: TS.sc.id });
       if (k === 'morph') return Net.send('zone', { id: 'sback:' + t.id, sid: TS.sc.id });
       if (k === 'cfg') return T.tokCfg.open(t);
       if (k === 'rotl' || k === 'rotr') {

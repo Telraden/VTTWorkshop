@@ -1681,7 +1681,7 @@ function makePanels(T) {
     // ходит скрытый (у игрока его нет на сцене) — «ход ведущего», а не пустое место
     const who = a ? esc(a.name || 'токен') : C.active ? 'ход ведущего' : '';
     return HTM`<div class="tb-cstrip">${icon('u-initiative')}<span>Раунд ${C.round}${who ? ` · ${a ? 'ходит ' : ''}<b>${who}</b>` : ''}</span>\
-      <button type="button" class="btn ghost sm" data-tcnext2="1" data-tip="Передать ход следующему">${C.active ? 'Следующий' : 'Начать с первого'}</button>\
+      ${!TS.netp || (a && netMine(a)) ? `<button type="button" class="btn ghost sm" data-tcnext2="1" data-tip="Передать ход следующему">${TS.netp ? 'Закончить ход' : C.active ? 'Следующий' : 'Начать с первого'}</button>` : ''}\
       <button type="button" class="x" data-ttab="combat" data-tip="Очередь хода (вкладка «Бой»)" aria-label="Очередь хода (вкладка «Бой»)">${icon('u-turn-ribbon')}</button></div>`;
   }
   function panel() {
@@ -1827,7 +1827,7 @@ function makePanels(T) {
   function addToken(o, at, quiet) {
     const [px, py] = at || viewCenter(),
       [x, y] = freeCell(px, py, o.size || 1);
-    const t = { id: uid(), size: 1, x, y, ...o };
+    const t = { id: uid(), size: 1, x, y, ...o, ...(TS.addHid ? { hidden: true } : {}) };
     TS.sc.tokens.push(t);
     TS.sel = t;
     TS.multi = [];

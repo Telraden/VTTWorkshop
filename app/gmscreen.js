@@ -500,14 +500,11 @@ const GmScreen = (() => {
         return tableOn() ? go() : setTimeout(go, 900);
       }
       if (t === 'bst') {
-        if (!tableOn()) return toast('Открой стол ведущего: запись ставится на его текущую сцену', 'bad');
-        const { Bestiary: B } = await need('bestiary');
-        if (B) {
-          B.st.camp = camp;
-          B.st.mode = 'gm';
-          await B.spawn(x.id);
-        }
-        return;
+        // закрытый стол откроется сам; экран ведущего уходит, чтобы карту было видно
+        const from = camp,
+          { NpcAdd: N } = await need('npcadd');
+        close();
+        return N.place({ k: 'bst', id: x.id, npc: Bst.kindOf(x.p) === 'npc' }, { camp: from });
       }
     }
     if (k === 'pshow') return showPage(x.b, x.p);
@@ -594,7 +591,7 @@ const GmScreen = (() => {
         : `<label class="f gms-cs">Кампания<select data-gs="camp"><option value="">— без кампании —</option>${C.map(
             b => `<option value="${b.id}"${b.id === camp ? ' selected' : ''}>${esc(b.name)}</option>`
           ).join('')}</select></label>`
-    }<span class="sp"></span><label class="f gms-add">Добавить карточку<select data-gs="add"><option value="">— выбрать —</option>${Object.entries(
+    }<span class="sp"></span><button type="button" class="btn sm" data-gk="npa" data-tip="Список откроется рядом с картой, экран ведущего уйдет (Ctrl+G — вернуть)">${icon('u-token-npc')}Тварь или НИП на стол</button><label class="f gms-add">Добавить карточку<select data-gs="add"><option value="">— выбрать —</option>${Object.entries(
       KINDS
     )
       .map(([k, [n]]) => `<option value="${k}">${n}</option>`)
@@ -674,6 +671,11 @@ const GmScreen = (() => {
     const k = b.dataset.gk,
       c = cardOf(b);
     if (k === 'close') return close();
+    if (k === 'npa') {
+      const from = camp;
+      close();
+      return G$.NpcAdd.open({ camp: from, tab: 'ready' });
+    }
     if (k === 'gotable') return G$.go('table', camp ? { tableCamp: camp } : {});
     if (!c) return;
     if (k === 'del') {
@@ -827,7 +829,7 @@ const GmScreen = (() => {
   // открытие идет с ожиданиями: второй Ctrl+G за это время не должен создать второй экран
   let opening = false;
   async function open() {
-    if (PLAYER || el || opening) return;
+    if (PLAYER || el || opening || document.body.classList.contains('is-netp')) return;
     opening = true;
     try {
       await Lore.ensure();

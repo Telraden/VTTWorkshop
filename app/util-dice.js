@@ -184,8 +184,7 @@ function burst(spec) {
 function rollAny(spec) {
   // перед броском модули стола дополняют заявку (цель, атакующий, модификаторы по цели, школа урона)
   const pre = { spec, raw: spec }; // rollVis: кто увидит бросок (roll-secret.js)
-  bus.emit('preRoll', pre);
-  bus.emit('rollVis', pre);
+  for (const ev of ['preRoll', 'rollVis']) bus.emit(ev, pre);
   spec = burst(pre.spec);
   if (!spec) return null;
   // навыки влияния — личные модификаторы реакции (Basic Set, с. 359);

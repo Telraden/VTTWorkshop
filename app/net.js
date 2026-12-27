@@ -90,6 +90,8 @@ async function refresh() {
   if (!has()) return;
   st = await api.netStatus();
   const C = st.client;
+  // подключен к ведущему: кнопок ведущего в интерфейсе нет (ux-net.css)
+  document.body.classList.toggle('is-netp', !!C.on && !st.host.on);
   if (C.on && C.charId) {
     mine = await api.charLoad(C.charId).catch(() => null);
     if (mine && G$.Sys) await G$.Sys.get(mine.system).catch(() => null);

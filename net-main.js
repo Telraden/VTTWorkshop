@@ -1205,7 +1205,15 @@ module.exports = function initNet(ctx) {
   ipcMain.on(
     'net:zone',
     (_, m) =>
-      C.ws && m && typeof m.id === 'string' && send(C.ws, { t: 'zone', id: m.id.slice(0, 40), sid: String(m.sid || '').slice(0, 40) })
+      C.ws &&
+      m &&
+      typeof m.id === 'string' &&
+      send(C.ws, {
+        t: 'zone',
+        id: m.id.slice(0, 40),
+        sid: String(m.sid || '').slice(0, 40),
+        ...(typeof m.ans === 'string' && { ans: m.ans }),
+      })
   );
   // цели (клавиша T): у игрока — ведущему (он разошлет другим); у ведущего — всем игрокам
   ipcMain.on('net:tgts', (_, m) => {

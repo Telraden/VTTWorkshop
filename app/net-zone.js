@@ -1,6 +1,7 @@
 import { G$ } from './reg.js';
 import { toast } from './util.js';
 import { need } from './lazy.js';
+import { combatSide } from './token-side.js';
 // Просьбы сетевого игрока со стола, которые выполняет компьютер ведущего: дверь, переход на другую сцену, вещь на карте,
 // зона-триггер, поставить свой токен. Вынесено из net.js 26.12.2026. VTT Workshop © Sardor Isakhodjaev
 // токен персонажа charId на сцене sc рядом с дверью w: от края токена до отрезка двери — меньше половины клетки
@@ -85,6 +86,18 @@ function zoneAsk(e) {
   // «Вернуть облик» своему превращенному токену
   const own = c => !!c && !!e.charId && (c === e.charId || (G$.Pets && G$.Pets.mineId(c, e.charId)));
   if (/^face:/.test(String(e.id || ''))) return K.faces.netGo(e, own);
+  // игрок добавляет в идущий бой своего персонажа или спутника; начать бой и добавить чужого он не может
+  const fg = String(e.id || '').match(/^fight:([A-Za-z0-9_-]+)$/);
+  if (fg) {
+    const t = sc.tokens.find(q => q.id === fg[1]),
+      C = sc.combat;
+    if (!t || t.hidden || !own(t.charId) || !C || !C.on || (C.list || []).some(x => x.tid === t.id)) return;
+    C.list.push({ tid: t.id, side: combatSide(t), acted: false });
+    K.save();
+    K.panel();
+    K.push();
+    return toast(`${e.name || 'Игрок'}: «${t.name || 'Токен'}» вступает в бой`);
+  }
   const sb = String(e.id || '').match(/^sback:([A-Za-z0-9_-]+)$/);
   if (sb) {
     const t = sc.tokens.find(q => q.id === sb[1]);

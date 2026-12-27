@@ -4,6 +4,7 @@
 //   «В чат» — единственная кнопка, после которой запись у игрока есть;
 // - таблица, брошенная зоной, путем или командой, и оракул хроники — только ведущему; «Открыть всем» отдает игроку;
 // - бросок за скрытый токен и за НИП без доступа — только ведущему, без «??? скрыто»; за видимый токен — всем;
+// - экран игрока: нет «Экрана ведущего» (и по Ctrl+G), «Добавить НИП», «Новой кампании»; есть «Вступить в бой» и «Закончить ход»;
 // - «??? скрыто» броска ведущего не называет, кто бросал; запись, удаленная ведущим, уходит и у игрока, и из журнала входа.
 // Запуск: node tools/tests/net15.js [папка сборки]
 const { _electron } = require('playwright');
@@ -186,6 +187,70 @@ const PORT = 30996;
       /Палаш/.test(L) && !/Мантикора|Барон|Твари леса/.test(L),
       L.slice(0, 800)
     );
+    // ---------- экран игрока: без кнопок ведущего, но со своими возможностями ----------
+    await p.evaluate(() => api.netPick('n-pc'));
+    await p.evaluate(() => VTT.go('home'));
+    await nap(1200);
+    const vis = sel => p.evaluate(s => [...document.querySelectorAll(s)].filter(x => x.getClientRects().length).length, sel);
+    const extra = { gm: await vis('#gmsBtn'), npc: await vis('[data-npcadd]'), camp: await vis('[data-cnew]') };
+    ok('у игрока нет кнопок «Экран ведущего», «Добавить НИП», «Новая кампания»', !extra.gm && !extra.npc && !extra.camp, JSON.stringify(extra)); // prettier-ignore
+    await p.keyboard.press('Control+g');
+    await nap(800);
+    ok('Ctrl+G у игрока экран ведущего не открывает', !(await p.$('#gmscreen')));
+    ok('у ведущего кнопка на месте', await h.isVisible('#gmsBtn'));
+    await h.evaluate(async () => {
+      const N = VTT.Table._dbg(),
+        g = N.sc.grid.size;
+      N.sc.tokens.push({ id: 'tp', name: 'Герой', charId: 'n-pc', x: g * 5, y: g * 5, size: 1 });
+      N.sc.combat = { on: true, round: 1, active: 'tv', mode: 'side', list: [{ tid: 'tv', side: 'enemy', acted: false }] };
+      await VTT.Table.kit.need(['n-pc']);
+      VTT.Table.kit.save();
+      VTT.Table.kit.draw();
+      VTT.Table.kit.push();
+    });
+    await p.evaluate(() => VTT.go('table'));
+    await nap(2500);
+    const menu = async id => {
+      const at = await p.evaluate(id => {
+        const N = VTT.Table.now(),
+          t = N.sc.tokens.find(x => x.id === id),
+          r = document.querySelector('.tb-cv').getBoundingClientRect(),
+          g = N.sc.grid.size / 2;
+        return [r.left + N.view.x + (t.x + g) * N.view.s, r.top + N.view.y + (t.y + g) * N.view.s];
+      }, id);
+      await p.mouse.click(...at, { button: 'right' });
+      await nap(500);
+    };
+    ok('чужой ход: «Следующий» у игрока нет', !(await vis('[data-tcnext2]')) && (await vis('.tb-cstrip')) === 1);
+    ok('карта у игрока на месте', (await p.evaluate(() => document.querySelector('.tb-cv').getBoundingClientRect().width)) > 400);
+    await menu('tp');
+    ok('бой идет: в меню своего токена есть «Вступить в бой»', !!(await p.$('#tkm [data-k="fight"]')));
+    await p.evaluate(() => (document.querySelector('#tkm [data-k="fight"]') || { click() {} }).click());
+    await nap(1500);
+    const inC = w => w.evaluate(() => (VTT.Table.now().sc.combat.list || []).map(x => x.tid).join());
+    ok('игрок сам вступил в бой: видно ведущему и игроку', (await inC(h)) === 'tv,tp' && (await inC(p)) === 'tv,tp', (await inC(h)) + ' / ' + (await inC(p))); // prettier-ignore
+    await p.evaluate(() => api.netZone({ id: 'fight:th', sid: VTT.Table.now().sc.id }));
+    await nap(900);
+    ok('чужого в бой игрок не добавит', (await inC(h)) === 'tv,tp');
+    // ответ на головоломку доходит до ведущего
+    await h.evaluate(() => {
+      window.__z = [];
+      api.onNet(e => e.type === 'zone' && window.__z.push(e));
+    });
+    await p.evaluate(() => api.netZone({ id: 'puz:d:x:1', sid: 's', ans: '1234' }));
+    await nap(900);
+    ok('ответ игрока на головоломку приходит ведущему', (await h.evaluate(() => (window.__z[0] || {}).ans)) === '1234');
+    // свой ход
+    await h.evaluate(async () => {
+      const C = VTT.Table._dbg().sc.combat;
+      C.active = 'tp';
+      VTT.Table.kit.save();
+      VTT.Table.kit.push();
+      VTT.Table.kit.panel();
+    });
+    await p.evaluate(() => document.querySelector('[data-ttab="combat"]').click());
+    await nap(1200);
+    ok('в свой ход у игрока есть «Закончить ход»', (await vis('.tb-ct-nav [data-tcnext]')) === 1);
     ok('кампания та же', !!cid);
     ok('ошибок страниц нет', !errs.length, errs.join('\n'));
   } catch (e) {

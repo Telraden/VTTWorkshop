@@ -1287,7 +1287,7 @@ const Table = (() => {
     const GM = !TS.player;
     TS.root.morphHTML = HTM`<div class="tb fv tb2${TS.ui.right ? '' : ' no-r'}${TS.ui.left ? ' l-open' : ''}"><section class="tb-c"><canvas class="tb-cv"></canvas><div class="tb-notes"></div>
       <div class="tb-top">\
-      <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1" data-tip="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню" aria-label="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
+      <button type="button" class="tb-ib wide tb-scb${TS.ui.snav ? ' on' : ''}" data-tsnav="1"${GM ? '' : ' tabindex="-1"'} data-tip="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню" aria-label="Сцены: список для быстрого перехода; правый щелчок по сцене — ее меню">${uiIcon('u-scene')}<span class="tb-scn"></span></button>\
       ${GM ? HTM`<button type="button" class="tb-ib" data-tscq="1" data-tip="Быстрые настройки сцены: темнота, день и ночь, туман, движение" aria-label="Быстрые настройки сцены">${uiIcon('u-settings')}</button>` : ''}
         <span class="tb-fl row gap"></span>
         <span class="sp"></span>

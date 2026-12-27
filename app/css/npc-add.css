@@ -1,0 +1,122 @@
+/* Окно «Добавить НИП или тварь» (app/npc-add.js) */
+.npa-win {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  min-width: 300px;
+  min-height: 260px;
+  max-width: 100vw;
+  max-height: 100vh;
+}
+.npa-win .qw-h {
+  cursor: move;
+  flex: 0 0 auto;
+}
+.npa-win .qw-nm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.npa-b {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 8px 10px 10px;
+}
+.npa-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.npa-tabs .btn {
+  flex: 1 1 0;
+  justify-content: center;
+}
+.npa-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+.npa-body > input[type='search'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  flex: 0 0 auto;
+}
+.npa-g > summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.npa-l {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.npa-i {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-top: 1px solid var(--c-line);
+}
+.npa-i[draggable='true'] {
+  cursor: grab;
+}
+.npa-pic {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.npa-pic img {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+}
+.npa-n {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.npa-n b,
+.npa-n small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.npa-a {
+  display: flex;
+  gap: 4px;
+}
+.npa-t {
+  align-items: end;
+}
+.npa-t .f {
+  flex: 1 1 160px;
+}
+.npa-out {
+  margin: 0;
+}
+.npa-f {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.npa-c {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.npa-c input {
+  width: 4.5em;
+}

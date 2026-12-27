@@ -8,7 +8,7 @@
 // Итог остается в окне, в чат — кнопкой «В чат» (27.12.2026); «В мои таблицы» сохраняет 20 бросков своей таблицей.
 // VTT Workshop © Sardor Isakhodjaev
 import { G$, reg } from './reg.js';
-import { Dice, esc, icon, toast, uid, clone } from './util.js';
+import { Dice, esc, icon, toast, uid } from './util.js';
 import { Morph } from './ui-morph.js';
 import { Lore } from './lore.js';
 import { need } from './lazy.js';
@@ -182,23 +182,15 @@ async function genFoe(o) {
   const x = one(L);
   return { title: 'Враг', text: `${x.t} — ${x.why}`, foe: x, camp };
 }
-async function foeToTable(x) {
-  const N = tableNow();
-  if (!N) return toast('Открой стол ведущего: враг ставится на открытую сцену', 'bad');
-  if (x.k === 'bst') {
-    const { Bestiary: B } = await need('bestiary');
-    Object.assign(B.st, { camp: N.store.camp || '', mode: 'gm' });
-    return B.spawn(x.id);
-  }
-  let o;
-  if (x.k === 'mook') o = { name: x.m.name, size: 1, side: 'enemy', ...clone(x.m.tok || {}) };
-  else {
-    const { FoeMaker: F } = await need('foes'),
-      r = await F.buildWith({ sys: st.sys, tpl: x.tpl, pow: x.pow });
-    o = { name: r.name, size: 1, ...F.tokOf(r) };
-  }
-  const sc = await G$.Table.addExternal(o);
-  toast(`«${o.name}» на столе${sc ? ': сцена «' + sc + '»' : ''}`);
+async function putOn(it, camp) {
+  const { NpcAdd: N } = await need('npcadd');
+  // экран ведущего закрывает карту: уходит
+  if (G$.GmScreen && G$.GmScreen.close) G$.GmScreen.close();
+  if (await N.place(it, { camp })) toast(`«${it.name || it.t || 'Токен'}» на столе`);
+}
+async function foeToTable(x, camp) {
+  // в центр видимой карты; закрытый стол открывается сам (npc-add.js)
+  return putOn(x.k === 'tpl' ? { k: 'tpl', id: x.tpl, name: x.t, sys: st.sys, pow: x.pow } : x, camp);
 }
 
 // ---------- имена и НИП ----------
@@ -400,8 +392,9 @@ function resHtml() {
     act = [];
   if (r.foe) act.push(`<button type="button" class="btn sm" data-rg="foetable">${icon('u-table')}На стол</button>`);
   if (r.npc) {
-    act.push(`<button type="button" class="btn sm" data-rg="npcchron">${icon('u-chronicle')}В хронику</button>`);
     act.push(`<button type="button" class="btn ghost sm" data-rg="npctable">${icon('u-table')}На стол</button>`);
+    act.push(`<button type="button" class="btn ghost sm" data-rg="npcsheet">${icon('u-characters')}В персонажи</button>`);
+    act.push(`<button type="button" class="btn ghost sm" data-rg="npcchron">${icon('u-chronicle')}В хронику</button>`);
   }
   if (r.wx) act.push(`<button type="button" class="btn sm" data-rg="wx">Включить на сцене</button>`);
   if (r.title) act.push(`<button type="button" class="btn ghost sm" data-rg="tell">${icon('u-chat')}В чат</button>`);
@@ -459,12 +452,14 @@ async function mount(root, o = {}) {
           await G$.Chat.add({ kind: 'sys', who: 'Генератор: ' + res.r.title, text: res.r.text, vis: Dice.vis || 'open' });
           return toast('Отправлено в чат');
         } else if (k === 'tbl') await toTable(root._o);
-        else if (k === 'foetable' && res && res.r.foe) await foeToTable(res.r.foe);
+        else if (k === 'foetable' && res && res.r.foe) await foeToTable(res.r.foe, campNow(root._o));
         else if (k === 'npcchron' && res && res.r.npc) npcToChron(res.r.npc, res.r.camp || campNow(root._o));
         else if (k === 'npctable' && res && res.r.npc) {
-          if (!tableNow()) return toast('Открой стол ведущего: НИП ставится на открытую сцену', 'bad');
-          const sc = await G$.Table.addExternal({ name: res.r.npc.name, size: 1, side: 'neutral' });
-          toast(`«${res.r.npc.name}» на столе${sc ? ': сцена «' + sc + '»' : ''}`);
+          await putOn({ k: 'name', name: res.r.npc.name }, campNow(root._o));
+        } else if (k === 'npcsheet' && res && res.r.npc) {
+          const n = res.r.npc,
+            { NpcAdd: N } = await need('npcadd');
+          await N.sheet({ name: n.name, sys: st.sys, camp: campNow(root._o), bio: res.r.text, tags: [n.race, n.job].filter(Boolean) });
         } else if (k === 'wx' && res && res.r.wx) {
           const N = tableNow();
           if (!N || !N.sc) return toast('Открой стол ведущего: погода включается на открытой сцене', 'bad');

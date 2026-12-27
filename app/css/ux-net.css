@@ -107,3 +107,5 @@ body.net-off::after {
 .net-q.bad i { background: var(--bad); }
 .net-q.mid { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .net-q.bad { border-color: color-mix(in srgb, var(--bad) 60%, transparent); color: var(--bad); }
+/* игрок, подключенный к ведущему: без кнопок ведения игры (замечание автора 27.12.2026: «чтобы там лишних кнопок не было») */
+body.is-netp :is(#gmsBtn, [data-npcadd], [data-cnew]) { display: none; }

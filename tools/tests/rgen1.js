@@ -87,7 +87,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await tab('loot');
     await sel('loot', 'hoard');
     const lt = await roll();
-    ok('добыча АвПП: вещи с ценой и монеты', /\(.+\)/.test(lt) && /монеты: [\d\s,]+ с/.test(lt), lt);
+    ok('добыча АвПП: вещи с ценой и монеты', /\(.+\)/.test(lt) && /монеты: [\d\s,]+с/.test(lt), lt);
     const lc = await roll();
     ok('АвПП, тайник: 1–3 вещи и монеты', (await sel('loot', 'cache'), /монеты: /.test(await roll())), lc);
     // D&D: таблицы волшебных предметов автора, только SRD
@@ -168,6 +168,15 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.waitForSelector('#gmscreen [data-kind="rgen"] .rgen-tabs', { timeout: 15000 });
     ok('экран ведущего: карточка «Генераторы» (прежняя раскладка 3 ее получила)', true);
     const card = '#gmscreen [data-kind="rgen"] ';
+    // «На стол» уводит экран ведущего, чтобы было видно карту (npc-add.js, 27.12.2026)
+    const back = async (g, o = {}) => {
+      ok('после «На стол» экран ведущего ушел', !(await p.$('#gmscreen')));
+      await p.keyboard.press('Control+g');
+      await p.waitForSelector(card + `[data-rg="tab"][data-g="${g}"]`, { timeout: 15000 });
+      await p.click(card + `[data-rg="tab"][data-g="${g}"]`);
+      await W(400);
+      for (const [k, v] of Object.entries(o)) await csel(k, v);
+    };
     const croll = async () => {
       await p.click(card + '[data-rg="roll"]');
       await p.waitForSelector(card + '.rgen-t', { timeout: 15000 });
@@ -190,6 +199,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
       await W(900);
       const after = await toks();
       got[src] = { t, add: after.length - before, last: after[after.length - 1] };
+      await back('foe', { sys: 'avpp' });
     }
     ok('враг из конструктора — на стол', got.tpl.add === 1 && /конструктор врагов/.test(got.tpl.t), JSON.stringify(got.tpl));
     ok('враг из заготовок стола — на стол', got.mook.add === 1 && got.mook.last === 'Бандит с дубиной', JSON.stringify(got.mook));
@@ -206,6 +216,7 @@ const URL0 = process.env.VTT_URL || 'http://localhost:8765/index.html';
     await p.click(card + '[data-rg="npctable"]');
     await W(800);
     ok('НИП — на стол', (await toks()).length === b0 + 1);
+    await back('eff');
     // погода на сцену
     await p.click(card + '[data-rg="tab"][data-g="eff"]');
     await W(400);

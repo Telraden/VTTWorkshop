@@ -409,7 +409,7 @@ async function home(v) {
     <h1 class="sr-only">VTT Workshop: главная</h1>${mmHtml}
     <section class="blk h-roster" id="hRoster"${rosterOn ? '' : ' hidden'}><div class="ctabs mnu-subs" id="ctabs" role="tablist" aria-label="Кампании"></div><div id="chub"></div>\
       <div class="row between gap h-head"><h2>Персонажи <span class="badge">${list.length}</span>\
-      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
+      </h2><span class="row gap h-acts"><button type="button" class="btn h-newb" data-pick="new">${icon('plus')}Новый персонаж</button><button type="button" class="btn ghost" data-npcadd="1" data-tip="Готовый, случайный или по таблице: в этот список или сразу на стол">${icon('u-token-npc')}Добавить НИП</button><button type="button" class="btn ghost" id="imp" data-tip="Открыть файл персонажа. ${FORMATS}. Файл можно и перетащить на \
       этот экран">${icon('import')}Импорт</button><button type="button" class="btn ghost" id="impMany" data-tip="Загрузить сразу \
       много персонажей: несколько файлов или папку. ${FORMATS}. Пачку файлов или папку можно и перетащить на этот экран">${icon('import')}Загрузить несколько</button><button type="button" class="btn ghost" id="bkMake">${icon('export')}Резервная копия</button>\
       <button type="button" class="btn ghost" id="bkLoad">${icon('update')}Восстановить из копии</button><span class="h-morew"><button type="button" class="btn ghost h-moreb" data-hmore="1" aria-haspopup="menu" aria-expanded="false" data-tip="Импорт, загрузка нескольких, резервная копия" aria-label="Еще действия">⋯</button><span class="h-menu" role="menu" hidden><button type="button" role="menuitem" data-hproxy="imp">${icon('import')}Импорт</button><button type="button" role="menuitem" data-hproxy="impMany">${icon('import')}Загрузить несколько</button><button type="button" role="menuitem" data-hproxy="bkMake">${icon('export')}Резервная копия</button><button type="button" role="menuitem" data-hproxy="bkLoad">${icon('update')}Восстановить из копии</button></span></span></span></div>
@@ -862,6 +862,10 @@ async function home(v) {
     if (b.dataset.open) {
       state.step = 'name';
       return go('char', { charId: b.dataset.open, tab: 'sheet' });
+    }
+    if (b.dataset.npcadd) {
+      const cb = homeState.camp && homeState.camp !== '-' && Lore.byName(homeState.camp);
+      return G$.NpcAdd.open({ camp: cb ? cb.id : '', done: () => G$.state.view === 'home' && render() });
     }
     // «Новый персонаж» строки «Персонажи» на вкладке кампании — сразу в эту кампанию
     if (b.dataset.pick === 'new')

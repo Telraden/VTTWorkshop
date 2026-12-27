@@ -1402,7 +1402,7 @@ Act.add('gmscreen', {
   name: 'Экран ведущего',
   kind: 'Действие',
   key: 'Ctrl+G',
-  when: () => !/[?&]player=/.test(location.search),
+  when: () => !/[?&]player=/.test(location.search) && !document.body.classList.contains('is-netp'),
   run: async () => (await need('gmscreen')).GmScreen.toggle(),
 });
 document.addEventListener('keydown', e => {

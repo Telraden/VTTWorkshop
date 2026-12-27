@@ -168,7 +168,7 @@ function makeSide(T) {
           html: HTML_ACTOR(c, pic, on.has(c.id), sn(c.system), initials, P.members.includes(c.id)).replace(/^<li>|<\/li>$/g, ''),
         };
       }),
-      create: `<button type="button" class="btn sm" data-tactnew="1">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactimp="1">${icon('import')}Импорт</button>`,
+      create: `<button type="button" class="btn sm" data-tactnew="1">${icon('plus')}Создать</button><button type="button" class="btn ghost sm" data-tactnpc="1" data-tip="Готовый, случайный или по таблице: на стол или в этот список">${icon('u-token-npc')}Добавить НИП</button><button type="button" class="btn ghost sm" data-tactimp="1">${icon('import')}Импорт</button>`,
       extra: B
         ? `<label class="chk small"><input type="checkbox" data-tactcamp="1"${ui.actCamp !== false ? ' checked' : ''}><span>Кампания</span></label>`
         : '',
@@ -415,6 +415,10 @@ function makeSide(T) {
       if (f && G$.importChar && (await G$.importChar(f))) toast('Персонаж загружен: «Принести в игру» — отдать его ведущему');
       netSt = null;
       render('actors');
+      return true;
+    }
+    if (d.tactnpc) {
+      G$.NpcAdd.open({ done: () => render('actors') });
       return true;
     }
     if (d.tactnew) {
