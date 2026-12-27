@@ -763,7 +763,7 @@
 - Проверки: `ia1` 10, `bs1` 23 (примеры из книги: Duty −7, табак −5, героин −40, Magery 3 One College 23 и др.).
 - Сверено по книге: Tunnel у Permeation +40% (B75) — как в GCS. Ключевые числа сверки агента перепроверены по тексту вручную (Alternate Form, Modular Abilities, Lifting ST, Increased Consumption, Compulsive Behavior, Bestial, Secret Identity, Magery, Rank, Arm DX и Arm ST, Evil Twin, Compartmentalized Mind).
 
-## Для 0.052b (без сборки) — замечания автора 27.12.2026 по листу и вещам GURPS и АвПП
+## 0.052b (установщик `VTT-Workshop-Setup-0.052b.exe`, 28.12.2026, на GitHub не выпущена) — замечания автора 27.12.2026: сеть и чат, стол, лист и вещи GURPS и АвПП
 
 - «Атаки»: магазины одним списком «21/21 ×3 · Разгрузка», «7,62 мм» по-русски, «+ магазин на 21», ширина по тексту; то же в карточке «Инвентаря».
 - Личные данные — в строку, перенос целыми полями.
